@@ -6,6 +6,7 @@ import {
   SERVER_COST_CLP,
   isAtStudentCap,
   planHasCapability,
+  SHARED_PLAN_FEATURES,
 } from './plans.catalog'
 
 describe('plan seat caps', () => {
@@ -16,6 +17,10 @@ describe('plan seat caps', () => {
       SERVER_COST_CLP + Math.ceil(NIC_DOMAIN_YEAR_CLP / 12),
     )
     expect(dojo?.highlighted).toBe(true)
+  })
+
+  it('includes events in every published plan', () => {
+    expect(SHARED_PLAN_FEATURES).toContain('Eventos: próximos encuentros del dojo')
   })
 
   it('names the mid-size plan Honbu', () => {

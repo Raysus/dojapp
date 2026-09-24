@@ -25,3 +25,45 @@ export const createDojoContent = async (dojoId: string, data: CreateDojoContentI
   const res = await api.post(`/dojos/${dojoId}/contents`, data);
   return res.data;
 };
+
+export type DojoEvent = {
+  id: string;
+  dojoId: string;
+  title: string;
+  body: string;
+  date: string;
+  time: string | null;
+  place: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateDojoEventInput = {
+  title: string;
+  body?: string;
+  date: string;
+  time?: string;
+  place?: string;
+};
+
+export const getDojoEvents = async (dojoId: string) =>
+  (await api.get<DojoEvent[]>(`/dojos/${dojoId}/events`)).data;
+
+export const createDojoEvent = async (dojoId: string, data: CreateDojoEventInput) => {
+  const res = await api.post(`/dojos/${dojoId}/events`, data);
+  return res.data as DojoEvent;
+};
+
+export const updateDojoEvent = async (
+  dojoId: string,
+  eventId: string,
+  data: Partial<CreateDojoEventInput>,
+) => {
+  const res = await api.patch(`/dojos/${dojoId}/events/${eventId}`, data);
+  return res.data as DojoEvent;
+};
+
+export const deleteDojoEvent = async (dojoId: string, eventId: string) => {
+  const res = await api.delete(`/dojos/${dojoId}/events/${eventId}`);
+  return res.data as { ok: boolean };
+};

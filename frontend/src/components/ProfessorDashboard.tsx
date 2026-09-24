@@ -2,14 +2,20 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   createDojoContent,
+  createDojoEvent,
+  deleteDojoEvent,
   getMyDojos,
   getDojoGrades,
   getDojoContents,
+  getDojoEvents,
+  updateDojoEvent,
+  type DojoEvent,
 } from '../services/dojos.service';
 import { addStudentToDojo, getStudentsByDojo } from '../services/students.service';
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
+import { formatEventWhen, isUpcomingEvent, todayInChile } from '../utils/eventFormat';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
@@ -35,6 +41,14 @@ const emptyContentForm = {
   gradeId: '',
 };
 
+const emptyEventForm = {
+  title: '',
+  body: '',
+  date: '',
+  time: '',
+  place: '',
+};
+
 export default function ProfessorDashboard() {
   const { dojoId: routeDojoId } = useParams<{ dojoId?: string }>();
   const [dojos, setDojos] = useState<Dojo[]>([]);
@@ -42,14 +56,19 @@ export default function ProfessorDashboard() {
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
+  const [events, setEvents] = useState<DojoEvent[]>([]);
   const [loadingDojos, setLoadingDojos] = useState(true);
   const [loadingDojoData, setLoadingDojoData] = useState(false);
   const [showAddStudent, setShowAddStudent] = useState(false);
   const [showAddContent, setShowAddContent] = useState(false);
+  const [showEventForm, setShowEventForm] = useState(false);
   const [studentForm, setStudentForm] = useState(emptyStudentForm);
   const [contentForm, setContentForm] = useState(emptyContentForm);
+  const [eventForm, setEventForm] = useState(emptyEventForm);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [savingStudent, setSavingStudent] = useState(false);
   const [savingContent, setSavingContent] = useState(false);
+  const [savingEvent, setSavingEvent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -70,8 +89,11 @@ export default function ProfessorDashboard() {
       setRoster([]);
       setGrades([]);
       setContents([]);
+      setEvents([]);
       setShowAddStudent(false);
       setShowAddContent(false);
+      setShowEventForm(false);
+      setEditingEventId(null);
       setFormError(null);
       setFormSuccess(null);
       return;
@@ -82,10 +104,11 @@ export default function ProfessorDashboard() {
       setLoadingDojoData(true);
       setFormError(null);
       try {
-        const [studentsRes, gradesRes, contentsRes, rosterRes] = await Promise.all([
+        const [studentsRes, gradesRes, contentsRes, eventsRes, rosterRes] = await Promise.all([
           getStudentsByDojo(selectedDojo!),
           getDojoGrades(selectedDojo!),
           getDojoContents(selectedDojo!),
+          getDojoEvents(selectedDojo!).catch(() => [] as DojoEvent[]),
           getDojoProgressMetrics(selectedDojo!).catch(() => [] as DojoProgressMetric[]),
         ]);
         if (!mounted) return;
@@ -93,6 +116,7 @@ export default function ProfessorDashboard() {
         setRoster(rosterRes ?? []);
         setGrades(gradesRes ?? []);
         setContents(contentsRes ?? []);
+        setEvents(eventsRes ?? []);
         setStudentForm(prev => ({
           ...prev,
           gradeId: prev.gradeId || gradesRes?.[0]?.id || '',
@@ -135,10 +159,11 @@ export default function ProfessorDashboard() {
     if (!selectedDojo) return;
     setLoadingDojoData(true);
     try {
-      const [studentsRes, gradesRes, contentsRes, rosterRes, dojosRes] = await Promise.all([
+      const [studentsRes, gradesRes, contentsRes, eventsRes, rosterRes, dojosRes] = await Promise.all([
         getStudentsByDojo(selectedDojo),
         getDojoGrades(selectedDojo),
         getDojoContents(selectedDojo),
+        getDojoEvents(selectedDojo).catch(() => [] as DojoEvent[]),
         getDojoProgressMetrics(selectedDojo).catch(() => [] as DojoProgressMetric[]),
         getMyDojos(),
       ]);
@@ -146,6 +171,7 @@ export default function ProfessorDashboard() {
       setRoster(rosterRes ?? []);
       setGrades(gradesRes ?? []);
       setContents(contentsRes ?? []);
+      setEvents(eventsRes ?? []);
       setDojos(dojosRes ?? []);
     } finally {
       setLoadingDojoData(false);
@@ -225,6 +251,87 @@ export default function ProfessorDashboard() {
     }
   };
 
+  const openEventForm = (event?: DojoEvent) => {
+    setShowAddStudent(false);
+    setShowAddContent(false);
+    setFormError(null);
+    if (event) {
+      setEditingEventId(event.id);
+      setEventForm({
+        title: event.title,
+        body: event.body,
+        date: event.date,
+        time: event.time ?? '',
+        place: event.place ?? '',
+      });
+    } else {
+      setEditingEventId(null);
+      setEventForm({ ...emptyEventForm, date: todayInChile() });
+    }
+    setShowEventForm(true);
+  };
+
+  const closeEventForm = () => {
+    setShowEventForm(false);
+    setEditingEventId(null);
+    setEventForm(emptyEventForm);
+  };
+
+  const onSaveEvent = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedDojo) return;
+    const title = eventForm.title.trim();
+    if (!title || !eventForm.date) {
+      setFormError('Título y fecha son obligatorios.');
+      return;
+    }
+
+    setSavingEvent(true);
+    setFormError(null);
+    setFormSuccess(null);
+    const payload = {
+      title,
+      body: eventForm.body.trim(),
+      date: eventForm.date,
+      time: eventForm.time.trim(),
+      place: eventForm.place.trim(),
+    };
+    try {
+      if (editingEventId) {
+        await updateDojoEvent(selectedDojo, editingEventId, payload);
+        setFormSuccess('Evento actualizado.');
+      } else {
+        await createDojoEvent(selectedDojo, payload);
+        setFormSuccess('Evento publicado. El alumno lo ve en próximos eventos.');
+      }
+      closeEventForm();
+      await refreshDojo();
+    } catch (err: unknown) {
+      setFormError(
+        getNetworkErrorMessage(err) ??
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'No se pudo guardar el evento.',
+      );
+    } finally {
+      setSavingEvent(false);
+    }
+  };
+
+  const onDeleteEvent = async (event: DojoEvent) => {
+    if (!selectedDojo) return;
+    if (!window.confirm(`¿Eliminar “${event.title}”?`)) return;
+    setFormError(null);
+    setFormSuccess(null);
+    try {
+      await deleteDojoEvent(selectedDojo, event.id);
+      if (editingEventId === event.id) closeEventForm();
+      setFormSuccess('Evento eliminado.');
+      await refreshDojo();
+    } catch (err: unknown) {
+      setFormError(getNetworkErrorMessage(err) ?? 'No se pudo eliminar el evento.');
+    }
+  };
+
   if (loadingDojos) return <LoadingCard message="Cargando dojos…" />;
 
   return (
@@ -233,7 +340,7 @@ export default function ProfessorDashboard() {
         title={selectedDojoName ? selectedDojoName : 'Panel del profesor'}
         subtitle={
           selectedDojo
-            ? 'Alumnos, asistencia, examen, contenido y caja de este dojo.'
+            ? 'Alumnos, asistencia, examen, contenido, eventos y caja de este dojo.'
             : 'Selecciona un dojo para gestionar alumnos, clases y caja.'
         }
         action={
@@ -351,6 +458,7 @@ export default function ProfessorDashboard() {
                   onClick={() => {
                     setShowAddStudent(v => !v);
                     setShowAddContent(false);
+                    setShowEventForm(false);
                     setFormError(null);
                   }}
                   disabled={loadingDojoData || grades.length === 0 || !!selectedBilling?.atCap}
@@ -512,6 +620,7 @@ export default function ProfessorDashboard() {
                   onClick={() => {
                     setShowAddContent(v => !v);
                     setShowAddStudent(false);
+                    setShowEventForm(false);
                     setFormError(null);
                   }}
                   disabled={loadingDojoData}
@@ -678,6 +787,136 @@ export default function ProfessorDashboard() {
                 </>
               )}
             </div>
+          </div>
+
+          <div className="card">
+            <div className="dojo-cardHeader">
+              <div>
+                <h3>Eventos</h3>
+                <p className="muted">
+                  Encuentros, seminarios o fechas de examen. El alumno ve los próximos de este dojo.
+                </p>
+              </div>
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => {
+                  if (showEventForm) closeEventForm();
+                  else openEventForm();
+                }}
+                disabled={loadingDojoData}
+              >
+                {showEventForm ? 'Cancelar' : '+ Evento'}
+              </button>
+            </div>
+
+            {showEventForm ? (
+              <form className="form" onSubmit={e => void onSaveEvent(e)} style={{ marginTop: 12 }}>
+                <div className="formGrid">
+                  <label className="fieldLabel">
+                    Título
+                    <input
+                      className="input"
+                      value={eventForm.title}
+                      onChange={e => setEventForm({ ...eventForm, title: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="fieldLabel">
+                    Fecha
+                    <input
+                      className="input"
+                      type="date"
+                      value={eventForm.date}
+                      onChange={e => setEventForm({ ...eventForm, date: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="fieldLabel">
+                    Hora (opcional)
+                    <input
+                      className="input"
+                      type="time"
+                      value={eventForm.time}
+                      onChange={e => setEventForm({ ...eventForm, time: e.target.value })}
+                    />
+                  </label>
+                  <label className="fieldLabel">
+                    Lugar (opcional)
+                    <input
+                      className="input"
+                      value={eventForm.place}
+                      onChange={e => setEventForm({ ...eventForm, place: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <label className="fieldLabel" style={{ marginTop: 12, display: 'block' }}>
+                  Detalle (opcional)
+                  <textarea
+                    className="input"
+                    rows={3}
+                    value={eventForm.body}
+                    onChange={e => setEventForm({ ...eventForm, body: e.target.value })}
+                  />
+                </label>
+                <button
+                  className="button"
+                  type="submit"
+                  disabled={savingEvent}
+                  style={{ marginTop: 12 }}
+                >
+                  {savingEvent
+                    ? 'Guardando…'
+                    : editingEventId
+                      ? 'Guardar cambios'
+                      : 'Publicar evento'}
+                </button>
+              </form>
+            ) : null}
+
+            {loadingDojoData ? (
+              <LoadingCard message="Cargando eventos…" />
+            ) : events.length === 0 ? (
+              <EmptyState
+                icon={<IconDojo />}
+                title="Sin eventos"
+                description="Publica el próximo encuentro, seminario o fecha de examen."
+              />
+            ) : (
+              <ul className="content-list" style={{ marginTop: 12 }}>
+                {events.map(event => (
+                  <li key={event.id}>
+                    <div className="content-listItem">
+                      <span className="content-listItemMain">
+                        <span className="content-listItemTitle">{event.title}</span>
+                        <span className="content-listItemMeta">
+                          {formatEventWhen(event.date, event.time)}
+                          {event.place ? ` · ${event.place}` : ''}
+                          {!isUpcomingEvent(event.date) ? ' · realizado' : ''}
+                        </span>
+                        {event.body ? <span className="muted">{event.body}</span> : null}
+                      </span>
+                      <span className="event-actions">
+                        <button
+                          className="button ghost"
+                          type="button"
+                          onClick={() => openEventForm(event)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          className="button ghost"
+                          type="button"
+                          onClick={() => void onDeleteEvent(event)}
+                        >
+                          Eliminar
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </>
       )}

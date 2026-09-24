@@ -64,6 +64,27 @@ export const getMyStats = async (): Promise<StudentStatsByDojo[]> => {
   return res.data
 }
 
+export type StudentUpcomingEvent = {
+  id: string
+  dojoId: string
+  title: string
+  body: string
+  date: string
+  time: string | null
+  place: string | null
+}
+
+export type StudentEventsByDojo = {
+  dojoId: string
+  dojoName: string
+  events: StudentUpcomingEvent[]
+}
+
+export const getMyUpcomingEvents = async (): Promise<StudentEventsByDojo[]> => {
+  const res = await api.get<StudentEventsByDojo[]>(`/students/me/events`)
+  return res.data
+}
+
 
 // Contenidos visibles para el estudiante (pero consultado por profesor/instructor)
 export type VisibleContentsResponse = {

@@ -156,6 +156,11 @@ const PILLARS = [
   },
   {
     icon: <IconDojo />,
+    title: 'Eventos',
+    text: 'El sensei publica encuentros, seminarios o exámenes. El alumno ve los próximos de su dojo.',
+  },
+  {
+    icon: <IconDojo />,
     title: 'Estadísticas',
     text: 'Progreso y asistencia de la sede. Honbu suma quién está listo para examen.',
   },
@@ -214,7 +219,7 @@ const STEPS = [
 const FAQS = [
   {
     q: '¿Qué hace Dojirapp?',
-    a: 'La escuela: lista de alumnos, asistencia, examen, contenido del estilo y una caja para anotar ingresos, gastos y vencimientos. El alumno entra a lo suyo. El sensei o el instructor corre el dojo.',
+    a: 'La escuela: lista de alumnos, asistencia, examen, contenido del estilo, próximos eventos y una caja para anotar ingresos, gastos y vencimientos. El alumno entra a lo suyo. El sensei o el instructor corre el dojo.',
   },
   {
     q: '¿La asistencia también está?',
@@ -231,6 +236,10 @@ const FAQS = [
   {
     q: '¿Qué tipo de contenido puedo publicar?',
     a: 'Video, PDF, texto y enlace. Cada pieza va a un grado o queda global (sin grado) para todo el estilo. El alumno la abre en el visor, sin pasar por el grupo.',
+  },
+  {
+    q: '¿Hay eventos?',
+    a: 'Sí. El sensei o el instructor publica encuentros, seminarios o fechas de examen en el dojo. El alumno ve los próximos en su panel.',
   },
   {
     q: '¿El alumno ve todo el archivo?',
@@ -250,7 +259,7 @@ const FAQS = [
   },
   {
     q: '¿Qué cambia entre un plan y otro?',
-    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido y caja están en todos. Hajime es para probar; Dojo y Honbu para una escuela en marcha; Red para varias sedes.',
+    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, eventos y caja están en todos. Hajime es para probar; Dojo y Honbu para una escuela en marcha; Red para varias sedes.',
   },
   {
     q: '¿Cómo empiezo?',
@@ -263,6 +272,7 @@ const SHARED_FEATURES = [
   'Asistencia: presente, tarde e inactivo',
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
+  'Eventos: próximos encuentros del dojo',
   'Contabilidad: ingresos, gastos y vencimientos',
 ]
 
@@ -525,8 +535,8 @@ export default function LandingPage() {
             <p className="kicker">Qué incluye</p>
             <h2 className="landingH2">Todo lo que corre el sensei</h2>
             <p className="landingIntro">
-              No es solo el kata. Es la lista, la clase, el examen, el archivo y la caja de la
-              sede. El alumno entra a lo suyo.
+              No es solo el kata. Es la lista, la clase, el examen, el archivo, los eventos y la caja
+              de la sede. El alumno entra a lo suyo.
             </p>
             <div className="landingFeatures">
               {PILLARS.map(item => (
@@ -772,7 +782,7 @@ export default function LandingPage() {
             <p className="kicker">Planes</p>
             <h2 className="landingH2">Elige según el tamaño de tu escuela</h2>
             <p className="landingIntro">
-              Lista, asistencia, examen, contenido y caja, desde Hajime. Eliges según cuántos
+              Lista, asistencia, examen, contenido, eventos y caja, desde Hajime. Eliges según cuántos
               alumnos tienes en pista. Valores mensuales + IVA.
             </p>
 

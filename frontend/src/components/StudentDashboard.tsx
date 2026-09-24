@@ -4,18 +4,48 @@ import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import {
   getMyContents,
   getMyStats,
+  getMyUpcomingEvents,
   type StudentContentsByDojo,
+  type StudentEventsByDojo,
   type StudentStatsByDojo,
+  type StudentUpcomingEvent,
 } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
 import { formatContentType } from '../utils/contentType';
+import { formatEventWhen } from '../utils/eventFormat';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
 
+function UpcomingEventsCard({ events }: { events: StudentUpcomingEvent[] }) {
+  if (!events.length) return null;
+  return (
+    <div className="card">
+      <h3>Próximos eventos</h3>
+      <ul className="content-list" style={{ marginTop: 14 }}>
+        {events.map(event => (
+          <li key={event.id}>
+            <span className="content-listItem">
+              <span className="content-listItemMain">
+                <span className="content-listItemTitle">{event.title}</span>
+                <span className="content-listItemMeta">
+                  {formatEventWhen(event.date, event.time)}
+                  {event.place ? ` · ${event.place}` : ''}
+                </span>
+                {event.body ? <span className="muted">{event.body}</span> : null}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function StudentDashboard() {
   const [items, setItems] = useState<StudentContentsByDojo[]>([]);
+  const [eventBlocks, setEventBlocks] = useState<StudentEventsByDojo[]>([]);
   const [stats, setStats] = useState<StudentStatsByDojo[]>([]);
   const [hasMembership, setHasMembership] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -31,7 +61,7 @@ export default function StudentDashboard() {
         setError(null);
         setStatsWarning(null);
 
-        const [contents, s, profile] = await Promise.all([
+        const [contents, s, profile, upcoming] = await Promise.all([
           getMyContents(),
           getMyStats().catch(() => {
             if (mounted) {
@@ -40,13 +70,17 @@ export default function StudentDashboard() {
             return [] as StudentStatsByDojo[];
           }),
           getMyProfile().catch(() => null),
+          getMyUpcomingEvents().catch(() => [] as StudentEventsByDojo[]),
         ]);
 
         if (!mounted) return;
 
         setItems(contents);
         setStats(s);
-        setHasMembership((profile?.dojos?.length ?? 0) > 0 || contents.length > 0);
+        setEventBlocks(upcoming);
+        setHasMembership(
+          (profile?.dojos?.length ?? 0) > 0 || contents.length > 0 || upcoming.length > 0,
+        );
       } catch (e) {
         if (!mounted) return;
         setError(getNetworkErrorMessage(e) ?? 'No se pudieron cargar tus contenidos.');
@@ -69,6 +103,11 @@ export default function StudentDashboard() {
             setStats(s);
             setStatsWarning(null);
           }
+        })
+        .catch(() => undefined);
+      void getMyUpcomingEvents()
+        .then(upcoming => {
+          if (mounted) setEventBlocks(upcoming);
         })
         .catch(() => undefined);
     };
@@ -94,7 +133,7 @@ export default function StudentDashboard() {
     );
   }
 
-  if (!items.length) {
+  if (!items.length && !eventBlocks.length) {
     return (
       <div className="stack">
         <PageHeader
@@ -127,7 +166,7 @@ export default function StudentDashboard() {
     <div className="stack">
       <PageHeader
         title="Mi entrenamiento"
-        subtitle="El material de tu grado. El de más adelante no aparece hasta que tu sensei lo habilite o apruebes el examen."
+        subtitle="El material de tu grado y los próximos eventos de tu dojo. El de más adelante no aparece hasta que tu sensei lo habilite o apruebes el examen."
         action={
           <Link className="button secondary" to="/account">
             Mis datos
@@ -143,6 +182,7 @@ export default function StudentDashboard() {
 
       {items.map(block => {
         const dojoStats = stats.find(s => s.dojoId === block.dojoId);
+        const dojoEvents = eventBlocks.find(row => row.dojoId === block.dojoId)?.events ?? [];
 
         return (
           <section key={block.dojoId} className="stack">
@@ -191,6 +231,8 @@ export default function StudentDashboard() {
               </div>
             </div>
 
+            <UpcomingEventsCard events={dojoEvents} />
+
             <div className="card">
               <h3>Contenidos</h3>
               {block.contents.length === 0 ? (
@@ -226,6 +268,26 @@ export default function StudentDashboard() {
           </section>
         );
       })}
+
+      {eventBlocks
+        .filter(block => !items.some(item => item.dojoId === block.dojoId))
+        .map(block => (
+          <section key={block.dojoId} className="stack">
+            <div className="card">
+              <div className="dojo-cardHeader">
+                <div className="dojo-cardTitle">
+                  <span className="dojo-cardIcon" aria-hidden="true">
+                    <IconDojo />
+                  </span>
+                  <div>
+                    <h2>{block.dojoName}</h2>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <UpcomingEventsCard events={block.events} />
+          </section>
+        ))}
     </div>
   );
 }

@@ -30,6 +30,7 @@ export const SHARED_PLAN_FEATURES = [
   'Asistencia: presente, tarde e inactivo',
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
+  'Eventos: próximos encuentros del dojo',
   'Contabilidad: ingresos, gastos y vencimientos',
 ]
 

@@ -7,19 +7,22 @@ import { renderWithProviders } from '../test/test-utils';
 vi.mock('../services/students.service', () => ({
   getMyContents: vi.fn(),
   getMyStats: vi.fn(),
+  getMyUpcomingEvents: vi.fn(),
 }));
 
 vi.mock('../services/users.service', () => ({
   getMyProfile: vi.fn(),
 }));
 
-import { getMyContents, getMyStats } from '../services/students.service';
+import { getMyContents, getMyStats, getMyUpcomingEvents } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
 
 describe('StudentDashboard', () => {
   beforeEach(() => {
     vi.mocked(getMyContents).mockReset();
     vi.mocked(getMyStats).mockReset();
+    vi.mocked(getMyUpcomingEvents).mockReset();
+    vi.mocked(getMyUpcomingEvents).mockResolvedValue([]);
     vi.mocked(getMyProfile).mockReset();
     vi.mocked(getMyProfile).mockResolvedValue({
       id: 'u1',
@@ -113,5 +116,41 @@ describe('StudentDashboard', () => {
 
     expect(await screen.findByText(/Estás llamado a examen/)).toBeInTheDocument();
     expect(screen.getByText(/Cinturón Amarillo/)).toBeInTheDocument();
+  });
+
+  it('shows upcoming dojo events above contents', async () => {
+    vi.mocked(getMyContents).mockResolvedValueOnce([
+      {
+        dojoId: 'dojo-1',
+        dojoName: 'Dojo Central',
+        grade: 'Cinturón Blanco',
+        contents: [],
+      },
+    ]);
+    vi.mocked(getMyStats).mockResolvedValueOnce([]);
+    vi.mocked(getMyUpcomingEvents).mockResolvedValueOnce([
+      {
+        dojoId: 'dojo-1',
+        dojoName: 'Dojo Central',
+        events: [
+          {
+            id: 'evt-1',
+            dojoId: 'dojo-1',
+            title: 'Examen de kyu',
+            body: 'Llevar gi limpio.',
+            date: '2026-10-04',
+            time: '10:00',
+            place: 'Dojo Central',
+          },
+        ],
+      },
+    ]);
+
+    renderWithProviders(<StudentDashboard />, { route: '/student' });
+
+    expect(await screen.findByText('Próximos eventos')).toBeInTheDocument();
+    expect(screen.getByText('Examen de kyu')).toBeInTheDocument();
+    expect(screen.getByText(/10:00/)).toBeInTheDocument();
+    expect(screen.getByText('Llevar gi limpio.')).toBeInTheDocument();
   });
 });

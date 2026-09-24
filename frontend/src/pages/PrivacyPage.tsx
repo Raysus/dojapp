@@ -16,8 +16,8 @@ export default function PrivacyPage() {
 
       <article className="card stack privacyDoc">
         <p>
-          {APP_NAME} es software de gestión de dojos: alumnos, asistencia, grados, contenidos y
-          caja. Esta política describe qué datos se tratan y con qué fin.
+          {APP_NAME} es software de gestión de dojos: alumnos, asistencia, grados, contenidos,
+          eventos y caja. Esta política describe qué datos se tratan y con qué fin.
         </p>
 
         <h3>Datos que tratamos</h3>
@@ -25,14 +25,15 @@ export default function PrivacyPage() {
           <li>Cuenta: nombre, email, rol y contraseña (almacenada con hash).</li>
           <li>Membresías a dojos, grados y progreso de contenidos.</li>
           <li>Registros de asistencia tomados por el staff del dojo.</li>
+          <li>Eventos del dojo: título, fecha, hora, lugar y texto publicados por el staff.</li>
           <li>Tokens de sesión (access/refresh) para mantenerte autenticado.</li>
           <li>Solicitudes de plan (nombre, dojo, correo) si escribes desde la página de planes.</li>
         </ul>
 
         <h3>Finalidad</h3>
         <p>
-          Operar el dojo digital: login, listados de alumnos, contenidos por grado, asistencia,
-          métricas y cupos del plan contratado.
+          Operar el dojo digital: login, listados de alumnos, contenidos por grado, eventos,
+          asistencia, métricas y cupos del plan contratado.
         </p>
 
         <h3>Conservación y seguridad</h3>
@@ -47,7 +48,7 @@ export default function PrivacyPage() {
         </p>
 
         <p className="muted">
-          Última actualización: agosto 2026.{' '}
+          Última actualización: septiembre 2026.{' '}
           <Link to="/">Volver al inicio</Link>
           {' · '}
           <Link to="/login">Entrar</Link>

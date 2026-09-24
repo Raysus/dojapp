@@ -251,6 +251,12 @@ ul {
   margin-top: 4px;
 }
 
+.event-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
 .content-typeBadge {
   flex-shrink: 0;
   font-size: 11px;
