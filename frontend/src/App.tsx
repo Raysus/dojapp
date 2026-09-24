@@ -5,6 +5,8 @@ import AuthGuard from './guards/AuthGuard';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import PlansPage from './pages/PlansPage';
+import BrandPage from './pages/BrandPage';
 import LoadingCard from './components/ui/LoadingCard';
 
 const ProfessorDashboard = lazy(() => import('./components/ProfessorDashboard'));
@@ -15,8 +17,10 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const ContentViewer = lazy(() => import('./pages/ContentViewer'));
 const DojoStats = lazy(() => import('./pages/DojoStats'));
 const DojoAttendance = lazy(() => import('./pages/DojoAttendance'));
+const DojoExamBoard = lazy(() => import('./pages/DojoExamBoard'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const ProfessorAttendanceHub = lazy(() => import('./pages/ProfessorAttendanceHub'));
+const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
@@ -27,6 +31,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/planes" element={<PlansPage />} />
+      <Route path="/marca" element={<BrandPage />} />
       <Route
         path="/privacy"
         element={
@@ -37,8 +44,6 @@ export default function App() {
       />
 
       <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-
         <Route
           path="/admin"
           element={
@@ -159,6 +164,32 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoAttendance />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/exams"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoExamBoard />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/finance"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoFinance />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

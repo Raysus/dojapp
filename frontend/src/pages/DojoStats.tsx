@@ -97,6 +97,15 @@ export default function DojoStats() {
           value={`${attendance?.avgAttendancePercentage ?? 0}%`}
           hint={`${attendance?.totalClasses ?? 0} clases registradas`}
         />
+        <StatCard
+          label="Listos para examen"
+          value={progress.filter(s => s.readyForExam && !s.examCalled).length}
+        />
+        <StatCard
+          label="Inactivos"
+          value={progress.filter(s => s.inactive).length}
+          hint="14 días o más sin asistir"
+        />
       </div>
 
       <div className="card">
@@ -110,6 +119,7 @@ export default function DojoStats() {
                 <th>Progreso</th>
                 <th>Completado</th>
                 <th>Asistencia</th>
+                <th>Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -123,7 +133,17 @@ export default function DojoStats() {
                     <td>
                       {s.completed ?? 0}/{s.total ?? 0}
                     </td>
-                    <td>{att ? `${att.attendancePercentage}%` : '—'}</td>
+                    <td>{att ? `${att.attendancePercentage}%` : `${s.attendancePercentage ?? 0}%`}</td>
+                    <td>
+                      <span className="student-pills">
+                        {s.examCalled ? <span className="pill pill-exam">Convocado</span> : null}
+                        {s.readyForExam && !s.examCalled ? (
+                          <span className="pill pill-ready">Listo</span>
+                        ) : null}
+                        {s.inactive ? <span className="pill pill-inactive">Inactivo</span> : null}
+                        {!s.examCalled && !s.readyForExam && !s.inactive ? '—' : null}
+                      </span>
+                    </td>
                   </tr>
                 );
               })}

@@ -29,9 +29,15 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   margin-bottom: 0;
+}
+
+.pageTitle,
+.brandName {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 p {
@@ -182,7 +188,9 @@ ul {
 
 .progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #86efac));
+  background: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
   transition: width 0.3s ease;
 }
 
@@ -227,6 +235,8 @@ ul {
 }
 
 .content-listItemMain {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -251,6 +261,12 @@ ul {
   border-radius: 999px;
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.exam-callNotice {
+  margin-top: 8px;
+  font-weight: 700;
+  color: var(--warning, #b45309);
 }
 
 @keyframes unlock-pop {
@@ -319,6 +335,12 @@ ul {
   border-color: #bbf7d0;
 }
 
+.alert.warning {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
 :root[data-theme='dark'] .alert.error {
   color: #fecaca;
   background: rgba(127, 29, 29, 0.35);
@@ -329,6 +351,12 @@ ul {
   color: #bbf7d0;
   background: rgba(20, 83, 45, 0.35);
   border-color: rgba(74, 222, 128, 0.35);
+}
+
+:root[data-theme='dark'] .alert.warning {
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.35);
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 .pageHeader {
@@ -361,6 +389,10 @@ ul {
 
 .statCard--success {
   border-color: color-mix(in srgb, var(--success) 25%, var(--border));
+}
+
+.statCard--warning {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--border));
 }
 
 .statCardLabel {
@@ -495,6 +527,105 @@ ul {
   background: color-mix(in srgb, var(--success) 8%, var(--card));
 }
 
+.student-item.late {
+  border-color: color-mix(in srgb, var(--warning, #b45309) 40%, var(--border));
+  background: color-mix(in srgb, var(--warning, #b45309) 10%, var(--card));
+}
+
+.attendance-status.present {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+}
+
+.attendance-status.late {
+  color: var(--warning, #b45309);
+  border-color: color-mix(in srgb, var(--warning, #b45309) 40%, var(--border));
+}
+
+.student-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pill-ready {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+  background: color-mix(in srgb, var(--success) 10%, var(--card));
+}
+
+.pill-exam {
+  color: var(--warning, #b45309);
+  border-color: color-mix(in srgb, var(--warning, #b45309) 40%, var(--border));
+  background: color-mix(in srgb, var(--warning, #b45309) 10%, var(--card));
+}
+
+.pill-inactive {
+  color: var(--muted);
+}
+
+.examBoard-row {
+  list-style: none;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.examBoard-row:last-child {
+  border-bottom: 0;
+}
+
+.examBoard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.timeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.timeline.compact {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.timeline-title {
+  font-weight: 700;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.plan-card h2 {
+  margin: 8px 0 4px;
+}
+
+.plan-price {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.plan-card.highlighted {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.plan-features {
+  margin: 12px 0 16px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
 .attendanceRow {
   display: flex;
   align-items: center;
@@ -503,6 +634,11 @@ ul {
   width: 100%;
   padding: 14px;
   cursor: pointer;
+  background: none;
+  border: 0;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
 }
 
 .attendanceRow-control {

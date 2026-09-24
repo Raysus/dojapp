@@ -10,6 +10,39 @@ export function isSafeHttpUrl(url: string): boolean {
   }
 }
 
+/** Rutas locales servidas por Vite (p. ej. /demo/*.pdf). */
+export function isSafeLocalContentPath(url: string): boolean {
+  return url.startsWith('/') && !url.startsWith('//') && !url.includes('..');
+}
+
+export function isSafeContentUrl(url: string): boolean {
+  return isSafeHttpUrl(url) || isSafeLocalContentPath(url);
+}
+
+export function resolveContentUrl(url: string): string | null {
+  if (!url) return null;
+  if (isSafeLocalContentPath(url)) return url;
+  if (isSafeHttpUrl(url)) return url;
+  return null;
+}
+
+export function toAbsoluteContentUrl(url: string): string {
+  if (isSafeLocalContentPath(url)) {
+    return `${window.location.origin}${url}`;
+  }
+  return url;
+}
+
+/** Visor PDF.js para URLs externas con CORS (Chrome no incrusta bien PDFs remotos en iframe). */
+export function toPdfViewerUrl(pdfUrl: string): string {
+  const absolute = toAbsoluteContentUrl(pdfUrl);
+  return `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(absolute)}`;
+}
+
+export function shouldUsePdfJsViewer(pdfUrl: string): boolean {
+  return isSafeHttpUrl(pdfUrl);
+}
+
 export async function openExternalUrl(url: string): Promise<void> {
   if (!isSafeHttpUrl(url)) {
     throw new Error('URL no permitida');

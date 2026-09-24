@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { APP_NAME, APP_TAGLINE } from '../brand';
 
 const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/privacy', title: 'Privacidad' },
+  { match: '/planes', title: 'Planes' },
   { match: '/login', title: 'Iniciar sesión' },
   { match: '/admin', title: 'Administración' },
   { match: '/professor/attendance', title: 'Asistencia' },
@@ -13,12 +15,14 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/unauthorized', title: 'Sin permiso' },
   { match: /^\/dojos\/[^/]+\/attendance$/, title: 'Asistencia del dojo' },
   { match: /^\/dojos\/[^/]+\/stats$/, title: 'Estadísticas del dojo' },
+  { match: /^\/dojos\/[^/]+\/finance$/, title: 'Contabilidad' },
   { match: /^\/dojos\/[^/]+\/students\//, title: 'Detalle de alumno' },
   { match: /^\/dojos\/[^/]+\/contents\//, title: 'Contenido' },
-  { match: '/', title: 'Inicio' },
+  { match: '/marca', title: 'Marca' },
+  { match: '/', title: APP_TAGLINE },
 ];
 
-export function useDocumentTitle(appName = 'Dojapp') {
+export function useDocumentTitle(appName = APP_NAME) {
   const { pathname } = useLocation();
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 .appShell {
   min-height: 100vh;
   background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 8%, transparent), transparent 32%),
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 32%),
     var(--bg);
 }
 
@@ -65,17 +65,32 @@
 }
 
 .brandName {
-  font-size: 1.15rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.brandText {
+  display: grid;
+  gap: 1px;
+}
+
+.brandKicker {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .brandMark {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 999px;
   display: grid;
   place-items: center;
-  background: var(--primary);
-  color: var(--primary-text);
+  background: var(--accent);
+  color: #15120c;
   font-size: 18px;
 }
 

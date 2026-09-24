@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { loginRequest } from '../services/auth.service';
 import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { APP_NAME, APP_TAGLINE } from '../brand';
 import LoadingCard from '../components/ui/LoadingCard';
+import PublicShell from '../components/PublicShell';
 import '../styles/login.css';
 
 function homeForRole(role: string) {
@@ -55,22 +57,23 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
+    <PublicShell current="login">
       <div className="login-shell">
         <div className="login-hero">
-          <h1>Dojapp</h1>
-          <p>Gestiona dojos, contenidos, asistencia y métricas en un solo lugar.</p>
-
+          <p className="kicker">{APP_TAGLINE}</p>
+          <h1>{APP_NAME}</h1>
+          <p>Lista, asistencia, examen y el material de la escuela, en una sola cuenta.</p>
           <div className="login-badges">
-            <span className="badge">Métricas</span>
+            <span className="badge">Lista</span>
             <span className="badge">Asistencia</span>
-            <span className="badge">Progreso</span>
+            <span className="badge">Examen</span>
+            <span className="badge">Caja</span>
           </div>
         </div>
 
         <div className="login-card">
-          <h2 className="login-title">Iniciar sesión</h2>
-          <p className="login-subtitle">Ingresa con tu correo y contraseña.</p>
+          <h2 className="login-title">Entrar</h2>
+          <p className="login-subtitle">Correo y contraseña de tu dojo.</p>
 
           <form className="form" onSubmit={handleSubmit} noValidate>
             <div className="field">
@@ -116,10 +119,16 @@ export default function Login() {
               {loading ? 'Entrando…' : 'Entrar'}
             </button>
 
-            <div className="footer">© {new Date().getFullYear()} Dojapp</div>
+            <div className="footer">
+              <Link to="/">Conocer {APP_NAME}</Link>
+              {' · '}
+              <Link to="/planes">Ver planes</Link>
+              {' · '}
+              <Link to="/privacy">Privacidad</Link>
+            </div>
           </form>
         </div>
       </div>
-    </div>
+    </PublicShell>
   );
 }

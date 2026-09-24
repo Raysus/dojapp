@@ -15,6 +15,11 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard'
 import { AttendanceModule } from './attendance/attendance.module'
 import { MetricsModule } from './metrics/metrics.module'
 import { AdminModule } from './admin/admin.module'
+import { ExamCallsModule } from './exam-calls/exam-calls.module'
+import { CatalogModule } from './catalog/catalog.module'
+import { ShopModule } from './shop/shop.module'
+import { BillingModule } from './billing/billing.module'
+import { FinanceModule } from './finance/finance.module'
 
 @Module({
   imports: [
@@ -37,6 +42,11 @@ import { AdminModule } from './admin/admin.module'
     AttendanceModule,
     MetricsModule,
     AdminModule,
+    ExamCallsModule,
+    CatalogModule,
+    ShopModule,
+    BillingModule,
+    FinanceModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.

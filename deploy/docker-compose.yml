@@ -1,0 +1,123 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-certs:/etc/caddy/certs:ro
+      - ./acme:/acme:ro
+      - ./portal:/srv/portal:ro
+      - ./mantenedor:/srv/mantenedor:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      MAINTAINER_USER: ${MAINTAINER_USER:-mantenedor}
+      MAINTAINER_PASSWORD_HASH: ${MAINTAINER_PASSWORD_HASH}
+      HEALTH_PROBE_TOKEN: ${HEALTH_PROBE_TOKEN:-}
+    depends_on:
+      - dojirapp-api
+      - dojirapp-web
+      - oikka-web
+      - isshin
+    mem_limit: 64m
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 512m
+    expose:
+      - "5432"
+
+  dojirapp-api:
+    build:
+      context: ./dojirapp/backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      TRUST_PROXY: "true"
+      CORS_ORIGIN: ${DOJIRAPP_CORS_ORIGIN}
+      HEALTH_PROBE_TOKEN: ${HEALTH_PROBE_TOKEN:-}
+      RUN_SEED: ${RUN_SEED:-false}
+      ALLOW_PROD_SEED: ${ALLOW_PROD_SEED:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    expose:
+      - "3000"
+
+  dojirapp-web:
+    build:
+      context: ./dojirapp/frontend
+      args:
+        VITE_API_URL: ${DOJIRAPP_API_PUBLIC_URL}
+        VITE_API_URL_PRODUCTION: ${DOJIRAPP_API_PUBLIC_URL}
+    restart: unless-stopped
+    mem_limit: 64m
+    expose:
+      - "80"
+
+  oikka-web:
+    build:
+      context: ./oikka-chile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      CORS_ORIGIN: ${OIKKA_PUBLIC_URL}
+      SESSION_SECRET: ${OIKKA_SESSION_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ADMIN_EMAIL: ${OIKKA_ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${OIKKA_ADMIN_PASSWORD}
+    volumes:
+      - oikka_data:/app/data
+      - oikka_uploads:/app/uploads
+    mem_limit: 256m
+    expose:
+      - "3002"
+
+  isshin:
+    build:
+      context: ./isshinryutemuco
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      CORS_ORIGIN: ${ISSHIN_PUBLIC_URL}
+      SESSION_SECRET: ${ISSHIN_SESSION_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ADMIN_EMAIL: ${ISSHIN_ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ISSHIN_ADMIN_PASSWORD}
+    volumes:
+      - isshin_data:/app/data
+      - isshin_uploads:/app/uploads
+    mem_limit: 256m
+    expose:
+      - "3001"
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:
+  isshin_data:
+  isshin_uploads:
+  oikka_data:
+  oikka_uploads:

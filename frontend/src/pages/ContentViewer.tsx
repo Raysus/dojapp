@@ -5,14 +5,17 @@ import { useAuth } from '../auth/AuthContext'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
 import { isNativeApp } from '../platform/native'
 import { professorDojoPath } from '../platform/routes'
-import { completeMyContent } from '../services/students.service'
+import { formatContentType } from '../utils/contentType'
 import PageHeader from '../components/ui/PageHeader'
 import LoadingCard from '../components/ui/LoadingCard'
 import {
   isDirectVideoUrl,
-  isSafeHttpUrl,
   isYouTubeUrl,
   openExternalUrl,
+  resolveContentUrl,
+  shouldUsePdfJsViewer,
+  toAbsoluteContentUrl,
+  toPdfViewerUrl,
   toYouTubeEmbed,
   toYouTubeWatchUrl,
 } from '../platform/openContent'
@@ -36,9 +39,6 @@ export default function ContentViewer() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
-  const [completed, setCompleted] = useState(false)
-  const [completing, setCompleting] = useState(false)
-  const [completeMsg, setCompleteMsg] = useState<string | null>(null)
   const native = isNativeApp()
 
   const goBack = () => {
@@ -63,8 +63,6 @@ export default function ContentViewer() {
         const res = await api.get<Content>(`/dojos/${dojoId}/contents/${contentId}`)
         if (!mounted) return
         setContent(res.data)
-        setCompleted(Boolean(res.data.completed))
-        setCompleteMsg(res.data.completed ? 'Ya completaste este contenido.' : null)
       } catch (e: any) {
         if (!mounted) return
         setErr(getNetworkErrorMessage(e) ?? e?.response?.data?.message ?? 'No se pudo cargar el contenido')
@@ -79,13 +77,20 @@ export default function ContentViewer() {
   }, [dojoId, contentId])
 
   const embedUrl = useMemo(() => {
-    if (!content?.url || !isSafeHttpUrl(content.url)) return null
-    if (content.type === 'VIDEO') return toYouTubeEmbed(content.url) ?? content.url
-    return content.url
+    if (!content?.url) return null
+    const resolved = resolveContentUrl(content.url)
+    if (!resolved) return null
+    if (content.type === 'VIDEO') return toYouTubeEmbed(resolved) ?? resolved
+    return resolved
   }, [content])
 
-  const safeContentUrl =
-    content?.url && isSafeHttpUrl(content.url) ? content.url : null
+  const safeContentUrl = content?.url ? resolveContentUrl(content.url) : null
+  const pdfViewerSrc =
+    safeContentUrl && content?.type === 'PDF'
+      ? shouldUsePdfJsViewer(safeContentUrl)
+        ? toPdfViewerUrl(safeContentUrl)
+        : safeContentUrl
+      : null
 
   const handleOpenExternal = async (url: string) => {
     try {
@@ -93,21 +98,6 @@ export default function ContentViewer() {
       await openExternalUrl(url)
     } finally {
       setOpening(false)
-    }
-  }
-
-  const handleComplete = async () => {
-    if (!contentId) return
-    try {
-      setCompleting(true)
-      setCompleteMsg(null)
-      await completeMyContent(contentId)
-      setCompleted(true)
-      setCompleteMsg('Contenido marcado como completado. ¡Sigue así!')
-    } catch (e) {
-      setCompleteMsg(getNetworkErrorMessage(e) ?? 'No se pudo marcar como completado.')
-    } finally {
-      setCompleting(false)
     }
   }
 
@@ -139,7 +129,10 @@ export default function ContentViewer() {
 
   return (
     <div className="stack">
-      <PageHeader title={content.title} subtitle={`${content.type}${content.gradeId ? ` · ${content.grade?.name ?? 'Por grado'}` : ' · Global'}`} />
+      <PageHeader
+        title={content.title}
+        subtitle={`${formatContentType(content.type)}${content.gradeId ? ` · ${content.grade?.name ?? 'Por grado'}` : ' · Global'}`}
+      />
 
       <div className="card">
         {content.type === 'TEXT' && (
@@ -170,8 +163,8 @@ export default function ContentViewer() {
         )}
 
         {content.type === 'PDF' && (
-          <div style={{ marginTop: 12 }}>
-            {safeContentUrl ? (
+          <div style={{ marginTop: 12 }} className="stack">
+            {pdfViewerSrc ? (
               native ? (
                 <div className="stack">
                   <p className="muted">
@@ -181,23 +174,33 @@ export default function ContentViewer() {
                     className="button"
                     type="button"
                     disabled={opening}
-                    onClick={() => void handleOpenExternal(safeContentUrl)}
+                    onClick={() => void handleOpenExternal(toAbsoluteContentUrl(safeContentUrl!))}
                   >
                     {opening ? 'Abriendo…' : 'Abrir PDF'}
                   </button>
                 </div>
               ) : (
-                <iframe
-                  title="pdf"
-                  src={safeContentUrl}
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"
-                  referrerPolicy="no-referrer"
-                  className="content-embed"
-                />
+                <>
+                  <iframe
+                    title="pdf"
+                    src={pdfViewerSrc}
+                    className="content-embed"
+                    referrerPolicy="no-referrer"
+                  />
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={opening}
+                    onClick={() => void handleOpenExternal(toAbsoluteContentUrl(safeContentUrl!))}
+                    style={{ width: 'fit-content' }}
+                  >
+                    {opening ? 'Abriendo…' : 'Abrir PDF en nueva pestaña'}
+                  </button>
+                </>
               )
             ) : (
               <p className="muted">
-                {content.url ? 'URL no permitida (solo http/https).' : 'Este PDF no tiene URL asociada.'}
+                {content.url ? 'URL no permitida (solo http/https o /demo/).' : 'Este PDF no tiene URL asociada.'}
               </p>
             )}
           </div>
@@ -254,20 +257,6 @@ export default function ContentViewer() {
           </div>
         )}
       </div>
-
-      {user?.role === 'STUDENT' && contentId && (
-        <div className="card stack">
-          <button
-            className={`button${completed ? ' content-complete-done' : ''}`}
-            type="button"
-            disabled={completing || completed}
-            onClick={() => void handleComplete()}
-          >
-            {completed ? 'Completado' : completing ? 'Guardando…' : 'Marcar como completado'}
-          </button>
-          {completeMsg ? <p className="muted">{completeMsg}</p> : null}
-        </div>
-      )}
 
       <button
         className="button secondary"

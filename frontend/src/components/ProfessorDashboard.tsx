@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   createDojoContent,
@@ -7,16 +7,18 @@ import {
   getDojoContents,
 } from '../services/dojos.service';
 import { addStudentToDojo, getStudentsByDojo } from '../services/students.service';
+import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo, IconUser } from './icons';
+import type { BillingUsage } from '../services/billing.service';
 
 type Grade = { id: string; name: string; order: number };
 type Content = { id: string; title: string; type: string; gradeId: string | null };
-type Dojo = { id: string; name: string };
+type Dojo = { id: string; name: string; billing?: BillingUsage | null };
 
 const emptyStudentForm = {
   name: '',
@@ -37,6 +39,7 @@ export default function ProfessorDashboard() {
   const { dojoId: routeDojoId } = useParams<{ dojoId?: string }>();
   const [dojos, setDojos] = useState<Dojo[]>([]);
   const [students, setStudents] = useState<any[]>([]);
+  const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
   const [loadingDojos, setLoadingDojos] = useState(true);
@@ -53,6 +56,7 @@ export default function ProfessorDashboard() {
 
   const selectedDojo = routeDojoId ?? null;
   const selectedDojoName = dojos.find(d => d.id === selectedDojo)?.name;
+  const selectedBilling = dojos.find(d => d.id === selectedDojo)?.billing ?? null;
 
   useEffect(() => {
     getMyDojos()
@@ -63,6 +67,7 @@ export default function ProfessorDashboard() {
   useEffect(() => {
     if (!selectedDojo) {
       setStudents([]);
+      setRoster([]);
       setGrades([]);
       setContents([]);
       setShowAddStudent(false);
@@ -77,13 +82,15 @@ export default function ProfessorDashboard() {
       setLoadingDojoData(true);
       setFormError(null);
       try {
-        const [studentsRes, gradesRes, contentsRes] = await Promise.all([
+        const [studentsRes, gradesRes, contentsRes, rosterRes] = await Promise.all([
           getStudentsByDojo(selectedDojo!),
           getDojoGrades(selectedDojo!),
           getDojoContents(selectedDojo!),
+          getDojoProgressMetrics(selectedDojo!).catch(() => [] as DojoProgressMetric[]),
         ]);
         if (!mounted) return;
         setStudents(studentsRes ?? []);
+        setRoster(rosterRes ?? []);
         setGrades(gradesRes ?? []);
         setContents(contentsRes ?? []);
         setStudentForm(prev => ({
@@ -128,14 +135,18 @@ export default function ProfessorDashboard() {
     if (!selectedDojo) return;
     setLoadingDojoData(true);
     try {
-      const [studentsRes, gradesRes, contentsRes] = await Promise.all([
+      const [studentsRes, gradesRes, contentsRes, rosterRes, dojosRes] = await Promise.all([
         getStudentsByDojo(selectedDojo),
         getDojoGrades(selectedDojo),
         getDojoContents(selectedDojo),
+        getDojoProgressMetrics(selectedDojo).catch(() => [] as DojoProgressMetric[]),
+        getMyDojos(),
       ]);
       setStudents(studentsRes ?? []);
+      setRoster(rosterRes ?? []);
       setGrades(gradesRes ?? []);
       setContents(contentsRes ?? []);
+      setDojos(dojosRes ?? []);
     } finally {
       setLoadingDojoData(false);
     }
@@ -222,8 +233,8 @@ export default function ProfessorDashboard() {
         title={selectedDojoName ? selectedDojoName : 'Panel del profesor'}
         subtitle={
           selectedDojo
-            ? 'Gestiona alumnos, contenidos y accesos rápidos de este dojo.'
-            : 'Selecciona un dojo para gestionar alumnos y contenidos.'
+            ? 'Alumnos, asistencia, examen, contenido y caja de este dojo.'
+            : 'Selecciona un dojo para gestionar alumnos, clases y caja.'
         }
         action={
           selectedDojo ? (
@@ -289,10 +300,26 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/exams`)}
+                  disabled={loadingDojoData}
+                >
+                  Examen
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => navigate(`/dojos/${selectedDojo}/attendance`)}
                   disabled={loadingDojoData}
                 >
                   Asistencia
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/finance`)}
+                  disabled={loadingDojoData}
+                >
+                  Contabilidad
                 </button>
                 <button
                   className="button ghost"
@@ -309,7 +336,15 @@ export default function ProfessorDashboard() {
           <div className="grid-2">
             <div className="card">
               <div className="dojo-cardHeader">
-                <h3>Alumnos</h3>
+                <div>
+                  <h3>Alumnos</h3>
+                  {selectedBilling ? (
+                    <p className="muted">
+                      Plan {selectedBilling.planName} · {selectedBilling.used}
+                      {selectedBilling.cap != null ? ` / ${selectedBilling.cap}` : ''} alumnos activos
+                    </p>
+                  ) : null}
+                </div>
                 <button
                   className="button secondary"
                   type="button"
@@ -318,11 +353,21 @@ export default function ProfessorDashboard() {
                     setShowAddContent(false);
                     setFormError(null);
                   }}
-                  disabled={loadingDojoData || grades.length === 0}
+                  disabled={loadingDojoData || grades.length === 0 || !!selectedBilling?.atCap}
                 >
                   {showAddStudent ? 'Cancelar' : '+ Alumno'}
                 </button>
               </div>
+
+              {selectedBilling?.atCap ? (
+                <p className="alert error" style={{ marginTop: 12 }}>
+                  Cupo completo. Sube de plan o revisa los{' '}
+                  <button className="link" type="button" onClick={() => navigate('/planes')}>
+                    planes
+                  </button>
+                  .
+                </p>
+              ) : null}
 
               {showAddStudent ? (
                 <form className="form" onSubmit={e => void onAddStudent(e)} style={{ marginTop: 12 }}>
@@ -425,6 +470,22 @@ export default function ProfessorDashboard() {
                                 ? ` · ${student.grade.name}`
                                 : ' · Sin grado'}
                             </span>
+                            {(() => {
+                              const m = roster.find(r => r.userId === student.id);
+                              if (!m) return null;
+                              return (
+                                <span className="student-pills">
+                                  {m.examCalled ? (
+                                    <span className="pill pill-exam">Convocado</span>
+                                  ) : m.readyForExam ? (
+                                    <span className="pill pill-ready">Listo</span>
+                                  ) : null}
+                                  {m.inactive ? (
+                                    <span className="pill pill-inactive">Inactivo</span>
+                                  ) : null}
+                                </span>
+                              );
+                            })()}
                           </span>
                         </span>
                       </button>
@@ -437,8 +498,13 @@ export default function ProfessorDashboard() {
             <div className="card">
               <div className="dojo-cardHeader">
                 <div>
-                  <h3>Contenidos del dojo</h3>
-                  <p className="muted">Globales primero, luego por grado.</p>
+                  <h3>Contenidos</h3>
+                  <p className="muted">
+                    Pertenecen al arte marcial de este dojo. Global = lo ve todo el estilo. Por
+                    grado = lo ve quien ya tiene ese grado o uno posterior. El alumno no ve títulos
+                    de más adelante hasta que lo publiques en un grado que ya tenga, o suba de
+                    grado.
+                  </p>
                 </div>
                 <button
                   className="button secondary"
@@ -495,7 +561,7 @@ export default function ProfessorDashboard() {
                           setContentForm({ ...contentForm, gradeId: e.target.value })
                         }
                       >
-                        <option value="">Global</option>
+                        <option value="">Global (todo el estilo)</option>
                         {grades.map(g => (
                           <option key={g.id} value={g.id}>
                             {g.order}. {g.name}
@@ -543,10 +609,10 @@ export default function ProfessorDashboard() {
                 <>
                   <div style={{ marginTop: 14 }}>
                     <div className="pill" style={{ marginBottom: 10 }}>
-                      Globales
+                      Globales del estilo
                     </div>
                     {groupedContents.globals.length === 0 ? (
-                      <p className="muted">No hay contenidos globales.</p>
+                      <p className="muted">Aún no hay material global para este estilo.</p>
                     ) : (
                       <ul className="content-list">
                         {groupedContents.globals.map(c => (

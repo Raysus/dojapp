@@ -2,6 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { StudentsService } from './students.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from 'src/authorization/authorization.service'
+import { ExamCallsService } from '../exam-calls/exam-calls.service'
+import { GradeProgressionService } from '../grades/grade-progression.service'
+import { BillingService } from '../billing/billing.service'
 
 describe('StudentsService', () => {
   let service: StudentsService
@@ -17,6 +20,20 @@ describe('StudentsService', () => {
           assertInstructorInDojo: jest.fn(),
           assertStudentInDojo: jest.fn(),
           getMembership: jest.fn(),
+        } },
+        { provide: ExamCallsService, useValue: {
+          getForStudentInDojo: jest.fn(),
+          getPendingByDojos: jest.fn(),
+          clearPendingForStudent: jest.fn(),
+          listHistory: jest.fn(),
+        } },
+        { provide: GradeProgressionService, useValue: {
+          setCurrentGrade: jest.fn(),
+          listHistory: jest.fn(),
+        } },
+        { provide: BillingService, useValue: {
+          assertCanAddStudentSeat: jest.fn(),
+          getUsage: jest.fn(),
         } },
       ],
     }).compile()

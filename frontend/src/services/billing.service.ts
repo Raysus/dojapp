@@ -1,0 +1,100 @@
+import { api } from '../api/axios'
+
+export type PublicBillingPlan = {
+  id?: string
+  slug: string
+  name: string
+  description: string | null
+  maxActiveStudents: number | null
+  priceCents: number
+  currency: string
+  requiresQuote: boolean
+  highlighted: boolean
+  features: string[]
+}
+
+export type BillingUsage = {
+  dojoId: string
+  planId: string
+  planSlug: string
+  planName: string
+  priceCents: number
+  currency: string
+  requiresQuote: boolean
+  used: number
+  cap: number | null
+  atCap: boolean
+  status: 'ACTIVE' | 'PAST_DUE' | 'CANCELLED'
+  capabilities?: Array<'exam_readiness_stats' | 'multi_dojo'>
+}
+
+export type BillingInquiryInput = {
+  name: string
+  dojoName: string
+  email: string
+  style?: string
+  planSlug: string
+  message?: string
+}
+
+export type AdminDojoBilling = {
+  id: string
+  name: string
+  style: { name: string } | null
+  subscription: {
+    status: string
+    plan: {
+      id: string
+      slug: string
+      name: string
+      maxActiveStudents: number | null
+      priceCents: number
+      requiresQuote: boolean
+    }
+  } | null
+  _count: { memberships: number }
+}
+
+export async function listPublicPlans() {
+  const res = await api.get('/billing/plans')
+  return res.data as PublicBillingPlan[]
+}
+
+export async function submitBillingInquiry(body: BillingInquiryInput) {
+  const res = await api.post('/billing/inquiries', body)
+  return res.data
+}
+
+export async function getDojoBilling(dojoId: string) {
+  const res = await api.get(`/dojos/${dojoId}/billing`)
+  return res.data as BillingUsage
+}
+
+export async function listAdminBillingDojos() {
+  const res = await api.get('/admin/billing/dojos')
+  return res.data as AdminDojoBilling[]
+}
+
+export async function listAdminBillingInquiries() {
+  const res = await api.get('/admin/billing/inquiries')
+  return res.data as Array<{
+    id: string
+    name: string
+    dojoName: string
+    email: string
+    style: string | null
+    planSlug: string
+    message: string | null
+    createdAt: string
+  }>
+}
+
+export async function assignDojoPlan(dojoId: string, planId: string) {
+  const res = await api.patch(`/admin/billing/dojos/${dojoId}`, { planId })
+  return res.data
+}
+
+export async function listAdminPlans() {
+  const res = await api.get('/admin/billing/plans')
+  return res.data as PublicBillingPlan[]
+}

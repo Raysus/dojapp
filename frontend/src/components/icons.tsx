@@ -70,9 +70,10 @@ export function IconSettings(props: IconProps) {
 
 export function IconBrand(props: IconProps) {
   return (
-    <BaseIcon {...props}>
-      <path d="M12 2 3 7v5c0 5.5 3.8 9.4 9 11 5.2-1.6 9-5.5 9-11V7l-9-5Z" />
-      <path d="M8 13c1.5 2 3 3 4 3s2.5-1 4-3" />
+    <BaseIcon {...props} strokeWidth="1.9">
+      <path d="M6.8 6.6a7.2 7.2 0 1 1-1.2 10.4" />
+      <path d="M4 12h16" strokeWidth="2.2" />
+      <path d="M16.4 10.15h2.7v3.7h-2.7z" fill="currentColor" stroke="none" />
     </BaseIcon>
   );
 }

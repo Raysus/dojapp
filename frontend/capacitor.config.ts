@@ -7,7 +7,7 @@ const allowMixed =
 
 const config: CapacitorConfig = {
   appId: 'com.dojapp.app',
-  appName: 'Dojapp',
+  appName: 'Dojirapp',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchAutoHide: false,
-      backgroundColor: '#0f172a',
+      backgroundColor: '#070806',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },

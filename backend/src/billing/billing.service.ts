@@ -1,0 +1,221 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { DojoRole, SubscriptionStatus } from '@prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import {
+  BILLING_PLANS,
+  DEFAULT_PLAN_SLUG,
+  isAtStudentCap,
+  PLAN_CAPABILITIES,
+  planHasCapability,
+  type PlanCapability,
+} from './plans.catalog'
+
+export type BillingUsage = {
+  dojoId: string
+  planId: string
+  planSlug: string
+  planName: string
+  priceCents: number
+  currency: string
+  requiresQuote: boolean
+  used: number
+  cap: number | null
+  atCap: boolean
+  status: SubscriptionStatus
+  capabilities: PlanCapability[]
+}
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listPublicPlans() {
+    const plans = await this.prisma.billingPlan.findMany({
+      where: { active: true },
+      orderBy: { sortOrder: 'asc' },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        maxActiveStudents: true,
+        priceCents: true,
+        currency: true,
+        requiresQuote: true,
+        highlighted: true,
+        features: true,
+      },
+    })
+
+    return plans.map(plan => ({
+      ...plan,
+      features: Array.isArray(plan.features) ? plan.features : [],
+    }))
+  }
+
+  async ensureDefaultSubscription(dojoId: string) {
+    const existing = await this.prisma.dojoSubscription.findUnique({
+      where: { dojoId },
+    })
+    if (existing) return existing
+
+    const plan = await this.prisma.billingPlan.findUnique({
+      where: { slug: DEFAULT_PLAN_SLUG },
+    })
+    if (!plan) {
+      throw new BadRequestException('No hay un plan gratuito configurado')
+    }
+
+    return this.prisma.dojoSubscription.create({
+      data: { dojoId, planId: plan.id, status: SubscriptionStatus.ACTIVE },
+    })
+  }
+
+  async getUsage(dojoId: string): Promise<BillingUsage> {
+    await this.ensureDefaultSubscription(dojoId)
+
+    const [subscription, used] = await Promise.all([
+      this.prisma.dojoSubscription.findUnique({
+        where: { dojoId },
+        include: { plan: true },
+      }),
+      this.prisma.dojoMembership.count({
+        where: { dojoId, role: DojoRole.STUDENT },
+      }),
+    ])
+
+    if (!subscription) {
+      throw new NotFoundException('Dojo no existe')
+    }
+
+    const cap = subscription.plan.maxActiveStudents
+    return {
+      dojoId,
+      planId: subscription.plan.id,
+      planSlug: subscription.plan.slug,
+      planName: subscription.plan.name,
+      priceCents: subscription.plan.priceCents,
+      currency: subscription.plan.currency,
+      requiresQuote: subscription.plan.requiresQuote,
+      used,
+      cap,
+      atCap: isAtStudentCap(used, cap),
+      status: subscription.status,
+      capabilities: [...(PLAN_CAPABILITIES[subscription.plan.slug] ?? [])],
+    }
+  }
+
+  async hasCapability(dojoId: string, capability: PlanCapability): Promise<boolean> {
+    await this.ensureDefaultSubscription(dojoId)
+    const subscription = await this.prisma.dojoSubscription.findUnique({
+      where: { dojoId },
+      select: {
+        status: true,
+        plan: { select: { slug: true } },
+      },
+    })
+    if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE) {
+      return false
+    }
+    return planHasCapability(subscription.plan.slug, capability)
+  }
+
+  async assertCanAddStudentSeat(dojoId: string, userId?: string) {
+    if (userId) {
+      const membership = await this.prisma.dojoMembership.findUnique({
+        where: { userId_dojoId: { userId, dojoId } },
+        select: { role: true },
+      })
+      if (membership?.role === DojoRole.STUDENT) return
+    }
+
+    const usage = await this.getUsage(dojoId)
+    if (usage.status !== SubscriptionStatus.ACTIVE) {
+      throw new BadRequestException(
+        'La suscripción de este dojo no está activa. Pide reactivarla desde el panel de administración.',
+      )
+    }
+    if (usage.atCap) {
+      throw new BadRequestException(
+        `El plan ${usage.planName} admite hasta ${usage.cap} alumnos en lista. Revisa los planes o pide un cupo mayor.`,
+      )
+    }
+  }
+
+  async assignPlan(dojoId: string, planId: string, notes?: string) {
+    const [dojo, plan] = await Promise.all([
+      this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { id: true } }),
+      this.prisma.billingPlan.findUnique({ where: { id: planId } }),
+    ])
+    if (!dojo) throw new NotFoundException('Dojo no existe')
+    if (!plan || !plan.active) throw new BadRequestException('Plan inválido')
+
+    return this.prisma.dojoSubscription.upsert({
+      where: { dojoId },
+      update: { planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null },
+      create: { dojoId, planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null },
+      include: { plan: true },
+    })
+  }
+
+  async createInquiry(body: {
+    name: string
+    dojoName: string
+    email: string
+    style?: string
+    planSlug: string
+    message?: string
+  }) {
+    const plan = BILLING_PLANS.find(p => p.slug === body.planSlug)
+      ?? (await this.prisma.billingPlan.findUnique({ where: { slug: body.planSlug } }))
+    if (!plan) throw new BadRequestException('Plan de interés inválido')
+
+    return this.prisma.billingInquiry.create({
+      data: {
+        name: body.name.trim(),
+        dojoName: body.dojoName.trim(),
+        email: body.email.trim().toLowerCase(),
+        style: body.style?.trim() || null,
+        planSlug: body.planSlug,
+        message: body.message?.trim() || null,
+      },
+    })
+  }
+
+  listInquiries() {
+    return this.prisma.billingInquiry.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+  }
+
+  listDojoSubscriptions() {
+    return this.prisma.dojo.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        style: { select: { name: true } },
+        subscription: {
+          select: {
+            status: true,
+            plan: {
+              select: {
+                id: true,
+                slug: true,
+                name: true,
+                maxActiveStudents: true,
+                priceCents: true,
+                requiresQuote: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: { memberships: { where: { role: DojoRole.STUDENT } } },
+        },
+      },
+      take: 200,
+    })
+  }
+}

@@ -1,8 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { DojoRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
 import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
+import { CallExamDto } from '../exam-calls/dto/call-exam.dto';
+import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { AssignGradeDto } from './dto/assign-grade.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { StudentsService } from './students.service';
@@ -13,7 +15,10 @@ import { StudentsService } from './students.service';
 @Controller('dojos/:dojoId/students')
 @UseGuards(JwtAuthGuard, DojoRoleGuard)
 export class DojoStudentsController {
-  constructor(private readonly studentsService: StudentsService) {}
+  constructor(
+    private readonly studentsService: StudentsService,
+    private readonly examCallsService: ExamCallsService,
+  ) {}
 
   /**
    * Create a new student or enroll an existing user as student in this dojo.
@@ -94,5 +99,32 @@ export class DojoStudentsController {
   ) {
     if (!contentId) throw new BadRequestException('contentId is required');
     return this.studentsService.toggleStudentContent(req.user.sub, dojoId, studentId, contentId);
+  }
+
+  @Post(':studentId/exam-call')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  callStudentToExam(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Body() dto: CallExamDto,
+    @Req() req,
+  ) {
+    return this.examCallsService.callStudent(
+      dojoId,
+      studentId,
+      req.user.sub,
+      dto.targetGradeId,
+      dto.notes,
+    );
+  }
+
+  @Delete(':studentId/exam-call')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  cancelExamCall(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Req() req,
+  ) {
+    return this.examCallsService.cancelCall(dojoId, studentId, req.user.sub);
   }
 }

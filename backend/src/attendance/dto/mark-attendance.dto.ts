@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsUUID, IsDateString } from 'class-validator'
+import { IsBoolean, IsOptional, IsUUID, IsDateString, IsString, MaxLength } from 'class-validator'
 
 export class MarkAttendanceDto {
     @IsUUID()
@@ -6,6 +6,15 @@ export class MarkAttendanceDto {
 
     @IsBoolean()
     present: boolean
+
+    @IsOptional()
+    @IsBoolean()
+    late?: boolean
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(280)
+    note?: string
 
     @IsOptional()
     @IsDateString()

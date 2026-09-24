@@ -1,0 +1,133 @@
+{
+	# Manual certs for branded domains; sslip.io hosts stay on :80 until they get a real domain + ACME.
+	auto_https off
+}
+
+(security_headers) {
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
+
+(large_uploads) {
+	request_body {
+		max_size 100MB
+	}
+}
+
+(oikka_security_txt) {
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "public, max-age=86400"
+		respond <<TXT
+Contact: mailto:senseialvear@gmail.com
+Expires: 2027-09-15T00:00:00.000Z
+Preferred-Languages: es
+Canonical: https://oikkaisshinryuchile.com/.well-known/security.txt
+TXT 200
+	}
+	handle /security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "public, max-age=86400"
+		respond <<TXT
+Contact: mailto:senseialvear@gmail.com
+Expires: 2027-09-15T00:00:00.000Z
+Preferred-Languages: es
+Canonical: https://oikkaisshinryuchile.com/.well-known/security.txt
+TXT 200
+	}
+}
+
+# Ops console: every path (UI + probes) requires maintainer basic auth.
+# Admin API is NOT proxied here — the SPA calls Dojirapp's /api origin (avoids Basic vs Bearer clash).
+(mantenedor_site) {
+	import security_headers
+	header X-Robots-Tag "noindex, nofollow"
+	basic_auth {
+		{$MAINTAINER_USER} {$MAINTAINER_PASSWORD_HASH}
+	}
+	handle_path /probe/dojirapp/* {
+		reverse_proxy dojirapp-api:3000 {
+			header_up X-Health-Token {$HEALTH_PROBE_TOKEN}
+		}
+	}
+	handle_path /probe/oikka/* {
+		reverse_proxy oikka-web:3002
+	}
+	handle_path /probe/isshin/* {
+		reverse_proxy isshin:3001
+	}
+	handle {
+		root * /srv/mantenedor
+		file_server
+	}
+}
+
+:80 {
+	encode gzip
+	import security_headers
+
+	handle /.well-known/acme-challenge/* {
+		root * /acme
+		file_server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	@dojirapp host dojirapp.192.141.169.43.sslip.io
+	handle @dojirapp {
+		handle /api/* {
+			uri strip_prefix /api
+			reverse_proxy dojirapp-api:3000
+		}
+		reverse_proxy dojirapp-web:80
+	}
+
+	@oikka host oikka.192.141.169.43.sslip.io oikkaisshinryuchile.com www.oikkaisshinryuchile.com
+	handle @oikka {
+		import oikka_security_txt
+		import large_uploads
+		reverse_proxy oikka-web:3002
+	}
+
+	@isshin host isshin.192.141.169.43.sslip.io isshinryutemuco.cl www.isshinryutemuco.cl
+	handle @isshin {
+		import large_uploads
+		reverse_proxy isshin:3001
+	}
+
+	@mantenedor host mantenedor.192.141.169.43.sslip.io
+	handle @mantenedor {
+		import mantenedor_site
+	}
+
+	handle {
+		root * /srv/portal
+		file_server
+	}
+}
+
+https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {
+	encode gzip
+	import security_headers
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	tls /etc/caddy/certs/oikka.crt /etc/caddy/certs/oikka.key
+	import oikka_security_txt
+	import large_uploads
+	reverse_proxy oikka-web:3002
+}
+
+https://isshinryutemuco.cl, https://www.isshinryutemuco.cl {
+	encode gzip
+	import security_headers
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	tls /etc/caddy/certs/isshin-fullchain.pem /etc/caddy/certs/isshin-privkey.pem
+	import large_uploads
+	reverse_proxy isshin:3001
+}

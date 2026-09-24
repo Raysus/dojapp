@@ -68,6 +68,7 @@ describe('StudentDashboard', () => {
         grade: 'Cinturón Blanco',
         progress: { completed: 1, total: 3, percentage: 33 },
         attendance: { attendedClasses: 4, totalClasses: 5, percentage: 80 },
+        examCall: { called: false, calledAt: null, targetGrade: null, notes: null },
       },
     ]);
 
@@ -75,9 +76,42 @@ describe('StudentDashboard', () => {
 
     expect(await screen.findByText('Dojo Central')).toBeInTheDocument();
     expect(screen.getByText('Kihon Básico')).toBeInTheDocument();
-    expect(screen.getByText('33%')).toBeInTheDocument();
-    expect(screen.getByText('80%')).toBeInTheDocument();
+    expect(screen.getByText(/Asistencia: 4\/5 clases/)).toBeInTheDocument();
+    expect(screen.getByText('Video')).toBeInTheDocument();
+    expect(screen.queryByText(/completados/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('33%')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByText('Kihon Básico'));
+  });
+
+  it('shows exam call notice when student is called', async () => {
+    vi.mocked(getMyContents).mockResolvedValueOnce([
+      {
+        dojoId: 'dojo-1',
+        dojoName: 'Dojo Central',
+        grade: 'Cinturón Blanco',
+        contents: [],
+      },
+    ]);
+    vi.mocked(getMyStats).mockResolvedValueOnce([
+      {
+        dojoId: 'dojo-1',
+        dojoName: 'Dojo Central',
+        grade: 'Cinturón Blanco',
+        progress: { completed: 0, total: 0, percentage: 0 },
+        attendance: { attendedClasses: 0, totalClasses: 0, percentage: 0 },
+        examCall: {
+          called: true,
+          calledAt: new Date().toISOString(),
+          targetGrade: 'Cinturón Amarillo',
+          notes: null,
+        },
+      },
+    ]);
+
+    renderWithProviders(<StudentDashboard />, { route: '/student' });
+
+    expect(await screen.findByText(/Estás llamado a examen/)).toBeInTheDocument();
+    expect(screen.getByText(/Cinturón Amarillo/)).toBeInTheDocument();
   });
 });

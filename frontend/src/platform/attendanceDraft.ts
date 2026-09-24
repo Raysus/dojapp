@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
-export type AttendanceDraftItem = { userId: string; name: string; present: boolean };
+export type AttendanceDraftItem = { userId: string; name: string; present: boolean; late?: boolean };
 
 export type AttendanceDraft = {
   dojoId: string;

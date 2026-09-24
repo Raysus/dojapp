@@ -8,8 +8,8 @@ import {
   type StudentStatsByDojo,
 } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
+import { formatContentType } from '../utils/contentType';
 import PageHeader from './ui/PageHeader';
-import StatCard from './ui/StatCard';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
@@ -35,7 +35,7 @@ export default function StudentDashboard() {
           getMyContents(),
           getMyStats().catch(() => {
             if (mounted) {
-              setStatsWarning('No se pudieron cargar progreso y asistencia.');
+              setStatsWarning('No se pudo cargar la asistencia.');
             }
             return [] as StudentStatsByDojo[];
           }),
@@ -80,7 +80,7 @@ export default function StudentDashboard() {
     };
   }, []);
 
-  if (loading) return <LoadingCard message="Cargando tu progreso…" />;
+  if (loading) return <LoadingCard message="Cargando tus contenidos…" />;
   if (error) {
     return (
       <div className="stack">
@@ -127,7 +127,7 @@ export default function StudentDashboard() {
     <div className="stack">
       <PageHeader
         title="Mi entrenamiento"
-        subtitle="Consulta tu progreso, asistencia y contenidos disponibles."
+        subtitle="El material de tu grado. El de más adelante no aparece hasta que tu sensei lo habilite o apruebes el examen."
         action={
           <Link className="button secondary" to="/account">
             Mis datos
@@ -143,7 +143,6 @@ export default function StudentDashboard() {
 
       {items.map(block => {
         const dojoStats = stats.find(s => s.dojoId === block.dojoId);
-        const completedCount = block.contents.filter(c => c.completed).length;
 
         return (
           <section key={block.dojoId} className="stack">
@@ -156,33 +155,40 @@ export default function StudentDashboard() {
                   <div>
                     <h2>{block.dojoName}</h2>
                     <p className="muted">Grado: {block.grade}</p>
+                    {dojoStats?.examCall?.called ? (
+                      <p className="exam-callNotice" role="status">
+                        Estás llamado a examen
+                        {dojoStats.examCall.targetGrade
+                          ? ` (${dojoStats.examCall.targetGrade})`
+                          : ''}
+                      </p>
+                    ) : null}
+                    {dojoStats ? (
+                      <p className="muted">
+                        Asistencia: {dojoStats.attendance.attendedClasses}/
+                        {dojoStats.attendance.totalClasses} clases (
+                        {dojoStats.attendance.percentage}%)
+                      </p>
+                    ) : null}
+                    {dojoStats?.gradeHistory?.length ? (
+                      <ul className="timeline compact">
+                        {dojoStats.gradeHistory.slice(0, 4).map(row => (
+                          <li key={row.id}>
+                            <span className="timeline-title">
+                              {row.fromGrade ? `${row.fromGrade} → ${row.toGrade}` : row.toGrade}
+                            </span>
+                            <span className="muted">
+                              {' '}
+                              · {new Date(row.promotedAt).toLocaleDateString('es-CL')}
+                              {row.viaExam ? ' · examen' : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </div>
-                <span className="pill">
-                  {completedCount}/{block.contents.length} completados
-                </span>
               </div>
-
-              {dojoStats ? (
-                <div className="stat-grid" style={{ marginTop: 16 }}>
-                  <StatCard
-                    label="Progreso"
-                    value={`${dojoStats.progress.percentage}%`}
-                    hint={`${dojoStats.progress.completed}/${dojoStats.progress.total} completados`}
-                    accent="success"
-                  />
-                  <StatCard
-                    label="Asistencia"
-                    value={`${dojoStats.attendance.percentage}%`}
-                    hint={`${dojoStats.attendance.attendedClasses}/${dojoStats.attendance.totalClasses} clases`}
-                  />
-                  <StatCard
-                    label="Contenidos"
-                    value={block.contents.length}
-                    hint="Disponibles ahora"
-                  />
-                </div>
-              ) : null}
             </div>
 
             <div className="card">
@@ -199,7 +205,7 @@ export default function StudentDashboard() {
                     <li key={c.id}>
                       <button
                         type="button"
-                        className={`listAction content-item${c.completed ? ' completed' : ' unlocked'}`}
+                        className="listAction content-item unlocked"
                         onClick={() => navigate(`/dojos/${block.dojoId}/contents/${c.id}`)}
                       >
                         <span className="content-listItem">
@@ -207,10 +213,9 @@ export default function StudentDashboard() {
                             <span className="content-listItemTitle">{c.title}</span>
                             <span className="content-listItemMeta">
                               {c.gradeId ? 'Por grado' : 'Global'}
-                              {c.completed ? ' · Completado' : ''}
                             </span>
                           </span>
-                          <span className="content-typeBadge">{c.type}</span>
+                          <span className="content-typeBadge">{formatContentType(c.type)}</span>
                         </span>
                       </button>
                     </li>

@@ -20,8 +20,23 @@ export type AdminStats = {
   attendances: number;
 };
 
-export type AdminDojo = { id: string; name: string; styleId: string };
-export type AdminGrade = { id: string; name: string; order: number };
+export type AdminStyle = {
+  id: string;
+  name: string;
+  description?: string | null;
+  createdAt?: string;
+  _count?: { dojos: number; grades: number };
+};
+
+export type AdminDojo = {
+  id: string;
+  name: string;
+  styleId: string;
+  style?: { id: string; name: string };
+  _count?: { memberships: number };
+};
+
+export type AdminGrade = { id: string; name: string; order: number; styleId?: string };
 
 export async function getHealth() {
   const res = await api.get('/admin/health');
@@ -60,14 +75,39 @@ export async function assignUserToDojo(userId: string, body: {
   return res.data as { ok: true };
 }
 
+export async function listStyles() {
+  const res = await api.get('/admin/styles');
+  return res.data as AdminStyle[];
+}
+
+export async function createStyle(body: { name: string; description?: string }) {
+  const res = await api.post('/admin/styles', body);
+  return res.data as AdminStyle;
+}
+
 export async function listDojos() {
   const res = await api.get('/admin/dojos');
   return res.data as AdminDojo[];
 }
 
+export async function createDojo(body: { name: string; styleId: string }) {
+  const res = await api.post('/admin/dojos', body);
+  return res.data as AdminDojo;
+}
+
 export async function listGrades(dojoId: string) {
   const res = await api.get(`/admin/dojos/${dojoId}/grades`);
   return res.data as AdminGrade[];
+}
+
+export async function listGradesByStyle(styleId: string) {
+  const res = await api.get(`/admin/styles/${styleId}/grades`);
+  return res.data as AdminGrade[];
+}
+
+export async function createGrade(body: { styleId: string; name: string; order: number }) {
+  const res = await api.post('/admin/grades', body);
+  return res.data as AdminGrade;
 }
 
 export async function createContent(

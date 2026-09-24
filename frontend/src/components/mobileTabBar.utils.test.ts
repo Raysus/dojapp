@@ -16,6 +16,8 @@ describe('mobileTabBar.utils', () => {
 
   it('hides tab bar on content detail routes', () => {
     expect(shouldHideTabBar('/dojos/abc/contents/123')).toBe(true);
+    expect(shouldHideTabBar('/dojos/abc/exams')).toBe(true);
+    expect(shouldHideTabBar('/dojos/abc/finance')).toBe(true);
     expect(shouldHideTabBar('/student')).toBe(false);
   });
 

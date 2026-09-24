@@ -9,6 +9,8 @@ const hideTabBarPatterns = [
   /^\/dojos\/[^/]+\/contents\/[^/]+$/,
   /^\/dojos\/[^/]+\/students\/[^/]+$/,
   /^\/dojos\/[^/]+\/stats$/,
+  /^\/dojos\/[^/]+\/exams$/,
+  /^\/dojos\/[^/]+\/finance$/,
 ];
 
 export function shouldHideTabBar(pathname: string): boolean {

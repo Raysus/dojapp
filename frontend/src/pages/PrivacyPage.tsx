@@ -1,26 +1,23 @@
 import { Link } from 'react-router-dom';
-import PageHeader from '../components/ui/PageHeader';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { APP_NAME } from '../brand';
+import PublicShell from '../components/PublicShell';
 
 export default function PrivacyPage() {
   useDocumentTitle();
 
   return (
-    <div className="stack">
-      <PageHeader
-        title="Política de privacidad"
-        subtitle="Cómo Dojapp trata datos de alumnos, profesores y administradores."
-        action={
-          <Link className="link" to="/">
-            ← Volver
-          </Link>
-        }
-      />
+    <PublicShell current="privacy">
+      <section className="publicHero">
+        <p className="kicker">Legal</p>
+        <h1>Privacidad</h1>
+        <p>Cómo {APP_NAME} trata datos de alumnos, profesores y administradores.</p>
+      </section>
 
       <article className="card stack privacyDoc">
         <p>
-          Dojapp es una aplicación de gestión de dojos (asistencia, grados y contenidos). Esta
-          política describe qué datos se tratan y con qué fin.
+          {APP_NAME} es software de gestión de dojos: alumnos, asistencia, grados, contenidos y
+          caja. Esta política describe qué datos se tratan y con qué fin.
         </p>
 
         <h3>Datos que tratamos</h3>
@@ -29,29 +26,33 @@ export default function PrivacyPage() {
           <li>Membresías a dojos, grados y progreso de contenidos.</li>
           <li>Registros de asistencia tomados por el staff del dojo.</li>
           <li>Tokens de sesión (access/refresh) para mantenerte autenticado.</li>
+          <li>Solicitudes de plan (nombre, dojo, correo) si escribes desde la página de planes.</li>
         </ul>
 
         <h3>Finalidad</h3>
         <p>
-          Operar el dojo digital: login, listados de alumnos, contenidos por grado, asistencia y
-          métricas para profesores/administradores.
+          Operar el dojo digital: login, listados de alumnos, contenidos por grado, asistencia,
+          métricas y cupos del plan contratado.
         </p>
 
         <h3>Conservación y seguridad</h3>
         <p>
-          Los datos viven en la base del operador del dojo (p. ej. Neon/Railway o un servidor
-          propio). Las contraseñas no se guardan en claro. Los refresh tokens se pueden revocar al
-          cerrar sesión.
+          Los datos viven en la base del operador de {APP_NAME}. Las contraseñas no se guardan en
+          claro. Los refresh tokens se pueden revocar al cerrar sesión.
         </p>
 
         <h3>Tus derechos</h3>
         <p>
-          Puedes solicitar corrección o borrado de tu cuenta al administrador del dojo. Para
-          dudas: contacta al responsable que te dio acceso a la app.
+          Puedes solicitar corrección o borrado de tu cuenta al administrador del dojo.
         </p>
 
-        <p className="muted">Última actualización: julio 2026. Documento orientativo para prueba interna.</p>
+        <p className="muted">
+          Última actualización: agosto 2026.{' '}
+          <Link to="/">Volver al inicio</Link>
+          {' · '}
+          <Link to="/login">Entrar</Link>
+        </p>
       </article>
-    </div>
+    </PublicShell>
   );
 }

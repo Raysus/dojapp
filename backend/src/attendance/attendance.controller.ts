@@ -51,6 +51,8 @@ export class AttendanceController {
             items: items.map((item) => ({
                 userId: item.userId,
                 present: item.present,
+                late: item.late,
+                note: item.note,
                 date: item.date ? new Date(item.date) : undefined,
             })),
         })

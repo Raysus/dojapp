@@ -1,11 +1,11 @@
 {
-  "name": "Dojapp",
-  "short_name": "Dojapp",
-  "description": "Gestión de dojos, contenidos y asistencia",
+  "name": "Dojirapp",
+  "short_name": "Dojirapp",
+  "description": "Lista, asistencia, examen, contenido y caja para escuelas de artes marciales",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#22c55e",
+  "background_color": "#070806",
+  "theme_color": "#070806",
   "icons": [
     { "src": "/icons/icon-48.webp", "sizes": "48x48", "type": "image/webp" },
     { "src": "/icons/icon-72.webp", "sizes": "72x72", "type": "image/webp" },

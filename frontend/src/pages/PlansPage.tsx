@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { APP_NAME, formatPlanPrice, formatSeatCap } from '../brand'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import {
+  listPublicPlans,
+  submitBillingInquiry,
+  type PublicBillingPlan,
+} from '../services/billing.service'
+import PublicShell from '../components/PublicShell'
+import LoadingCard from '../components/ui/LoadingCard'
+
+const emptyForm = {
+  name: '',
+  dojoName: '',
+  email: '',
+  style: '',
+  planSlug: 'escuela',
+  message: '',
+}
+
+export default function PlansPage() {
+  useDocumentTitle()
+  const [searchParams] = useSearchParams()
+  const requestedPlan = searchParams.get('plan')
+  const [plans, setPlans] = useState<PublicBillingPlan[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [form, setForm] = useState(emptyForm)
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+
+  useEffect(() => {
+    listPublicPlans()
+      .then(data => {
+        setPlans(data)
+        const fromQuery = data.find(p => p.slug === requestedPlan)
+        const highlighted = data.find(p => p.highlighted)
+        const next = fromQuery ?? highlighted
+        if (next) setForm(prev => ({ ...prev, planSlug: next.slug }))
+      })
+      .catch(e => setError(getNetworkErrorMessage(e) ?? 'No se pudieron cargar los planes.'))
+      .finally(() => setLoading(false))
+  }, [requestedPlan])
+
+  useEffect(() => {
+    if (loading) return
+    if (window.location.hash !== '#plan-lead') return
+    document.getElementById('plan-lead')?.scrollIntoView({ behavior: 'smooth' })
+  }, [loading])
+
+  const planOptions = useMemo(() => plans.map(p => ({ slug: p.slug, name: p.name })), [plans])
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSending(true)
+    setError(null)
+    try {
+      await submitBillingInquiry({
+        name: form.name.trim(),
+        dojoName: form.dojoName.trim(),
+        email: form.email.trim(),
+        style: form.style.trim() || undefined,
+        planSlug: form.planSlug,
+        message: form.message.trim() || undefined,
+      })
+      setSent(true)
+      setForm(emptyForm)
+    } catch (err) {
+      setError(getNetworkErrorMessage(err) ?? 'No se pudo enviar la solicitud.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <PublicShell current="planes">
+      <section className="publicHero">
+        <p className="kicker">Planes</p>
+        <h1>{APP_NAME}</h1>
+          <p>
+          El dojo completo: lista, asistencia, examen, archivo y caja. Eliges el plan según
+          cuántos alumnos tienes en pista. Hajime es para probar. Los valores son mensuales + IVA.
+        </p>
+      </section>
+
+      {error ? (
+        <div className="alert error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <LoadingCard message="Cargando planes…" />
+      ) : (
+        <div className="plan-grid">
+          {plans.map(plan => (
+            <article
+              key={plan.slug}
+              className={`card plan-card${plan.highlighted ? ' highlighted' : ''}`}
+            >
+              {plan.highlighted ? <div className="pill pill-exam">Recomendado</div> : null}
+              <h2>{plan.name}</h2>
+              <p className="plan-price">{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</p>
+              <p className="muted">{formatSeatCap(plan.maxActiveStudents)}</p>
+              <p style={{ marginTop: 10 }}>{plan.description}</p>
+              <ul className="plan-features">
+                {(plan.features ?? []).map(feature => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+              <button
+                className="button"
+                type="button"
+                onClick={() => {
+                  setForm(prev => ({ ...prev, planSlug: plan.slug }))
+                  document.getElementById('plan-lead')?.scrollIntoView({ behavior: 'smooth' })
+                }}
+              >
+                {plan.requiresQuote
+                  ? 'Pedir cotización'
+                  : plan.priceCents === 0
+                    ? 'Empezar sin costo'
+                    : 'Quiero este plan'}
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className="card" id="plan-lead" style={{ marginTop: 24 }}>
+        <h3>Cuéntanos de tu escuela</h3>
+        <p className="muted" style={{ marginTop: 6 }}>
+          El plan Hajime se asigna al crear el dojo. Los planes de pago se habilitan cuando
+          confirmamos el cupo.
+        </p>
+        {sent ? (
+          <p className="pill pill-ready" style={{ marginTop: 14 }} role="status">
+            Recibimos tu solicitud. Te escribimos a la brevedad.
+          </p>
+        ) : (
+          <form className="form" onSubmit={e => void onSubmit(e)} style={{ marginTop: 14 }}>
+            <div className="formGrid">
+              <label className="fieldLabel">
+                Nombre
+                <input
+                  className="input"
+                  value={form.name}
+                  onChange={e => setForm({ ...form, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Dojo u organización
+                <input
+                  className="input"
+                  value={form.dojoName}
+                  onChange={e => setForm({ ...form, dojoName: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Correo
+                <input
+                  className="input"
+                  type="email"
+                  value={form.email}
+                  onChange={e => setForm({ ...form, email: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Arte marcial
+                <input
+                  className="input"
+                  value={form.style}
+                  onChange={e => setForm({ ...form, style: e.target.value })}
+                />
+              </label>
+              <label className="fieldLabel">
+                Plan de interés
+                <select
+                  className="input"
+                  value={form.planSlug}
+                  onChange={e => setForm({ ...form, planSlug: e.target.value })}
+                >
+                  {planOptions.map(p => (
+                    <option key={p.slug} value={p.slug}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="fieldLabel" style={{ gridColumn: '1 / -1' }}>
+                Mensaje (opcional)
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={form.message}
+                  onChange={e => setForm({ ...form, message: e.target.value })}
+                />
+              </label>
+            </div>
+            <button className="button" type="submit" disabled={sending} style={{ marginTop: 12 }}>
+              {sending ? 'Enviando…' : 'Enviar solicitud'}
+            </button>
+          </form>
+        )}
+      </div>
+    </PublicShell>
+  )
+}

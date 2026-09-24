@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common'
 import { UserRole } from '@prisma/client'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { Roles } from '../authorization/decorators/roles.decorator'
@@ -8,6 +8,15 @@ import {
   AssignUserToDojoDto,
   CreateAdminContentDto,
   CreateAdminUserDto,
+  CreateDojoDto,
+  CreateGradeDto,
+  CreateOrganizationDto,
+  CreateStyleDto,
+  UpdateAdminUserDto,
+  UpdateDojoDto,
+  UpdateGradeDto,
+  UpdateOrganizationDto,
+  UpdateStyleDto,
 } from './dto/admin.dto'
 
 @Controller('admin')
@@ -19,6 +28,11 @@ export class AdminController {
   @Get('health')
   health() {
     return this.adminService.health()
+  }
+
+  @Get('meta')
+  meta() {
+    return this.adminService.meta()
   }
 
   @Get('stats')
@@ -36,6 +50,20 @@ export class AdminController {
     return this.adminService.createUser(body)
   }
 
+  @Patch('users/:userId')
+  async updateUser(
+    @Param('userId') userId: string,
+    @Body() body: UpdateAdminUserDto,
+    @Req() req,
+  ) {
+    return this.adminService.updateUser(userId, body, req.user.sub)
+  }
+
+  @Delete('users/:userId')
+  async deleteUser(@Param('userId') userId: string, @Req() req) {
+    return this.adminService.deleteUser(userId, req.user.sub)
+  }
+
   @Post('users/:userId/assign')
   async assignUserToDojo(
     @Param('userId') userId: string,
@@ -44,14 +72,95 @@ export class AdminController {
     return this.adminService.assignUserToDojo(userId, body)
   }
 
+  @Delete('users/:userId/dojos/:dojoId')
+  async unassignUserFromDojo(
+    @Param('userId') userId: string,
+    @Param('dojoId') dojoId: string,
+  ) {
+    return this.adminService.unassignUserFromDojo(userId, dojoId)
+  }
+
+  @Get('styles')
+  async listStyles() {
+    return this.adminService.listStyles()
+  }
+
+  @Post('styles')
+  async createStyle(@Body() body: CreateStyleDto) {
+    return this.adminService.createStyle(body)
+  }
+
+  @Patch('styles/:styleId')
+  async updateStyle(@Param('styleId') styleId: string, @Body() body: UpdateStyleDto) {
+    return this.adminService.updateStyle(styleId, body)
+  }
+
+  @Delete('styles/:styleId')
+  async deleteStyle(@Param('styleId') styleId: string) {
+    return this.adminService.deleteStyle(styleId)
+  }
+
+  @Get('styles/:styleId/grades')
+  async listGradesByStyle(@Param('styleId') styleId: string) {
+    return this.adminService.listGradesByStyle(styleId)
+  }
+
+  @Post('grades')
+  async createGrade(@Body() body: CreateGradeDto) {
+    return this.adminService.createGrade(body)
+  }
+
+  @Patch('grades/:gradeId')
+  async updateGrade(@Param('gradeId') gradeId: string, @Body() body: UpdateGradeDto) {
+    return this.adminService.updateGrade(gradeId, body)
+  }
+
+  @Delete('grades/:gradeId')
+  async deleteGrade(@Param('gradeId') gradeId: string) {
+    return this.adminService.deleteGrade(gradeId)
+  }
+
+  @Get('organizations')
+  async listOrganizations() {
+    return this.adminService.listOrganizations()
+  }
+
+  @Post('organizations')
+  async createOrganization(@Body() body: CreateOrganizationDto) {
+    return this.adminService.createOrganization(body)
+  }
+
+  @Patch('organizations/:organizationId')
+  async updateOrganization(
+    @Param('organizationId') organizationId: string,
+    @Body() body: UpdateOrganizationDto,
+  ) {
+    return this.adminService.updateOrganization(organizationId, body)
+  }
+
   @Get('dojos')
   async listDojos() {
     return this.adminService.listDojos()
   }
 
+  @Post('dojos')
+  async createDojo(@Body() body: CreateDojoDto) {
+    return this.adminService.createDojo(body)
+  }
+
+  @Patch('dojos/:dojoId')
+  async updateDojo(@Param('dojoId') dojoId: string, @Body() body: UpdateDojoDto) {
+    return this.adminService.updateDojo(dojoId, body)
+  }
+
   @Get('dojos/:dojoId/grades')
   async listGrades(@Param('dojoId') dojoId: string) {
     return this.adminService.listGrades(dojoId)
+  }
+
+  @Get('contents')
+  async listContents() {
+    return this.adminService.listContents()
   }
 
   @Post('dojos/:dojoId/contents')

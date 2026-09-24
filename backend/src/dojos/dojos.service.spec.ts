@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing'
 import { DojosService } from './dojos.service'
 import { PrismaService } from '../prisma/prisma.service'
-import { AuthorizationService } from 'src/authorization/authorization.service'
+import { AuthorizationService } from '../authorization/authorization.service'
+import { BillingService } from '../billing/billing.service'
 
 describe('DojosService', () => {
   let service: DojosService
@@ -16,6 +17,7 @@ describe('DojosService', () => {
           assertDojoRole: jest.fn(),
           getMembership: jest.fn(),
         } },
+        { provide: BillingService, useValue: { getUsage: jest.fn() } },
       ],
     }).compile()
 

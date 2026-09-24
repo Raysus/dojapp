@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react'
+import { formatPlanPrice } from '../brand'
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import {
+  assignDojoPlan,
+  listAdminBillingDojos,
+  listAdminBillingInquiries,
+  listAdminPlans,
+  type AdminDojoBilling,
+  type PublicBillingPlan,
+} from '../services/billing.service'
+
+export default function AdminBillingPanel() {
+  const [dojos, setDojos] = useState<AdminDojoBilling[]>([])
+  const [plans, setPlans] = useState<PublicBillingPlan[]>([])
+  const [inquiries, setInquiries] = useState<Awaited<ReturnType<typeof listAdminBillingInquiries>>>([])
+  const [error, setError] = useState<string | null>(null)
+  const [savingId, setSavingId] = useState<string | null>(null)
+
+  const load = async () => {
+    setError(null)
+    try {
+      const [d, p, i] = await Promise.all([
+        listAdminBillingDojos(),
+        listAdminPlans(),
+        listAdminBillingInquiries(),
+      ])
+      setDojos(d)
+      setPlans(p)
+      setInquiries(i)
+    } catch (e) {
+      setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar facturación.')
+    }
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const onAssign = async (dojoId: string, planId: string) => {
+    setSavingId(dojoId)
+    setError(null)
+    try {
+      await assignDojoPlan(dojoId, planId)
+      await load()
+    } catch (e) {
+      setError(getNetworkErrorMessage(e) ?? 'No se pudo cambiar el plan.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  return (
+    <section className="stack">
+      {error ? (
+        <div className="alert error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="card">
+        <h2>Planes publicados</h2>
+        <p className="muted" style={{ marginTop: 6 }}>
+          Mismo criterio: todas las funciones; el precio sigue el tamaño de la lista.
+        </p>
+        <div className="tableWrap" style={{ marginTop: 14 }}>
+          <table className="dataTable">
+            <thead>
+              <tr>
+                <th>Plan</th>
+                <th>Cupo</th>
+                <th>Precio / mes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plans.map(plan => (
+                <tr key={plan.slug}>
+                  <td>{plan.name}</td>
+                  <td>{plan.maxActiveStudents ?? 'A medida'}</td>
+                  <td>{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Suscripciones por dojo</h2>
+        <div className="tableWrap" style={{ marginTop: 14 }}>
+          <table className="dataTable">
+            <thead>
+              <tr>
+                <th>Dojo</th>
+                <th>Alumnos</th>
+                <th>Plan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dojos.map(dojo => {
+                const currentId = dojo.subscription?.plan.id ?? ''
+                return (
+                  <tr key={dojo.id}>
+                    <td>
+                      {dojo.name}
+                      <div className="muted">{dojo.style?.name}</div>
+                    </td>
+                    <td>
+                      {dojo._count.memberships}
+                      {dojo.subscription?.plan.maxActiveStudents != null
+                        ? ` / ${dojo.subscription.plan.maxActiveStudents}`
+                        : ''}
+                    </td>
+                    <td>
+                      <select
+                        className="input"
+                        value={currentId}
+                        disabled={savingId === dojo.id || plans.every(p => !p.id)}
+                        onChange={e => void onAssign(dojo.id, e.target.value)}
+                      >
+                        {plans.map(plan => (
+                          <option key={plan.slug} value={plan.id ?? ''}>
+                            {plan.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Solicitudes</h2>
+        {inquiries.length === 0 ? (
+          <p className="muted" style={{ marginTop: 12 }}>
+            Nadie ha pedido un plan todavía.
+          </p>
+        ) : (
+          <ul className="content-list" style={{ marginTop: 12 }}>
+            {inquiries.map(row => (
+              <li key={row.id}>
+                <div className="content-listItemTitle">
+                  {row.dojoName} · {row.planSlug}
+                </div>
+                <div className="content-listItemMeta">
+                  {row.name} · {row.email}
+                  {row.style ? ` · ${row.style}` : ''}
+                </div>
+                {row.message ? <p className="muted">{row.message}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}

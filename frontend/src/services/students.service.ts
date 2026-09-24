@@ -1,5 +1,5 @@
 import { api } from '../api/axios'
-import type { Student } from '../types/student'
+import type { ExamCallInfo, GradeHistoryEntry, Student } from '../types/student'
 import type { Content } from '../types/content'
 
 export const getStudentsByDojo = async (dojoId: string) => {
@@ -40,6 +40,8 @@ export type StudentStatsByDojo = {
   grade: string
   progress: { completed: number; total: number; percentage: number }
   attendance: { attendedClasses: number; totalClasses: number; percentage: number }
+  examCall: ExamCallInfo
+  gradeHistory?: GradeHistoryEntry[]
 }
 
 export const getMyInfo = async () => {
@@ -105,5 +107,19 @@ export type AddStudentInput = {
 
 export const addStudentToDojo = async (dojoId: string, data: AddStudentInput) => {
   const res = await api.post(`/dojos/${dojoId}/students`, data)
+  return res.data
+}
+
+export const callStudentToExam = async (
+  dojoId: string,
+  studentId: string,
+  data?: { targetGradeId?: string; notes?: string },
+) => {
+  const res = await api.post(`/dojos/${dojoId}/students/${studentId}/exam-call`, data ?? {})
+  return res.data
+}
+
+export const cancelStudentExamCall = async (dojoId: string, studentId: string) => {
+  const res = await api.delete(`/dojos/${dojoId}/students/${studentId}/exam-call`)
   return res.data
 }

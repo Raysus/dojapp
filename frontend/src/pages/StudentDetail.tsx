@@ -4,11 +4,13 @@ import {
   getStudentDetail,
   getStudentVisibleContents,
   assignStudentGrade,
+  callStudentToExam,
+  cancelStudentExamCall,
   type VisibleContentsResponse,
 } from '../services/students.service';
-import type { Student } from '../types/student';
+import type { ExamCallStatus, Student } from '../types/student';
 import StudentDetailSkeleton from '../components/StudentDetailSkeleton';
-import { getAttendanceMetrics } from '../services/professor.service';
+import { getAttendanceMetrics, resolveExamResult, type ExamResult } from '../services/professor.service';
 import { getDojoGrades } from '../services/dojos.service';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
@@ -32,6 +34,9 @@ export default function StudentDetail() {
   const [gradeId, setGradeId] = useState<string>('');
   const [savingGrade, setSavingGrade] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
+  const [examCall, setExamCall] = useState<{ called: boolean; targetGrade?: string | null } | null>(null);
+  const [examSaving, setExamSaving] = useState(false);
+  const [examError, setExamError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [missingGrade, setMissingGrade] = useState(false);
 
@@ -67,6 +72,7 @@ export default function StudentDetail() {
         if (!mounted) return;
 
         setStudent(s as Student);
+        setExamCall((s as Student).examCall ?? { called: false });
         setGrades(dojoGrades);
 
         const m = metrics.students.find(x => x.userId === studentId);
@@ -96,14 +102,26 @@ export default function StudentDetail() {
     return g?.name ?? fallback;
   }, [grades, gradeId, visible?.grade]);
 
+  const nextGrade = useMemo(() => {
+    const current = grades.find(g => g.id === gradeId);
+    if (!current) return null;
+    return grades.find(g => g.order === current.order + 1) ?? null;
+  }, [grades, gradeId]);
+
+  const reloadStudent = async () => {
+    if (!dojoId || !studentId) return;
+    const s = await getStudentDetail(dojoId, studentId);
+    setStudent(s);
+    setExamCall(s.examCall ?? { called: false });
+  };
+
   const handleSaveGrade = async () => {
     if (!dojoId || !studentId || !gradeId) return;
     setSavingGrade(true);
     setGradeError(null);
     try {
       await assignStudentGrade(dojoId, studentId, gradeId);
-      const s = await getStudentDetail(dojoId, studentId);
-      setStudent(s as Student);
+      await reloadStudent();
       await reloadVisible();
     } catch (e) {
       console.error(e);
@@ -112,6 +130,66 @@ export default function StudentDetail() {
       setSavingGrade(false);
     }
   };
+
+  const handleToggleExamCall = async () => {
+    if (!dojoId || !studentId) return;
+    setExamSaving(true);
+    setExamError(null);
+    try {
+      if (examCall?.called) {
+        await cancelStudentExamCall(dojoId, studentId);
+        await reloadStudent();
+      } else {
+        await callStudentToExam(dojoId, studentId, {
+          targetGradeId: nextGrade?.id,
+        });
+        await reloadStudent();
+      }
+    } catch (e) {
+      console.error(e);
+      setExamError(
+        examCall?.called
+          ? 'No se pudo quitar el llamado a examen'
+          : 'No se pudo registrar el llamado a examen',
+      );
+    } finally {
+      setExamSaving(false);
+    }
+  };
+
+  const handleExamResult = async (result: ExamResult) => {
+    if (!dojoId || !studentId) return;
+    if (result === 'PASSED' && !window.confirm('¿Confirmar aprobación? Se actualizará el grado del alumno.')) {
+      return;
+    }
+    setExamSaving(true);
+    setExamError(null);
+    try {
+      await resolveExamResult(dojoId, studentId, result);
+      await reloadStudent();
+      await reloadVisible();
+    } catch (e) {
+      console.error(e);
+      setExamError('No se pudo registrar el resultado del examen');
+    } finally {
+      setExamSaving(false);
+    }
+  };
+
+  const examStatusLabel = (status: ExamCallStatus) => {
+    if (status === 'PASSED') return 'Aprobado';
+    if (status === 'FAILED') return 'No aprobado';
+    if (status === 'DEFERRED') return 'Aplazado';
+    if (status === 'CANCELLED') return 'Cancelado';
+    return 'Pendiente';
+  };
+
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString('es-CL', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
 
   if (loading) return <StudentDetailSkeleton />;
 
@@ -214,6 +292,111 @@ export default function StudentDetail() {
 
         {gradeError ? <p className="alert error" style={{ marginTop: 12 }}>{gradeError}</p> : null}
       </div>
+
+      <div className="card">
+        <h3>Llamado a examen</h3>
+        <p className="muted" style={{ marginTop: 6 }}>
+          {examCall?.called
+            ? 'El alumno verá en su panel que está convocado a examen.'
+            : 'Marca al alumno como convocado. Podrá verlo en su panel de entrenamiento.'}
+        </p>
+
+        {examCall?.called ? (
+          <p className="exam-callNotice" role="status" style={{ marginTop: 12 }}>
+            Convocado a examen
+            {examCall.targetGrade ? ` · ${examCall.targetGrade}` : ''}
+          </p>
+        ) : null}
+
+        <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
+          <button
+            className={`button${examCall?.called ? ' secondary' : ''}`}
+            type="button"
+            onClick={() => void handleToggleExamCall()}
+            disabled={examSaving || !gradeId}
+          >
+            {examSaving
+              ? 'Guardando…'
+              : examCall?.called
+                ? 'Quitar llamado a examen'
+                : nextGrade
+                  ? `Llamar a examen (${nextGrade.name})`
+                  : 'Llamar a examen'}
+          </button>
+        </div>
+
+        {!gradeId ? (
+          <p className="muted" style={{ marginTop: 12 }}>
+            Asigna un grado antes de convocar a examen.
+          </p>
+        ) : null}
+
+        {examError ? <p className="alert error" style={{ marginTop: 12 }}>{examError}</p> : null}
+      </div>
+
+      {examCall?.called ? (
+        <div className="card">
+          <h3>Resultado de examen</h3>
+          <p className="muted" style={{ marginTop: 6 }}>
+            Cierra el llamado desde esta ficha o desde Examen.
+          </p>
+          <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
+            <button className="button" type="button" disabled={examSaving} onClick={() => void handleExamResult('PASSED')}>
+              Aprobó
+            </button>
+            <button className="button secondary" type="button" disabled={examSaving} onClick={() => void handleExamResult('FAILED')}>
+              No aprobó
+            </button>
+            <button className="button ghost" type="button" disabled={examSaving} onClick={() => void handleExamResult('DEFERRED')}>
+              Aplazó
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {(student.gradeHistory?.length || student.examHistory?.length) ? (
+        <div className="card">
+          <h3>Historial</h3>
+          {student.gradeHistory?.length ? (
+            <>
+              <h4 style={{ marginTop: 14 }}>Grados</h4>
+              <ul className="timeline">
+                {student.gradeHistory.map(row => (
+                  <li key={row.id}>
+                    <div className="timeline-title">
+                      {row.fromGrade ? `${row.fromGrade} → ${row.toGrade}` : row.toGrade}
+                    </div>
+                    <div className="muted">
+                      {formatDate(row.promotedAt)} · {row.promotedBy}
+                      {row.viaExam ? ' · examen' : ''}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {student.examHistory?.length ? (
+            <>
+              <h4 style={{ marginTop: 14 }}>Exámenes</h4>
+              <ul className="timeline">
+                {student.examHistory.map(row => (
+                  <li key={row.id}>
+                    <div className="timeline-title">
+                      {examStatusLabel(row.status)}
+                      {row.targetGrade ? ` · ${row.targetGrade}` : ''}
+                    </div>
+                    <div className="muted">
+                      {formatDate(row.calledAt)}
+                      {row.resolvedBy ? ` · ${row.resolvedBy}` : ` · ${row.calledBy}`}
+                      {row.notes ? ` · ${row.notes}` : ''}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {visible?.contents?.length ? (
         <div className="card">

@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsDateString, IsString, ValidateNested } from 'class-validator'
+import { IsArray, IsBoolean, IsDateString, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class AttendanceRecordDto {
@@ -7,6 +7,15 @@ export class AttendanceRecordDto {
 
     @IsBoolean()
     present: boolean
+
+    @IsOptional()
+    @IsBoolean()
+    late?: boolean
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(280)
+    note?: string
 }
 
 export class TakeAttendanceDto {

@@ -2,10 +2,13 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { CreateStudentDto } from './dto/create-student.dto';
-import { getUnlockedContentIds } from './utils/unlock-contents';
 import { ContentType, DojoRole, UserRole } from '@prisma/client';
+import { studentContentWhere } from '../contents/content-visibility';
 import { AuthorizationService } from 'src/authorization/authorization.service';
 import { StudentProgressHistory } from './dto/student-progress-history.dto';
+import { ExamCallsService } from '../exam-calls/exam-calls.service';
+import { GradeProgressionService } from '../grades/grade-progression.service';
+import { BillingService } from '../billing/billing.service';
 
 type StudentDojoContents = {
   dojoId: string;
@@ -55,6 +58,21 @@ type StudentStatsByDojo = {
     totalClasses: number
     percentage: number
   }
+  examCall: {
+    called: boolean
+    calledAt: string | null
+    targetGrade: string | null
+    targetGradeId: string | null
+    notes: string | null
+  }
+  gradeHistory: Array<{
+    id: string
+    promotedAt: string
+    fromGrade: string | null
+    toGrade: string
+    promotedBy: string
+    viaExam: boolean
+  }>
 }
 
 
@@ -62,7 +80,10 @@ type StudentStatsByDojo = {
 export class StudentsService {
   constructor(
     private prisma: PrismaService,
-    private authz: AuthorizationService
+    private authz: AuthorizationService,
+    private examCalls: ExamCallsService,
+    private grades: GradeProgressionService,
+    private billing: BillingService,
   ) { }
 
   getMyInfo(userId: string) {
@@ -125,6 +146,12 @@ export class StudentsService {
       throw new NotFoundException('Alumno no pertenece a este dojo')
     }
 
+    const [examCall, gradeHistory, examHistory] = await Promise.all([
+      this.examCalls.getForStudentInDojo(dojoId, studentUserId),
+      this.grades.listHistory(dojoId, studentUserId),
+      this.examCalls.listHistory(dojoId, studentUserId),
+    ])
+
     return {
       id: student.id,
       name: student.name,
@@ -133,6 +160,25 @@ export class StudentsService {
       createdAt: student.createdAt,
       grade: student.studentGrades[0]?.grade ?? null,
       studentContents: student.studentContents,
+      examCall,
+      gradeHistory: gradeHistory.map(row => ({
+        id: row.id,
+        promotedAt: row.promotedAt.toISOString(),
+        fromGrade: row.fromGrade?.name ?? null,
+        toGrade: row.toGrade.name,
+        promotedBy: row.promotedBy.name,
+        viaExam: Boolean(row.examCallId),
+      })),
+      examHistory: examHistory.map(row => ({
+        id: row.id,
+        status: row.status,
+        calledAt: row.calledAt.toISOString(),
+        resolvedAt: row.resolvedAt?.toISOString() ?? null,
+        targetGrade: row.targetGrade?.name ?? null,
+        calledBy: row.calledBy.name,
+        resolvedBy: row.resolvedBy?.name ?? null,
+        notes: row.notes,
+      })),
     }
   }
 
@@ -194,22 +240,20 @@ export class StudentsService {
       );
     }
 
-    // 7. Actualizar grado
-    const updated = await this.prisma.userStyle.update({
+    await this.grades.setCurrentGrade({
+      userId: studentId,
+      dojoId,
+      toGradeId: newGradeId,
+      promotedById: performedById,
+      notes: 'Promoción manual',
+    });
+
+    await this.examCalls.clearPendingForStudent(dojoId, studentId);
+
+    return this.prisma.userStyle.findUnique({
       where: { id: userStyle.id },
-      data: { gradeId: newGradeId },
-      include: {
-        grade: true,
-      },
+      include: { grade: true },
     });
-
-    await this.prisma.studentGrade.upsert({
-      where: { userId_dojoId: { userId: studentId, dojoId } },
-      update: { gradeId: newGradeId },
-      create: { userId: studentId, dojoId, gradeId: newGradeId },
-    });
-
-    return updated;
   }
 
   async updateGrade(
@@ -311,17 +355,7 @@ export class StudentsService {
 
     for (const studentGrade of studentGrades) {
       const contents = await this.prisma.content.findMany({
-        where: {
-          styleId: studentGrade.dojo.styleId,
-          OR: [
-            { gradeId: null },
-            {
-              grade: {
-                order: { lte: studentGrade.grade.order },
-              },
-            },
-          ],
-        },
+        where: studentContentWhere(studentGrade.dojo.styleId, studentGrade.grade.order),
         orderBy: [{ gradeId: 'asc' }, { title: 'asc' }],
       });
 
@@ -382,6 +416,32 @@ export class StudentsService {
       attendedMap.set(row.dojoId, row._count._all)
     }
 
+    const examCallsByDojo = await this.examCalls.getPendingByDojos(userId, dojoIds)
+    const promotions = dojoIds.length
+      ? await this.prisma.gradePromotion.findMany({
+          where: { userId, dojoId: { in: dojoIds } },
+          orderBy: { promotedAt: 'desc' },
+          include: {
+            fromGrade: { select: { name: true } },
+            toGrade: { select: { name: true } },
+            promotedBy: { select: { name: true } },
+          },
+        })
+      : []
+    const historyByDojo = new Map<string, StudentStatsByDojo['gradeHistory']>()
+    for (const row of promotions) {
+      const list = historyByDojo.get(row.dojoId) ?? []
+      list.push({
+        id: row.id,
+        promotedAt: row.promotedAt.toISOString(),
+        fromGrade: row.fromGrade?.name ?? null,
+        toGrade: row.toGrade.name,
+        promotedBy: row.promotedBy.name,
+        viaExam: Boolean(row.examCallId),
+      })
+      historyByDojo.set(row.dojoId, list)
+    }
+
     return visible.map((v) => {
       const total = v.contents.length
       const completed = v.contents.filter((c) => completedIds.has(c.id)).length
@@ -407,6 +467,14 @@ export class StudentsService {
           totalClasses,
           percentage: attendancePercentage,
         },
+        examCall: examCallsByDojo.get(v.dojoId) ?? {
+          called: false,
+          calledAt: null,
+          targetGrade: null,
+          targetGradeId: null,
+          notes: null,
+        },
+        gradeHistory: historyByDojo.get(v.dojoId) ?? [],
       }
     })
   }
@@ -438,17 +506,7 @@ export class StudentsService {
     }
 
     const contents = await this.prisma.content.findMany({
-      where: {
-        styleId: sg.dojo.styleId,
-        OR: [
-          { gradeId: null },
-          {
-            grade: {
-              order: { lte: sg.grade.order },
-            },
-          },
-        ],
-      },
+      where: studentContentWhere(sg.dojo.styleId, sg.grade.order),
       orderBy: { createdAt: 'desc' },
     });
 
@@ -489,33 +547,13 @@ export class StudentsService {
       throw new BadRequestException('Grade does not belong to dojo style');
     }
 
-    const studentGrade = await this.prisma.studentGrade.upsert({
-      where: {
-        userId_dojoId: {
-          userId: studentId,
-          dojoId,
-        },
-      },
-      update: {
-        gradeId,
-      },
-      create: {
-        userId: studentId,
-        dojoId,
-        gradeId,
-      },
+    return this.grades.setCurrentGrade({
+      userId: studentId,
+      dojoId,
+      toGradeId: gradeId,
+      promotedById: professorId,
+      notes: 'Cambio de grado',
     });
-
-    // Keep UserStyle in sync — student content visibility reads this table.
-    await this.prisma.userStyle.upsert({
-      where: {
-        userId_styleId: { userId: studentId, styleId: dojo.styleId },
-      },
-      update: { gradeId },
-      create: { userId: studentId, styleId: dojo.styleId, gradeId },
-    });
-
-    return studentGrade;
   }
 
   async createSnapshot(userId: string, dojoId: string) {
@@ -527,13 +565,7 @@ export class StudentsService {
     if (!studentGrade) return;
 
     const contents = await this.prisma.content.findMany({
-      where: {
-        styleId: studentGrade.grade.styleId,
-        OR: [
-          { gradeId: null },
-          { grade: { order: { lte: studentGrade.grade.order } } },
-        ],
-      },
+      where: studentContentWhere(studentGrade.grade.styleId, studentGrade.grade.order),
       select: { id: true },
     });
 
@@ -734,6 +766,8 @@ export class StudentsService {
       select: { id: true, email: true, name: true, role: true },
     });
 
+    await this.billing.assertCanAddStudentSeat(dojoId, user?.id);
+
     if (!user) {
       if (!dto.password || dto.password.length < 6) {
         throw new BadRequestException(
@@ -769,16 +803,12 @@ export class StudentsService {
       create: { userId: user.id, dojoId, role: DojoRole.STUDENT },
     });
 
-    await this.prisma.studentGrade.upsert({
-      where: { userId_dojoId: { userId: user.id, dojoId } },
-      update: { gradeId: dto.gradeId },
-      create: { userId: user.id, dojoId, gradeId: dto.gradeId },
-    });
-
-    await this.prisma.userStyle.upsert({
-      where: { userId_styleId: { userId: user.id, styleId: dojo.styleId } },
-      update: { gradeId: dto.gradeId },
-      create: { userId: user.id, styleId: dojo.styleId, gradeId: dto.gradeId },
+    await this.grades.setCurrentGrade({
+      userId: user.id,
+      dojoId,
+      toGradeId: dto.gradeId,
+      promotedById: actorUserId,
+      notes: 'Alta en el dojo',
     });
 
     return user;

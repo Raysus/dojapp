@@ -1,47 +1,65 @@
 :root {
-  --font-display: 'Syne', 'Segoe UI', system-ui, sans-serif;
-  --font-sans: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Oswald', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Sora', 'Segoe UI', system-ui, sans-serif;
 
-  --bg: #f4f7fb;
-  --bg-elevated: #ffffff;
-  --card: #ffffff;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #e2e8f0;
+  --ink: #070806;
+  --gi: #f3efe6;
+  --gold: #b8893a;
+  --gold-bright: #e0b45a;
+  --strike: #c4452d;
+  --tatami: #2f5d38;
 
-  --primary: #16a34a;
-  --primary-hover: #15803d;
-  --primary-soft: rgba(22, 163, 74, 0.12);
-  --primary-text: #ffffff;
+  --bg: #f7f4ee;
+  --bg-elevated: #fbf8f2;
+  --card: #fffcf6;
+  --text: #14110e;
+  --muted: #6b645a;
+  --border: #e4dccf;
 
-  --success: #16a34a;
-  --danger: #dc2626;
-  --warning: #d97706;
+  --accent: var(--gold);
+  --accent-soft: rgba(184, 137, 58, 0.16);
+
+  --primary: #15120c;
+  --primary-hover: #2a2418;
+  --primary-soft: rgba(21, 18, 12, 0.08);
+  --primary-text: #f7f3e4;
+
+  --success: #3d7a4a;
+  --danger: #b42318;
+  --warning: #b45309;
 
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.12);
+  --shadow-sm: 0 1px 2px rgba(20, 17, 14, 0.06);
+  --shadow: 0 12px 32px rgba(20, 17, 14, 0.08);
+  --shadow-lg: 0 22px 50px rgba(20, 17, 14, 0.12);
 
   --header-height: 64px;
 }
 
 :root[data-theme='dark'] {
-  --bg: #0b1220;
-  --bg-elevated: #111827;
-  --card: #111827;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --border: #1e293b;
+  --bg: #0c0d0c;
+  --bg-elevated: #141614;
+  --card: #161816;
+  --text: #f4f1ea;
+  --muted: #9a9388;
+  --border: #2a2c2a;
 
-  --primary: #22c55e;
-  --primary-hover: #16a34a;
-  --primary-soft: rgba(34, 197, 94, 0.14);
-  --primary-text: #052e16;
+  --gold: #e0b45a;
+  --accent: var(--gold);
+  --accent-soft: rgba(224, 180, 90, 0.14);
+
+  --primary: #f4f1ea;
+  --primary-hover: #ffffff;
+  --primary-soft: rgba(244, 241, 234, 0.1);
+  --primary-text: #14110e;
+
+  --success: #6ee7a0;
+  --danger: #f87171;
+  --warning: #fbbf24;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
 }

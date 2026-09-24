@@ -1,0 +1,55 @@
+export const APP_NAME = 'Dojirapp'
+export const APP_TAGLINE = 'El dojo en una app'
+export const APP_DESCRIPTOR =
+  'Lista, asistencia, examen, material y caja. El sensei corre la escuela desde acá.'
+
+/** Legal entity — keep out of UI until the company is public. */
+export const COMPANY_NAME = 'Dozai'
+
+/** Official palette. Dark surfaces use `gold`; paper surfaces use `goldOnPaper`. */
+export const BRAND_COLOR = {
+  ink: '#070806',
+  gi: '#f3efe6',
+  gold: '#e0b45a',
+  goldOnPaper: '#b8893a',
+  strike: '#c4452d',
+  tatami: '#2f5d38',
+  paper: '#f7f4ee',
+} as const
+
+export const BRAND_TYPE = {
+  display: 'Oswald',
+  sans: 'Sora',
+} as const
+
+export const BRAND_VOICE = {
+  we: [
+    'Frases cortas. Español de Chile. Se habla al sensei de tú.',
+    'El producto es el dojo: lista, clase, examen, archivo y caja.',
+    'Cinta y kyu o dan son el mismo tramo. El alumno ve lo suyo.',
+  ],
+  weDont: [
+    'No se menciona la empresa detrás del producto.',
+    'No se vende lo que la app no hace.',
+    'No se trata el cinturón como si fuera otro sistema que el kyu.',
+  ],
+} as const
+
+export function formatClp(cents: number) {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    maximumFractionDigits: 0,
+  }).format(cents)
+}
+
+export function formatPlanPrice(priceCents: number, requiresQuote: boolean) {
+  if (requiresQuote) return 'A convenir'
+  if (priceCents === 0) return 'Sin costo'
+  return `${formatClp(priceCents)} / mes + IVA`
+}
+
+export function formatSeatCap(cap: number | null | undefined) {
+  if (cap == null) return 'Alumnos ilimitados · varias sedes'
+  return `Hasta ${cap} alumnos en lista`
+}

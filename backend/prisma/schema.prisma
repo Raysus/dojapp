@@ -32,6 +32,62 @@ enum UserRole {
   STUDENT
 }
 
+enum ExamCallStatus {
+  PENDING
+  CANCELLED
+  PASSED
+  FAILED
+  DEFERRED
+}
+
+enum Visibility {
+  PUBLIC
+  ORGANIZATION
+  DOJO
+  PRIVATE
+}
+
+enum ChannelLayoutHint {
+  DESKTOP_FIRST
+  MOBILE_FIRST
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  NONE
+  MERCADOPAGO
+  TRANSBANK
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+enum LedgerKind {
+  INCOME
+  EXPENSE
+}
+
+enum LedgerStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
 /**
  * =======================
  * CORE MODELS
@@ -55,7 +111,14 @@ model User {
   studentContents          StudentContent[]
   studentGrades            StudentGrade[]
   studentProgressSnapshots StudentProgressSnapshot[]
+  examCalls                ExamCall[]                @relation("ExamCallStudent")
+  examCallsMade            ExamCall[]                @relation("ExamCallCalledBy")
+  examCallsResolved        ExamCall[]                @relation("ExamCallResolvedBy")
+  gradePromotions          GradePromotion[]          @relation("PromotionStudent")
+  gradePromotionsMade      GradePromotion[]          @relation("PromotionBy")
   refreshTokens            RefreshToken[]
+  orders                   Order[]
+  ledgerEntries            LedgerEntry[]
 }
 
 model RefreshToken {
@@ -84,17 +147,40 @@ model Style {
   userStyles UserStyle[]
 }
 
+model Organization {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  fullName  String?
+  createdAt DateTime @default(now())
+
+  dojos         Dojo[]
+  channels      Channel[]
+  products      Product[]
+  ledgerEntries LedgerEntry[]
+}
+
 model Dojo {
   id   String @id @default(uuid())
   name String
+  slug String? @unique
 
   styleId String
   style   Style  @relation(fields: [styleId], references: [id])
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
 
   memberships              DojoMembership[]
   attendances              Attendance[]
   studentGrades            StudentGrade[]
   studentProgressSnapshots StudentProgressSnapshot[]
+  examCalls                ExamCall[]
+  gradePromotions          GradePromotion[]
+  channels                 Channel[]
+  products                 Product[]
+  subscription             DojoSubscription?
+  ledgerEntries            LedgerEntry[]
 }
 
 model DojoMembership {
@@ -123,6 +209,9 @@ model Grade {
   userStyles               UserStyle[]
   studentGrades            StudentGrade[]
   studentProgressSnapshots StudentProgressSnapshot[]
+  examCalls                ExamCall[]
+  promotionsFrom           GradePromotion[]          @relation("PromotionFromGrade")
+  promotionsTo             GradePromotion[]          @relation("PromotionToGrade")
 
   @@unique([styleId, order])
   @@unique([styleId, name])
@@ -141,6 +230,28 @@ model StudentGrade {
   grade Grade @relation(fields: [gradeId], references: [id])
 
   @@unique([userId, dojoId])
+}
+
+model GradePromotion {
+  id        String   @id @default(uuid())
+  userId    String
+  dojoId    String
+  fromGradeId String?
+  toGradeId   String
+  examCallId  String?
+  promotedById String
+  notes       String?
+  promotedAt  DateTime @default(now())
+
+  user       User      @relation("PromotionStudent", fields: [userId], references: [id])
+  dojo       Dojo      @relation(fields: [dojoId], references: [id])
+  fromGrade  Grade?    @relation("PromotionFromGrade", fields: [fromGradeId], references: [id])
+  toGrade    Grade     @relation("PromotionToGrade", fields: [toGradeId], references: [id])
+  examCall   ExamCall? @relation(fields: [examCallId], references: [id])
+  promotedBy User      @relation("PromotionBy", fields: [promotedById], references: [id])
+
+  @@index([userId, dojoId, promotedAt])
+  @@index([dojoId, promotedAt])
 }
 
 /**
@@ -214,6 +325,8 @@ model Attendance {
 
   date    DateTime @default(now())
   present Boolean
+  late    Boolean  @default(false)
+  note    String?
 
   dojo Dojo @relation(fields: [dojoId], references: [id])
 
@@ -243,4 +356,235 @@ model StudentProgressSnapshot {
   grade Grade? @relation(fields: [gradeId], references: [id])
 
   @@index([userId, dojoId, createdAt])
+}
+
+model ExamCall {
+  id            String         @id @default(uuid())
+  dojoId        String
+  userId        String
+  calledById    String
+  targetGradeId String?
+  status        ExamCallStatus @default(PENDING)
+  notes         String?
+  calledAt      DateTime       @default(now())
+  resolvedAt    DateTime?
+  resolvedById  String?
+  updatedAt     DateTime       @updatedAt
+
+  dojo        Dojo   @relation(fields: [dojoId], references: [id])
+  user        User   @relation("ExamCallStudent", fields: [userId], references: [id])
+  calledBy    User   @relation("ExamCallCalledBy", fields: [calledById], references: [id])
+  resolvedBy  User?  @relation("ExamCallResolvedBy", fields: [resolvedById], references: [id])
+  targetGrade Grade? @relation(fields: [targetGradeId], references: [id])
+  promotions  GradePromotion[]
+
+  @@index([dojoId, status])
+  @@index([userId, status])
+  @@index([dojoId, userId, status])
+}
+
+/**
+ * =======================
+ * PLATFORM: CHANNEL + SHOP
+ * =======================
+ * Public sites (OIKKA, Isshin Akira) and Dojirapp share this catalog.
+ * Payment providers are modeled; checkout does not talk to a gateway yet.
+ */
+
+model Channel {
+  id     String @id @default(uuid())
+  slug   String @unique
+  name   String
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  dojoId String?
+  dojo   Dojo?   @relation(fields: [dojoId], references: [id])
+
+  authWeb       Boolean @default(true)
+  authNativeApp Boolean @default(false)
+  shopEnabled   Boolean @default(false)
+  shopCurrency  String  @default("CLP")
+
+  layoutHint    ChannelLayoutHint @default(DESKTOP_FIRST)
+  tagline       String?
+  presentation  Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+
+  @@index([organizationId])
+  @@index([dojoId])
+}
+
+model Product {
+  id          String  @id @default(uuid())
+  slug        String  @unique
+  name        String
+  description String?
+  imageUrl    String?
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  dojoId String?
+  dojo   Dojo?   @relation(fields: [dojoId], references: [id])
+
+  visibility Visibility @default(PUBLIC)
+  featured   Boolean    @default(false)
+  active     Boolean    @default(true)
+
+  priceCents Int
+  currency   String @default("CLP")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderItems OrderItem[]
+
+  @@index([organizationId, dojoId, active])
+  @@index([featured, visibility])
+}
+
+model Order {
+  id     String      @id @default(uuid())
+  status OrderStatus @default(PENDING)
+
+  channelId String
+  channel   Channel @relation(fields: [channelId], references: [id])
+
+  buyerEmail  String?
+  buyerUserId String?
+  buyer       User?   @relation(fields: [buyerUserId], references: [id])
+
+  totalCents Int
+  currency   String @default("CLP")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items   OrderItem[]
+  payment Payment?
+
+  @@index([channelId, status])
+  @@index([buyerUserId])
+}
+
+model OrderItem {
+  id             String @id @default(uuid())
+  quantity       Int
+  unitPriceCents Int
+  nameSnapshot   String
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id         String          @id @default(uuid())
+  provider   PaymentProvider @default(NONE)
+  status     PaymentStatus   @default(PENDING)
+  externalId String?
+
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * Manual cashbook for a dojo (or rolled up to its organization).
+ * Student fees are not collected in-app; the sensei records what actually moved.
+ */
+model LedgerEntry {
+  id     String       @id @default(uuid())
+  kind   LedgerKind
+  status LedgerStatus @default(PENDING)
+
+  category String
+  title    String
+  note     String?
+
+  amountCents Int
+  currency    String @default("CLP")
+
+  occurredOn DateTime @db.Date
+  dueOn      DateTime? @db.Date
+  paidOn     DateTime? @db.Date
+
+  dojoId String
+  dojo   Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([dojoId, occurredOn])
+  @@index([dojoId, status, dueOn])
+  @@index([organizationId, occurredOn])
+}
+
+/**
+ * SaaS billing for Dojirapp.
+ * Seat-based plans: all product features included; paid plans assigned after confirmation.
+ */
+model BillingPlan {
+  id                String  @id @default(uuid())
+  slug              String  @unique
+  name              String
+  description       String?
+  maxActiveStudents Int?
+  priceCents        Int
+  currency          String  @default("CLP")
+  requiresQuote     Boolean @default(false)
+  highlighted       Boolean @default(false)
+  sortOrder         Int
+  features          Json
+  active            Boolean @default(true)
+
+  subscriptions DojoSubscription[]
+}
+
+model DojoSubscription {
+  id     String             @id @default(uuid())
+  status SubscriptionStatus @default(ACTIVE)
+  notes  String?
+
+  dojoId String @unique
+  dojo   Dojo   @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  planId String
+  plan   BillingPlan @relation(fields: [planId], references: [id])
+
+  startedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId, status])
+}
+
+model BillingInquiry {
+  id        String   @id @default(uuid())
+  name      String
+  dojoName  String
+  email     String
+  style     String?
+  planSlug  String
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

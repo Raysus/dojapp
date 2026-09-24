@@ -7,6 +7,10 @@ import {
   loadAttendanceDraft,
   saveAttendanceDraft,
 } from '../platform/attendanceDraft';
+import {
+  attendanceStatusLabel,
+  cycleAttendanceMark,
+} from '../platform/attendanceMark';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
@@ -14,11 +18,19 @@ import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
 import { IconDojo, IconUser } from '../components/icons';
 
+type AttendanceRow = { userId: string; name: string; present: boolean; late: boolean };
+
 function toISODate(d: Date) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function rowClass(item: AttendanceRow) {
+  if (item.late) return 'student-item late';
+  if (item.present) return 'student-item present';
+  return 'student-item';
 }
 
 export default function DojoAttendance() {
@@ -30,7 +42,7 @@ export default function DojoAttendance() {
   const [saved, setSaved] = useState(false);
   const [pendingSync, setPendingSync] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<Array<{ userId: string; name: string; present: boolean }>>([]);
+  const [items, setItems] = useState<AttendanceRow[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -43,7 +55,14 @@ export default function DojoAttendance() {
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
         if (draft?.pendingSync && draft.items.length) {
           if (!mounted) return;
-          setItems(draft.items);
+          setItems(
+            draft.items.map(x => ({
+              userId: x.userId,
+              name: x.name,
+              present: x.present,
+              late: Boolean(x.late),
+            })),
+          );
           setPendingSync(true);
           return;
         }
@@ -51,7 +70,14 @@ export default function DojoAttendance() {
         if (!online) {
           if (draft?.items?.length) {
             if (!mounted) return;
-            setItems(draft.items);
+            setItems(
+              draft.items.map(x => ({
+                userId: x.userId,
+                name: x.name,
+                present: x.present,
+                late: Boolean(x.late),
+              })),
+            );
             setPendingSync(!!draft.pendingSync);
             return;
           }
@@ -62,13 +88,27 @@ export default function DojoAttendance() {
 
         const data = await getAttendanceForDate(dojoId!, date);
         if (!mounted) return;
-        setItems(data.map(x => ({ userId: x.userId, name: x.name, present: x.present })));
+        setItems(
+          data.map(x => ({
+            userId: x.userId,
+            name: x.name,
+            present: x.present || Boolean(x.late),
+            late: Boolean(x.late),
+          })),
+        );
         setPendingSync(false);
       } catch (e) {
         if (!mounted) return;
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
         if (draft?.items?.length) {
-          setItems(draft.items);
+          setItems(
+            draft.items.map(x => ({
+              userId: x.userId,
+              name: x.name,
+              present: x.present,
+              late: Boolean(x.late),
+            })),
+          );
           setPendingSync(!!draft.pendingSync);
           setError('Usando borrador local (no se pudo cargar del servidor).');
         } else {
@@ -92,7 +132,12 @@ export default function DojoAttendance() {
         setSaving(true);
         await markAttendance(
           dojoId!,
-          items.map(i => ({ userId: i.userId, present: i.present, date })),
+          items.map(i => ({
+            userId: i.userId,
+            present: i.present,
+            late: i.late,
+            date,
+          })),
         );
         if (cancelled) return;
         await clearAttendanceDraft(dojoId!, date);
@@ -111,22 +156,31 @@ export default function DojoAttendance() {
     };
   }, [online, pendingSync, dojoId, date, items]);
 
-  const presentCount = useMemo(() => items.filter(i => i.present).length, [items]);
+  const presentCount = useMemo(
+    () => items.filter(i => i.present || i.late).length,
+    [items],
+  );
+  const lateCount = useMemo(() => items.filter(i => i.late).length, [items]);
 
-  const toggle = (userId: string) => {
+  const persistDraft = (next: AttendanceRow[]) => {
+    if (!dojoId) return;
+    void saveAttendanceDraft({
+      dojoId,
+      date,
+      items: next,
+      updatedAt: new Date().toISOString(),
+      pendingSync: true,
+    });
+    setPendingSync(true);
+  };
+
+  const cycle = (userId: string) => {
     setSaved(false);
     setItems(prev => {
-      const next = prev.map(i => (i.userId === userId ? { ...i, present: !i.present } : i));
-      if (dojoId) {
-        void saveAttendanceDraft({
-          dojoId,
-          date,
-          items: next,
-          updatedAt: new Date().toISOString(),
-          pendingSync: true,
-        });
-        setPendingSync(true);
-      }
+      const next = prev.map(i =>
+        i.userId === userId ? { ...i, ...cycleAttendanceMark(i) } : i,
+      );
+      persistDraft(next);
       return next;
     });
   };
@@ -154,7 +208,12 @@ export default function DojoAttendance() {
 
       await markAttendance(
         dojoId,
-        items.map(i => ({ userId: i.userId, present: i.present, date })),
+        items.map(i => ({
+          userId: i.userId,
+          present: i.present,
+          late: i.late,
+          date,
+        })),
       );
       await clearAttendanceDraft(dojoId, date);
       setPendingSync(false);
@@ -174,7 +233,7 @@ export default function DojoAttendance() {
     <div className="stack">
       <PageHeader
         title="Asistencia"
-        subtitle="Marca presente o ausente. Si no hay red, se guarda un borrador local."
+        subtitle="Toca para ciclar ausente → presente → tarde. Si no hay red, se guarda un borrador local."
         action={
           <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
             ← Volver
@@ -200,7 +259,7 @@ export default function DojoAttendance() {
           <StatCard
             label="Presentes"
             value={`${presentCount}/${items.length}`}
-            hint="Alumnos marcados"
+            hint={lateCount ? `${lateCount} tarde` : 'Alumnos en clase'}
             accent="success"
           />
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
@@ -245,20 +304,19 @@ export default function DojoAttendance() {
           <h3>Lista de alumnos</h3>
           <ul className="content-list" style={{ marginTop: 12 }}>
             {items.map(i => (
-              <li key={i.userId} className={`student-item ${i.present ? 'present' : ''}`}>
-                <label className="attendanceRow">
+              <li key={i.userId} className={rowClass(i)}>
+                <button
+                  type="button"
+                  className="attendanceRow"
+                  onClick={() => cycle(i.userId)}
+                >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}
                   </span>
-                  <span className="attendanceRow-control">
-                    <span className="muted">Presente</span>
-                    <input
-                      type="checkbox"
-                      checked={i.present}
-                      onChange={() => toggle(i.userId)}
-                    />
+                  <span className={`pill attendance-status ${i.late ? 'late' : i.present ? 'present' : ''}`}>
+                    {attendanceStatusLabel(i)}
                   </span>
-                </label>
+                </button>
               </li>
             ))}
           </ul>

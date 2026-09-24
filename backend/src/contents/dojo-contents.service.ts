@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { DojoRole, UserRole } from '@prisma/client'
+import { isContentOpenToGrade } from './content-visibility'
 
 @Injectable()
 export class DojoContentsService {
@@ -58,7 +59,7 @@ export class DojoContentsService {
         })
         if (!contentGrade) throw new ForbiddenException('Grado del contenido inválido')
 
-        if (contentGrade.order <= studentGrade.grade.order) return withProgress
+        if (isContentOpenToGrade(contentGrade.order, studentGrade.grade.order)) return withProgress
 
         throw new ForbiddenException('Contenido no disponible para tu grado')
     }

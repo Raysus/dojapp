@@ -3,7 +3,9 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 ARG VITE_API_URL=http://localhost:3000
+ARG VITE_API_URL_PRODUCTION
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_API_URL_PRODUCTION=$VITE_API_URL_PRODUCTION
 
 COPY package.json package-lock.json ./
 RUN npm ci

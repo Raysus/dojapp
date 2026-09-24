@@ -1,18 +1,20 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthorizationService } from 'src/authorization/authorization.service';
+import { AuthorizationService } from '../authorization/authorization.service';
 import { DojoRole } from '@prisma/client';
+import { BillingService } from '../billing/billing.service';
+import { studentContentWhere } from '../contents/content-visibility';
 
 @Injectable()
 export class DojosService {
     constructor(
         private prisma: PrismaService,
-        private authz: AuthorizationService
-
+        private authz: AuthorizationService,
+        private billing: BillingService,
     ) { }
 
-    getByProfessor(userId: string) {
-        return this.prisma.dojo.findMany({
+    async getByProfessor(userId: string) {
+        const dojos = await this.prisma.dojo.findMany({
             where: {
                 memberships: {
                     some: {
@@ -22,6 +24,14 @@ export class DojosService {
                 },
             },
         });
+
+        const usages = await Promise.all(dojos.map(dojo => this.billing.getUsage(dojo.id)));
+        const usageByDojo = new Map(usages.map(usage => [usage.dojoId, usage]));
+
+        return dojos.map(dojo => ({
+            ...dojo,
+            billing: usageByDojo.get(dojo.id) ?? null,
+        }));
     }
 
 
@@ -134,19 +144,7 @@ export class DojosService {
         const gradeOrder = userStyle?.grade?.order ?? 0;
 
         return this.prisma.content.findMany({
-            where: {
-                styleId: membership.dojo.styleId,
-                OR: [
-                    { gradeId: null },
-                    {
-                        grade: {
-                            order: {
-                                lte: gradeOrder,
-                            },
-                        },
-                    },
-                ],
-            },
+            where: studentContentWhere(membership.dojo.styleId, gradeOrder),
             orderBy: {
                 grade: {
                     order: 'asc',

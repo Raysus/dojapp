@@ -1,0 +1,124 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
+import { DojoRole, UserRole } from '@prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import { BillingService } from '../billing/billing.service'
+import { AdminService } from './admin.service'
+
+describe('AdminService users', () => {
+  let service: AdminService
+  const prisma = {
+    user: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      count: jest.fn(),
+    },
+    attendance: { count: jest.fn() },
+    examCall: { count: jest.fn() },
+    ledgerEntry: { count: jest.fn() },
+    gradePromotion: { count: jest.fn() },
+    content: { count: jest.fn() },
+    refreshToken: { deleteMany: jest.fn() },
+    studentContent: { deleteMany: jest.fn() },
+    studentProgressSnapshot: { deleteMany: jest.fn() },
+    studentGrade: { deleteMany: jest.fn() },
+    userStyle: { deleteMany: jest.fn() },
+    dojoMembership: { deleteMany: jest.fn(), findUnique: jest.fn(), upsert: jest.fn() },
+    $transaction: jest.fn(),
+  }
+  const billing = { assertCanAddStudentSeat: jest.fn(), ensureDefaultSubscription: jest.fn() }
+
+  beforeEach(async () => {
+    jest.resetAllMocks()
+    prisma.$transaction.mockImplementation(async (ops: Promise<unknown>[]) => Promise.all(ops))
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: BillingService, useValue: billing },
+      ],
+    }).compile()
+    service = module.get(AdminService)
+  })
+
+  it('describes app and dojo profiles', () => {
+    const meta = service.meta()
+    expect(meta.appProfiles.map(p => p.id)).toEqual(['ADMIN', 'PROFESSOR', 'STUDENT'])
+    expect(meta.dojoProfiles.find(p => p.id === 'INSTRUCTOR')?.occupiesStudentSeat).toBe(false)
+    expect(meta.dojoProfiles.find(p => p.id === 'STUDENT')?.occupiesStudentSeat).toBe(true)
+  })
+
+  it('updates name and role', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u2',
+      email: 'a@dojo.cl',
+      name: 'Ana',
+      role: UserRole.STUDENT,
+    })
+    prisma.user.update.mockResolvedValue({
+      id: 'u2',
+      email: 'a@dojo.cl',
+      name: 'Ana Sensei',
+      role: UserRole.PROFESSOR,
+      createdAt: new Date(),
+    })
+
+    const updated = await service.updateUser(
+      'u2',
+      { name: 'Ana Sensei', role: UserRole.PROFESSOR },
+      'admin-1',
+    )
+    expect(updated.role).toBe(UserRole.PROFESSOR)
+    expect(prisma.user.update).toHaveBeenCalled()
+  })
+
+  it('blocks deleting the last admin', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'admin-2',
+      role: UserRole.ADMIN,
+    })
+    prisma.user.count.mockResolvedValue(0)
+    await expect(service.deleteUser('admin-2', 'admin-1')).rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('blocks deleting yourself', async () => {
+    await expect(service.deleteUser('admin-1', 'admin-1')).rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('blocks delete when the user has attendance', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u2', role: UserRole.STUDENT })
+    prisma.attendance.count.mockResolvedValue(3)
+    prisma.examCall.count.mockResolvedValue(0)
+    prisma.ledgerEntry.count.mockResolvedValue(0)
+    prisma.gradePromotion.count.mockResolvedValue(0)
+    prisma.content.count.mockResolvedValue(0)
+    await expect(service.deleteUser('u2', 'admin-1')).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('deletes a user without history', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u2', role: UserRole.STUDENT })
+    prisma.attendance.count.mockResolvedValue(0)
+    prisma.examCall.count.mockResolvedValue(0)
+    prisma.ledgerEntry.count.mockResolvedValue(0)
+    prisma.gradePromotion.count.mockResolvedValue(0)
+    prisma.content.count.mockResolvedValue(0)
+    prisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 })
+    prisma.studentContent.deleteMany.mockResolvedValue({ count: 0 })
+    prisma.studentProgressSnapshot.deleteMany.mockResolvedValue({ count: 0 })
+    prisma.studentGrade.deleteMany.mockResolvedValue({ count: 0 })
+    prisma.userStyle.deleteMany.mockResolvedValue({ count: 0 })
+    prisma.dojoMembership.deleteMany.mockResolvedValue({ count: 1 })
+    prisma.user.delete.mockResolvedValue({ id: 'u2' })
+
+    await expect(service.deleteUser('u2', 'admin-1')).resolves.toEqual({ ok: true })
+    expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'u2' } })
+  })
+
+  it('unassign fails if there is no membership', async () => {
+    prisma.dojoMembership.findUnique.mockResolvedValue(null)
+    await expect(service.unassignUserFromDojo('u2', 'd1')).rejects.toBeInstanceOf(NotFoundException)
+  })
+})

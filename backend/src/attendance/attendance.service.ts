@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { startOfDay, endOfDay } from 'date-fns'
 import { DojoRole } from '@prisma/client'
+import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness'
 
 
 type AttendanceMetric = {
@@ -13,6 +14,9 @@ type AttendanceMetric = {
   totalClasses: number
   attendedClasses: number
   attendancePercentage: number
+  lastPresentAt: string | null
+  daysSincePresent: number | null
+  inactive: boolean
 }
 
 
@@ -27,12 +31,16 @@ export class AttendanceService {
     dojoId,
     userId,
     present,
+    late = false,
+    note,
     takenById,
     date,
   }: {
     dojoId: string
     userId: string
     present: boolean
+    late?: boolean
+    note?: string | null
     takenById: string
     date?: Date
   }) {
@@ -41,6 +49,8 @@ export class AttendanceService {
     await this.authz.assertStudentInDojo(userId, dojoId)
 
     const day = startOfDay(date ?? new Date())
+    const isLate = Boolean(late)
+    const isPresent = present || isLate
 
     return this.prisma.attendance.upsert({
       where: {
@@ -51,13 +61,17 @@ export class AttendanceService {
         },
       },
       update: {
-        present,
+        present: isPresent,
+        late: isLate,
+        note: note ?? null,
         takenById,
       },
       create: {
         dojoId,
         userId,
-        present,
+        present: isPresent,
+        late: isLate,
+        note: note ?? null,
         takenById,
         date: day,
       },
@@ -71,7 +85,7 @@ export class AttendanceService {
   }: {
     dojoId: string
     takenById: string
-    items: Array<{ userId: string; present: boolean; date?: Date }>
+    items: Array<{ userId: string; present: boolean; late?: boolean; note?: string | null; date?: Date }>
   }) {
     await this.authz.assertInstructorInDojo(takenById, dojoId)
 
@@ -82,6 +96,8 @@ export class AttendanceService {
     return this.prisma.$transaction(
       items.map((item) => {
         const day = startOfDay(item.date ?? new Date())
+        const isLate = Boolean(item.late)
+        const isPresent = item.present || isLate
         return this.prisma.attendance.upsert({
           where: {
             dojoId_userId_date: {
@@ -91,13 +107,17 @@ export class AttendanceService {
             },
           },
           update: {
-            present: item.present,
+            present: isPresent,
+            late: isLate,
+            note: item.note ?? null,
             takenById,
           },
           create: {
             dojoId,
             userId: item.userId,
-            present: item.present,
+            present: isPresent,
+            late: isLate,
+            note: item.note ?? null,
             takenById,
             date: day,
           },
@@ -127,17 +147,22 @@ export class AttendanceService {
           lte: endOfDay(day),
         },
       },
-      select: { userId: true, present: true },
+      select: { userId: true, present: true, late: true, note: true },
     })
 
-    const byUserId = new Map(records.map(r => [r.userId, r.present]))
+    const byUserId = new Map(records.map(r => [r.userId, r]))
 
-    return memberships.map(m => ({
-      userId: m.userId,
-      name: m.user.name,
-      date: day.toISOString(),
-      present: byUserId.get(m.userId) ?? false,
-    }))
+    return memberships.map(m => {
+      const rec = byUserId.get(m.userId)
+      return {
+        userId: m.userId,
+        name: m.user.name,
+        date: day.toISOString(),
+        present: rec?.present ?? false,
+        late: rec?.late ?? false,
+        note: rec?.note ?? null,
+      }
+    })
   }
 
   async getAttendanceMetrics(dojoId: string, requestedById: string) {
@@ -158,7 +183,7 @@ export class AttendanceService {
 
     // Calcula "cantidad de clases" como cantidad de días distintos donde se tomó asistencia.
     // Como guardamos la fecha normalizada a startOfDay(), esto es consistente.
-    const [distinctDays, attendedByUser] = await Promise.all([
+    const [distinctDays, attendedByUser, lastPresent] = await Promise.all([
       this.prisma.attendance.groupBy({
         by: ['date'],
         where: { dojoId },
@@ -168,10 +193,18 @@ export class AttendanceService {
         where: { dojoId, present: true },
         _count: { _all: true },
       }),
+      this.prisma.attendance.groupBy({
+        by: ['userId'],
+        where: { dojoId, present: true },
+        _max: { date: true },
+      }),
     ])
     const totalClasses = distinctDays.length
     const attendedMap = new Map(
       attendedByUser.map(row => [row.userId, row._count._all]),
+    )
+    const lastPresentMap = new Map(
+      lastPresent.map(row => [row.userId, row._max.date]),
     )
 
     const metrics: AttendanceMetric[] = memberships.map(m => {
@@ -179,6 +212,8 @@ export class AttendanceService {
       const attendancePercentage = totalClasses
         ? Math.round((attendedClasses / totalClasses) * 100)
         : 0
+      const lastPresentAt = lastPresentMap.get(m.userId) ?? null
+      const inactiveDays = daysSince(lastPresentAt)
 
       return {
         userId: m.userId,
@@ -188,6 +223,9 @@ export class AttendanceService {
         totalClasses,
         attendedClasses,
         attendancePercentage,
+        lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,
+        daysSincePresent: inactiveDays,
+        inactive: inactiveDays === null ? totalClasses > 0 : inactiveDays >= INACTIVE_AFTER_DAYS,
       }
     })
 

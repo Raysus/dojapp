@@ -1,0 +1,359 @@
+.publicShell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 34%),
+    linear-gradient(180deg, #121412 0%, #0c0d0c 42%, #0c0d0c 100%);
+  color: #f4f1ea;
+}
+
+.publicShell .brandName,
+.publicShell .brandKicker {
+  color: #f4f1ea;
+}
+
+.publicShell .brandKicker {
+  color: var(--gold-bright);
+}
+
+.publicNav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, #0c0d0c 82%, transparent);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(42, 44, 42, 0.7);
+}
+
+.publicNav-bar {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding:
+    calc(16px + env(safe-area-inset-top, 0px))
+    20px
+    16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.publicNav-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.publicNav-links a:not(.button) {
+  color: #c5ccc8;
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 720px) {
+  .publicNav-bar {
+    gap: 10px;
+  }
+
+  .publicNav-bar .brandKicker {
+    display: none;
+  }
+
+  .publicNav-links {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .publicNav-links a:not(.button) {
+    display: none;
+  }
+}
+
+.publicMain {
+  flex: 1;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 20px calc(48px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+}
+
+.publicMain--wide {
+  max-width: none;
+  padding: 0;
+}
+
+.publicHero {
+  padding: 28px 0 36px;
+}
+
+.publicHero .kicker {
+  color: var(--gold-bright);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.publicHero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 9vw, 5.4rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 0.92;
+  color: #f4f1ea;
+}
+
+.publicHero p {
+  margin-top: 14px;
+  max-width: 40ch;
+  color: #c5ccc8;
+  font-size: 1.05rem;
+}
+
+.publicShell .card {
+  background: color-mix(in srgb, #161816 88%, transparent);
+  border-color: #2a2c2a;
+  color: #f4f1ea;
+}
+
+.publicShell .muted,
+.publicShell .pageSubtitle,
+.publicShell p {
+  color: #c5ccc8;
+}
+
+.publicShell .pageTitle {
+  color: #f4f1ea;
+}
+
+.publicShell .input {
+  background: #121412;
+  border-color: #2a2c2a;
+  color: #f4f1ea;
+}
+
+.publicShell .brandMark {
+  background: var(--gold-bright);
+  color: var(--ink);
+}
+
+.brandMark--lg {
+  width: 56px;
+  height: 56px;
+  font-size: 28px;
+}
+
+.brandBook {
+  width: min(880px, calc(100% - 2.5rem));
+  margin: 0 auto;
+  padding: 36px 0 40px;
+  display: grid;
+  gap: 40px;
+}
+
+.brandBook .kicker {
+  color: var(--gold-bright);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.brandBook-hero h1,
+.brandBook h2,
+.brandBook h3 {
+  color: var(--gi);
+}
+
+.brandBook-lockup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.brandBook-hero h1 {
+  font-size: clamp(3rem, 10vw, 5rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 0.9;
+}
+
+.brandBook-tag {
+  margin-top: 6px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--gold-bright) !important;
+}
+
+.brandBook-lead {
+  max-width: 42ch;
+  font-size: 1.1rem;
+}
+
+.brandBook-marks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.brandBook-marks figure {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #2a2c2a;
+  border-radius: var(--radius);
+  background: var(--ink);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.brandBook-marks figure.is-gi {
+  background: var(--gi);
+}
+
+.brandBook-marks figcaption {
+  font-size: 0.78rem;
+  color: #9a9388;
+}
+
+.brandBook-marks figure.is-gi figcaption {
+  color: #6b645a;
+}
+
+.brandBook-marks img {
+  border-radius: 16px;
+}
+
+.brandBook-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.brandBook-swatches li {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #2a2c2a;
+  border-radius: var(--radius-sm);
+}
+
+.brandBook-swatches span {
+  height: 48px;
+  border-radius: 8px;
+}
+
+.brandBook-swatches code,
+.brandBook-swatches em {
+  font-size: 0.78rem;
+  font-style: normal;
+}
+
+.brandBook-display {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gi) !important;
+}
+
+.brandBook-sans {
+  max-width: 48ch;
+}
+
+.brandBook-voice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.brandBook-voice ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .brandBook-marks,
+  .brandBook-swatches,
+  .brandBook-voice {
+    grid-template-columns: 1fr;
+  }
+}
+
+.publicShell .button {
+  background: #f4f1ea;
+  color: #15120c;
+  border: 0;
+}
+
+.publicShell .button.secondary {
+  background: transparent;
+  color: #f4f1ea;
+  border: 1px solid rgba(244, 241, 234, 0.28);
+  box-shadow: none;
+}
+
+.publicShell .button.secondary:hover:not(:disabled) {
+  background: rgba(244, 241, 234, 0.08);
+  border-color: rgba(244, 241, 234, 0.45);
+}
+
+.publicShell .privacyDoc ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 6px;
+}
+
+.publicShell .privacyDoc a {
+  color: var(--gold-bright);
+}
+
+.publicFoot {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: #9a9388;
+  font-size: 0.85rem;
+}
+
+.publicFoot small {
+  font-size: inherit;
+  color: #6b645a;
+}
+
+.publicFoot nav {
+  display: flex;
+  gap: 16px;
+}
+
+.publicFoot a {
+  color: #c5ccc8;
+  text-decoration: none;
+}
+
+.publicFoot a[aria-current='page'] {
+  color: var(--gold-bright);
+}

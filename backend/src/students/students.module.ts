@@ -5,9 +5,12 @@ import { StudentsService } from './students.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from 'src/auth/auth.module';
 import { AuthorizationModule } from 'src/authorization/authorization.module';
+import { ExamCallsModule } from '../exam-calls/exam-calls.module';
+import { GradeProgressionModule } from '../grades/grade-progression.module';
+import { BillingModule } from '../billing/billing.module';
 
 @Module({
-    imports: [PrismaModule, AuthModule, AuthorizationModule],
+    imports: [PrismaModule, AuthModule, AuthorizationModule, ExamCallsModule, GradeProgressionModule, BillingModule],
     controllers: [StudentsController, DojoStudentsController],
     providers: [StudentsService],
     exports: [StudentsService],

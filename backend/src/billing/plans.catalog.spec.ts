@@ -1,0 +1,50 @@
+import {
+  approachingStudentCap,
+  BILLING_PLANS,
+  INFRA_FLOOR_CLP,
+  NIC_DOMAIN_YEAR_CLP,
+  SERVER_COST_CLP,
+  isAtStudentCap,
+  planHasCapability,
+} from './plans.catalog'
+
+describe('plan seat caps', () => {
+  it('prices the Dojo plan at the infrastructure floor', () => {
+    const dojo = BILLING_PLANS.find(plan => plan.slug === 'escuela')
+    expect(dojo?.priceCents).toBe(INFRA_FLOOR_CLP)
+    expect(INFRA_FLOOR_CLP).toBeGreaterThanOrEqual(
+      SERVER_COST_CLP + Math.ceil(NIC_DOMAIN_YEAR_CLP / 12),
+    )
+    expect(dojo?.highlighted).toBe(true)
+  })
+
+  it('names the mid-size plan Honbu', () => {
+    const honbu = BILLING_PLANS.find(plan => plan.slug === 'honbu')
+    expect(honbu?.name).toBe('Honbu')
+  })
+
+  it('treats a missing cap as unlimited', () => {
+    expect(isAtStudentCap(999, null)).toBe(false)
+    expect(approachingStudentCap(999, null)).toBe(false)
+  })
+
+  it('blocks at the published seat limit', () => {
+    expect(isAtStudentCap(15, 15)).toBe(true)
+    expect(isAtStudentCap(14, 15)).toBe(false)
+  })
+
+  it('warns from 80% occupancy', () => {
+    expect(approachingStudentCap(12, 15)).toBe(true)
+    expect(approachingStudentCap(11, 15)).toBe(false)
+    expect(approachingStudentCap(15, 15)).toBe(false)
+  })
+
+  it('gates exam readiness by plan slug', () => {
+    expect(planHasCapability('dojo', 'exam_readiness_stats')).toBe(false)
+    expect(planHasCapability('escuela', 'exam_readiness_stats')).toBe(false)
+    expect(planHasCapability('honbu', 'exam_readiness_stats')).toBe(true)
+    expect(planHasCapability('organizacion', 'exam_readiness_stats')).toBe(true)
+    expect(planHasCapability('organizacion', 'multi_dojo')).toBe(true)
+    expect(planHasCapability(undefined, 'exam_readiness_stats')).toBe(false)
+  })
+})

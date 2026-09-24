@@ -1,5 +1,6 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { APP_NAME, APP_TAGLINE } from '../brand';
 import { ThemeToggle } from './Theme';
 import { IconBrand } from './icons';
 
@@ -28,7 +29,10 @@ export default function Header() {
             <span className="brandMark" aria-hidden="true">
               <IconBrand />
             </span>
-            <span className="brandName">Dojapp</span>
+            <span className="brandText">
+              <span className="brandName">{APP_NAME}</span>
+              <span className="brandKicker">{APP_TAGLINE}</span>
+            </span>
           </NavLink>
 
           {user ? (

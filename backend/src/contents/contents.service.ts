@@ -2,6 +2,7 @@ import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateContentDto } from './dto/create-content.dto';
+import { isContentOpenToGrade, studentContentWhere } from './content-visibility';
 
 @Injectable()
 export class ContentsService {
@@ -94,19 +95,7 @@ export class ContentsService {
     }
 
     return this.prisma.content.findMany({
-      where: {
-        styleId: dojo.styleId,
-        OR: [
-          { gradeId: null },
-          {
-            grade: {
-              order: {
-                lte: userStyle.grade.order,
-              },
-            },
-          },
-        ],
-      },
+      where: studentContentWhere(dojo.styleId, userStyle.grade.order),
       orderBy: {
         title: 'asc',
       },
@@ -114,7 +103,6 @@ export class ContentsService {
   }
 
   async findVisibleForStudent(dojoId: string, userId: string) {
-    // 1. Obtener el style del dojo
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
       select: { styleId: true },
@@ -124,26 +112,40 @@ export class ContentsService {
       throw new ForbiddenException('Dojo no existe');
     }
 
-    // 2. Obtener el grado del alumno en ese dojo
     await this.authz.assertUserInDojo(userId, dojoId);
 
-// 3. Contenido visible por grado
+    const studentGrade = await this.prisma.studentGrade.findUnique({
+      where: { userId_dojoId: { userId, dojoId } },
+      include: { grade: true },
+    });
+    if (!studentGrade?.grade) {
+      throw new ForbiddenException('El alumno no tiene grado asignado');
+    }
+
     return this.prisma.content.findMany({
-      where: {
-        styleId: dojo.styleId
-      },
+      where: studentContentWhere(dojo.styleId, studentGrade.grade.order),
     });
   }
 
   async completeContent(contentId: string, userId: string) {
-    // 1. Verificar que el contenido exista
     const content = await this.prisma.content.findUnique({
       where: { id: contentId },
-      select: { id: true },
+      select: { id: true, styleId: true, gradeId: true, grade: { select: { order: true } } },
     });
 
     if (!content) {
       throw new ForbiddenException('Contenido no existe');
+    }
+
+    const studentGrade = await this.prisma.studentGrade.findFirst({
+      where: { userId, dojo: { styleId: content.styleId } },
+      include: { grade: true },
+    });
+    if (!studentGrade?.grade) {
+      throw new ForbiddenException('El alumno no tiene grado asignado');
+    }
+    if (!isContentOpenToGrade(content.grade?.order ?? null, studentGrade.grade.order)) {
+      throw new ForbiddenException('Contenido no disponible para tu grado');
     }
 
     // 2. Crear o actualizar el progreso
@@ -166,39 +168,22 @@ export class ContentsService {
   }
 
   async listForStudent(dojoId: string, userId: string) {
-    // 1️⃣ verificar membresía del alumno en el dojo
     const membership = await this.authz.getMembership(userId, dojoId);
 
     if (!membership) {
       throw new ForbiddenException('No perteneces a este dojo');
     }
 
-// ⚠️ aquí asumimos que el grado del alumno está asociado al estilo
-    // y que ya sabes cuál es el grado actual del alumno
-    // (puedes cambiar esta parte luego sin romper nada)
-
-    const grade = await this.prisma.grade.findFirst({
-      where: {
-        styleId: membership.dojo.styleId,
-      },
-      orderBy: {
-        order: 'asc',
-      },
+    const studentGrade = await this.prisma.studentGrade.findUnique({
+      where: { userId_dojoId: { userId, dojoId } },
+      include: { grade: true },
     });
-
-    if (!grade) {
+    if (!studentGrade?.grade) {
       return [];
     }
 
-    // 2️⃣ traer contenidos desbloqueados por grado
     const contents = await this.prisma.content.findMany({
-      where: {
-        styleId: membership.dojo.styleId,
-        OR: [
-          { gradeId: null },       // contenido libre
-          { gradeId: grade.id },   // contenido del grado
-        ],
-      },
+      where: studentContentWhere(membership.dojo.styleId, studentGrade.grade.order),
       include: {
         studentContents: {
           where: {

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Mantenedor · operación</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#070806"/>
+          <path d="M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4" stroke="#e0b45a" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M12 32h40" stroke="#e0b45a" stroke-width="5" stroke-linecap="round"/>
+          <rect x="43.2" y="27.2" width="7.2" height="9.6" rx="1.2" fill="#e0b45a"/>
+        </svg>
+        <div>
+          <p class="kicker">Operación</p>
+          <h1>Mantenedor</h1>
+          <p class="lead">Sitios, usuarios, perfiles, sedes, estilos y planes. Un solo lugar para correr el sistema.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <p id="session" class="session"></p>
+        <button class="btn ghost" id="logout" type="button" hidden>Salir</button>
+      </div>
+    </header>
+
+    <nav id="nav" class="nav" aria-label="Secciones"></nav>
+    <p id="flash" class="flash" hidden></p>
+
+    <section id="login" class="panel" hidden>
+      <h2>Admin de Dojirapp</h2>
+      <p class="muted">Entra con una cuenta admin para crear usuarios y configurar sedes, estilos y planes.</p>
+      <form id="login-form" class="form">
+        <label>Correo
+          <input type="email" name="email" autocomplete="username" required placeholder="admin@tu-dominio" />
+        </label>
+        <label>Contraseña
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button class="btn" type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <div id="view"></div>
+  </div>
+  <script type="module" src="./ops.js"></script>
+</body>
+</html>

@@ -2,25 +2,32 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   assignUserToDojo,
   createContent,
+  createDojo,
+  createGrade,
+  createStyle,
   createUser,
   getHealth,
   getStats,
   listDojos,
   listGrades,
+  listGradesByStyle,
+  listStyles,
   listUsers,
   type AdminDojo,
   type AdminGrade,
   type AdminStats,
+  type AdminStyle,
   type AdminUser,
 } from '../services/admin.service';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
+import AdminBillingPanel from './AdminBillingPanel';
 
-type Tab = 'users' | 'content' | 'monitoring';
+type Tab = 'catalog' | 'users' | 'content' | 'billing' | 'monitoring';
 
 export default function AdminDashboard() {
-  const [tab, setTab] = useState<Tab>('users');
+  const [tab, setTab] = useState<Tab>('catalog');
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -28,6 +35,19 @@ export default function AdminDashboard() {
   // monitoring
   const [health, setHealth] = useState<{ ok: boolean; timestamp: string; uptimeSeconds: number } | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
+
+  // catalog
+  const [styles, setStyles] = useState<AdminStyle[]>([]);
+  const [stylesLoaded, setStylesLoaded] = useState(false);
+  const [styleForm, setStyleForm] = useState({ name: '', description: '' });
+  const [styleLoading, setStyleLoading] = useState(false);
+
+  const [dojoForm, setDojoForm] = useState({ name: '', styleId: '' });
+  const [dojoLoading, setDojoLoading] = useState(false);
+
+  const [gradeForm, setGradeForm] = useState({ styleId: '', name: '', order: '1' });
+  const [styleGrades, setStyleGrades] = useState<AdminGrade[]>([]);
+  const [gradeLoading, setGradeLoading] = useState(false);
 
   // users
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -66,7 +86,10 @@ export default function AdminDashboard() {
   const [monitoringLoaded, setMonitoringLoaded] = useState(false);
 
   const selectedDojo = useMemo(() => dojos.find(d => d.id === dojoId) ?? null, [dojos, dojoId]);
-  const selectedAssignDojo = useMemo(() => dojos.find(d => d.id === assignForm.dojoId) ?? null, [dojos, assignForm.dojoId]);
+  const selectedAssignDojo = useMemo(
+    () => dojos.find(d => d.id === assignForm.dojoId) ?? null,
+    [dojos, assignForm.dojoId],
+  );
 
   const roleLabel = (role: string) => {
     if (role === 'STUDENT') return 'Alumno';
@@ -105,6 +128,23 @@ export default function AdminDashboard() {
     }
   }
 
+  async function loadStyles() {
+    setError(null);
+    try {
+      const data = await listStyles();
+      setStyles(data);
+      setStylesLoaded(true);
+      if (!dojoForm.styleId && data.length) {
+        setDojoForm(prev => ({ ...prev, styleId: data[0].id }));
+      }
+      if (!gradeForm.styleId && data.length) {
+        setGradeForm(prev => ({ ...prev, styleId: data[0].id }));
+      }
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'No se pudo cargar estilos');
+    }
+  }
+
   async function loadDojos() {
     setError(null);
     try {
@@ -113,10 +153,16 @@ export default function AdminDashboard() {
       setDojosLoaded(true);
 
       if (!dojoId && data.length) setDojoId(data[0].id);
-      if (!assignForm.dojoId && data.length) setAssignForm(prev => ({ ...prev, dojoId: data[0].id }));
+      if (!assignForm.dojoId && data.length) {
+        setAssignForm(prev => ({ ...prev, dojoId: data[0].id }));
+      }
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'No se pudo cargar dojos');
     }
+  }
+
+  async function loadCatalog() {
+    await Promise.all([loadStyles(), loadDojos()]);
   }
 
   async function loadGrades(forDojoId: string) {
@@ -147,9 +193,30 @@ export default function AdminDashboard() {
     }
   }
 
+  async function loadStyleGrades(forStyleId: string) {
+    if (!forStyleId) {
+      setStyleGrades([]);
+      return;
+    }
+    setError(null);
+    try {
+      const data = await listGradesByStyle(forStyleId);
+      setStyleGrades(data);
+      const nextOrder = data.length ? Math.max(...data.map(g => g.order)) + 1 : 1;
+      setGradeForm(prev =>
+        prev.styleId === forStyleId ? { ...prev, order: String(nextOrder) } : prev,
+      );
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'No se pudo cargar grados del estilo');
+    }
+  }
+
   useEffect(() => {
     setSuccess(null);
     setError(null);
+    if (tab === 'catalog') {
+      if (!stylesLoaded || !dojosLoaded) void loadCatalog();
+    }
     if (tab === 'users') {
       if (!usersLoaded) void refreshUsers();
       if (!dojosLoaded) void loadDojos();
@@ -165,17 +232,99 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (tab !== 'content') return;
-    loadGrades(dojoId);
+    void loadGrades(dojoId);
     setContentForm(prev => ({ ...prev, gradeId: '' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dojoId, tab]);
 
   useEffect(() => {
     if (tab !== 'users') return;
-    loadAssignGrades(assignForm.dojoId);
+    void loadAssignGrades(assignForm.dojoId);
     setAssignForm(prev => ({ ...prev, gradeId: '' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignForm.dojoId, tab]);
+
+  useEffect(() => {
+    if (tab !== 'catalog') return;
+    void loadStyleGrades(gradeForm.styleId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gradeForm.styleId, tab]);
+
+  async function onCreateStyle(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setStyleLoading(true);
+    try {
+      await createStyle({
+        name: styleForm.name.trim(),
+        description: styleForm.description.trim() || undefined,
+      });
+      setStyleForm({ name: '', description: '' });
+      setSuccess('Arte marcial / estilo creado.');
+      await loadStyles();
+    } catch (e2: any) {
+      setError(e2?.response?.data?.message ?? 'No se pudo crear el estilo');
+    } finally {
+      setStyleLoading(false);
+    }
+  }
+
+  async function onCreateDojo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dojoForm.styleId) {
+      setError('Selecciona un estilo / arte marcial.');
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    setDojoLoading(true);
+    try {
+      await createDojo({
+        name: dojoForm.name.trim(),
+        styleId: dojoForm.styleId,
+      });
+      setDojoForm(prev => ({ ...prev, name: '' }));
+      setSuccess('Dojo creado correctamente.');
+      await loadDojos();
+      await loadStyles();
+    } catch (e2: any) {
+      setError(e2?.response?.data?.message ?? 'No se pudo crear el dojo');
+    } finally {
+      setDojoLoading(false);
+    }
+  }
+
+  async function onCreateGrade(e: React.FormEvent) {
+    e.preventDefault();
+    if (!gradeForm.styleId) {
+      setError('Selecciona un estilo para el grado.');
+      return;
+    }
+    const order = Number(gradeForm.order);
+    if (!Number.isInteger(order) || order < 1) {
+      setError('El orden del grado debe ser un entero ≥ 1.');
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    setGradeLoading(true);
+    try {
+      await createGrade({
+        styleId: gradeForm.styleId,
+        name: gradeForm.name.trim(),
+        order,
+      });
+      setGradeForm(prev => ({ ...prev, name: '' }));
+      setSuccess('Grado creado correctamente.');
+      await loadStyleGrades(gradeForm.styleId);
+      await loadStyles();
+    } catch (e2: any) {
+      setError(e2?.response?.data?.message ?? 'No se pudo crear el grado');
+    } finally {
+      setGradeLoading(false);
+    }
+  }
 
   async function onCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -264,9 +413,16 @@ export default function AdminDashboard() {
     <div className="stack">
       <PageHeader
         title="Panel de administración"
-        subtitle="Usuarios, contenido, monitoreo y estadísticas del sistema."
+        subtitle="Catálogo, usuarios, planes y monitoreo."
         action={
           <nav className="tabBar" aria-label="Secciones de admin">
+            <button
+              type="button"
+              className={`tabButton ${tab === 'catalog' ? 'active' : ''}`}
+              onClick={() => setTab('catalog')}
+            >
+              Catálogo
+            </button>
             <button
               type="button"
               className={`tabButton ${tab === 'users' ? 'active' : ''}`}
@@ -280,6 +436,13 @@ export default function AdminDashboard() {
               onClick={() => setTab('content')}
             >
               Contenido
+            </button>
+            <button
+              type="button"
+              className={`tabButton ${tab === 'billing' ? 'active' : ''}`}
+              onClick={() => setTab('billing')}
+            >
+              Planes
             </button>
             <button
               type="button"
@@ -304,6 +467,246 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {tab === 'catalog' && (
+        <section className="stack">
+          <div className="card">
+            <h2>Crear arte marcial / estilo</h2>
+            <p className="muted" style={{ marginTop: 6 }}>
+              Ejemplos: Shotokan, Taekwondo, Judo. Los grados y dojos se asocian a un estilo.
+            </p>
+            <form className="form" onSubmit={onCreateStyle} style={{ marginTop: 14 }}>
+              <div className="formGrid">
+                <label className="fieldLabel">
+                  Nombre
+                  <input
+                    className="input"
+                    value={styleForm.name}
+                    onChange={e => setStyleForm({ ...styleForm, name: e.target.value })}
+                    required
+                    placeholder="Shotokan"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Descripción (opcional)
+                  <input
+                    className="input"
+                    value={styleForm.description}
+                    onChange={e => setStyleForm({ ...styleForm, description: e.target.value })}
+                    placeholder="Estilo tradicional japonés"
+                  />
+                </label>
+              </div>
+              <div className="row" style={{ marginTop: 14 }}>
+                <button className="button" type="submit" disabled={styleLoading}>
+                  {styleLoading ? 'Creando…' : 'Crear estilo'}
+                </button>
+                <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
+                  Refrescar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2>Crear dojo</h2>
+            <p className="muted" style={{ marginTop: 6 }}>
+              Un dojo pertenece a un estilo / arte marcial.
+            </p>
+            <form className="form" onSubmit={onCreateDojo} style={{ marginTop: 14 }}>
+              <div className="formGrid">
+                <label className="fieldLabel">
+                  Nombre del dojo
+                  <input
+                    className="input"
+                    value={dojoForm.name}
+                    onChange={e => setDojoForm({ ...dojoForm, name: e.target.value })}
+                    required
+                    placeholder="Dojo Central"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Estilo
+                  <select
+                    className="input"
+                    value={dojoForm.styleId}
+                    onChange={e => setDojoForm({ ...dojoForm, styleId: e.target.value })}
+                    required
+                  >
+                    <option value="" disabled>
+                      Selecciona un estilo
+                    </option>
+                    {styles.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="row" style={{ marginTop: 14 }}>
+                <button className="button" type="submit" disabled={dojoLoading || !styles.length}>
+                  {dojoLoading ? 'Creando…' : 'Crear dojo'}
+                </button>
+                {!styles.length ? (
+                  <span className="muted">Crea un estilo antes de añadir dojos.</span>
+                ) : null}
+              </div>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2>Crear grado</h2>
+            <p className="muted" style={{ marginTop: 6 }}>
+              Los grados pertenecen al estilo. En karate o taekwondo la cinta y el kyu o dan son el
+              mismo tramo. Otras artes usan un nivel sin cinta. Se reutilizan en todos sus dojos.
+            </p>
+            <form className="form" onSubmit={onCreateGrade} style={{ marginTop: 14 }}>
+              <div className="formGrid">
+                <label className="fieldLabel">
+                  Estilo
+                  <select
+                    className="input"
+                    value={gradeForm.styleId}
+                    onChange={e => setGradeForm({ ...gradeForm, styleId: e.target.value })}
+                    required
+                  >
+                    <option value="" disabled>
+                      Selecciona un estilo
+                    </option>
+                    {styles.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fieldLabel">
+                  Nombre del grado
+                  <input
+                    className="input"
+                    value={gradeForm.name}
+                    onChange={e => setGradeForm({ ...gradeForm, name: e.target.value })}
+                    required
+                    placeholder="Cinturón Blanco"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Orden
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={gradeForm.order}
+                    onChange={e => setGradeForm({ ...gradeForm, order: e.target.value })}
+                    required
+                  />
+                </label>
+              </div>
+              <div className="row" style={{ marginTop: 14 }}>
+                <button className="button" type="submit" disabled={gradeLoading || !styles.length}>
+                  {gradeLoading ? 'Creando…' : 'Crear grado'}
+                </button>
+              </div>
+            </form>
+
+            {gradeForm.styleId ? (
+              <div style={{ marginTop: 18 }}>
+                <h3>Grados de este estilo</h3>
+                {styleGrades.length === 0 ? (
+                  <p className="muted" style={{ marginTop: 8 }}>
+                    Aún no hay grados. Crea el primero (orden 1).
+                  </p>
+                ) : (
+                  <ul className="content-list" style={{ marginTop: 10 }}>
+                    {styleGrades.map(g => (
+                      <li key={g.id} className="content-item unlocked">
+                        <div className="content-listItem">
+                          <div className="content-listItemMain">
+                            <div className="content-listItemTitle">
+                              {g.order}. {g.name}
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2>Estilos / artes marciales</h2>
+              <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
+                Refrescar
+              </button>
+            </div>
+            {styles.length === 0 ? (
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay estilos todavía.
+              </p>
+            ) : (
+              <div className="tableWrap" style={{ marginTop: 12 }}>
+                <table className="dataTable">
+                  <caption className="srOnly">Listado de estilos</caption>
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Descripción</th>
+                      <th>Dojos</th>
+                      <th>Grados</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {styles.map(s => (
+                      <tr key={s.id}>
+                        <td data-label="Nombre">{s.name}</td>
+                        <td data-label="Descripción">{s.description || '—'}</td>
+                        <td data-label="Dojos">{s._count?.dojos ?? 0}</td>
+                        <td data-label="Grados">{s._count?.grades ?? 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>Dojos</h2>
+            {dojos.length === 0 ? (
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay dojos todavía.
+              </p>
+            ) : (
+              <div className="tableWrap" style={{ marginTop: 12 }}>
+                <table className="dataTable">
+                  <caption className="srOnly">Listado de dojos</caption>
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Estilo</th>
+                      <th>Miembros</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dojos.map(d => (
+                      <tr key={d.id}>
+                        <td data-label="Nombre">{d.name}</td>
+                        <td data-label="Estilo">{d.style?.name ?? '—'}</td>
+                        <td data-label="Miembros">{d._count?.memberships ?? 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {tab === 'users' && (
         <section className="stack">
           <div className="card">
@@ -312,22 +715,44 @@ export default function AdminDashboard() {
               <div className="formGrid">
                 <label className="fieldLabel">
                   Nombre
-                  <input className="input" value={userForm.name} onChange={e => setUserForm({ ...userForm, name: e.target.value })} required />
+                  <input
+                    className="input"
+                    value={userForm.name}
+                    onChange={e => setUserForm({ ...userForm, name: e.target.value })}
+                    required
+                  />
                 </label>
 
                 <label className="fieldLabel">
                   Email
-                  <input className="input" type="email" value={userForm.email} onChange={e => setUserForm({ ...userForm, email: e.target.value })} required />
+                  <input
+                    className="input"
+                    type="email"
+                    value={userForm.email}
+                    onChange={e => setUserForm({ ...userForm, email: e.target.value })}
+                    required
+                  />
                 </label>
 
                 <label className="fieldLabel">
                   Contraseña
-                  <input className="input" type="password" value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} required minLength={6} />
+                  <input
+                    className="input"
+                    type="password"
+                    value={userForm.password}
+                    onChange={e => setUserForm({ ...userForm, password: e.target.value })}
+                    required
+                    minLength={6}
+                  />
                 </label>
 
                 <label className="fieldLabel">
                   Rol
-                  <select className="input" value={userForm.role} onChange={e => setUserForm({ ...userForm, role: e.target.value as typeof userForm.role })}>
+                  <select
+                    className="input"
+                    value={userForm.role}
+                    onChange={e => setUserForm({ ...userForm, role: e.target.value as typeof userForm.role })}
+                  >
                     <option value="STUDENT">Alumno</option>
                     <option value="PROFESSOR">Profesor</option>
                     <option value="ADMIN">Admin</option>
@@ -336,8 +761,15 @@ export default function AdminDashboard() {
               </div>
 
               <div className="row" style={{ marginTop: 14 }}>
-                <button className="button" type="submit">Crear</button>
-                <button className="button secondary" type="button" onClick={() => void refreshUsers()} disabled={usersLoading}>
+                <button className="button" type="submit">
+                  Crear
+                </button>
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => void refreshUsers()}
+                  disabled={usersLoading}
+                >
                   {usersLoading ? 'Actualizando…' : 'Refrescar usuarios'}
                 </button>
               </div>
@@ -346,13 +778,19 @@ export default function AdminDashboard() {
 
           <div className="card">
             <h2>Asignar usuario a un dojo</h2>
-            <p className="muted" style={{ marginTop: 6 }}>Selecciona usuario, dojo, rol y grado (obligatorio para alumnos).</p>
+            <p className="muted" style={{ marginTop: 6 }}>
+              Selecciona usuario, dojo, rol y grado (obligatorio para alumnos).
+            </p>
 
             <form className="form" onSubmit={onAssignUser} style={{ marginTop: 14 }}>
               <div className="formGrid">
                 <label className="fieldLabel">
                   Usuario
-                  <select className="input" value={assignForm.userId} onChange={e => setAssignForm({ ...assignForm, userId: e.target.value })}>
+                  <select
+                    className="input"
+                    value={assignForm.userId}
+                    onChange={e => setAssignForm({ ...assignForm, userId: e.target.value })}
+                  >
                     {users.map(u => (
                       <option key={u.id} value={u.id}>
                         {u.name} — {u.email} ({roleLabel(u.role)})
@@ -363,10 +801,15 @@ export default function AdminDashboard() {
 
                 <label className="fieldLabel">
                   Dojo
-                  <select className="input" value={assignForm.dojoId} onChange={e => setAssignForm({ ...assignForm, dojoId: e.target.value })}>
+                  <select
+                    className="input"
+                    value={assignForm.dojoId}
+                    onChange={e => setAssignForm({ ...assignForm, dojoId: e.target.value })}
+                  >
                     {dojos.map(d => (
                       <option key={d.id} value={d.id}>
                         {d.name}
+                        {d.style?.name ? ` (${d.style.name})` : ''}
                       </option>
                     ))}
                   </select>
@@ -374,7 +817,16 @@ export default function AdminDashboard() {
 
                 <label className="fieldLabel">
                   Rol en dojo
-                  <select className="input" value={assignForm.dojoRole} onChange={e => setAssignForm({ ...assignForm, dojoRole: e.target.value as typeof assignForm.dojoRole })}>
+                  <select
+                    className="input"
+                    value={assignForm.dojoRole}
+                    onChange={e =>
+                      setAssignForm({
+                        ...assignForm,
+                        dojoRole: e.target.value as typeof assignForm.dojoRole,
+                      })
+                    }
+                  >
                     <option value="STUDENT">Alumno</option>
                     <option value="INSTRUCTOR">Instructor</option>
                     <option value="PROFESSOR">Profesor</option>
@@ -390,7 +842,9 @@ export default function AdminDashboard() {
                     disabled={assignForm.dojoRole !== 'STUDENT'}
                     required={assignForm.dojoRole === 'STUDENT'}
                   >
-                    <option value="">{assignForm.dojoRole === 'STUDENT' ? 'Selecciona un grado' : '(sin grado)'}</option>
+                    <option value="">
+                      {assignForm.dojoRole === 'STUDENT' ? 'Selecciona un grado' : '(sin grado)'}
+                    </option>
                     {assignGrades.map(g => (
                       <option key={g.id} value={g.id}>
                         {g.order}. {g.name}
@@ -414,7 +868,11 @@ export default function AdminDashboard() {
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2>Usuarios</h2>
-              <button className="button secondary" onClick={() => void refreshUsers()} disabled={usersLoading}>
+              <button
+                className="button secondary"
+                onClick={() => void refreshUsers()}
+                disabled={usersLoading}
+              >
                 {usersLoading ? 'Actualizando…' : 'Refrescar'}
               </button>
             </div>
@@ -422,7 +880,9 @@ export default function AdminDashboard() {
             {usersLoading && users.length === 0 ? (
               <LoadingCard message="Cargando usuarios…" />
             ) : users.length === 0 ? (
-              <p className="muted" style={{ marginTop: 12 }}>No hay usuarios todavía.</p>
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay usuarios todavía.
+              </p>
             ) : (
               <div className="tableWrap">
                 <table className="dataTable">
@@ -441,7 +901,9 @@ export default function AdminDashboard() {
                       <tr key={u.id}>
                         <td data-label="Nombre">{u.name}</td>
                         <td data-label="Email">{u.email}</td>
-                        <td data-label="Rol"><span className="pill">{roleLabel(u.role)}</span></td>
+                        <td data-label="Rol">
+                          <span className="pill">{roleLabel(u.role)}</span>
+                        </td>
                         <td data-label="Dojos">
                           {(u.dojoMemberships ?? []).length === 0 && <span className="muted">—</span>}
                           {(u.dojoMemberships ?? []).map(m => (
@@ -450,17 +912,15 @@ export default function AdminDashboard() {
                             </div>
                           ))}
                         </td>
-                        <td data-label="Creado" className="muted">{new Date(u.createdAt).toLocaleString()}</td>
+                        <td data-label="Creado" className="muted">
+                          {new Date(u.createdAt).toLocaleString()}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-
-            <p className="muted" style={{ marginTop: 12 }}>
-              Tip: si asignas un alumno y seleccionas un grado, se guarda su grado inicial para ese dojo.
-            </p>
           </div>
         </section>
       )}
@@ -474,17 +934,26 @@ export default function AdminDashboard() {
               Dojo
               <select className="input" value={dojoId} onChange={e => setDojoId(e.target.value)}>
                 {dojos.map(d => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                    {d.style?.name ? ` (${d.style.name})` : ''}
+                  </option>
                 ))}
               </select>
             </label>
 
             <label className="fieldLabel">
               Grado (opcional)
-              <select className="input" value={contentForm.gradeId} onChange={e => setContentForm({ ...contentForm, gradeId: e.target.value })}>
-                <option value="">(sin grado)</option>
+              <select
+                className="input"
+                value={contentForm.gradeId}
+                onChange={e => setContentForm({ ...contentForm, gradeId: e.target.value })}
+              >
+                <option value="">(sin grado / global)</option>
                 {grades.map(g => (
-                  <option key={g.id} value={g.id}>{g.order}. {g.name}</option>
+                  <option key={g.id} value={g.id}>
+                    {g.order}. {g.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -493,6 +962,7 @@ export default function AdminDashboard() {
           {selectedDojo && (
             <p className="muted">
               Dojo: {selectedDojo.name}
+              {selectedDojo.style?.name ? ` · ${selectedDojo.style.name}` : ''}
             </p>
           )}
 
@@ -500,12 +970,23 @@ export default function AdminDashboard() {
             <div className="formGrid">
               <label className="fieldLabel">
                 Título
-                <input className="input" value={contentForm.title} onChange={e => setContentForm({ ...contentForm, title: e.target.value })} required />
+                <input
+                  className="input"
+                  value={contentForm.title}
+                  onChange={e => setContentForm({ ...contentForm, title: e.target.value })}
+                  required
+                />
               </label>
 
               <label className="fieldLabel">
                 Tipo
-                <select className="input" value={contentForm.type} onChange={e => setContentForm({ ...contentForm, type: e.target.value as typeof contentForm.type })}>
+                <select
+                  className="input"
+                  value={contentForm.type}
+                  onChange={e =>
+                    setContentForm({ ...contentForm, type: e.target.value as typeof contentForm.type })
+                  }
+                >
                   <option value="TEXT">Texto</option>
                   <option value="LINK">Enlace</option>
                   <option value="PDF">PDF</option>
@@ -515,34 +996,54 @@ export default function AdminDashboard() {
 
               <label className="fieldLabel">
                 URL {contentForm.type === 'TEXT' ? '(opcional)' : '(obligatoria)'}
-                <input className="input" value={contentForm.url} onChange={e => setContentForm({ ...contentForm, url: e.target.value })} />
+                <input
+                  className="input"
+                  value={contentForm.url}
+                  onChange={e => setContentForm({ ...contentForm, url: e.target.value })}
+                />
               </label>
 
               <label className="fieldLabel" style={{ gridColumn: '1 / -1' }}>
                 Texto (opcional)
-                <textarea className="input" value={contentForm.body} onChange={e => setContentForm({ ...contentForm, body: e.target.value })} rows={4} />
+                <textarea
+                  className="input"
+                  value={contentForm.body}
+                  onChange={e => setContentForm({ ...contentForm, body: e.target.value })}
+                  rows={4}
+                />
               </label>
             </div>
 
-            <button className="button" type="submit" disabled={contentLoading || !dojoId} style={{ marginTop: 14 }}>
+            <button
+              className="button"
+              type="submit"
+              disabled={contentLoading || !dojoId}
+              style={{ marginTop: 14 }}
+            >
               {contentLoading ? 'Creando…' : 'Crear contenido'}
             </button>
           </form>
         </section>
       )}
 
+      {tab === 'billing' && <AdminBillingPanel />}
+
       {tab === 'monitoring' && (
         <section className="stack">
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2>Health</h2>
-              <button className="button secondary" onClick={refreshMonitoring}>Refrescar</button>
+              <button className="button secondary" onClick={refreshMonitoring}>
+                Refrescar
+              </button>
             </div>
 
             {health ? (
               <pre className="codeBlock">{JSON.stringify(health, null, 2)}</pre>
             ) : (
-              <p className="muted" style={{ marginTop: 12 }}>—</p>
+              <p className="muted" style={{ marginTop: 12 }}>
+                —
+              </p>
             )}
           </div>
 
@@ -555,7 +1056,11 @@ export default function AdminDashboard() {
                 <StatCard label="Contenido" value={stats.contents} />
                 <StatCard label="Membresías" value={stats.memberships} />
                 <StatCard label="Progreso alumno" value={stats.studentContents} />
-                <StatCard label="Completados" value={stats.completedStudentContents} accent="success" />
+                <StatCard
+                  label="Completados"
+                  value={stats.completedStudentContents}
+                  accent="success"
+                />
                 <StatCard label="Asistencias" value={stats.attendances} />
               </div>
             ) : (

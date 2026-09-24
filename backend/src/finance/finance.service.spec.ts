@@ -1,0 +1,172 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common'
+import { Test, TestingModule } from '@nestjs/testing'
+import { DojoRole, ExamCallStatus, LedgerKind, LedgerStatus, UserRole } from '@prisma/client'
+import { AuthorizationService } from '../authorization/authorization.service'
+import { BillingService } from '../billing/billing.service'
+import { PrismaService } from '../prisma/prisma.service'
+import { FinanceService } from './finance.service'
+
+describe('FinanceService', () => {
+  let service: FinanceService
+  const prisma = {
+    user: { findUnique: jest.fn() },
+    dojo: { findUnique: jest.fn(), findMany: jest.fn() },
+    ledgerEntry: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    examCall: { count: jest.fn() },
+    attendance: { groupBy: jest.fn(), count: jest.fn() },
+    dojoMembership: { findMany: jest.fn(), count: jest.fn() },
+    dojoSubscription: { findUnique: jest.fn() },
+  }
+  const authz = { assertDojoRole: jest.fn() }
+  const billing = { getUsage: jest.fn() }
+
+  beforeEach(async () => {
+    jest.resetAllMocks()
+    prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        FinanceService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: AuthorizationService, useValue: authz },
+        { provide: BillingService, useValue: billing },
+      ],
+    }).compile()
+    service = module.get(FinanceService)
+  })
+
+  it('records a paid income in the dojo cashbook', async () => {
+    prisma.dojo.findUnique.mockResolvedValue({ id: 'dojo-1', organizationId: 'org-1' })
+    prisma.ledgerEntry.create.mockResolvedValue({
+      id: 'led-1',
+      kind: LedgerKind.INCOME,
+      status: LedgerStatus.PAID,
+      category: 'mensualidad',
+      title: 'Marzo · Ana',
+      note: null,
+      amountCents: 25_000,
+      currency: 'CLP',
+      occurredOn: new Date('2026-09-01T12:00:00.000Z'),
+      dueOn: null,
+      paidOn: new Date('2026-09-01T12:00:00.000Z'),
+      dojoId: 'dojo-1',
+      dojo: { id: 'dojo-1', name: 'Central' },
+    })
+
+    const row = await service.create('dojo-1', 'prof-1', {
+      kind: 'INCOME',
+      category: 'mensualidad',
+      title: 'Marzo · Ana',
+      amountCents: 25_000,
+      paid: true,
+    })
+
+    expect(authz.assertDojoRole).toHaveBeenCalledWith('prof-1', 'dojo-1', [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ])
+    expect(row.status).toBe('PAID')
+    expect(row.categoryLabel).toBe('Mensualidad')
+  })
+
+  it('rejects an unknown category', async () => {
+    await expect(
+      service.create('dojo-1', 'prof-1', {
+        kind: 'EXPENSE',
+        category: 'bitcoin',
+        title: 'Nope',
+        amountCents: 10,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('marks an entry as paid', async () => {
+    prisma.ledgerEntry.findFirst.mockResolvedValue({
+      id: 'led-1',
+      kind: LedgerKind.EXPENSE,
+      status: LedgerStatus.PENDING,
+      category: 'arriendo',
+      title: 'Arriendo septiembre',
+      note: null,
+      amountCents: 400_000,
+      occurredOn: new Date('2026-09-05T12:00:00.000Z'),
+      dueOn: new Date('2026-09-10T12:00:00.000Z'),
+      paidOn: null,
+    })
+    prisma.ledgerEntry.update.mockResolvedValue({
+      id: 'led-1',
+      kind: LedgerKind.EXPENSE,
+      status: LedgerStatus.PAID,
+      category: 'arriendo',
+      title: 'Arriendo septiembre',
+      note: null,
+      amountCents: 400_000,
+      currency: 'CLP',
+      occurredOn: new Date('2026-09-05T12:00:00.000Z'),
+      dueOn: new Date('2026-09-10T12:00:00.000Z'),
+      paidOn: new Date('2026-09-19T12:00:00.000Z'),
+      dojoId: 'dojo-1',
+      dojo: { id: 'dojo-1', name: 'Central' },
+    })
+
+    const row = await service.update('dojo-1', 'led-1', 'prof-1', { status: 'PAID' })
+    expect(row.status).toBe('PAID')
+    expect(prisma.ledgerEntry.update).toHaveBeenCalled()
+  })
+
+  it('throws when updating a missing entry', async () => {
+    prisma.ledgerEntry.findFirst.mockResolvedValue(null)
+    await expect(service.update('dojo-1', 'nope', 'prof-1', { status: 'PAID' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
+  })
+
+  it('summarizes overdue payments and pending exams', async () => {
+    prisma.dojo.findUnique.mockResolvedValue({
+      id: 'dojo-1',
+      name: 'Central',
+      organizationId: null,
+      organization: null,
+    })
+    prisma.ledgerEntry.findMany.mockResolvedValue([
+      {
+        id: 'led-1',
+        kind: LedgerKind.EXPENSE,
+        status: LedgerStatus.PENDING,
+        amountCents: 80_000,
+        occurredOn: new Date('2026-09-01T12:00:00.000Z'),
+        dueOn: new Date('2026-09-01T12:00:00.000Z'),
+        title: 'Luz',
+      },
+    ])
+    prisma.examCall.count.mockResolvedValue(2)
+    prisma.attendance.groupBy.mockResolvedValue([])
+    prisma.attendance.count.mockResolvedValue(0)
+    prisma.dojoMembership.count.mockResolvedValue(10)
+    prisma.dojoSubscription.findUnique.mockResolvedValue({ startedAt: new Date('2026-01-15T12:00:00.000Z') })
+    billing.getUsage.mockResolvedValue({
+      dojoId: 'dojo-1',
+      planName: 'Dojo',
+      priceCents: 20_900,
+      currency: 'CLP',
+      requiresQuote: false,
+      used: 10,
+      cap: 35,
+      atCap: false,
+      status: 'ACTIVE',
+    })
+
+    const summary = await service.summary('dojo-1', 'prof-1', { month: '2026-09' })
+    expect(summary.kpis.overdueCount).toBe(1)
+    expect(summary.kpis.pendingExams).toBe(2)
+    expect(summary.notices.some(item => /vencido/.test(item.title))).toBe(true)
+    expect(prisma.examCall.count).toHaveBeenCalledWith({
+      where: { dojoId: { in: ['dojo-1'] }, status: ExamCallStatus.PENDING },
+    })
+  })
+})
