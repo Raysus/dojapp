@@ -100,14 +100,14 @@ TXT 200
 		redir https://mantenedor.dojirapp.cl{uri} 308
 	}
 
-	@oikka host oikka.192.141.169.43.sslip.io oikkaisshinryuchile.com www.oikkaisshinryuchile.com
+	@oikka host oikkaisshinryuchile.com www.oikkaisshinryuchile.com
 	handle @oikka {
 		import oikka_security_txt
 		import large_uploads
 		reverse_proxy oikka-web:3002
 	}
 
-	@isshin host isshin.192.141.169.43.sslip.io isshinryutemuco.cl www.isshinryutemuco.cl
+	@isshin host isshinryutemuco.cl www.isshinryutemuco.cl
 	handle @isshin {
 		import large_uploads
 		reverse_proxy isshin:3001
