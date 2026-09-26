@@ -1,6 +1,5 @@
 {
 	# Manual certs for branded domains (Cloudflare Origin / Let's Encrypt files).
-	# sslip.io hosts stay on :80.
 	auto_https off
 }
 
@@ -90,7 +89,7 @@ TXT 200
 		respond "ok" 200
 	}
 
-	# Canonical product domains (Cloudflare → origin HTTP or redirect to HTTPS).
+	# Product domains: redirect HTTP → HTTPS (Cloudflare may also terminate TLS).
 	@dojirapp_canon host dojirapp.cl www.dojirapp.cl
 	handle @dojirapp_canon {
 		redir https://dojirapp.cl{uri} 308
@@ -99,12 +98,6 @@ TXT 200
 	@mantenedor_canon host mantenedor.dojirapp.cl
 	handle @mantenedor_canon {
 		redir https://mantenedor.dojirapp.cl{uri} 308
-	}
-
-	# Legacy staging hostnames (sslip.io).
-	@dojirapp host dojirapp.192.141.169.43.sslip.io
-	handle @dojirapp {
-		import dojirapp_app
 	}
 
 	@oikka host oikka.192.141.169.43.sslip.io oikkaisshinryuchile.com www.oikkaisshinryuchile.com
@@ -120,18 +113,12 @@ TXT 200
 		reverse_proxy isshin:3001
 	}
 
-	@mantenedor host mantenedor.192.141.169.43.sslip.io
-	handle @mantenedor {
-		import mantenedor_site
-	}
-
 	handle {
 		root * /srv/portal
 		file_server
 	}
 }
 
-# Dojirapp + www — TLS via Cloudflare Origin cert (or self-signed accepted by CF "Full").
 https://dojirapp.cl, https://www.dojirapp.cl {
 	encode gzip
 	import security_headers

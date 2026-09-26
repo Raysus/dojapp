@@ -49,6 +49,6 @@ docker compose ps dojirapp-api dojirapp-web
 '
 
 echo "→ health"
-curl -fsS -m 20 -H "Host: dojirapp.${HOST}.sslip.io" "http://${HOST}/api/health"
+curl -fsS -m 20 "https://dojirapp.cl/api/health"
 echo
 echo "OK"
