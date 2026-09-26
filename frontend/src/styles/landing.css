@@ -1092,6 +1092,10 @@ span.landingPreview-row {
 }
 
 @media (max-width: 860px) {
+  .landingInner {
+    width: min(1120px, calc(100% - 1.5rem));
+  }
+
   .landingFeatures,
   .landingSplit,
   .landingTypes,
@@ -1099,6 +1103,14 @@ span.landingPreview-row {
   .landingScope,
   .landingPath ol {
     grid-template-columns: 1fr;
+  }
+
+  .landingHero {
+    padding: 20px 0 36px;
+  }
+
+  .landingHero-grid {
+    gap: 24px;
   }
 
   .landingScope-tabs {
@@ -1110,7 +1122,40 @@ span.landingPreview-row {
   }
 
   .landingHero h1 {
-    font-size: clamp(2.4rem, 12vw, 3.2rem);
+    font-size: clamp(2rem, 10vw, 2.8rem);
+  }
+
+  .landingLead {
+    font-size: 1rem;
+    max-width: none;
+  }
+
+  .landingActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .landingActions .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .landingDevice {
+    max-width: 100%;
+    border-radius: 20px;
+    overflow: hidden;
+  }
+
+  .landingDevice-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 0 8px 8px;
+  }
+
+  .landingDevice-tabs button {
+    font-size: 0.62rem;
+    padding: 6px 2px;
+    letter-spacing: 0.04em;
   }
 
   .landingBelt {
@@ -1133,6 +1178,10 @@ span.landingPreview-row {
   .landingType-stage .landingVisor-stage {
     width: 88px;
     height: 64px;
+  }
+
+  .landingPlans {
+    grid-template-columns: 1fr;
   }
 }
 
