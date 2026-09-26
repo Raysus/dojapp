@@ -1,5 +1,6 @@
 {
-	# Manual certs for branded domains; sslip.io hosts stay on :80 until they get a real domain + ACME.
+	# Manual certs for branded domains (Cloudflare Origin / Let's Encrypt files).
+	# sslip.io hosts stay on :80.
 	auto_https off
 }
 
@@ -42,6 +43,15 @@ TXT 200
 	}
 }
 
+(dojirapp_app) {
+	import security_headers
+	handle /api/* {
+		uri strip_prefix /api
+		reverse_proxy dojirapp-api:3000
+	}
+	reverse_proxy dojirapp-web:80
+}
+
 # Ops console: every path (UI + probes) requires maintainer basic auth.
 # Admin API is NOT proxied here — the SPA calls Dojirapp's /api origin (avoids Basic vs Bearer clash).
 (mantenedor_site) {
@@ -80,13 +90,21 @@ TXT 200
 		respond "ok" 200
 	}
 
+	# Canonical product domains (Cloudflare → origin HTTP or redirect to HTTPS).
+	@dojirapp_canon host dojirapp.cl www.dojirapp.cl
+	handle @dojirapp_canon {
+		redir https://dojirapp.cl{uri} 308
+	}
+
+	@mantenedor_canon host mantenedor.dojirapp.cl
+	handle @mantenedor_canon {
+		redir https://mantenedor.dojirapp.cl{uri} 308
+	}
+
+	# Legacy staging hostnames (sslip.io).
 	@dojirapp host dojirapp.192.141.169.43.sslip.io
 	handle @dojirapp {
-		handle /api/* {
-			uri strip_prefix /api
-			reverse_proxy dojirapp-api:3000
-		}
-		reverse_proxy dojirapp-web:80
+		import dojirapp_app
 	}
 
 	@oikka host oikka.192.141.169.43.sslip.io oikkaisshinryuchile.com www.oikkaisshinryuchile.com
@@ -111,6 +129,25 @@ TXT 200
 		root * /srv/portal
 		file_server
 	}
+}
+
+# Dojirapp + www — TLS via Cloudflare Origin cert (or self-signed accepted by CF "Full").
+https://dojirapp.cl, https://www.dojirapp.cl {
+	encode gzip
+	import security_headers
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	tls /etc/caddy/certs/dojirapp.crt /etc/caddy/certs/dojirapp.key
+	@www host www.dojirapp.cl
+	redir @www https://dojirapp.cl{uri} 308
+	import dojirapp_app
+}
+
+https://mantenedor.dojirapp.cl {
+	encode gzip
+	import security_headers
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	tls /etc/caddy/certs/dojirapp.crt /etc/caddy/certs/dojirapp.key
+	import mantenedor_site
 }
 
 https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {

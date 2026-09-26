@@ -1,14 +1,14 @@
 export const MANTENEDOR = {
   /** Public Dojirapp API origin (CORS allowlisted). Not same-origin — keeps Basic auth off the JWT API. */
-  apiOrigin: 'http://dojirapp.192.141.169.43.sslip.io',
+  apiOrigin: 'https://dojirapp.cl',
   sites: [
     {
       id: 'dojirapp',
       name: 'Dojirapp',
       kicker: 'Producto',
       blurb: 'Lista, asistencia, examen, material y caja.',
-      site: 'http://dojirapp.192.141.169.43.sslip.io',
-      panel: 'http://dojirapp.192.141.169.43.sslip.io/login',
+      site: 'https://dojirapp.cl',
+      panel: 'https://dojirapp.cl/login',
       panelLabel: 'Entrar a la app',
       probes: [
         { label: 'App', url: '/probe/dojirapp/health' },
