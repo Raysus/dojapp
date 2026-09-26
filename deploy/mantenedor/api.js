@@ -105,4 +105,6 @@ export const ops = {
   inquiries: () => api('/admin/billing/inquiries'),
   assignPlan: (dojoId, planId) =>
     api(`/admin/billing/dojos/${dojoId}`, { method: 'PATCH', body: JSON.stringify({ planId }) }),
+  privacyRequests: () => api('/privacy/requests'),
+  resolvePrivacy: (id) => api(`/privacy/requests/${id}/resolve`, { method: 'PATCH' }),
 }

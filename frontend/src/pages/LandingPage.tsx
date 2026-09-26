@@ -856,6 +856,10 @@ export default function LandingPage() {
               <Link to="/planes">Planes</Link>
               <Link to="/marca">Marca</Link>
               <Link to="/privacy">Privacidad</Link>
+              {' · '}
+              <Link to="/terminos">Términos</Link>
+              {' · '}
+              <Link to="/cookies">Cookies</Link>
               <Link to="/login">Entrar</Link>
             </nav>
           </div>

@@ -1,59 +1,219 @@
-import { Link } from 'react-router-dom';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { APP_NAME } from '../brand';
-import PublicShell from '../components/PublicShell';
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { APP_NAME } from '../brand'
+import { LEGAL, PRIVACY_RIGHTS } from '../legal/constants'
+import { submitPrivacyRequest } from '../services/privacy.service'
+import PublicShell from '../components/PublicShell'
 
 export default function PrivacyPage() {
-  useDocumentTitle();
+  useDocumentTitle()
+  const [kind, setKind] = useState(PRIVACY_RIGHTS[0].id)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [detail, setDetail] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSending(true)
+    setError(null)
+    try {
+      await submitPrivacyRequest({
+        kind,
+        name: name.trim(),
+        email: email.trim(),
+        detail: detail.trim() || undefined,
+      })
+      setSent(true)
+      setName('')
+      setEmail('')
+      setDetail('')
+    } catch (err) {
+      setError(getNetworkErrorMessage(err) ?? 'No se pudo enviar la solicitud.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <PublicShell current="privacy">
       <section className="publicHero">
-        <p className="kicker">Legal</p>
+        <p className="kicker">Legal · Chile</p>
         <h1>Privacidad</h1>
-        <p>Cómo {APP_NAME} trata datos de alumnos, profesores y administradores.</p>
+        <p>
+          Cómo {APP_NAME} trata datos personales conforme a la {LEGAL.laws}. Actualizado:{' '}
+          {LEGAL.updatedAt}.
+        </p>
       </section>
 
       <article className="card stack privacyDoc">
+        <h3>1. Responsable del tratamiento</h3>
         <p>
-          {APP_NAME} es software de gestión de dojos: alumnos, asistencia, grados, contenidos,
-          eventos y caja. Esta política describe qué datos se tratan y con qué fin.
+          <strong>{LEGAL.platformController}</strong> es responsable del tratamiento de los datos de
+          cuentas de la plataforma, solicitudes de plan, pedidos asociados a la app y registros
+          técnicos de sesión.
+        </p>
+        <p>
+          El <strong>dojo u organización</strong> que usa {APP_NAME} es responsable del tratamiento
+          de los datos de sus alumnos y profesores (asistencia, grados, contenidos, caja y eventos)
+          que carga en el sistema. En ese caso, el operador de {APP_NAME} actúa como encargado
+          técnico del tratamiento bajo instrucción del dojo.
+        </p>
+        <p>
+          Contacto de privacidad:{' '}
+          <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>. País: {LEGAL.country}.
         </p>
 
-        <h3>Datos que tratamos</h3>
+        <h3>2. Datos que tratamos</h3>
         <ul>
-          <li>Cuenta: nombre, email, rol y contraseña (almacenada con hash).</li>
-          <li>Membresías a dojos, grados y progreso de contenidos.</li>
-          <li>Registros de asistencia tomados por el staff del dojo.</li>
-          <li>Eventos del dojo: título, fecha, hora, lugar y texto publicados por el staff.</li>
-          <li>Tokens de sesión (access/refresh) para mantenerte autenticado.</li>
-          <li>Solicitudes de plan (nombre, dojo, correo) si escribes desde la página de planes.</li>
+          <li>Cuenta: nombre, correo, rol y contraseña (almacenada con hash irreversibile).</li>
+          <li>Membresías a dojos, grados, progreso de contenidos y llamados a examen.</li>
+          <li>Asistencia registrada por el staff del dojo.</li>
+          <li>Eventos del dojo publicados por el staff.</li>
+          <li>Contabilidad manual del dojo (ingresos, gastos, vencimientos) ingresada por el sensei.</li>
+          <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
+          <li>Solicitudes de plan: nombre, dojo, correo, estilo y mensaje.</li>
+          <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>
+          <li>Solicitudes de ejercicio de derechos (ARCO+).</li>
+        </ul>
+        <p>
+          No pedimos RUT, ficha médica ni datos sensibles por defecto. Si un dojo los carga en campos
+          de texto libre, el dojo es responsable de esa decisión y de su base legal.
+        </p>
+
+        <h3>3. Finalidades y bases de licitud</h3>
+        <ul>
+          <li>
+            <strong>Ejecución del servicio / relación contractual</strong> con el dojo o usuario:
+            login, lista, asistencia, material, examen, caja y cupos del plan.
+          </li>
+          <li>
+            <strong>Consentimiento</strong>: formularios de solicitud de plan y ejercicio de
+            derechos; cookies o analítica no esencial si se habilitan.
+          </li>
+          <li>
+            <strong>Interés legítimo / seguridad</strong>: prevención de abuso, auditoría mínima y
+            continuidad del servicio, sin menoscabar derechos del titular.
+          </li>
+          <li>
+            <strong>Obligación legal</strong>: cuando una autoridad competente lo exija conforme a
+            la ley chilena.
+          </li>
         </ul>
 
-        <h3>Finalidad</h3>
+        <h3>4. Menores de edad</h3>
         <p>
-          Operar el dojo digital: login, listados de alumnos, contenidos por grado, eventos,
-          asistencia, métricas y cupos del plan contratado.
+          {APP_NAME} puede usarse con alumnos menores. El dojo debe contar con la autorización del
+          padre, madre o tutor legal antes de crear la cuenta o cargar datos del menor. No dirigimos
+          marketing a niños.
         </p>
 
-        <h3>Conservación y seguridad</h3>
+        <h3>5. Encargados y transferencias</h3>
         <p>
-          Los datos viven en la base del operador de {APP_NAME}. Las contraseñas no se guardan en
-          claro. Los refresh tokens se pueden revocar al cerrar sesión.
+          Los datos se alojan en infraestructura del operador (servidor en Chile u otro proveedor
+          contratado). Si se usan servicios de apoyo (correo, respaldo, analítica), se les exige
+          confidencialidad y medidas de seguridad. Transferencias internacionales solo con
+          salvaguardas adecuadas según la ley vigente.
         </p>
 
-        <h3>Tus derechos</h3>
+        <h3>6. Conservación</h3>
+        <ul>
+          <li>Cuentas activas: mientras dure el servicio; tras baja, hasta {LEGAL.retentionAccountMonths} meses salvo obligación legal.</li>
+          <li>Solicitudes de plan y derechos: hasta {LEGAL.retentionLeadMonths} meses.</li>
+          <li>Registros técnicos de seguridad: hasta {LEGAL.retentionLogMonths} meses.</li>
+        </ul>
+        <p>Pasado el plazo, se eliminan o anonimizan en la medida técnica razonable.</p>
+
+        <h3>7. Seguridad</h3>
         <p>
-          Puedes solicitar corrección o borrado de tu cuenta al administrador del dojo.
+          Contraseñas con hash, control de acceso por roles, limitación de tasa en login, tokens
+          revocables y endurecimiento del borde (HTTPS en dominios productivos, cabeceras de
+          seguridad). Ningún sistema es 100 % invulnerable; ante un incidente relevante avisaremos
+          según la ley.
         </p>
+
+        <h3>8. Cookies</h3>
+        <p>
+          Usamos almacenamiento local / sesión necesarios para autenticación y preferencias
+          esenciales. No cargamos analítica de terceros en {APP_NAME} por defecto. Detalle en{' '}
+          <Link to="/cookies">Cookies</Link>.
+        </p>
+
+        <h3>9. Tus derechos (ARCO+)</h3>
+        <p>
+          Puedes solicitar acceso, rectificación, cancelación, oposición, portabilidad y limitación
+          del tratamiento. Responderemos en un plazo máximo de {LEGAL.responseDays} días corridos
+          desde la solicitud válida. También puedes escribir a{' '}
+          <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>. Si no quedas conforme,
+          puedes reclamar ante la {LEGAL.agency} cuando se encuentre operativa, o ante los
+          tribunales competentes.
+        </p>
+
+        <h3 id="derechos">10. Ejercer tus derechos aquí</h3>
+        {sent ? (
+          <p className="pill pill-ready" role="status">
+            Solicitud recibida. Te contactaremos al correo indicado.
+          </p>
+        ) : (
+          <form className="form" onSubmit={e => void onSubmit(e)}>
+            {error ? (
+              <div className="alert error" role="alert">
+                {error}
+              </div>
+            ) : null}
+            <label className="fieldLabel">
+              Tipo de solicitud
+              <select className="input" value={kind} onChange={e => setKind(e.target.value as typeof kind)}>
+                {PRIVACY_RIGHTS.map(r => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="fieldLabel">
+              Nombre
+              <input className="input" value={name} onChange={e => setName(e.target.value)} required minLength={2} />
+            </label>
+            <label className="fieldLabel">
+              Correo
+              <input
+                className="input"
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Detalle (opcional)
+              <textarea
+                className="input"
+                rows={3}
+                value={detail}
+                onChange={e => setDetail(e.target.value)}
+                placeholder="Cuenta, dojo u otra información que nos ayude a ubicarte"
+              />
+            </label>
+            <p className="muted" style={{ fontSize: '0.9rem' }}>
+              Al enviar, aceptas que tratemos estos datos solo para gestionar tu solicitud, según
+              esta política.
+            </p>
+            <button className="button" type="submit" disabled={sending}>
+              {sending ? 'Enviando…' : 'Enviar solicitud'}
+            </button>
+          </form>
+        )}
 
         <p className="muted">
-          Última actualización: septiembre 2026.{' '}
+          También revisa los <Link to="/terminos">Términos de uso</Link>.{' '}
           <Link to="/">Volver al inicio</Link>
-          {' · '}
-          <Link to="/login">Entrar</Link>
         </p>
       </article>
     </PublicShell>
-  );
+  )
 }

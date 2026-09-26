@@ -8,6 +8,7 @@ import Login from './pages/Login';
 import PlansPage from './pages/PlansPage';
 import BrandPage from './pages/BrandPage';
 import LoadingCard from './components/ui/LoadingCard';
+import PrivacyNotice from './components/PrivacyNotice';
 
 const ProfessorDashboard = lazy(() => import('./components/ProfessorDashboard'));
 const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
@@ -22,6 +23,8 @@ const AccountPage = lazy(() => import('./pages/AccountPage'));
 const ProfessorAttendanceHub = lazy(() => import('./pages/ProfessorAttendanceHub'));
 const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const CookiesPage = lazy(() => import('./pages/CookiesPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>;
@@ -29,7 +32,9 @@ function LazyPage({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <PrivacyNotice />
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/" element={<Home />} />
       <Route path="/planes" element={<PlansPage />} />
@@ -39,6 +44,30 @@ export default function App() {
         element={
           <LazyPage>
             <PrivacyPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/privacidad"
+        element={
+          <LazyPage>
+            <PrivacyPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/terminos"
+        element={
+          <LazyPage>
+            <TermsPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/cookies"
+        element={
+          <LazyPage>
+            <CookiesPage />
           </LazyPage>
         }
       />
@@ -208,5 +237,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

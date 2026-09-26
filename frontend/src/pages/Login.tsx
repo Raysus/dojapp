@@ -125,6 +125,8 @@ export default function Login() {
               <Link to="/planes">Ver planes</Link>
               {' · '}
               <Link to="/privacy">Privacidad</Link>
+              {' · '}
+              <Link to="/terminos">Términos</Link>
             </div>
           </form>
         </div>

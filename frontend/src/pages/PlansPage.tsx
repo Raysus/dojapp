@@ -28,6 +28,7 @@ export default function PlansPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [consent, setConsent] = useState(false)
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
 
@@ -54,6 +55,10 @@ export default function PlansPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (!consent) {
+      setError('Debes aceptar la política de privacidad para enviar la solicitud.')
+      return
+    }
     setSending(true)
     setError(null)
     try {
@@ -67,6 +72,7 @@ export default function PlansPage() {
       })
       setSent(true)
       setForm(emptyForm)
+      setConsent(false)
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudo enviar la solicitud.')
     } finally {
@@ -202,7 +208,22 @@ export default function PlansPage() {
                 />
               </label>
             </div>
-            <button className="button" type="submit" disabled={sending} style={{ marginTop: 12 }}>
+            <label className="consentRow">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={e => setConsent(e.target.checked)}
+                required
+              />
+              <span>
+                Acepto la{' '}
+                <a href="/privacy" target="_blank" rel="noreferrer">
+                  Política de privacidad
+                </a>{' '}
+                y el tratamiento de mis datos para gestionar esta solicitud.
+              </span>
+            </label>
+            <button className="button" type="submit" disabled={sending || !consent} style={{ marginTop: 12 }}>
               {sending ? 'Enviando…' : 'Enviar solicitud'}
             </button>
           </form>

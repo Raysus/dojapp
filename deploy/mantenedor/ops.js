@@ -8,6 +8,7 @@ const TABS = [
   { id: 'sedes', label: 'Sedes' },
   { id: 'estilos', label: 'Estilos y grados' },
   { id: 'planes', label: 'Planes' },
+  { id: 'privacidad', label: 'Privacidad' },
 ]
 
 const ROLE_LABEL = {
@@ -660,6 +661,57 @@ async function viewPlanes() {
   view.replaceChildren(split, inq)
 }
 
+async function viewPrivacidad() {
+  const rows = await ops.privacyRequests()
+  const panel = el('section', 'panel')
+  panel.append(
+    el('h2', '', 'Solicitudes ARCO+'),
+    el('p', 'muted', 'Pedidos de acceso, rectificación, cancelación y otros derechos (Ley 21.719).'),
+  )
+  if (!rows.length) {
+    panel.append(el('p', 'muted', 'No hay solicitudes.'))
+    view.replaceChildren(panel)
+    return
+  }
+  const table = el('table', 'table')
+  const thead = el('thead')
+  const hr = el('tr')
+  ;['Fecha', 'Tipo', 'Nombre', 'Correo', 'Estado', ''].forEach((h) => hr.append(el('th', '', h)))
+  thead.append(hr)
+  table.append(thead)
+  const tb = el('tbody')
+  rows.forEach((r) => {
+    const tr = el('tr')
+    const when = r.createdAt ? new Date(r.createdAt).toLocaleString('es-CL') : '—'
+    tr.append(
+      el('td', '', when),
+      el('td', '', r.kind),
+      el('td', '', r.name),
+      el('td', '', r.email),
+      el('td', '', r.status),
+    )
+    const actions = el('td')
+    if (r.status === 'OPEN') {
+      const btn = el('button', 'btn ghost', 'Marcar resuelta')
+      btn.type = 'button'
+      btn.addEventListener('click', () =>
+        run(async () => {
+          await ops.resolvePrivacy(r.id)
+          flash('Solicitud marcada como resuelta')
+          await viewPrivacidad()
+        }),
+      )
+      actions.append(btn)
+    }
+    tr.append(actions)
+    if (r.detail) tr.title = r.detail
+    tb.append(tr)
+  })
+  table.append(tb)
+  panel.append(table)
+  view.replaceChildren(panel)
+}
+
 async function show() {
   flash('')
   renderNav()
@@ -675,6 +727,7 @@ async function show() {
   if (tab === 'sedes') return viewSedes()
   if (tab === 'estilos') return viewEstilos()
   if (tab === 'planes') return viewPlanes()
+  if (tab === 'privacidad') return viewPrivacidad()
 }
 
 document.querySelector('#login-form').addEventListener('submit', (event) => {

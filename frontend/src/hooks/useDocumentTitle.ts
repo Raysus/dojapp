@@ -4,6 +4,9 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 
 const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/privacy', title: 'Privacidad' },
+  { match: '/privacidad', title: 'Privacidad' },
+  { match: '/terminos', title: 'Términos' },
+  { match: '/cookies', title: 'Cookies' },
   { match: '/planes', title: 'Planes' },
   { match: '/login', title: 'Iniciar sesión' },
   { match: '/admin', title: 'Administración' },

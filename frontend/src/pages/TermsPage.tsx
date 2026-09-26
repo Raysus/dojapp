@@ -1,0 +1,81 @@
+import { Link } from 'react-router-dom'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { APP_NAME } from '../brand'
+import { LEGAL } from '../legal/constants'
+import PublicShell from '../components/PublicShell'
+
+export default function TermsPage() {
+  useDocumentTitle()
+
+  return (
+    <PublicShell current="terms">
+      <section className="publicHero">
+        <p className="kicker">Legal</p>
+        <h1>Términos de uso</h1>
+        <p>
+          Condiciones para usar {APP_NAME}. Actualizado: {LEGAL.updatedAt}.
+        </p>
+      </section>
+
+      <article className="card stack privacyDoc">
+        <h3>1. Servicio</h3>
+        <p>
+          {APP_NAME} es software de gestión de dojos (alumnos, asistencia, grados, contenidos,
+          examen, eventos y caja). El acceso se entrega al dojo u organización según el plan
+          contratado.
+        </p>
+
+        <h3>2. Cuentas y uso aceptable</h3>
+        <ul>
+          <li>Debes proporcionar datos veraces y custodiar tus credenciales.</li>
+          <li>No uses el servicio para ilegalidades, spam, scraping abusivo o intento de intrusión.</li>
+          <li>El sensei/admin del dojo es responsable de los datos que carga, incluido el de menores.</li>
+        </ul>
+
+        <h3>3. Planes y pagos</h3>
+        <p>
+          Los precios publicados son referenciales (+ IVA cuando corresponda). Los planes de pago se
+          habilitan tras confirmación. El incumplimiento de pago puede limitar cupos o funciones.
+        </p>
+
+        <h3>4. Contenidos y propiedad</h3>
+        <p>
+          El dojo conserva derechos sobre el material que sube. {APP_NAME} y su marca son del
+          operador. No se concede licencia para revender la plataforma.
+        </p>
+
+        <h3>5. Disponibilidad</h3>
+        <p>
+          Buscamos continuidad razonable del servicio, sin garantizar disponibilidad ininterrumpida.
+          Habrá mantenciones y, en casos graves, podemos suspender cuentas que pongan en riesgo el
+          sistema.
+        </p>
+
+        <h3>6. Limitación de responsabilidad</h3>
+        <p>
+          En la máxima medida permitida por la ley chilena, el operador no responde por daños
+          indirectos, lucro cesante ni decisiones pedagógicas o administrativas del dojo tomadas con
+          base en la información de la app.
+        </p>
+
+        <h3>7. Privacidad</h3>
+        <p>
+          El tratamiento de datos personales se rige por la{' '}
+          <Link to="/privacy">Política de privacidad</Link>.
+        </p>
+
+        <h3>8. Ley aplicable</h3>
+        <p>
+          Estos términos se rigen por las leyes de la República de Chile. Controversias: tribunales
+          competentes de Chile, sin perjuicio de derechos irrenunciables del consumidor cuando
+          apliquen.
+        </p>
+
+        <p className="muted">
+          Consultas: <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>.{' '}
+          <Link to="/">Volver</Link>
+        </p>
+      </article>
+    </PublicShell>
+  )
+}

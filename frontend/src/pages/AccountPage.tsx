@@ -411,6 +411,14 @@ export default function AccountPage() {
         <Link className="link" to="/privacy">
           Política de privacidad
         </Link>
+        {' · '}
+        <Link className="link" to="/terminos">
+          Términos
+        </Link>
+        {' · '}
+        <Link className="link" to="/privacy#derechos">
+          Ejercer derechos
+        </Link>
       </section>
     </div>
   );

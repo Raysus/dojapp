@@ -613,3 +613,20 @@ model BillingInquiry {
 
   @@index([createdAt])
 }
+
+/**
+ * Solicitudes ARCO+ (Ley 21.719): acceso, rectificación, cancelación, oposición, etc.
+ */
+model PrivacyRequest {
+  id        String   @id @default(uuid())
+  kind      String
+  name      String
+  email     String
+  detail    String?
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+}
