@@ -287,3 +287,235 @@
     border: none;
   }
 }
+
+/* Autorizaciones del alumno */
+.consentBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  background: color-mix(in srgb, var(--warning) 8%, var(--card));
+}
+
+.consentList {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.consentItem {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.consentItem--pending {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+
+.consentItem-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.consentItem-title {
+  font-weight: 700;
+}
+
+.consentItem details summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.consentItem details p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.consentChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.consentChoice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.consentChoice label.is-yes {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  background: color-mix(in srgb, var(--success) 10%, var(--card));
+}
+
+.consentChoice label.is-no {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--card));
+}
+
+.consentGuardian {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.pill-consent-GRANTED {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+  background: color-mix(in srgb, var(--success) 10%, var(--card));
+}
+
+.pill-consent-DENIED {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--card));
+}
+
+.pill-consent-PENDING,
+.pill-consent-STALE {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
+  background: color-mix(in srgb, var(--warning) 10%, var(--card));
+}
+
+button.pill {
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.consentCell {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-weight: 800;
+  border: 1px solid var(--border);
+}
+
+.consentCell--GRANTED {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--card));
+}
+
+.consentCell--DENIED {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+}
+
+.consentCell--PENDING,
+.consentCell--STALE {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--card));
+}
+
+.consentTable td,
+.consentTable th {
+  text-align: center;
+}
+
+.consentTable td:first-child,
+.consentTable th:first-child {
+  text-align: left;
+}
+
+.consentTable tr.is-selected {
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+}
+
+.consentBars {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.consentBars-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.consentBars-label .muted {
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.consentBar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.consentBar > span {
+  display: block;
+  height: 100%;
+}
+
+.consentBar-granted,
+.consentDot--granted {
+  background: var(--success);
+}
+
+.consentBar-denied,
+.consentDot--denied {
+  background: var(--danger);
+}
+
+.consentBar-pending,
+.consentDot--pending {
+  background: color-mix(in srgb, var(--warning) 55%, var(--border));
+}
+
+.consentLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.consentDot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+  .consentTable td,
+  .consentTable td:first-child {
+    text-align: left;
+  }
+}

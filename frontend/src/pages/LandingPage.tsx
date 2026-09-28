@@ -171,6 +171,39 @@ const PILLARS = [
   },
 ]
 
+const PRIVACY_FEATURES = [
+  {
+    icon: <IconCheck />,
+    title: 'Autorizaciones del alumno',
+    text: 'Uso de imagen, video de técnica, avisos y torneos. El alumno acepta o rechaza; las dos respuestas quedan registradas con fecha.',
+  },
+  {
+    icon: <IconUser />,
+    title: 'Menores con su tutor',
+    text: 'El apoderado responde por el menor y queda anotado quién firmó. El sensei ve de inmediato a quién no puede fotografiar ni publicar.',
+  },
+  {
+    icon: <IconSettings />,
+    title: 'Derechos del titular',
+    text: 'Acceso, rectificación, supresión, oposición y portabilidad. Cada persona descarga sus datos desde su cuenta y tiene un canal para pedir el resto.',
+  },
+  {
+    icon: <IconDojo />,
+    title: 'Roles claros',
+    text: 'El dojo es responsable de los datos de sus alumnos; Dojirapp los trata por encargo. El sensei acepta el acuerdo de tratamiento antes de usar la lista.',
+  },
+  {
+    icon: <IconCheck />,
+    title: 'Seguridad y retención',
+    text: 'Conexión cifrada, contraseñas con hash, acceso por rol y limpieza periódica de datos que ya no hacen falta.',
+  },
+  {
+    icon: <IconSettings />,
+    title: 'Solo lo necesario',
+    text: 'No pedimos ficha médica ni datos sensibles. Hay procedimiento de brechas y un registro de actividades de tratamiento.',
+  },
+]
+
 const HERO_PANELS = [
   { id: 'alumno', label: 'Alumno' },
   { id: 'lista', label: 'Lista' },
@@ -260,6 +293,10 @@ const FAQS = [
   {
     q: '¿Qué cambia entre un plan y otro?',
     a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, eventos y caja están en todos. Hajime es para probar; Dojo y Honbu para una escuela en marcha; Red para varias sedes.',
+  },
+  {
+    q: '¿Cumple con la nueva ley de datos personales?',
+    a: 'Sí. Dojirapp está al día con la Ley 21.719: autorizaciones de imagen con registro de quién aceptó o rechazó, derechos de acceso, rectificación, supresión, oposición y portabilidad, acuerdo de tratamiento con el dojo, retención limitada y protocolo para menores.',
   },
   {
     q: '¿Cómo empiezo?',
@@ -418,6 +455,10 @@ export default function LandingPage() {
                     Cómo funciona
                   </a>
                 </div>
+                <a className="landingLaw" href="#datos">
+                  <IconCheck />
+                  Al día con la Ley 21.719 de protección de datos personales
+                </a>
               </div>
 
               <aside className="landingDevice" aria-live="polite" aria-label="Vista de la app">
@@ -830,6 +871,34 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="landingSection landingSection--ink" id="datos">
+          <div className="landingInner">
+            <p className="kicker">Ley 21.719</p>
+            <h2 className="landingH2">Al día con la nueva ley de datos</h2>
+            <p className="landingIntro">
+              La lista de un dojo tiene nombres, fechas de nacimiento, fotos y, muchas veces, menores de
+              edad. Dojirapp ya trae lo que pide la nueva ley chilena de protección de datos personales,
+              para que tu escuela no tenga que armarlo aparte.
+            </p>
+            <div className="landingFeatures">
+              {PRIVACY_FEATURES.map(item => (
+                <article key={item.title} className="landingFeature">
+                  <span className="landingFeature-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </article>
+              ))}
+            </div>
+            <div className="landingLaw-links">
+              <Link to="/privacy">Política de privacidad</Link>
+              <Link to="/autorizaciones">Autorizaciones del alumno</Link>
+              <Link to="/acuerdo-dojo">Acuerdo con el dojo</Link>
+            </div>
+          </div>
+        </section>
+
         <section className="landingCta">
           <div className="landingInner">
             <h2 className="landingH2">¿Sigues armando el dojo en el grupo?</h2>
@@ -860,6 +929,8 @@ export default function LandingPage() {
               <Link to="/terminos">Términos</Link>
               {' · '}
               <Link to="/cookies">Cookies</Link>
+              {' · '}
+              <Link to="/autorizaciones">Autorizaciones</Link>
               <Link to="/login">Entrar</Link>
             </nav>
           </div>

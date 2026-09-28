@@ -56,6 +56,8 @@ export class UsersService {
         name: true,
         role: true,
         createdAt: true,
+        processorAgreementAcceptedAt: true,
+        processorAgreementVersion: true,
         dojoMemberships: {
           select: {
             role: true,
@@ -84,6 +86,8 @@ export class UsersService {
       name: user.name,
       role: user.role,
       createdAt: user.createdAt,
+      processorAgreementAcceptedAt: user.processorAgreementAcceptedAt,
+      processorAgreementVersion: user.processorAgreementVersion,
       dojos: user.dojoMemberships.map(m => ({
         id: m.dojo.id,
         name: m.dojo.name,
@@ -91,6 +95,33 @@ export class UsersService {
         grade: gradeByDojo.get(m.dojo.id) ?? null,
       })),
     };
+  }
+
+  async acceptProcessorAgreement(userId: string, version: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (user.role !== UserRole.PROFESSOR && user.role !== UserRole.ADMIN) {
+      throw new BadRequestException(
+        'Solo senseis, instructores o administradores firman este acuerdo',
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        processorAgreementAcceptedAt: new Date(),
+        processorAgreementVersion: version,
+      },
+      select: {
+        processorAgreementAcceptedAt: true,
+        processorAgreementVersion: true,
+      },
+    });
+
+    return { ok: true as const, ...updated };
   }
 
   async updateMe(userId: string, dto: UpdateProfileDto) {
@@ -164,5 +195,142 @@ export class UsersService {
     });
     const tokens = await this.authService.issueTokensForUser(userId);
     return { ok: true, ...tokens };
+  }
+
+  /** Portabilidad (Ley 21.719): export structured copy of the titular's data. */
+  async exportMyData(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true,
+        dojoMemberships: {
+          select: {
+            role: true,
+            dojo: { select: { id: true, name: true, slug: true } },
+          },
+        },
+        studentGrades: {
+          select: {
+            createdAt: true,
+            dojo: { select: { id: true, name: true } },
+            grade: { select: { name: true, order: true } },
+          },
+        },
+        attendances: {
+          orderBy: { date: 'desc' },
+          take: 500,
+          select: {
+            date: true,
+            present: true,
+            late: true,
+            dojo: { select: { id: true, name: true } },
+          },
+        },
+        studentContents: {
+          where: { completed: true },
+          take: 500,
+          select: {
+            completed: true,
+            createdAt: true,
+            content: { select: { id: true, title: true, type: true } },
+          },
+        },
+        examCalls: {
+          take: 100,
+          orderBy: { calledAt: 'desc' },
+          select: {
+            status: true,
+            calledAt: true,
+            resolvedAt: true,
+            dojo: { select: { id: true, name: true } },
+            targetGrade: { select: { name: true } },
+          },
+        },
+        gradePromotions: {
+          take: 100,
+          orderBy: { promotedAt: 'desc' },
+          select: {
+            promotedAt: true,
+            dojo: { select: { id: true, name: true } },
+            fromGrade: { select: { name: true } },
+            toGrade: { select: { name: true } },
+          },
+        },
+        orders: {
+          take: 100,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            totalCents: true,
+            currency: true,
+            buyerEmail: true,
+            createdAt: true,
+            items: { select: { nameSnapshot: true, quantity: true, unitPriceCents: true } },
+          },
+        },
+        refreshTokens: {
+          select: { createdAt: true, expiresAt: true, revokedAt: true },
+          take: 50,
+          orderBy: { createdAt: 'desc' },
+        },
+        consentRecords: {
+          take: 300,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            kind: true,
+            granted: true,
+            version: true,
+            source: true,
+            signerName: true,
+            signerIsGuardian: true,
+            createdAt: true,
+            dojo: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+
+    const privacyRequests = await this.prisma.privacyRequest.findMany({
+      where: { email: user.email },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        kind: true,
+        status: true,
+        createdAt: true,
+        resolvedAt: true,
+        detail: true,
+      },
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      law: 'Ley N° 21.719 — derecho de portabilidad / acceso',
+      subject: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+      memberships: user.dojoMemberships,
+      grades: user.studentGrades,
+      attendance: user.attendances,
+      completedContent: user.studentContents,
+      examCalls: user.examCalls,
+      promotions: user.gradePromotions,
+      orders: user.orders,
+      sessions: user.refreshTokens,
+      consents: user.consentRecords,
+      privacyRequests,
+    };
   }
 }

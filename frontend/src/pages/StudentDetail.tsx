@@ -15,6 +15,8 @@ import { getDojoGrades } from '../services/dojos.service';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
+import { getStudentConsents, type CurrentConsent } from '../services/consents.service';
+import { CONSENT_BY_KIND, CONSENT_STATE_LABEL } from '../legal/consents';
 
 export default function StudentDetail() {
   const { dojoId, studentId } = useParams();
@@ -39,6 +41,7 @@ export default function StudentDetail() {
   const [examError, setExamError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [missingGrade, setMissingGrade] = useState(false);
+  const [consents, setConsents] = useState<CurrentConsent[] | null>(null);
 
   const reloadVisible = useCallback(async () => {
     if (!dojoId || !studentId) return;
@@ -74,6 +77,12 @@ export default function StudentDetail() {
         setStudent(s as Student);
         setExamCall((s as Student).examCall ?? { called: false });
         setGrades(dojoGrades);
+
+        void getStudentConsents(dojoId, studentId)
+          .then(c => {
+            if (mounted) setConsents(c.current);
+          })
+          .catch(() => undefined);
 
         const m = metrics.students.find(x => x.userId === studentId);
         setAttendancePct(m ? m.attendancePercentage : 0);
@@ -260,6 +269,32 @@ export default function StudentDetail() {
           hint="Según grado actual"
         />
       </div>
+
+      {consents ? (
+        <div className="card">
+          <div className="dojo-cardHeader">
+            <h3 style={{ margin: 0 }}>Autorizaciones</h3>
+            <button
+              className="button ghost"
+              type="button"
+              onClick={() => navigate(`/dojos/${dojoId}/consents?student=${studentId}`)}
+            >
+              Registrar / historial
+            </button>
+          </div>
+          <div className="student-pills">
+            {consents.map(c => (
+              <span
+                key={c.kind}
+                className={`pill pill-consent-${c.state}`}
+                title={CONSENT_BY_KIND[c.kind]?.title}
+              >
+                {CONSENT_BY_KIND[c.kind]?.label ?? c.kind}: {CONSENT_STATE_LABEL[c.state]}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="card">
         <h3>Editar grado del alumno</h3>

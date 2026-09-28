@@ -7,12 +7,12 @@ No sustituye asesoría legal. Actualizado: 2026-09-26.
 
 | Tratamiento | Responsable | Contacto privacidad |
 |---|---|---|
-| Plataforma Dojirapp (cuentas, planes, pedidos, ARCO) | Operador de Dojirapp | `ra.guti.el@gmail.com` (o `VITE_PRIVACY_EMAIL`) |
+| Plataforma Dojirapp (cuentas, planes, pedidos, ARCO) | Raúl Antonio Gutiérrez Elgueta (persona natural), RUT **18.194.675-K** | `ra.guti.el@gmail.com` (o `VITE_PRIVACY_EMAIL`) |
 | Datos de alumnos/asistencia/caja en un dojo | El dojo / sensei usuario | El correo del dojo; operador actúa como **encargado** |
 | Sitio Isshin Akira Temuco | Dojo Isshin Akira | `senseialvear@gmail.com` |
 | Sitio OIKKA Chile | OIKKA Chile | `senseialvear@gmail.com` |
 
-Completar RUT y domicilio legal cuando la razón social esté formalizada.
+Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural, RUT **18.194.675-K**. Domicilio: completar cuando se formalice.
 
 ## Registro de actividades (RAT) — resumen
 
@@ -21,31 +21,68 @@ Completar RUT y domicilio legal cuando la razón social esté formalizada.
 | 1 | Cuentas Dojirapp | Identificación, credenciales | Usuarios | Prestación del servicio | Contrato | Vida útil + 24 meses | Hosting VPS |
 | 2 | Asistencia / grados / examen | Identificación, progreso | Alumnos (posible menores) | Gestión del dojo | Contrato + autorización tutor | Mientras el dojo use el servicio + 24 meses | Hosting; staff del dojo |
 | 3 | Caja (ledger) | Datos económicos del dojo | Sensei / referencias en notas | Contabilidad interna | Contrato / interés legítimo | Según necesidad del dojo + 24 meses | Hosting; staff autorizado |
-| 4 | Leads de planes | Nombre, email, dojo | Prospectos | Contacto comercial | Consentimiento | 24 meses | Operador |
-| 5 | Solicitudes ARCO | Nombre, email, detalle | Titulares | Atender derechos | Obligación legal / consentimiento | 24 meses | Operador / Agencia si aplica |
+| 4 | Leads de planes | Nombre, email, dojo | Prospectos | Contacto comercial | Consentimiento | 24 meses (purge `POST /privacy/retention/purge`) | Operador |
+| 5 | Solicitudes ARCO | Nombre, email, detalle | Titulares | Atender derechos | Obligación legal / consentimiento | Resueltas: 24 meses; abiertas: hasta resolver | Operador / Agencia si aplica |
 | 6 | CMS OIKKA/Isshin | Email admin | Operadores | Publicar noticias | Contrato | Mientras haya cuenta | Hosting |
 | 7 | Consultas WhatsApp/mail | Contacto | Interesados | Responder consultas | Consentimiento / precontrato | Hasta 24 meses | Canal de mensajería |
 | 8 | Analítica web (si se acepta) | Navegación | Visitantes | Mejora del sitio | Consentimiento | Según proveedor / local | Google (si GA activo) |
+| 9 | Sesiones (refresh tokens) | Identificador de sesión | Usuarios | Autenticación | Contrato | Hasta expiración / revocación (purge limpia vencidos) | Hosting |
+| 10 | Portabilidad / export | Copia de datos del titular | Usuario autenticado | Ejercicio de derechos | Obligación legal | Entrega puntual al titular | Titular (JSON) |
+| 11 | Autorizaciones del alumno (imagen, video, avisos, torneos, riesgos) | Decisión sí/no, fecha, versión, nombre del tutor/a | Alumnos (posible menores) y tutores | Acreditar consentimiento del dojo | Consentimiento (dojo responsable) | Mientras exista la membresía + 24 meses (prueba) | Staff del dojo; hosting |
 
 ## Canales ARCO
 
 - Dojirapp: formulario en `/privacy#derechos` → `POST /privacy/requests` (admin lista en API).
+- Portabilidad en cuenta: `GET /users/me/export` + botón en **Mi cuenta**.
 - Correo: contacto de privacidad arriba.
 - Plazo interno objetivo: **30 días corridos**.
 
-## Checklist despliegue
+## Retención automatizable
 
-- [ ] Migración `PrivacyRequest` aplicada (`prisma migrate deploy`).
-- [ ] `VITE_PRIVACY_EMAIL` / correo real en políticas.
-- [ ] HTTPS en Dojirapp (dominio propio) — pendiente de infra.
-- [ ] Revisar que GA no esté activo sin banner (OIKKA/Isshin ya gatean por consentimiento).
-- [ ] Contratos/encargado con proveedor de hosting y backups.
-- [ ] Procedimiento de brecha: detectar → contener → evaluar → notificar titulares/Agencia si corresponde.
-- [ ] Capacitar a senseis: no cargar datos sensibles innecesarios; tutores para menores.
+- Admin: `POST /privacy/retention/purge` (borra leads >24m, ARCO resueltas >24m, tokens vencidos/revocados).
+- Opcional al arranque de API: `PRIVACY_RETENTION_ON_BOOT=true`.
+- Cuentas activas y ARCO abiertas **no** se borran automáticamente (requieren ARCO o baja manual).
+
+## Checklist despliegue / proceso
+
+### Hecho en software / infra
+
+- [x] Migración `PrivacyRequest` (código + deploy).
+- [x] Políticas `/privacy`, `/terminos`, `/cookies` + canal ARCO.
+- [x] Export / portabilidad (`/users/me/export` + UI cuenta).
+- [x] Purge de retención (API + opcional boot).
+- [x] Aviso/confirmación tutor al alta de alumno (UI sensei).
+- [x] HTTPS Dojirapp en `dojirapp.cl` (Cloudflare Full/strict + Origin CA).
+- [x] Banner de cookies / gate GA en OIKKA e Isshin.
+- [x] Plantillas: brecha, acuerdo dojo, encargado hosting, protocolo menores (esta carpeta).
+- [x] Aceptación electrónica sensei/admin: `/acuerdo-dojo` + gate en app (versión `2026-09-26`).
+- [x] RUT del responsable de plataforma en políticas/docs: 18.194.675-K.
+- [x] Nombre civil del responsable: Raúl Antonio Gutiérrez Elgueta.
+
+### Pendiente humano / legal (no automatizable aquí)
+
+- [ ] Domicilio legal en políticas (cuando lo tengas formalizado).
+- [ ] Firmar DPA / contrato de encargado con hosting y backups.
+- [ ] Capacitación breve a senseis (protocolo menores); el acuerdo en app ya se exige al entrar.
+- [ ] Designar DPD solo si la ley o el volumen lo exige (ver nota abajo).
+- [ ] Revisión por abogado/a chilena antes de dic 2026.
+
+## ¿Qué es un DPD?
+
+**DPD** = **Delegado de Protección de Datos** (en Europa, DPO). Es una persona u organismo que asesora y supervisa el cumplimiento en protección de datos, y puede ser el canal con la Agencia.
+
+En Chile (Ley 21.719) **no todo responsable debe nombrar uno**. Suele exigirse o recomendarse cuando el tratamiento es a gran escala, incluye datos sensibles de forma habitual, o lo determine la Agencia / tu abogado. Para un SaaS chico de dojos operado por persona natural, **lo habitual es no necesitar DPD ahora**; el contacto de privacidad (`ra.guti.el@gmail.com`) cubre el canal ARCO. Confírmalo con asesoría antes de 2026 si creces o tratas datos sensibles.
+
+## Documentos en esta carpeta
+
+| Archivo | Uso |
+|---|---|
+| `cumplimiento-ley-21719.md` | RAT + checklist (este archivo) |
+| `procedimiento-brecha.md` | Incidente de seguridad |
+| `acuerdo-dojo-encargado.md` | Dojo responsable / Dojirapp encargado |
+| `contrato-encargado-hosting.md` | Cláusulas con VPS/backup |
+| `protocolo-menores.md` | Guía sensei |
 
 ## Incidente de seguridad (mínimo)
 
-1. Cortar acceso comprometido (rotar secretos, revocar tokens).
-2. Registrar qué datos y cuántos titulares.
-3. Notificar al contacto de privacidad y, si el riesgo es alto, a titulares y Agencia según ley vigente.
-4. Post-mortem y medidas correctivas.
+Ver detalle en `procedimiento-brecha.md`. Resumen: detectar → contener → evaluar → notificar → post-mortem.

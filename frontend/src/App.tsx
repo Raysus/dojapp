@@ -25,6 +25,10 @@ const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const CookiesPage = lazy(() => import('./pages/CookiesPage'));
+const ProcessorAgreementPage = lazy(() => import('./pages/ProcessorAgreementPage'));
+const ConsentsTermsPage = lazy(() => import('./pages/ConsentsTermsPage'));
+const StudentConsentsPage = lazy(() => import('./pages/StudentConsentsPage'));
+const DojoConsents = lazy(() => import('./pages/DojoConsents'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>;
@@ -68,6 +72,22 @@ export default function App() {
         element={
           <LazyPage>
             <CookiesPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/acuerdo-dojo"
+        element={
+          <LazyPage>
+            <ProcessorAgreementPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/autorizaciones"
+        element={
+          <LazyPage>
+            <ConsentsTermsPage />
           </LazyPage>
         }
       />
@@ -152,6 +172,19 @@ export default function App() {
         />
 
         <Route
+          path="/student/autorizaciones"
+          element={
+            <AuthGuard>
+              <RoleGuard role="STUDENT">
+                <LazyPage>
+                  <StudentConsentsPage />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
           path="/account"
           element={
             <AuthGuard>
@@ -206,6 +239,19 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoExamBoard />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/consents"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoConsents />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

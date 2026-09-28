@@ -14,6 +14,8 @@ export type UserProfile = {
   name: string;
   role: 'ADMIN' | 'PROFESSOR' | 'STUDENT';
   createdAt: string;
+  processorAgreementAcceptedAt?: string | null;
+  processorAgreementVersion?: string | null;
   dojos: ProfileDojo[];
 };
 
@@ -50,5 +52,24 @@ export const changeMyPassword = async (body: {
 
 export const logoutOtherSessions = async (): Promise<AuthTokens & { ok: boolean }> => {
   const res = await api.post<AuthTokens & { ok: boolean }>('/users/me/logout-others');
+  return res.data;
+};
+
+/** Portabilidad / acceso (Ley 21.719): copia estructurada de los datos del titular. */
+export const exportMyData = async (): Promise<Record<string, unknown>> => {
+  const res = await api.get<Record<string, unknown>>('/users/me/export');
+  return res.data;
+};
+
+export const acceptProcessorAgreement = async (): Promise<{
+  ok: boolean;
+  processorAgreementAcceptedAt: string;
+  processorAgreementVersion: string;
+}> => {
+  const res = await api.post<{
+    ok: boolean;
+    processorAgreementAcceptedAt: string;
+    processorAgreementVersion: string;
+  }>('/users/me/processor-agreement');
   return res.data;
 };

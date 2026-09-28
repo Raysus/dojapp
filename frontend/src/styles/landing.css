@@ -170,6 +170,39 @@
   margin-top: 28px;
 }
 
+.landingLaw {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: #cfc6b8;
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.landingLaw svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--landing-gold);
+}
+
+.landingLaw:hover {
+  color: var(--landing-gi);
+}
+
+.landingLaw-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 24px;
+}
+
+.landingLaw-links a {
+  color: var(--landing-gold);
+  font-weight: 600;
+}
+
 .publicShell .button.landingBtn-strike {
   background: var(--landing-vermillion);
   color: #fff8f5;
@@ -918,6 +951,7 @@ span.landingPreview-row {
 .landing #roles,
 .landing #planes,
 .landing #faq,
+.landing #datos,
 .landing #camino {
   scroll-margin-top: 88px;
 }

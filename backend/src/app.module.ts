@@ -22,6 +22,7 @@ import { BillingModule } from './billing/billing.module'
 import { FinanceModule } from './finance/finance.module'
 import { EventsModule } from './events/events.module'
 import { PrivacyModule } from './privacy/privacy.module'
+import { ConsentsModule } from './consents/consents.module'
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { PrivacyModule } from './privacy/privacy.module'
     FinanceModule,
     EventsModule,
     PrivacyModule,
+    ConsentsModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.

@@ -11,12 +11,28 @@ import {
   type StudentUpcomingEvent,
 } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
+import { getMyConsents } from '../services/consents.service';
 import { formatContentType } from '../utils/contentType';
 import { formatEventWhen } from '../utils/eventFormat';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
+
+function ConsentsBanner({ pending }: { pending: number }) {
+  if (!pending) return null;
+  return (
+    <div className="card consentBanner" role="status">
+      <span>
+        Tienes <strong>{pending}</strong> {pending === 1 ? 'autorización' : 'autorizaciones'} por
+        responder (uso de imagen, avisos, torneos…).
+      </span>
+      <Link className="button" to="/student/autorizaciones">
+        Responder
+      </Link>
+    </div>
+  );
+}
 
 function UpcomingEventsCard({ events }: { events: StudentUpcomingEvent[] }) {
   if (!events.length) return null;
@@ -51,6 +67,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statsWarning, setStatsWarning] = useState<string | null>(null);
+  const [consentPending, setConsentPending] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -61,7 +78,7 @@ export default function StudentDashboard() {
         setError(null);
         setStatsWarning(null);
 
-        const [contents, s, profile, upcoming] = await Promise.all([
+        const [contents, s, profile, upcoming, consents] = await Promise.all([
           getMyContents(),
           getMyStats().catch(() => {
             if (mounted) {
@@ -71,6 +88,7 @@ export default function StudentDashboard() {
           }),
           getMyProfile().catch(() => null),
           getMyUpcomingEvents().catch(() => [] as StudentEventsByDojo[]),
+          getMyConsents().catch(() => []),
         ]);
 
         if (!mounted) return;
@@ -78,6 +96,7 @@ export default function StudentDashboard() {
         setItems(contents);
         setStats(s);
         setEventBlocks(upcoming);
+        setConsentPending(consents.reduce((acc, b) => acc + b.pendingCount, 0));
         setHasMembership(
           (profile?.dojos?.length ?? 0) > 0 || contents.length > 0 || upcoming.length > 0,
         );
@@ -153,10 +172,16 @@ export default function StudentDashboard() {
               : 'Pide a tu sensei o a un administrador que te asigne a un dojo y un grado. Cuando lo hagan, verás aquí tus contenidos.'
           }
         />
+        <ConsentsBanner pending={consentPending} />
         <div className="row">
           <Link className="button secondary" to="/account">
             Completar mis datos
           </Link>
+          {hasMembership ? (
+            <Link className="button ghost" to="/student/autorizaciones">
+              Autorizaciones
+            </Link>
+          ) : null}
         </div>
       </div>
     );
@@ -168,11 +193,18 @@ export default function StudentDashboard() {
         title="Mi entrenamiento"
         subtitle="El material de tu grado y los próximos eventos de tu dojo. El de más adelante no aparece hasta que tu sensei lo habilite o apruebes el examen."
         action={
-          <Link className="button secondary" to="/account">
-            Mis datos
-          </Link>
+          <div className="actionBar">
+            <Link className="button ghost" to="/student/autorizaciones">
+              Autorizaciones
+            </Link>
+            <Link className="button secondary" to="/account">
+              Mis datos
+            </Link>
+          </div>
         }
       />
+
+      <ConsentsBanner pending={consentPending} />
 
       {statsWarning ? (
         <div className="alert error" role="status">

@@ -66,6 +66,13 @@ export default function PrivacyPage() {
         <p>
           Contacto de privacidad:{' '}
           <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>. País: {LEGAL.country}.
+          Identificación del responsable de la plataforma: {LEGAL.controllerName} (
+          {LEGAL.controllerKind}), RUT {LEGAL.controllerRut}.
+        </p>
+        <p>
+          Senseis e instructores: el{' '}
+          <Link to="/acuerdo-dojo">acuerdo dojo ↔ encargado</Link> se acepta al usar la gestión
+          del dojo (registro electrónico de aceptación).
         </p>
 
         <h3>2. Datos que tratamos</h3>
@@ -79,6 +86,11 @@ export default function PrivacyPage() {
           <li>Solicitudes de plan: nombre, dojo, correo, estilo y mensaje.</li>
           <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>
           <li>Solicitudes de ejercicio de derechos (ARCO+).</li>
+          <li>
+            Autorizaciones del alumno (uso de imagen, avisos, torneos, declaración de riesgos):
+            respuesta, fecha, versión del texto y, si aplica, nombre del tutor/a. Ver{' '}
+            <Link to="/autorizaciones">autorizaciones</Link>.
+          </li>
         </ul>
         <p>
           No pedimos RUT, ficha médica ni datos sensibles por defecto. Si un dojo los carga en campos

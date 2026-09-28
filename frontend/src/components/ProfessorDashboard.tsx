@@ -13,6 +13,7 @@ import {
 } from '../services/dojos.service';
 import { addStudentToDojo, getStudentsByDojo } from '../services/students.service';
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
+import { getDojoConsents } from '../services/consents.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
 import { formatEventWhen, isUpcomingEvent, todayInChile } from '../utils/eventFormat';
@@ -31,6 +32,7 @@ const emptyStudentForm = {
   email: '',
   password: '',
   gradeId: '',
+  tutorOk: false,
 };
 
 const emptyContentForm = {
@@ -54,6 +56,8 @@ export default function ProfessorDashboard() {
   const [dojos, setDojos] = useState<Dojo[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
+  const [noPublishIds, setNoPublishIds] = useState<Set<string>>(new Set());
+  const [consentPending, setConsentPending] = useState(0);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
   const [events, setEvents] = useState<DojoEvent[]>([]);
@@ -100,6 +104,18 @@ export default function ProfessorDashboard() {
     }
 
     let mounted = true;
+    setNoPublishIds(new Set());
+    setConsentPending(0);
+    getDojoConsents(selectedDojo)
+      .then(overview => {
+        if (!mounted) return;
+        setNoPublishIds(
+          new Set(overview.students.filter(s => !s.canPublishImage).map(s => s.userId)),
+        );
+        setConsentPending(overview.kpis.pendingStudents);
+      })
+      .catch(() => undefined);
+
     async function load() {
       setLoadingDojoData(true);
       setFormError(null);
@@ -181,6 +197,14 @@ export default function ProfessorDashboard() {
   const onAddStudent = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedDojo || !studentForm.gradeId) return;
+
+    if (!studentForm.tutorOk) {
+      setFormError(
+        'Confirma que tienes autorización del tutor o del propio alumno (si es mayor de edad) antes de crear la cuenta.',
+      );
+      setFormSuccess(null);
+      return;
+    }
 
     setSavingStudent(true);
     setFormError(null);
@@ -431,6 +455,15 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/consents`)}
+                  disabled={loadingDojoData}
+                >
+                  Autorizaciones
+                  {consentPending ? ` (${consentPending} pend.)` : ''}
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => void refreshDojo()}
                   disabled={loadingDojoData}
                 >
@@ -534,6 +567,31 @@ export default function ProfessorDashboard() {
                       </select>
                     </label>
                   </div>
+                  <label
+                    className="fieldLabel"
+                    style={{
+                      display: 'flex',
+                      gap: 10,
+                      alignItems: 'flex-start',
+                      marginTop: 12,
+                      fontWeight: 500,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={studentForm.tutorOk}
+                      onChange={e =>
+                        setStudentForm({ ...studentForm, tutorOk: e.target.checked })
+                      }
+                      style={{ marginTop: 3 }}
+                      required
+                    />
+                    <span>
+                      Confirmo que el alumno es mayor de edad o que su tutor/a autorizó
+                      el alta de esta cuenta. No registraré datos sensibles innecesarios
+                      en notas libres.
+                    </span>
+                  </label>
                   <button
                     className="button"
                     type="submit"
@@ -580,16 +638,25 @@ export default function ProfessorDashboard() {
                             </span>
                             {(() => {
                               const m = roster.find(r => r.userId === student.id);
-                              if (!m) return null;
+                              const noPublish = noPublishIds.has(student.id);
+                              if (!m && !noPublish) return null;
                               return (
                                 <span className="student-pills">
-                                  {m.examCalled ? (
+                                  {m?.examCalled ? (
                                     <span className="pill pill-exam">Convocado</span>
-                                  ) : m.readyForExam ? (
+                                  ) : m?.readyForExam ? (
                                     <span className="pill pill-ready">Listo</span>
                                   ) : null}
-                                  {m.inactive ? (
+                                  {m?.inactive ? (
                                     <span className="pill pill-inactive">Inactivo</span>
+                                  ) : null}
+                                  {noPublish ? (
+                                    <span
+                                      className="pill pill-consent-DENIED"
+                                      title="Sin autorización vigente para publicar su imagen en redes o sitio web"
+                                    >
+                                      No publicar imagen
+                                    </span>
                                   ) : null}
                                 </span>
                               );

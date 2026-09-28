@@ -58,10 +58,13 @@ export default function TermsPage() {
           base en la información de la app.
         </p>
 
-        <h3>7. Privacidad</h3>
+        <h3>7. Privacidad y acuerdo con dojos</h3>
         <p>
           El tratamiento de datos personales se rige por la{' '}
-          <Link to="/privacy">Política de privacidad</Link>.
+          <Link to="/privacy">Política de privacidad</Link>. Senseis e instructores deben aceptar el{' '}
+          <Link to="/acuerdo-dojo">acuerdo dojo ↔ encargado</Link> para gestionar alumnos. El uso
+          de imagen y otras autorizaciones del alumno se rigen por las{' '}
+          <Link to="/autorizaciones">autorizaciones del alumno</Link>.
         </p>
 
         <h3>8. Ley aplicable</h3>

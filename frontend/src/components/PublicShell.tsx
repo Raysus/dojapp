@@ -65,6 +65,7 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
             <Link to="/cookies" aria-current={current === 'cookies' ? 'page' : undefined}>
               Cookies
             </Link>
+            <Link to="/autorizaciones">Autorizaciones</Link>
           </nav>
         </footer>
       )}

@@ -102,6 +102,12 @@ model User {
   role      UserRole
   createdAt DateTime @default(now())
 
+  /**
+   * Aceptación del acuerdo dojo (responsable) ↔ Dojirapp (encargado).
+   */
+  processorAgreementAcceptedAt DateTime?
+  processorAgreementVersion    String?
+
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
   contentsCreated Content[]        @relation("CreatedContent")
@@ -120,6 +126,7 @@ model User {
   orders                   Order[]
   ledgerEntries            LedgerEntry[]
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
+  consentRecords           ConsentRecord[]
 }
 
 model RefreshToken {
@@ -162,7 +169,7 @@ model Organization {
 }
 
 model Dojo {
-  id   String @id @default(uuid())
+  id   String  @id @default(uuid())
   name String
   slug String? @unique
 
@@ -183,6 +190,7 @@ model Dojo {
   subscription             DojoSubscription?
   ledgerEntries            LedgerEntry[]
   events                   DojoEvent[]
+  consentRecords           ConsentRecord[]
 }
 
 model DojoMembership {
@@ -235,15 +243,15 @@ model StudentGrade {
 }
 
 model GradePromotion {
-  id        String   @id @default(uuid())
-  userId    String
-  dojoId    String
-  fromGradeId String?
-  toGradeId   String
-  examCallId  String?
+  id           String   @id @default(uuid())
+  userId       String
+  dojoId       String
+  fromGradeId  String?
+  toGradeId    String
+  examCallId   String?
   promotedById String
-  notes       String?
-  promotedAt  DateTime @default(now())
+  notes        String?
+  promotedAt   DateTime @default(now())
 
   user       User      @relation("PromotionStudent", fields: [userId], references: [id])
   dojo       Dojo      @relation(fields: [dojoId], references: [id])
@@ -373,11 +381,11 @@ model ExamCall {
   resolvedById  String?
   updatedAt     DateTime       @updatedAt
 
-  dojo        Dojo   @relation(fields: [dojoId], references: [id])
-  user        User   @relation("ExamCallStudent", fields: [userId], references: [id])
-  calledBy    User   @relation("ExamCallCalledBy", fields: [calledById], references: [id])
-  resolvedBy  User?  @relation("ExamCallResolvedBy", fields: [resolvedById], references: [id])
-  targetGrade Grade? @relation(fields: [targetGradeId], references: [id])
+  dojo        Dojo             @relation(fields: [dojoId], references: [id])
+  user        User             @relation("ExamCallStudent", fields: [userId], references: [id])
+  calledBy    User             @relation("ExamCallCalledBy", fields: [calledById], references: [id])
+  resolvedBy  User?            @relation("ExamCallResolvedBy", fields: [resolvedById], references: [id])
+  targetGrade Grade?           @relation(fields: [targetGradeId], references: [id])
   promotions  GradePromotion[]
 
   @@index([dojoId, status])
@@ -394,9 +402,9 @@ model ExamCall {
  */
 
 model Channel {
-  id     String @id @default(uuid())
-  slug   String @unique
-  name   String
+  id   String @id @default(uuid())
+  slug String @unique
+  name String
 
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
@@ -409,9 +417,9 @@ model Channel {
   shopEnabled   Boolean @default(false)
   shopCurrency  String  @default("CLP")
 
-  layoutHint    ChannelLayoutHint @default(DESKTOP_FIRST)
-  tagline       String?
-  presentation  Json?
+  layoutHint   ChannelLayoutHint @default(DESKTOP_FIRST)
+  tagline      String?
+  presentation Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -519,12 +527,12 @@ model LedgerEntry {
   amountCents Int
   currency    String @default("CLP")
 
-  occurredOn DateTime @db.Date
+  occurredOn DateTime  @db.Date
   dueOn      DateTime? @db.Date
   paidOn     DateTime? @db.Date
 
   dojoId String
-  dojo   Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  dojo   Dojo   @relation(fields: [dojoId], references: [id], onDelete: Cascade)
 
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
@@ -544,15 +552,15 @@ model LedgerEntry {
  * Upcoming class/seminar dates for a dojo. Sensei publishes; students see theirs.
  */
 model DojoEvent {
-  id    String @id @default(uuid())
+  id    String   @id @default(uuid())
   title String
-  body  String @default("")
+  body  String   @default("")
   date  DateTime @db.Date
   time  String?
   place String?
 
   dojoId String
-  dojo   Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  dojo   Dojo   @relation(fields: [dojoId], references: [id], onDelete: Cascade)
 
   createdById String
   createdBy   User   @relation("CreatedDojoEvent", fields: [createdById], references: [id], onDelete: Restrict)
@@ -618,15 +626,43 @@ model BillingInquiry {
  * Solicitudes ARCO+ (Ley 21.719): acceso, rectificación, cancelación, oposición, etc.
  */
 model PrivacyRequest {
-  id        String   @id @default(uuid())
-  kind      String
-  name      String
-  email     String
-  detail    String?
-  status    String   @default("OPEN")
-  createdAt DateTime @default(now())
+  id         String    @id @default(uuid())
+  kind       String
+  name       String
+  email      String
+  detail     String?
+  status     String    @default("OPEN")
+  createdAt  DateTime  @default(now())
   resolvedAt DateTime?
 
   @@index([createdAt])
   @@index([status, createdAt])
+}
+
+/**
+ * Autorizaciones del alumno por dojo (uso de imagen, comunicaciones, etc.).
+ * Append-only: la decisión vigente es el registro más reciente por (userId, dojoId, kind).
+ * Una negativa también se guarda (granted = false).
+ */
+model ConsentRecord {
+  id      String  @id @default(uuid())
+  userId  String
+  dojoId  String
+  kind    String
+  granted Boolean
+  version String
+
+  /// SELF = el propio alumno en la app; STAFF = sensei/instructor registra lo entregado por el alumno o tutor.
+  source           String
+  recordedById     String
+  signerName       String?
+  signerIsGuardian Boolean  @default(false)
+  note             String?
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  @@index([dojoId, createdAt])
+  @@index([userId, dojoId, kind, createdAt])
 }

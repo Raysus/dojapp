@@ -5,6 +5,7 @@ import { useTheme } from '../themes/ThemeContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import {
   changeMyPassword,
+  exportMyData,
   getMyProfile,
   logoutOtherSessions,
   updateMyProfile,
@@ -58,6 +59,7 @@ export default function AccountPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -155,6 +157,31 @@ export default function AccountPage() {
       setError(apiErrorMessage(err, 'No se pudieron cerrar las otras sesiones.'));
     } finally {
       setRevokingSessions(false);
+    }
+  };
+
+  const onExportData = async () => {
+    setExporting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const data = await exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dojirapp-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSuccess('Descargaste una copia de tus datos (JSON).');
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, 'No se pudo exportar tus datos.'));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -397,6 +424,27 @@ export default function AccountPage() {
               Oscuro
             </button>
           </div>
+        </div>
+      </section>
+
+      <section className="card stack">
+        <h2 style={{ margin: 0 }}>Mis datos</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Puedes descargar una copia estructurada de tu cuenta (portabilidad / acceso,
+          Ley 21.719). Para rectificar, eliminar u oponerte usa el canal de derechos.
+        </p>
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+          <button
+            className="button secondary"
+            type="button"
+            disabled={exporting}
+            onClick={() => void onExportData()}
+          >
+            {exporting ? 'Preparando…' : 'Descargar mis datos (JSON)'}
+          </button>
+          <Link className="button ghost" to="/privacy#derechos">
+            Ejercer otros derechos
+          </Link>
         </div>
       </section>
 

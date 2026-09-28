@@ -3,10 +3,20 @@ export const PRIVACY_EMAIL =
   (import.meta.env.VITE_PRIVACY_EMAIL as string | undefined)?.trim() ||
   'ra.guti.el@gmail.com'
 
+/** Nombre civil completo del responsable (persona natural). Sobrescribible por env. */
+export const CONTROLLER_NAME =
+  (import.meta.env.VITE_CONTROLLER_NAME as string | undefined)?.trim() ||
+  'Raúl Antonio Gutiérrez Elgueta'
+
 export const LEGAL = {
   privacyEmail: PRIVACY_EMAIL,
-  /** Operador del producto SaaS (responsable de cuentas, planes y plataforma). */
+  /** Etiqueta corta en UI. */
   platformController: 'Operador de Dojirapp',
+  /** Identificación formal del responsable de la plataforma. */
+  controllerName: CONTROLLER_NAME,
+  /** Sin sociedad constituida: persona natural. Si formas SpA/Ltda., cambia esto. */
+  controllerKind: 'persona natural' as const,
+  controllerRut: '18.194.675-K',
   country: 'Chile',
   laws: 'Ley N° 21.719 sobre protección de datos personales y Ley N° 19.628',
   agency: 'Agencia de Protección de Datos Personales (cuando opere)',
@@ -15,6 +25,9 @@ export const LEGAL = {
   retentionLeadMonths: 24,
   retentionLogMonths: 12,
   responseDays: 30,
+  /** Versión del acuerdo dojo ↔ encargado (bump al cambiar texto material). */
+  processorAgreementVersion: '2026-09-26',
+  subProcessors: 'Hosting VPS y Cloudflare (CDN/DNS/TLS)',
 } as const
 
 export const PRIVACY_RIGHTS = [
