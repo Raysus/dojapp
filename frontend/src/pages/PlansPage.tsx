@@ -87,7 +87,7 @@ export default function PlansPage() {
         <p className="kicker">Planes</p>
         <h1>{APP_NAME}</h1>
           <p>
-          El dojo completo: lista, asistencia, examen, archivo y caja. Eliges el plan según
+          La escuela completa: lista, asistencia, examen, archivo y caja. Eliges el plan según
           cuántos alumnos tienes en pista. Hajime es para probar. Los valores son mensuales + IVA.
         </p>
       </section>
@@ -139,7 +139,7 @@ export default function PlansPage() {
       <div className="card" id="plan-lead" style={{ marginTop: 24 }}>
         <h3>Cuéntanos de tu escuela</h3>
         <p className="muted" style={{ marginTop: 6 }}>
-          El plan Hajime se asigna al crear el dojo. Los planes de pago se habilitan cuando
+          El plan Hajime se asigna al crear la escuela. Los planes de pago se habilitan cuando
           confirmamos el cupo. También puedes escribir a{' '}
           <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.
         </p>
@@ -160,7 +160,7 @@ export default function PlansPage() {
                 />
               </label>
               <label className="fieldLabel">
-                Dojo u organización
+                Escuela u organización
                 <input
                   className="input"
                   value={form.dojoName}

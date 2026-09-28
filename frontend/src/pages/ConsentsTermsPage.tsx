@@ -14,7 +14,7 @@ export default function ConsentsTermsPage() {
         <p className="kicker">Legal · Ley 21.719</p>
         <h1>Autorizaciones del alumno</h1>
         <p>
-          Uso de imagen y otras autorizaciones que cada dojo solicita en {APP_NAME}. Vigentes desde
+          Uso de imagen y otras autorizaciones que cada escuela solicita en {APP_NAME}. Vigentes desde
           el {CONSENTS_UPDATED}.
         </p>
       </section>
@@ -31,11 +31,11 @@ export default function ConsentsTermsPage() {
             No aceptar las autorizaciones de imagen, video o avisos no afecta tu derecho a entrenar.
           </li>
           <li>
-            Si el alumno es menor de 18 años, responde su padre, madre o tutor/a. El sensei también
+            Si el alumno es menor de 18 años, responde su padre, madre o tutor/a. El profesor también
             puede registrar una autorización entregada en papel.
           </li>
           <li>
-            El <strong>dojo</strong> es responsable del uso de estas autorizaciones; {APP_NAME}{' '}
+            La <strong>escuela</strong> es responsable del uso de estas autorizaciones; {APP_NAME}{' '}
             las registra como encargado técnico ({LEGAL.controllerName}, RUT {LEGAL.controllerRut}).
           </li>
         </ul>
@@ -50,7 +50,7 @@ export default function ConsentsTermsPage() {
         ))}
 
         <p className="muted">
-          Dudas o revocaciones: habla con tu sensei o escribe a{' '}
+          Dudas o revocaciones: habla con tu profesor o escribe a{' '}
           <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>.{' '}
           <Link to="/privacy">Privacidad</Link> · <Link to="/terminos">Términos</Link>
         </p>

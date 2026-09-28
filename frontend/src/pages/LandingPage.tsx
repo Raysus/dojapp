@@ -64,7 +64,7 @@ const CONTENT_TYPES: { title: string; kind: ContentKind; mark: string; text: str
 const SCOPE = [
   {
     title: 'Estilo',
-    text: 'El arte marcial del dojo: judo, taekwondo, karate, jiu-jitsu, kung fu u otro. Ahí viven los grados y el archivo. Si el arte usa cintas, la cinta es el grado, con su numeración si la tiene. Si no usa cinta, el nombre es libre.',
+    text: 'El arte marcial de la escuela: judo, taekwondo, karate, jiu-jitsu, kung fu u otro. Ahí viven los grados y el archivo. Si el arte usa cintas, la cinta es el grado, con su numeración si la tiene. Si no usa cinta, el nombre es libre.',
   },
   {
     title: 'Global',
@@ -72,11 +72,11 @@ const SCOPE = [
   },
   {
     title: 'Por grado',
-    text: 'Atado a un grado. El alumno ve el suyo y los anteriores. El de más adelante no aparece, ni siquiera el título, salvo que el sensei lo publique en un grado que el alumno ya tenga.',
+    text: 'Atado a un grado. El alumno ve el suyo y los anteriores. El de más adelante no aparece, ni siquiera el título, salvo que el profesor lo publique en un grado que el alumno ya tenga.',
   },
   {
     title: 'Sedes',
-    text: 'El dojo es la sede: lista, asistencia, examen y caja. Varias sedes del mismo estilo comparten el material. Una organización las agrupa (plan Red).',
+    text: 'La escuela es la sede: lista, asistencia, examen y caja. Varias sedes del mismo estilo comparten el material. Una organización las agrupa (plan Red).',
   },
 ]
 
@@ -84,7 +84,7 @@ const STUDENT_NEEDS = [
   {
     icon: <IconDojo />,
     title: 'Hasta su grado',
-    text: 'Ve el material de su grado y el que ya recorrió. El de más adelante no aparece hasta que el sensei lo habilite o apruebe el examen.',
+    text: 'Ve el material de su grado y el que ya recorrió. El de más adelante no aparece hasta que el profesor lo habilite o apruebe el examen.',
   },
   {
     icon: <IconCheck />,
@@ -94,7 +94,7 @@ const STUDENT_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Sabe si hay examen',
-    text: 'Si el sensei lo convoca, el aviso sale en su panel, con el grado al que apunta. También ve su asistencia.',
+    text: 'Si el profesor lo convoca, el aviso sale en su panel, con el grado al que apunta. También ve su asistencia.',
   },
 ]
 
@@ -120,7 +120,7 @@ const INSTRUCTOR_NEEDS = [
   {
     icon: <IconDojo />,
     title: 'Enseña el archivo',
-    text: 'Ve todo el material del estilo, no solo hasta su grado. Publica global o por grado para el resto del dojo.',
+    text: 'Ve todo el material del estilo, no solo hasta su grado. Publica global o por grado para el resto de la escuela.',
   },
   {
     icon: <IconUser />,
@@ -158,7 +158,7 @@ const PILLARS = [
   {
     icon: <IconDojo />,
     title: 'Eventos',
-    text: 'El sensei publica encuentros, seminarios o exámenes. El alumno ve los próximos de su dojo.',
+    text: 'El profesor publica encuentros, seminarios o exámenes. El alumno ve los próximos de su escuela.',
   },
   {
     icon: <IconDojo />,
@@ -181,7 +181,7 @@ const PRIVACY_FEATURES = [
   {
     icon: <IconUser />,
     title: 'Menores con su tutor',
-    text: 'El apoderado responde por el menor y queda anotado quién firmó. El sensei ve de inmediato a quién no puede fotografiar ni publicar.',
+    text: 'El apoderado responde por el menor y queda anotado quién firmó. El profesor ve de inmediato a quién no puede fotografiar ni publicar.',
   },
   {
     icon: <IconSettings />,
@@ -191,7 +191,7 @@ const PRIVACY_FEATURES = [
   {
     icon: <IconDojo />,
     title: 'Roles claros',
-    text: 'El dojo es responsable de los datos de sus alumnos; Dojirapp los trata por encargo. El sensei acepta el acuerdo de tratamiento antes de usar la lista.',
+    text: 'La escuela es responsable de los datos de sus alumnos; Dojirapp los trata por encargo. El profesor acepta el acuerdo de tratamiento antes de usar la lista.',
   },
   {
     icon: <IconCheck />,
@@ -253,19 +253,19 @@ const STEPS = [
 const FAQS = [
   {
     q: '¿Qué hace Dojirapp?',
-    a: 'La escuela: lista de alumnos, asistencia, examen, contenido del estilo, próximos eventos y una caja para anotar ingresos, gastos y vencimientos. El alumno entra a lo suyo. El sensei o el instructor corre el dojo.',
+    a: 'La escuela: lista de alumnos, asistencia, examen, contenido del estilo, próximos eventos y una caja para anotar ingresos, gastos y vencimientos. El alumno entra a lo suyo. El profesor o el instructor corre la escuela.',
   },
   {
     q: '¿La asistencia también está?',
-    a: 'Sí. Presente, tarde o inactivo. El alumno ve cuántas clases asistió. El sensei o el instructor la usan junto con el contenido para decidir a quién convocar.',
+    a: 'Sí. Presente, tarde o inactivo. El alumno ve cuántas clases asistió. El profesor o el instructor la usan junto con el contenido para decidir a quién convocar.',
   },
   {
     q: '¿Cómo funciona el examen?',
-    a: 'El sensei o el instructor llama al alumno desde su ficha. El alumno ve “estás llamado a examen” en su panel. Después se registra aprobado, reprobado o aplazado. El aprobado escribe el historial y cambia el grado.',
+    a: 'El profesor o el instructor llama al alumno desde su ficha. El alumno ve “estás llamado a examen” en su panel. Después se registra aprobado, reprobado o aplazado. El aprobado escribe el historial y cambia el grado.',
   },
   {
     q: '¿Hay contabilidad?',
-    a: 'Sí. Una caja del dojo (o de la organización, en Red): ingresos, gastos, fechas de pago, avisos y un resumen del mes. Lo anotas a mano. No cobra mensualidades ni conecta un medio de pago.',
+    a: 'Sí. Una caja de la escuela (o de la organización, en Red): ingresos, gastos, fechas de pago, avisos y un resumen del mes. Lo anotas a mano. No cobra mensualidades ni conecta un medio de pago.',
   },
   {
     q: '¿Qué tipo de contenido puedo publicar?',
@@ -273,15 +273,15 @@ const FAQS = [
   },
   {
     q: '¿Hay eventos?',
-    a: 'Sí. El sensei o el instructor publica encuentros, seminarios o fechas de examen en el dojo. El alumno ve los próximos en su panel.',
+    a: 'Sí. El profesor o el instructor publica encuentros, seminarios o fechas de examen en la escuela. El alumno ve los próximos en su panel.',
   },
   {
     q: '¿El alumno ve todo el archivo?',
-    a: 'No. Ve lo global del estilo y el material de su grado y de los anteriores. No ve títulos de más adelante. Eso aparece cuando el sensei lo habilita en un grado que el alumno ya tiene, o cuando aprueba el examen y le actualizan el grado.',
+    a: 'No. Ve lo global del estilo y el material de su grado y de los anteriores. No ve títulos de más adelante. Eso aparece cuando el profesor lo habilita en un grado que el alumno ya tiene, o cuando aprueba el examen y le actualizan el grado.',
   },
   {
-    q: '¿El material es del dojo, del estilo o de la organización?',
-    a: 'Del estilo: el arte marcial. Ahí viven los grados y los contenidos. El nombre del grado lo define ese arte. El dojo es la sede (lista, asistencia, examen, caja). Varias sedes del mismo estilo comparten el archivo. La organización agrupa esas sedes; no es otra biblioteca.',
+    q: '¿El material es de la escuela, del estilo o de la organización?',
+    a: 'Del estilo: el arte marcial. Ahí viven los grados y los contenidos. El nombre del grado lo define ese arte. La escuela es la sede (lista, asistencia, examen, caja). Varias sedes del mismo estilo comparten el archivo. La organización agrupa esas sedes; no es otra biblioteca.',
   },
   {
     q: '¿Y si el arte no usa cinturones?',
@@ -293,24 +293,24 @@ const FAQS = [
   },
   {
     q: '¿Qué cambia entre un plan y otro?',
-    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, eventos y caja están en todos. Hajime es para probar; Dojo y Honbu para una escuela en marcha; Red para varias sedes.',
+    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, eventos y caja están en todos. Hajime es para probar; Escuela y Honbu para una escuela en marcha; Red para varias sedes.',
   },
   {
     q: '¿Cumple con la nueva ley de datos personales?',
-    a: 'Sí. Dojirapp está al día con la Ley 21.719: autorizaciones de imagen con registro de quién aceptó o rechazó, derechos de acceso, rectificación, supresión, oposición y portabilidad, acuerdo de tratamiento con el dojo, retención limitada y protocolo para menores.',
+    a: 'Sí. Dojirapp está al día con la Ley 21.719: autorizaciones de imagen con registro de quién aceptó o rechazó, derechos de acceso, rectificación, supresión, oposición y portabilidad, acuerdo de tratamiento con la escuela, retención limitada y protocolo para menores.',
   },
   {
     q: '¿Cómo empiezo?',
-    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu dojo. Te habilitamos la cuenta, cargas el estilo, los grados y la lista. Si ya tienes acceso, entra con tu correo.',
+    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu escuela. Te habilitamos la cuenta, cargas el estilo, los grados y la lista. Si ya tienes acceso, entra con tu correo.',
   },
 ]
 
 const SHARED_FEATURES = [
-  'Lista de alumnos y ficha del dojo',
+  'Lista de alumnos y ficha de la escuela',
   'Asistencia: presente, tarde e inactivo',
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
-  'Eventos: próximos encuentros del dojo',
+  'Eventos: próximos encuentros de la escuela',
   'Contabilidad: ingresos, gastos y vencimientos',
 ]
 
@@ -328,7 +328,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
   },
   {
     slug: 'escuela',
-    name: 'Dojo',
+    name: 'Escuela',
     description: 'Una escuela en operación: clases, archivo y caja al día.',
     maxActiveStudents: 35,
     priceCents: 20_900,
@@ -340,7 +340,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
   {
     slug: 'honbu',
     name: 'Honbu',
-    description: 'Para dojos con más alumnos, estadísticas de examen y el mismo control de la sede.',
+    description: 'Para escuelas con más alumnos, estadísticas de examen y el mismo control de la sede.',
     maxActiveStudents: 100,
     priceCents: 34_900,
     currency: 'CLP',
@@ -575,7 +575,7 @@ export default function LandingPage() {
         <section className="landingSection" id="dojo">
           <div className="landingInner">
             <p className="kicker">Qué incluye</p>
-            <h2 className="landingH2">Todo lo que corre el sensei</h2>
+            <h2 className="landingH2">Todo lo que corre el profesor</h2>
             <p className="landingIntro">
               No es solo la técnica. Es la lista, la clase, el examen, el archivo, los eventos y la caja
               de la sede. El alumno entra a lo suyo.
@@ -600,7 +600,7 @@ export default function LandingPage() {
             <h2 className="landingH2">El material llega hasta su grado</h2>
             <p className="landingIntro">
               Video, PDF, texto o enlace. Global al estilo o atado a un grado. El alumno ve lo
-              suyo; lo de más adelante no aparece, ni siquiera el título, salvo que el sensei lo
+              suyo; lo de más adelante no aparece, ni siquiera el título, salvo que el profesor lo
               habilite.
             </p>
             <div className="landingTypes" role="tablist" aria-label="Tipos de contenido">
@@ -686,7 +686,7 @@ export default function LandingPage() {
                   checked={releasedEarly}
                   onChange={event => setReleasedEarly(event.target.checked)}
                 />
-                El sensei habilita el criterio de examen
+                El profesor habilita el criterio de examen
               </label>
               <ul className="landingStudio-list">
                 {visibleLibrary.map(item => (
@@ -714,7 +714,7 @@ export default function LandingPage() {
             <h2 className="landingH2">Estilo, global, grado y sede</h2>
             <p className="landingIntro">
               El material no es de un chat ni de una carpeta suelta. Pertenece al arte marcial.
-              El dojo es quien lo enseña.
+              La escuela es quien lo enseña.
             </p>
             <div className="landingScope">
               <div className="landingScope-tabs" role="tablist" aria-label="Orden del archivo">
@@ -744,7 +744,7 @@ export default function LandingPage() {
           <div className="landingInner">
             <p className="kicker">Tres roles</p>
             <h2 className="landingH2">Elige quién entra</h2>
-            <div className="landingRoleSwitch" role="tablist" aria-label="Ver como alumno, instructor o sensei">
+            <div className="landingRoleSwitch" role="tablist" aria-label="Ver como alumno, instructor o profesor">
               <button
                 type="button"
                 role="tab"
@@ -770,7 +770,7 @@ export default function LandingPage() {
                 className={role === 'sensei' ? 'is-on' : undefined}
                 onClick={() => setRole('sensei')}
               >
-                Sensei
+                Profesor
               </button>
             </div>
             <p className="landingIntro">
@@ -876,7 +876,7 @@ export default function LandingPage() {
             <p className="kicker">Ley 21.719</p>
             <h2 className="landingH2">Al día con la nueva ley de datos</h2>
             <p className="landingIntro">
-              La lista de un dojo tiene nombres, fechas de nacimiento, fotos y, muchas veces, menores de
+              La lista de una escuela tiene nombres, fechas de nacimiento, fotos y, muchas veces, menores de
               edad. Dojirapp ya trae lo que pide la nueva ley chilena de protección de datos personales,
               para que tu escuela no tenga que armarlo aparte.
             </p>
@@ -894,7 +894,7 @@ export default function LandingPage() {
             <div className="landingLaw-links">
               <Link to="/privacy">Política de privacidad</Link>
               <Link to="/autorizaciones">Autorizaciones del alumno</Link>
-              <Link to="/acuerdo-dojo">Acuerdo con el dojo</Link>
+              <Link to="/acuerdo-dojo">Acuerdo con la escuela</Link>
               <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>
             </div>
           </div>
@@ -902,7 +902,7 @@ export default function LandingPage() {
 
         <section className="landingCta">
           <div className="landingInner">
-            <h2 className="landingH2">¿Sigues armando el dojo en el grupo?</h2>
+            <h2 className="landingH2">¿Sigues armando la escuela en el grupo?</h2>
             <p>Cuéntanos de tu escuela y dejamos lista, asistencia y el primer grado listos.</p>
             <div className="landingActions">
               <Link className="button landingBtn-strike" to="/planes">

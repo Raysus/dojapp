@@ -35,7 +35,7 @@ describe('Home', () => {
     renderWithProviders(<Home />)
 
     expect(await screen.findByRole('heading', { name: /lista, examen y material/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /todo lo que corre el sensei/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /todo lo que corre el profesor/i })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Lista' }))
     expect(screen.getByText('Clase de hoy')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Caja' }))

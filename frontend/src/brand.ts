@@ -1,7 +1,7 @@
 export const APP_NAME = 'Dojirapp'
-export const APP_TAGLINE = 'El dojo en una app'
+export const APP_TAGLINE = 'Tu escuela en una app'
 export const APP_DESCRIPTOR =
-  'Lista, asistencia, examen, material y caja. El sensei corre la escuela desde acá.'
+  'Lista, asistencia, examen, material y caja. El profesor corre la escuela desde acá.'
 
 /** Legal entity — keep out of UI until the company is public. */
 export const COMPANY_NAME = 'Dozai'
@@ -24,8 +24,8 @@ export const BRAND_TYPE = {
 
 export const BRAND_VOICE = {
   we: [
-    'Frases cortas. Español de Chile. Se habla al sensei de tú.',
-    'El producto es el dojo: lista, clase, examen, archivo y caja.',
+    'Frases cortas. Español de Chile. Se habla al profesor de tú.',
+    'El producto es la escuela: lista, clase, examen, archivo y caja.',
     'Sirve para cualquier arte marcial. El grado se llama como lo llame el estilo.',
     'La cinta y su numeración son el mismo tramo. El alumno ve lo suyo.',
   ],

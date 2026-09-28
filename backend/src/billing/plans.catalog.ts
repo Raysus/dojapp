@@ -26,11 +26,11 @@ export function planHasCapability(
 }
 
 export const SHARED_PLAN_FEATURES = [
-  'Lista de alumnos y ficha del dojo',
+  'Lista de alumnos y ficha de la escuela',
   'Asistencia: presente, tarde e inactivo',
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
-  'Eventos: próximos encuentros del dojo',
+  'Eventos: próximos encuentros de la escuela',
   'Contabilidad: ingresos, gastos y vencimientos',
 ]
 
@@ -50,7 +50,7 @@ export const BILLING_PLANS = [
   {
     id: 'plan-escuela',
     slug: 'escuela',
-    name: 'Dojo',
+    name: 'Escuela',
     description: 'Una escuela en operación: clases, archivo y caja al día.',
     maxActiveStudents: 35,
     priceCents: INFRA_FLOOR_CLP,
@@ -63,7 +63,7 @@ export const BILLING_PLANS = [
     id: 'plan-honbu',
     slug: 'honbu',
     name: 'Honbu',
-    description: 'Para dojos con más alumnos, estadísticas de examen y el mismo control de la sede.',
+    description: 'Para escuelas con más alumnos, estadísticas de examen y el mismo control de la sede.',
     maxActiveStudents: 100,
     priceCents: 34_900,
     requiresQuote: false,

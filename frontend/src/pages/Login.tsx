@@ -73,7 +73,7 @@ export default function Login() {
 
         <div className="login-card">
           <h2 className="login-title">Entrar</h2>
-          <p className="login-subtitle">Correo y contraseña de tu dojo.</p>
+          <p className="login-subtitle">Correo y contraseña de tu escuela.</p>
 
           <form className="form" onSubmit={handleSubmit} noValidate>
             <div className="field">

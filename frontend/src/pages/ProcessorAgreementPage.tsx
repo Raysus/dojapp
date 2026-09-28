@@ -73,9 +73,9 @@ export default function ProcessorAgreementPage() {
     <PublicShell current="terms">
       <section className="publicHero">
         <p className="kicker">Legal · Ley 21.719</p>
-        <h1>Acuerdo dojo ↔ encargado</h1>
+        <h1>Acuerdo escuela ↔ encargado</h1>
         <p>
-          Roles entre tu dojo (responsable) y {APP_NAME} (encargado técnico). Versión{' '}
+          Roles entre tu escuela (responsable) y {APP_NAME} (encargado técnico). Versión{' '}
           {LEGAL.processorAgreementVersion}. Actualizado: {LEGAL.updatedAt}.
         </p>
       </section>
@@ -121,7 +121,7 @@ export default function ProcessorAgreementPage() {
                     required
                   />
                   <span>
-                    Declaro ser sensei/instructor autorizado del dojo, haber leído este acuerdo
+                    Declaro ser profesor/instructor autorizado de la escuela, haber leído este acuerdo
                     (versión {LEGAL.processorAgreementVersion}) y aceptarlo como responsable del
                     tratamiento de los datos de mis alumnos en {APP_NAME}.
                   </span>

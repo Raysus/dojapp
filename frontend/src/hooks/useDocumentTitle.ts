@@ -9,7 +9,7 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/cookies', title: 'Cookies' },
   { match: '/autorizaciones', title: 'Autorizaciones' },
   { match: '/student/autorizaciones', title: 'Mis autorizaciones' },
-  { match: '/acuerdo-dojo', title: 'Acuerdo dojo' },
+  { match: '/acuerdo-dojo', title: 'Acuerdo con la escuela' },
   { match: '/planes', title: 'Planes' },
   { match: '/login', title: 'Iniciar sesión' },
   { match: '/admin', title: 'Administración' },

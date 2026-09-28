@@ -58,10 +58,10 @@ export default function PrivacyPage() {
           técnicos de sesión.
         </p>
         <p>
-          El <strong>dojo u organización</strong> que usa {APP_NAME} es responsable del tratamiento
+          La <strong>escuela u organización</strong> que usa {APP_NAME} es responsable del tratamiento
           de los datos de sus alumnos y profesores (asistencia, grados, contenidos, caja y eventos)
           que carga en el sistema. En ese caso, el operador de {APP_NAME} actúa como encargado
-          técnico del tratamiento bajo instrucción del dojo.
+          técnico del tratamiento bajo instrucción de la escuela.
         </p>
         <p>
           Contacto de privacidad:{' '}
@@ -70,20 +70,20 @@ export default function PrivacyPage() {
           {LEGAL.controllerKind}), RUT {LEGAL.controllerRut}.
         </p>
         <p>
-          Senseis e instructores: el{' '}
-          <Link to="/acuerdo-dojo">acuerdo dojo ↔ encargado</Link> se acepta al usar la gestión
-          del dojo (registro electrónico de aceptación).
+          Profesores e instructores: el{' '}
+          <Link to="/acuerdo-dojo">acuerdo escuela ↔ encargado</Link> se acepta al usar la gestión
+          de la escuela (registro electrónico de aceptación).
         </p>
 
         <h3>2. Datos que tratamos</h3>
         <ul>
           <li>Cuenta: nombre, correo, rol y contraseña (almacenada con hash irreversibile).</li>
-          <li>Membresías a dojos, grados, progreso de contenidos y llamados a examen.</li>
-          <li>Asistencia registrada por el staff del dojo.</li>
-          <li>Eventos del dojo publicados por el staff.</li>
-          <li>Contabilidad manual del dojo (ingresos, gastos, vencimientos) ingresada por el sensei.</li>
+          <li>Membresías a escuelas, grados, progreso de contenidos y llamados a examen.</li>
+          <li>Asistencia registrada por el staff de la escuela.</li>
+          <li>Eventos de la escuela publicados por el staff.</li>
+          <li>Contabilidad manual de la escuela (ingresos, gastos, vencimientos) ingresada por el profesor.</li>
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
-          <li>Solicitudes de plan: nombre, dojo, correo, estilo y mensaje.</li>
+          <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
           <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>
           <li>Solicitudes de ejercicio de derechos (ARCO+).</li>
           <li>
@@ -93,14 +93,14 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          No pedimos RUT, ficha médica ni datos sensibles por defecto. Si un dojo los carga en campos
-          de texto libre, el dojo es responsable de esa decisión y de su base legal.
+          No pedimos RUT, ficha médica ni datos sensibles por defecto. Si una escuela los carga en campos
+          de texto libre, la escuela es responsable de esa decisión y de su base legal.
         </p>
 
         <h3>3. Finalidades y bases de licitud</h3>
         <ul>
           <li>
-            <strong>Ejecución del servicio / relación contractual</strong> con el dojo o usuario:
+            <strong>Ejecución del servicio / relación contractual</strong> con la escuela o usuario:
             login, lista, asistencia, material, examen, caja y cupos del plan.
           </li>
           <li>
@@ -119,7 +119,7 @@ export default function PrivacyPage() {
 
         <h3>4. Menores de edad</h3>
         <p>
-          {APP_NAME} puede usarse con alumnos menores. El dojo debe contar con la autorización del
+          {APP_NAME} puede usarse con alumnos menores. La escuela debe contar con la autorización del
           padre, madre o tutor legal antes de crear la cuenta o cargar datos del menor. No dirigimos
           marketing a niños.
         </p>
@@ -208,7 +208,7 @@ export default function PrivacyPage() {
                 rows={3}
                 value={detail}
                 onChange={e => setDetail(e.target.value)}
-                placeholder="Cuenta, dojo u otra información que nos ayude a ubicarte"
+                placeholder="Cuenta, escuela u otra información que nos ayude a ubicarte"
               />
             </label>
             <p className="muted" style={{ fontSize: '0.9rem' }}>

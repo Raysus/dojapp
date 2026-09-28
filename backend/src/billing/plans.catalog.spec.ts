@@ -10,17 +10,18 @@ import {
 } from './plans.catalog'
 
 describe('plan seat caps', () => {
-  it('prices the Dojo plan at the infrastructure floor', () => {
-    const dojo = BILLING_PLANS.find(plan => plan.slug === 'escuela')
-    expect(dojo?.priceCents).toBe(INFRA_FLOOR_CLP)
+  it('prices the Escuela plan at the infrastructure floor', () => {
+    const escuela = BILLING_PLANS.find(plan => plan.slug === 'escuela')
+    expect(escuela?.name).toBe('Escuela')
+    expect(escuela?.priceCents).toBe(INFRA_FLOOR_CLP)
     expect(INFRA_FLOOR_CLP).toBeGreaterThanOrEqual(
       SERVER_COST_CLP + Math.ceil(NIC_DOMAIN_YEAR_CLP / 12),
     )
-    expect(dojo?.highlighted).toBe(true)
+    expect(escuela?.highlighted).toBe(true)
   })
 
   it('includes events in every published plan', () => {
-    expect(SHARED_PLAN_FEATURES).toContain('Eventos: próximos encuentros del dojo')
+    expect(SHARED_PLAN_FEATURES).toContain('Eventos: próximos encuentros de la escuela')
   })
 
   it('names the mid-size plan Honbu', () => {
