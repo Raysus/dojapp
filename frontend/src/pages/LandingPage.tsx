@@ -11,14 +11,14 @@ import '../styles/landing.css'
 const RANK_SYSTEMS = [
   {
     id: 'cinturones',
-    label: 'Cinta y kyu',
-    hint: 'Karate, taekwondo, judo…',
+    label: 'Cintas',
+    hint: 'Judo, taekwondo, karate, jiu-jitsu…',
     visual: 'belt' as const,
     grades: [
-      { id: 'blanco', name: 'Blanco', rank: '9º kyu', order: 1, tone: 'blanco' },
-      { id: 'amarillo', name: 'Amarillo', rank: '8º kyu', order: 2, tone: 'amarillo' },
-      { id: 'verde', name: 'Verde', rank: '6º kyu', order: 3, tone: 'verde' },
-      { id: 'negro', name: 'Negro', rank: '1º dan', order: 4, tone: 'negro' },
+      { id: 'blanco', name: 'Blanca', order: 1, tone: 'blanco' },
+      { id: 'amarillo', name: 'Amarilla', order: 2, tone: 'amarillo' },
+      { id: 'verde', name: 'Verde', order: 3, tone: 'verde' },
+      { id: 'negro', name: 'Negra', order: 4, tone: 'negro' },
     ],
   },
   {
@@ -38,24 +38,24 @@ const RANK_SYSTEMS = [
 type RankId = (typeof RANK_SYSTEMS)[number]['id']
 type ContentKind = 'pdf' | 'video' | 'text' | 'link'
 
-function gradeLabel(item: { name: string; rank?: string }) {
-  return item.rank ? `${item.name} · ${item.rank}` : item.name
+function gradeLabel(item: { name: string }) {
+  return item.name
 }
 
 function libraryFor(
-  grades: readonly { name: string; rank?: string; order: number }[],
+  grades: readonly { name: string; order: number }[],
 ): { title: string; type: string; minOrder: number; kind: ContentKind }[] {
   return [
     { title: 'Reglamento', type: 'PDF · Global', minOrder: 0, kind: 'pdf' as const },
-    { title: 'Saludo y kihon', type: `Video · ${gradeLabel(grades[0])}`, minOrder: 1, kind: 'video' as const },
-    { title: 'Kata del grado', type: `Video · ${gradeLabel(grades[1])}`, minOrder: 2, kind: 'video' as const },
-    { title: 'Kumite', type: `Texto · ${gradeLabel(grades[2])}`, minOrder: 3, kind: 'text' as const },
+    { title: 'Saludo y técnica base', type: `Video · ${gradeLabel(grades[0])}`, minOrder: 1, kind: 'video' as const },
+    { title: 'Forma del grado', type: `Video · ${gradeLabel(grades[1])}`, minOrder: 2, kind: 'video' as const },
+    { title: 'Combate', type: `Texto · ${gradeLabel(grades[2])}`, minOrder: 3, kind: 'text' as const },
     { title: 'Criterio de examen', type: `PDF · ${gradeLabel(grades[3])}`, minOrder: 4, kind: 'pdf' as const },
   ]
 }
 
 const CONTENT_TYPES: { title: string; kind: ContentKind; mark: string; text: string }[] = [
-  { title: 'Video', kind: 'video', mark: '01', text: 'El kata o la clase, en el visor. YouTube o un archivo directo.' },
+  { title: 'Video', kind: 'video', mark: '01', text: 'La técnica o la clase, en el visor. YouTube o un archivo directo.' },
   { title: 'PDF', kind: 'pdf', mark: '02', text: 'Reglamento y apuntes. Se leen acá, sin reenviar el archivo.' },
   { title: 'Texto', kind: 'text', mark: '03', text: 'La nota del movimiento o el criterio del examen, en dos toques.' },
   { title: 'Enlace', kind: 'link', mark: '04', text: 'El drive o la playlist que ya usas, atado a un grado o global al estilo.' },
@@ -64,7 +64,7 @@ const CONTENT_TYPES: { title: string; kind: ContentKind; mark: string; text: str
 const SCOPE = [
   {
     title: 'Estilo',
-    text: 'El arte marcial del dojo: Shotokan, judo, taekwondo u otro. Ahí viven los grados y el archivo. En karate o taekwondo la cinta y el kyu o dan son el mismo grado, no dos escalas. Si el arte no usa cinta, el nombre es libre.',
+    text: 'El arte marcial del dojo: judo, taekwondo, karate, jiu-jitsu, kung fu u otro. Ahí viven los grados y el archivo. Si el arte usa cintas, la cinta es el grado, con su numeración si la tiene. Si no usa cinta, el nombre es libre.',
   },
   {
     title: 'Global',
@@ -285,7 +285,7 @@ const FAQS = [
   },
   {
     q: '¿Y si el arte no usa cinturones?',
-    a: 'El estilo define los grados con el nombre que uses. En karate o taekwondo la cinta y el kyu o dan son el mismo tramo, no dos listas. Si tu arte no usa cinta, pones principiante, nivel 1 o lo que corresponda. El alumno ve lo global y hasta su grado actual.',
+    a: 'El estilo define los grados con el nombre que uses. Si usa cintas, la cinta y su numeración (kyu, gup, dan o grau) son el mismo tramo, no dos listas. Si tu arte no usa cinta, pones principiante, nivel 1 o lo que corresponda. El alumno ve lo global y hasta su grado actual.',
   },
   {
     q: '¿Y si un alumno también da clases?',
@@ -373,7 +373,7 @@ export default function LandingPage() {
   const [plans, setPlans] = useState<PublicBillingPlan[]>(FALLBACK_PLANS)
   const [rankId, setRankId] = useState<RankId>('cinturones')
   const [gradeOrder, setGradeOrder] = useState(2)
-  const [peekTitle, setPeekTitle] = useState('Kata del grado')
+  const [peekTitle, setPeekTitle] = useState('Forma del grado')
   const [releasedEarly, setReleasedEarly] = useState(false)
   const [role, setRole] = useState<'alumno' | 'instructor' | 'sensei'>('alumno')
   const [heroPanel, setHeroPanel] = useState<HeroPanel>('alumno')
@@ -577,7 +577,7 @@ export default function LandingPage() {
             <p className="kicker">Qué incluye</p>
             <h2 className="landingH2">Todo lo que corre el sensei</h2>
             <p className="landingIntro">
-              No es solo el kata. Es la lista, la clase, el examen, el archivo, los eventos y la caja
+              No es solo la técnica. Es la lista, la clase, el examen, el archivo, los eventos y la caja
               de la sede. El alumno entra a lo suyo.
             </p>
             <div className="landingFeatures">
@@ -674,7 +674,6 @@ export default function LandingPage() {
                     onClick={() => setGradeOrder(item.order)}
                   >
                     {item.name}
-                    {'rank' in item && item.rank ? <small>{item.rank}</small> : null}
                   </button>
                 ))}
               </div>

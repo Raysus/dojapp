@@ -5,7 +5,7 @@ import { IconBrand } from '../components/icons'
 
 const SWATCHES = [
   { name: 'Ink', hex: BRAND_COLOR.ink, use: 'Fondo, wordmark en papel' },
-  { name: 'Gi', hex: BRAND_COLOR.gi, use: 'Texto sobre tinta, keikogi' },
+  { name: 'Gi', hex: BRAND_COLOR.gi, use: 'Texto sobre tinta, uniforme' },
   { name: 'Gold', hex: BRAND_COLOR.gold, use: 'Acento en oscuro, marca' },
   { name: 'Gold on paper', hex: BRAND_COLOR.goldOnPaper, use: 'Acento sobre papel' },
   { name: 'Strike', hex: BRAND_COLOR.strike, use: 'Acción, CTA de corte' },
@@ -36,7 +36,7 @@ export default function BrandPage() {
           <h2>Símbolo</h2>
           <p>
             Un enso abierto atravesado por un cinturón. El círculo es la práctica; el corte es el
-            grado. No es un segundo sistema: cinta y kyu o dan son el mismo tramo.
+            grado, se llame cinta, nivel o como lo defina cada arte.
           </p>
           <div className="brandBook-marks">
             <figure>

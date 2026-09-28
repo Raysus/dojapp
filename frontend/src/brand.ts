@@ -26,12 +26,13 @@ export const BRAND_VOICE = {
   we: [
     'Frases cortas. Español de Chile. Se habla al sensei de tú.',
     'El producto es el dojo: lista, clase, examen, archivo y caja.',
-    'Cinta y kyu o dan son el mismo tramo. El alumno ve lo suyo.',
+    'Sirve para cualquier arte marcial. El grado se llama como lo llame el estilo.',
+    'La cinta y su numeración son el mismo tramo. El alumno ve lo suyo.',
   ],
   weDont: [
     'No se menciona la empresa detrás del producto.',
     'No se vende lo que la app no hace.',
-    'No se trata el cinturón como si fuera otro sistema que el kyu.',
+    'No se asume un solo arte ni se usa su jerga como si fuera de todos.',
   ],
 } as const
 

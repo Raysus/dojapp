@@ -43,7 +43,7 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: 'Empezar' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Cómo funciona' }).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('tab', { name: /Verde/ }))
-    expect(screen.getByRole('button', { name: /Kumite/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Combate/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Criterio de examen/i })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: /habilita el criterio de examen/i }))
     expect(screen.getByRole('button', { name: /Criterio de examen/i })).toBeInTheDocument()
@@ -51,7 +51,7 @@ describe('Home', () => {
     expect(screen.getByRole('heading', { name: 'No ocupa cupo de alumno' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: /Niveles/i }))
     fireEvent.click(screen.getByRole('tab', { name: 'Intermedio' }))
-    expect(screen.queryByRole('button', { name: /Kumite/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Combate/i })).not.toBeInTheDocument()
     expect(screen.getByText(/¿Y si el arte no usa cinturones/i)).toBeInTheDocument()
   })
 

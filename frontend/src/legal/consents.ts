@@ -48,7 +48,7 @@ export const CONSENT_CATALOG: ConsentDefinition[] = [
     title: 'Grabación para corrección técnica y exámenes',
     label: 'Video técnico',
     summary:
-      'Grabar ejecuciones (kata, kumite, exámenes) para corregir técnica o respaldar evaluaciones de grado.',
+      'Grabar ejecuciones (técnica, formas, combate, exámenes) para corregir técnica o respaldar evaluaciones de grado.',
     body: [
       'Autorizo grabar mis ejecuciones con fines pedagógicos: corrección técnica, revisión de exámenes y respaldo de evaluaciones de grado.',
       'El material lo ven solo el alumno, su tutor/a, el staff del dojo y los examinadores. No se publica sin la autorización de publicación.',

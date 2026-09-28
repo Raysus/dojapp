@@ -472,7 +472,7 @@ export default function AdminDashboard() {
           <div className="card">
             <h2>Crear arte marcial / estilo</h2>
             <p className="muted" style={{ marginTop: 6 }}>
-              Ejemplos: Shotokan, Taekwondo, Judo. Los grados y dojos se asocian a un estilo.
+              Ejemplos: Judo, Taekwondo, Karate Shotokan, Jiu-jitsu brasileño, Kung fu. Los grados y dojos se asocian a un estilo.
             </p>
             <form className="form" onSubmit={onCreateStyle} style={{ marginTop: 14 }}>
               <div className="formGrid">
@@ -483,7 +483,7 @@ export default function AdminDashboard() {
                     value={styleForm.name}
                     onChange={e => setStyleForm({ ...styleForm, name: e.target.value })}
                     required
-                    placeholder="Shotokan"
+                    placeholder="Taekwondo"
                   />
                 </label>
                 <label className="fieldLabel">
@@ -557,8 +557,8 @@ export default function AdminDashboard() {
           <div className="card">
             <h2>Crear grado</h2>
             <p className="muted" style={{ marginTop: 6 }}>
-              Los grados pertenecen al estilo. En karate o taekwondo la cinta y el kyu o dan son el
-              mismo tramo. Otras artes usan un nivel sin cinta. Se reutilizan en todos sus dojos.
+              Los grados pertenecen al estilo. Si el arte usa cintas, la cinta y su numeración son
+              el mismo grado. Otras artes usan un nivel sin cinta. Se reutilizan en todos sus dojos.
             </p>
             <form className="form" onSubmit={onCreateGrade} style={{ marginTop: 14 }}>
               <div className="formGrid">
@@ -587,7 +587,7 @@ export default function AdminDashboard() {
                     value={gradeForm.name}
                     onChange={e => setGradeForm({ ...gradeForm, name: e.target.value })}
                     required
-                    placeholder="Cinturón Blanco"
+                    placeholder="Cinta blanca"
                   />
                 </label>
                 <label className="fieldLabel">
