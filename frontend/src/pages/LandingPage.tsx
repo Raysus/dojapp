@@ -4,6 +4,7 @@ import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap } from '../brand'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
+import { LEGAL } from '../legal/constants'
 import { IconCheck, IconDojo, IconSettings, IconUser } from '../components/icons'
 import '../styles/landing.css'
 
@@ -300,7 +301,7 @@ const FAQS = [
   },
   {
     q: '¿Cómo empiezo?',
-    a: 'Escríbenos desde Planes con el nombre de tu dojo. Te habilitamos la cuenta, cargas el estilo, los grados y la lista. Si ya tienes acceso, entra con tu correo.',
+    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu dojo. Te habilitamos la cuenta, cargas el estilo, los grados y la lista. Si ya tienes acceso, entra con tu correo.',
   },
 ]
 
@@ -895,6 +896,7 @@ export default function LandingPage() {
               <Link to="/privacy">Política de privacidad</Link>
               <Link to="/autorizaciones">Autorizaciones del alumno</Link>
               <Link to="/acuerdo-dojo">Acuerdo con el dojo</Link>
+              <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>
             </div>
           </div>
         </section>
@@ -931,6 +933,7 @@ export default function LandingPage() {
               <Link to="/cookies">Cookies</Link>
               {' · '}
               <Link to="/autorizaciones">Autorizaciones</Link>
+              <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>
               <Link to="/login">Entrar</Link>
             </nav>
           </div>

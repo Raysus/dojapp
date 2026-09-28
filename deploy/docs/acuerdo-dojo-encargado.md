@@ -8,7 +8,7 @@ No sustituye revisión legal.
 ## Partes
 
 - **Encargado:** Raúl Antonio Gutiérrez Elgueta, persona natural, RUT **18.194.675-K**, Chile.
-  Contacto privacidad: `ra.guti.el@gmail.com`
+  Contacto privacidad: `privacidad@dojirapp.cl`
   (Si constituyes sociedad, reemplaza por la razón social + RUT de la empresa.)
 - **Responsable:** el sensei / instructor / organización del dojo (cuenta y dojo(s) en la plataforma).
 

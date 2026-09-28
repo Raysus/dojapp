@@ -7,7 +7,7 @@ Actualizado: 2026-09-26.
 
 Quien detecte el incidente (admin, sensei, hosting, usuario) avisa de inmediato a:
 
-- Contacto privacidad plataforma: `ra.guti.el@gmail.com` (o `VITE_PRIVACY_EMAIL`)
+- Contacto privacidad plataforma: `privacidad@dojirapp.cl` (o `VITE_PRIVACY_EMAIL`)
 - Canal técnico VPS / Mantenedor
 
 Registrar: fecha/hora UTC, sistema afectado, indicios, si hay exfiltración sospechada.

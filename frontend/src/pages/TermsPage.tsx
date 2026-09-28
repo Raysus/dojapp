@@ -75,7 +75,8 @@ export default function TermsPage() {
         </p>
 
         <p className="muted">
-          Consultas: <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>.{' '}
+          Consultas: <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>. Datos
+          personales: <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>.{' '}
           <Link to="/">Volver</Link>
         </p>
       </article>

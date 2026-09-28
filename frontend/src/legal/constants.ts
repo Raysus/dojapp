@@ -1,7 +1,11 @@
 /** Contacto y textos legales — Ley 21.719 / 19.628 (Chile). */
 export const PRIVACY_EMAIL =
   (import.meta.env.VITE_PRIVACY_EMAIL as string | undefined)?.trim() ||
-  'ra.guti.el@gmail.com'
+  'privacidad@dojirapp.cl'
+
+export const CONTACT_EMAIL =
+  (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() ||
+  'contacto@dojirapp.cl'
 
 /** Nombre civil completo del responsable (persona natural). Sobrescribible por env. */
 export const CONTROLLER_NAME =
@@ -10,6 +14,7 @@ export const CONTROLLER_NAME =
 
 export const LEGAL = {
   privacyEmail: PRIVACY_EMAIL,
+  contactEmail: CONTACT_EMAIL,
   /** Etiqueta corta en UI. */
   platformController: 'Operador de Dojirapp',
   /** Identificación formal del responsable de la plataforma. */
@@ -20,7 +25,7 @@ export const LEGAL = {
   country: 'Chile',
   laws: 'Ley N° 21.719 sobre protección de datos personales y Ley N° 19.628',
   agency: 'Agencia de Protección de Datos Personales (cuando opere)',
-  updatedAt: '26 de septiembre de 2026',
+  updatedAt: '28 de septiembre de 2026',
   retentionAccountMonths: 24,
   retentionLeadMonths: 24,
   retentionLogMonths: 12,

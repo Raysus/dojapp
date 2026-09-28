@@ -7,7 +7,7 @@ No sustituye asesoría legal. Actualizado: 2026-09-26.
 
 | Tratamiento | Responsable | Contacto privacidad |
 |---|---|---|
-| Plataforma Dojirapp (cuentas, planes, pedidos, ARCO) | Raúl Antonio Gutiérrez Elgueta (persona natural), RUT **18.194.675-K** | `ra.guti.el@gmail.com` (o `VITE_PRIVACY_EMAIL`) |
+| Plataforma Dojirapp (cuentas, planes, pedidos, ARCO) | Raúl Antonio Gutiérrez Elgueta (persona natural), RUT **18.194.675-K** | `privacidad@dojirapp.cl` (o `VITE_PRIVACY_EMAIL`) |
 | Datos de alumnos/asistencia/caja en un dojo | El dojo / sensei usuario | El correo del dojo; operador actúa como **encargado** |
 | Sitio Isshin Akira Temuco | Dojo Isshin Akira | `senseialvear@gmail.com` |
 | Sitio OIKKA Chile | OIKKA Chile | `senseialvear@gmail.com` |
@@ -71,7 +71,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 
 **DPD** = **Delegado de Protección de Datos** (en Europa, DPO). Es una persona u organismo que asesora y supervisa el cumplimiento en protección de datos, y puede ser el canal con la Agencia.
 
-En Chile (Ley 21.719) **no todo responsable debe nombrar uno**. Suele exigirse o recomendarse cuando el tratamiento es a gran escala, incluye datos sensibles de forma habitual, o lo determine la Agencia / tu abogado. Para un SaaS chico de dojos operado por persona natural, **lo habitual es no necesitar DPD ahora**; el contacto de privacidad (`ra.guti.el@gmail.com`) cubre el canal ARCO. Confírmalo con asesoría antes de 2026 si creces o tratas datos sensibles.
+En Chile (Ley 21.719) **no todo responsable debe nombrar uno**. Suele exigirse o recomendarse cuando el tratamiento es a gran escala, incluye datos sensibles de forma habitual, o lo determine la Agencia / tu abogado. Para un SaaS chico de dojos operado por persona natural, **lo habitual es no necesitar DPD ahora**; el contacto de privacidad (`privacidad@dojirapp.cl`) cubre el canal ARCO. Confírmalo con asesoría antes de 2026 si creces o tratas datos sensibles.
 
 ## Documentos en esta carpeta
 

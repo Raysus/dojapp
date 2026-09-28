@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { APP_NAME, APP_TAGLINE } from '../brand'
 import { IconBrand } from './icons'
+import { LEGAL } from '../legal/constants'
 import '../styles/public.css'
 
 type PublicShellProps = {
@@ -66,6 +67,7 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
               Cookies
             </Link>
             <Link to="/autorizaciones">Autorizaciones</Link>
+            <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>
           </nav>
         </footer>
       )}

@@ -10,6 +10,7 @@ import {
 } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
 import LoadingCard from '../components/ui/LoadingCard'
+import { LEGAL } from '../legal/constants'
 
 const emptyForm = {
   name: '',
@@ -139,7 +140,8 @@ export default function PlansPage() {
         <h3>Cuéntanos de tu escuela</h3>
         <p className="muted" style={{ marginTop: 6 }}>
           El plan Hajime se asigna al crear el dojo. Los planes de pago se habilitan cuando
-          confirmamos el cupo.
+          confirmamos el cupo. También puedes escribir a{' '}
+          <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.
         </p>
         {sent ? (
           <p className="pill pill-ready" style={{ marginTop: 14 }} role="status">

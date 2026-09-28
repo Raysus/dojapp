@@ -5,7 +5,7 @@ No sustituye asesoría legal. Actualizado: 2026-09-26.
 
 ## Identificación
 
-- **Responsable / cliente:** Raúl Antonio Gutiérrez Elgueta, persona natural, RUT **18.194.675-K**, contacto `ra.guti.el@gmail.com`
+- **Responsable / cliente:** Raúl Antonio Gutiérrez Elgueta, persona natural, RUT **18.194.675-K**, contacto `privacidad@dojirapp.cl`
 - **Encargado (proveedor):** [Nombre comercial del hosting], [país], contacto [ ]
 
 ## Tratamiento
