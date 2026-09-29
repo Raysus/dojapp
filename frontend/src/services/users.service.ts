@@ -16,6 +16,7 @@ export type UserProfile = {
   createdAt: string;
   processorAgreementAcceptedAt?: string | null;
   processorAgreementVersion?: string | null;
+  mustChangePassword?: boolean;
   dojos: ProfileDojo[];
 };
 

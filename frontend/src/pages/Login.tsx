@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { loginRequest } from '../services/auth.service';
 import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
@@ -18,7 +18,9 @@ function homeForRole(role: string) {
 
 export default function Login() {
   useDocumentTitle();
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const routeState = (location.state ?? {}) as { email?: string; notice?: string };
+  const [email, setEmail] = useState(routeState.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -76,6 +78,11 @@ export default function Login() {
           <p className="login-subtitle">Correo y contraseña de tu escuela.</p>
 
           <form className="form" onSubmit={handleSubmit} noValidate>
+            {routeState.notice ? (
+              <p className="login-notice" role="status">
+                {routeState.notice}
+              </p>
+            ) : null}
             <div className="field">
               <label className="label" htmlFor="login-email">
                 Email
@@ -108,6 +115,9 @@ export default function Login() {
                 minLength={6}
               />
             </div>
+            <Link className="login-forgot" to="/recuperar">
+              ¿Olvidaste tu contraseña?
+            </Link>
 
             {error && (
               <div className="error" role="alert">

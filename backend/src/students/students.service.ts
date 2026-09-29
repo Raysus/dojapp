@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { CreateStudentDto } from './dto/create-student.dto';
@@ -9,6 +15,11 @@ import { StudentProgressHistory } from './dto/student-progress-history.dto';
 import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
+import {
+  PasswordTokensService,
+  STAFF_RESET_TTL_HOURS,
+  unusablePasswordHash,
+} from '../auth/password-tokens.service';
 
 type StudentDojoContents = {
   dojoId: string;
@@ -84,6 +95,7 @@ export class StudentsService {
     private examCalls: ExamCallsService,
     private grades: GradeProgressionService,
     private billing: BillingService,
+    private passwordTokens: PasswordTokensService,
   ) { }
 
   getMyInfo(userId: string) {
@@ -749,7 +761,7 @@ export class StudentsService {
 
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
-      select: { id: true, styleId: true },
+      select: { id: true, styleId: true, name: true },
     });
     if (!dojo) throw new NotFoundException('Dojo no existe');
 
@@ -768,22 +780,30 @@ export class StudentsService {
 
     await this.billing.assertCanAddStudentSeat(dojoId, user?.id);
 
+    let invitation: 'sent' | 'failed' | null = null;
     if (!user) {
-      if (!dto.password || dto.password.length < 6) {
+      const temporary = dto.password?.trim();
+      if (!temporary && !this.passwordTokens.mailEnabled) {
         throw new BadRequestException(
-          'La contraseña es obligatoria (mín. 6 caracteres) para alumnos nuevos',
+          'El envío de correos no está activo: define una contraseña temporal (mín. 6 caracteres).',
         );
       }
-      const passwordHash = await bcrypt.hash(dto.password, 10);
+      const passwordHash = temporary
+        ? await bcrypt.hash(temporary, 10)
+        : await unusablePasswordHash();
       user = await this.prisma.user.create({
         data: {
           email,
           name,
           password: passwordHash,
           role: UserRole.STUDENT,
+          mustChangePassword: Boolean(temporary),
         },
         select: { id: true, email: true, name: true, role: true },
       });
+      if (!temporary) {
+        invitation = (await this.passwordTokens.sendInvite(user, dojo.name)) ? 'sent' : 'failed';
+      }
     } else {
       if (user.role === UserRole.ADMIN) {
         throw new BadRequestException('No se puede agregar un administrador como alumno');
@@ -811,7 +831,44 @@ export class StudentsService {
       notes: 'Alta en el dojo',
     });
 
-    return user;
+    return { ...user, invitation };
+  }
+
+  /**
+   * Emails the student a single-use link: an invitation if they never signed in, a reset otherwise.
+   */
+  async sendPasswordLink(dojoId: string, actorUserId: string, studentId: string) {
+    await this.authz.assertDojoRole(actorUserId, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
+    if (!this.passwordTokens.mailEnabled) {
+      throw new ServiceUnavailableException('El envío de correos no está activo todavía.');
+    }
+
+    const membership = await this.prisma.dojoMembership.findUnique({
+      where: { userId_dojoId: { userId: studentId, dojoId } },
+      select: {
+        role: true,
+        dojo: { select: { name: true } },
+        user: { select: { id: true, email: true, name: true, role: true } },
+      },
+    });
+    if (!membership || membership.role !== DojoRole.STUDENT) {
+      throw new NotFoundException('Alumno no encontrado en este dojo');
+    }
+    if (membership.user.role !== UserRole.STUDENT) {
+      throw new BadRequestException('Solo se puede enviar el enlace a cuentas de alumno');
+    }
+
+    const hasSignedIn = (await this.prisma.refreshToken.count({ where: { userId: studentId } })) > 0;
+    const sent = hasSignedIn
+      ? await this.passwordTokens.sendReset(membership.user, STAFF_RESET_TTL_HOURS * 60)
+      : await this.passwordTokens.sendInvite(membership.user, membership.dojo.name);
+    if (!sent) {
+      throw new ServiceUnavailableException('No se pudo enviar el correo. Intenta de nuevo en unos minutos.');
+    }
+    return { ok: true, kind: hasSignedIn ? 'reset' : 'invite', email: membership.user.email };
   }
 
 }

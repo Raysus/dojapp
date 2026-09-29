@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { DojoRole } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
 import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
@@ -31,6 +32,17 @@ export class DojoStudentsController {
     @Req() req,
   ) {
     return this.studentsService.addStudentToDojo(dojoId, req.user.sub, dto);
+  }
+
+  @Post(':studentId/password-link')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  sendPasswordLink(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Req() req,
+  ) {
+    return this.studentsService.sendPasswordLink(dojoId, req.user.sub, studentId);
   }
 
   /**

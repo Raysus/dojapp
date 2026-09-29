@@ -31,6 +31,7 @@ export class UsersService {
         password: hashedPassword,
         name: data.name,
         role: UserRole.PROFESSOR,
+        mustChangePassword: true,
       },
     });
   }
@@ -58,6 +59,7 @@ export class UsersService {
         createdAt: true,
         processorAgreementAcceptedAt: true,
         processorAgreementVersion: true,
+        mustChangePassword: true,
         dojoMemberships: {
           select: {
             role: true,
@@ -88,6 +90,7 @@ export class UsersService {
       createdAt: user.createdAt,
       processorAgreementAcceptedAt: user.processorAgreementAcceptedAt,
       processorAgreementVersion: user.processorAgreementVersion,
+      mustChangePassword: user.mustChangePassword,
       dojos: user.dojoMemberships.map(m => ({
         id: m.dojo.id,
         name: m.dojo.name,
@@ -180,7 +183,7 @@ export class UsersService {
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { password: passwordHash },
+      data: { password: passwordHash, mustChangePassword: false },
     });
 
     // Keep current session: revoke other refresh tokens only after caller

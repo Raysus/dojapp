@@ -29,6 +29,8 @@ const ProcessorAgreementPage = lazy(() => import('./pages/ProcessorAgreementPage
 const ConsentsTermsPage = lazy(() => import('./pages/ConsentsTermsPage'));
 const StudentConsentsPage = lazy(() => import('./pages/StudentConsentsPage'));
 const DojoConsents = lazy(() => import('./pages/DojoConsents'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>;
@@ -40,6 +42,22 @@ export default function App() {
       <PrivacyNotice />
       <Routes>
       <Route path="/login" element={<Login />} />
+      <Route
+        path="/recuperar"
+        element={
+          <LazyPage>
+            <ForgotPasswordPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/restablecer"
+        element={
+          <LazyPage>
+            <ResetPasswordPage />
+          </LazyPage>
+        }
+      />
       <Route path="/" element={<Home />} />
       <Route path="/planes" element={<PlansPage />} />
       <Route path="/marca" element={<BrandPage />} />

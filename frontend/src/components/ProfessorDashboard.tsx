@@ -210,7 +210,7 @@ export default function ProfessorDashboard() {
     setFormError(null);
     setFormSuccess(null);
     try {
-      await addStudentToDojo(selectedDojo, {
+      const created = await addStudentToDojo(selectedDojo, {
         name: studentForm.name.trim(),
         email: studentForm.email.trim(),
         password: studentForm.password || undefined,
@@ -221,7 +221,15 @@ export default function ProfessorDashboard() {
         gradeId: grades[0]?.id ?? '',
       });
       setShowAddStudent(false);
-      setFormSuccess('Alumno agregado al dojo.');
+      setFormSuccess(
+        created.invitation === 'sent'
+          ? `Alumno agregado. Le enviamos un correo a ${created.email} para que cree su contraseña.`
+          : created.invitation === 'failed'
+            ? 'Alumno agregado, pero el correo de invitación no salió. Reenvíalo desde su ficha.'
+            : studentForm.password
+              ? 'Alumno agregado. Al entrar por primera vez deberá cambiar la contraseña temporal.'
+              : 'Alumno agregado.',
+      );
       await refreshDojo();
     } catch (err: any) {
       setFormError(
@@ -537,17 +545,21 @@ export default function ProfessorDashboard() {
                       />
                     </label>
                     <label className="fieldLabel">
-                      Contraseña (nueva cuenta)
+                      Contraseña temporal (opcional)
                       <input
                         className="input"
                         type="password"
                         minLength={6}
+                        autoComplete="new-password"
                         value={studentForm.password}
                         onChange={e =>
                           setStudentForm({ ...studentForm, password: e.target.value })
                         }
-                        placeholder="Obligatoria si el email es nuevo"
+                        placeholder="Vacía: le enviamos un correo para crearla"
                       />
+                      <small className="muted">
+                        Si la defines, deberá cambiarla al entrar por primera vez.
+                      </small>
                     </label>
                     <label className="fieldLabel">
                       Grado

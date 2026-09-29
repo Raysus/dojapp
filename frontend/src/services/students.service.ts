@@ -126,8 +126,19 @@ export type AddStudentInput = {
   gradeId: string
 }
 
-export const addStudentToDojo = async (dojoId: string, data: AddStudentInput) => {
+export const addStudentToDojo = async (
+  dojoId: string,
+  data: AddStudentInput,
+): Promise<{ id: string; email: string; invitation: 'sent' | 'failed' | null }> => {
   const res = await api.post(`/dojos/${dojoId}/students`, data)
+  return res.data
+}
+
+export const sendStudentPasswordLink = async (
+  dojoId: string,
+  studentId: string,
+): Promise<{ ok: true; kind: 'invite' | 'reset'; email: string }> => {
+  const res = await api.post(`/dojos/${dojoId}/students/${studentId}/password-link`)
   return res.data
 }
 

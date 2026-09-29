@@ -6,8 +6,10 @@ import {
   assignStudentGrade,
   callStudentToExam,
   cancelStudentExamCall,
+  sendStudentPasswordLink,
   type VisibleContentsResponse,
 } from '../services/students.service';
+import axios from 'axios';
 import type { ExamCallStatus, Student } from '../types/student';
 import StudentDetailSkeleton from '../components/StudentDetailSkeleton';
 import { getAttendanceMetrics, resolveExamResult, type ExamResult } from '../services/professor.service';
@@ -42,6 +44,8 @@ export default function StudentDetail() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [missingGrade, setMissingGrade] = useState(false);
   const [consents, setConsents] = useState<CurrentConsent[] | null>(null);
+  const [linkSending, setLinkSending] = useState(false);
+  const [linkNotice, setLinkNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const reloadVisible = useCallback(async () => {
     if (!dojoId || !studentId) return;
@@ -166,6 +170,29 @@ export default function StudentDetail() {
     }
   };
 
+  const handleSendPasswordLink = async () => {
+    if (!dojoId || !studentId) return;
+    setLinkSending(true);
+    setLinkNotice(null);
+    try {
+      const res = await sendStudentPasswordLink(dojoId, studentId);
+      setLinkNotice({
+        ok: true,
+        text:
+          res.kind === 'invite'
+            ? `Invitación enviada a ${res.email}. El enlace vale 7 días.`
+            : `Enlace para restablecer enviado a ${res.email}. Vale 24 horas.`,
+      });
+    } catch (e) {
+      const msg = axios.isAxiosError(e)
+        ? (e.response?.data as { message?: string | string[] } | undefined)?.message
+        : undefined;
+      setLinkNotice({ ok: false, text: typeof msg === 'string' ? msg : 'No se pudo enviar el correo.' });
+    } finally {
+      setLinkSending(false);
+    }
+  };
+
   const handleExamResult = async (result: ExamResult) => {
     if (!dojoId || !studentId) return;
     if (result === 'PASSED' && !window.confirm('¿Confirmar aprobación? Se actualizará el grado del alumno.')) {
@@ -244,6 +271,24 @@ export default function StudentDetail() {
             </div>
           </div>
         </div>
+        <div className="row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            className="button secondary"
+            type="button"
+            onClick={() => void handleSendPasswordLink()}
+            disabled={linkSending}
+          >
+            {linkSending ? 'Enviando…' : 'Enviar enlace de contraseña'}
+          </button>
+          <span className="muted" style={{ fontSize: 13 }}>
+            Le llega un correo para crear o restablecer su contraseña.
+          </span>
+        </div>
+        {linkNotice ? (
+          <div className={`alert ${linkNotice.ok ? 'success' : 'error'}`} role="status" style={{ marginTop: 10 }}>
+            {linkNotice.text}
+          </div>
+        ) : null}
       </div>
 
       {missingGrade ? (

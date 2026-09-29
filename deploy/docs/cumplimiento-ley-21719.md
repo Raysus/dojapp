@@ -27,6 +27,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 | 7 | Consultas WhatsApp/mail | Contacto | Interesados | Responder consultas | Consentimiento / precontrato | Hasta 24 meses | Canal de mensajería |
 | 8 | Analítica web (si se acepta) | Navegación | Visitantes | Mejora del sitio | Consentimiento | Según proveedor / local | Google (si GA activo) |
 | 9 | Sesiones (refresh tokens) | Identificador de sesión | Usuarios | Autenticación | Contrato | Hasta expiración / revocación (purge limpia vencidos) | Hosting |
+| 9b | Invitaciones y enlaces de contraseña | Nombre, email, token de un solo uso (solo hash en BD) | Usuarios | Activar cuenta / recuperar acceso | Contrato | Tokens: vencen en 1 h–7 días; purge borra usados/vencidos tras 7 días | Resend (EE.UU., envío transaccional) |
 | 10 | Portabilidad / export | Copia de datos del titular | Usuario autenticado | Ejercicio de derechos | Obligación legal | Entrega puntual al titular | Titular (JSON) |
 | 11 | Autorizaciones del alumno (imagen, video, avisos, torneos, riesgos) | Decisión sí/no, fecha, versión, nombre del tutor/a | Alumnos (posible menores) y tutores | Acreditar consentimiento del dojo | Consentimiento (dojo responsable) | Mientras exista la membresía + 24 meses (prueba) | Staff del dojo; hosting |
 

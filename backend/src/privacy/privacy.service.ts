@@ -63,7 +63,9 @@ export class PrivacyService implements OnModuleInit {
     const leadCutoff = new Date(now - leadMonths * 30 * 24 * 60 * 60 * 1000)
     const arcoCutoff = new Date(now - arcoMonths * 30 * 24 * 60 * 60 * 1000)
 
-    const [leads, arco, tokens] = await this.prisma.$transaction([
+    const passwordTokenCutoff = new Date(now - 7 * 24 * 60 * 60 * 1000)
+
+    const [leads, arco, tokens, passwordTokens] = await this.prisma.$transaction([
       this.prisma.billingInquiry.deleteMany({
         where: { createdAt: { lt: leadCutoff } },
       }),
@@ -84,6 +86,14 @@ export class PrivacyService implements OnModuleInit {
           ],
         },
       }),
+      this.prisma.passwordToken.deleteMany({
+        where: {
+          OR: [
+            { expiresAt: { lt: passwordTokenCutoff } },
+            { usedAt: { lt: passwordTokenCutoff } },
+          ],
+        },
+      }),
     ])
 
     return {
@@ -96,6 +106,7 @@ export class PrivacyService implements OnModuleInit {
         billingInquiries: leads.count,
         privacyRequestsResolved: arco.count,
         refreshTokens: tokens.count,
+        passwordTokens: passwordTokens.count,
       },
     }
   }

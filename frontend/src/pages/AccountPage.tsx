@@ -16,6 +16,7 @@ import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
 import { IconDojo, IconUser } from '../components/icons';
 import { professorDojoPath } from '../platform/routes';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
 
 const roleLabels: Record<string, string> = {
   ADMIN: 'Administrador',
@@ -354,7 +355,7 @@ export default function AccountPage() {
                 type="password"
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 autoComplete="new-password"
               />
@@ -366,7 +367,7 @@ export default function AccountPage() {
                 type="password"
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 autoComplete="new-password"
               />

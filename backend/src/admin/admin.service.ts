@@ -295,6 +295,7 @@ export class AdminService {
         password: passwordHash,
         name,
         role,
+        mustChangePassword: true,
       },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     })
@@ -611,11 +612,20 @@ export class AdminService {
       if (clash) throw new BadRequestException('Email ya existe')
     }
 
-    const data: { email?: string; name?: string; role?: UserRole; password?: string } = {}
+    const data: {
+      email?: string
+      name?: string
+      role?: UserRole
+      password?: string
+      mustChangePassword?: boolean
+    } = {}
     if (email) data.email = email
     if (body.name?.trim()) data.name = body.name.trim()
     if (body.role) data.role = body.role
-    if (body.password) data.password = await bcrypt.hash(body.password, 10)
+    if (body.password) {
+      data.password = await bcrypt.hash(body.password, 10)
+      data.mustChangePassword = userId !== actorId
+    }
 
     return this.prisma.user.update({
       where: { id: userId },

@@ -25,6 +25,29 @@ export const refreshRequest = async (refreshToken: string): Promise<AuthTokens> 
   return res.data;
 };
 
+export type PasswordTokenInfo = {
+  purpose: 'INVITE' | 'RESET';
+  name: string;
+  email: string;
+};
+
+export const forgotPasswordRequest = async (email: string): Promise<void> => {
+  await axios.post(`${getApiBaseUrl()}/auth/password/forgot`, { email });
+};
+
+export const checkPasswordToken = async (token: string): Promise<PasswordTokenInfo> => {
+  const res = await axios.post(`${getApiBaseUrl()}/auth/password/check`, { token });
+  return res.data;
+};
+
+export const resetPasswordRequest = async (
+  token: string,
+  password: string,
+): Promise<{ ok: true; email: string }> => {
+  const res = await axios.post(`${getApiBaseUrl()}/auth/password/reset`, { token, password });
+  return res.data;
+};
+
 export const logoutRequest = async (refreshToken?: string | null): Promise<void> => {
   try {
     await axios.post(`${getApiBaseUrl()}/auth/logout`, {

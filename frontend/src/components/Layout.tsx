@@ -4,6 +4,7 @@ import MobileLayout from './MobileLayout';
 import MobileTabBar from './MobileTabBar';
 import NetworkBanner from './NetworkBanner';
 import ProcessorAgreementGate from './ProcessorAgreementGate';
+import PasswordChangeGate from './PasswordChangeGate';
 import { isNativeApp } from '../platform/native';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -12,22 +13,26 @@ export default function Layout() {
 
   if (isNativeApp()) {
     return (
-      <ProcessorAgreementGate>
-        <MobileLayout />
-      </ProcessorAgreementGate>
+      <PasswordChangeGate>
+        <ProcessorAgreementGate>
+          <MobileLayout />
+        </ProcessorAgreementGate>
+      </PasswordChangeGate>
     );
   }
 
   return (
-    <ProcessorAgreementGate>
-      <div className="appShell appShell--web">
-        <NetworkBanner />
-        <Header />
-        <main className="appMain">
-          <Outlet />
-        </main>
-        <MobileTabBar />
-      </div>
-    </ProcessorAgreementGate>
+    <PasswordChangeGate>
+      <ProcessorAgreementGate>
+        <div className="appShell appShell--web">
+          <NetworkBanner />
+          <Header />
+          <main className="appMain">
+            <Outlet />
+          </main>
+          <MobileTabBar />
+        </div>
+      </ProcessorAgreementGate>
+    </PasswordChangeGate>
   );
 }

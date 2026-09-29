@@ -32,7 +32,7 @@ export const LEGAL = {
   responseDays: 30,
   /** Versión del acuerdo dojo ↔ encargado (bump al cambiar texto material). */
   processorAgreementVersion: '2026-09-26',
-  subProcessors: 'Hosting VPS y Cloudflare (CDN/DNS/TLS)',
+  subProcessors: 'Hosting VPS, Cloudflare (CDN/DNS/TLS y reenvío de correo) y Resend (envío de correos transaccionales)',
 } as const
 
 export const PRIVACY_RIGHTS = [

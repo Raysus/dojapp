@@ -5,10 +5,12 @@ describe('PrivacyService.purgeRetention', () => {
     const billingInquiry = { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) }
     const privacyRequest = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) }
     const refreshToken = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) }
+    const passwordToken = { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) }
     const prisma = {
       billingInquiry,
       privacyRequest,
       refreshToken,
+      passwordToken,
       $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
     }
 
@@ -23,6 +25,7 @@ describe('PrivacyService.purgeRetention', () => {
       billingInquiries: 2,
       privacyRequestsResolved: 1,
       refreshTokens: 3,
+      passwordTokens: 4,
     })
   })
 })

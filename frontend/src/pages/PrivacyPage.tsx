@@ -131,6 +131,11 @@ export default function PrivacyPage() {
           confidencialidad y medidas de seguridad. Transferencias internacionales solo con
           salvaguardas adecuadas según la ley vigente.
         </p>
+        <p>
+          Encargados actuales: {LEGAL.subProcessors}. Resend (Estados Unidos) recibe solo el nombre
+          y el correo del destinatario para enviar invitaciones y enlaces de contraseña; no se usa
+          para publicidad.
+        </p>
 
         <h3>6. Conservación</h3>
         <ul>

@@ -23,6 +23,7 @@ import { FinanceModule } from './finance/finance.module'
 import { EventsModule } from './events/events.module'
 import { PrivacyModule } from './privacy/privacy.module'
 import { ConsentsModule } from './consents/consents.module'
+import { MailModule } from './mail/mail.module'
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ConsentsModule } from './consents/consents.module'
       },
     ]),
     PrismaModule,
+    MailModule,
     HealthModule,
     UsersModule,
     AuthModule,

@@ -1,0 +1,87 @@
+import type { MailMessage } from './mail.service'
+
+export function appPublicUrl() {
+  return (process.env.APP_PUBLIC_URL?.trim() || 'https://dojirapp.cl').replace(/\/+$/, '')
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function layout(opts: { title: string; paragraphs: string[]; cta: string; link: string; footer: string }) {
+  const body = opts.paragraphs.map(p => `<p style="margin:0 0 14px">${p}</p>`).join('')
+  return `<!doctype html>
+<html lang="es"><body style="margin:0;background:#f7f4ee;font-family:Arial,Helvetica,sans-serif;color:#1b1b18">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:10px;border-top:4px solid #c4452d">
+<tr><td style="padding:28px 28px 8px">
+<p style="margin:0 0 18px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#b8893a;font-weight:bold">Dojirapp</p>
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25">${opts.title}</h1>
+${body}
+<p style="margin:22px 0"><a href="${opts.link}" style="display:inline-block;background:#c4452d;color:#fff8f5;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${opts.cta}</a></p>
+<p style="margin:0 0 14px;font-size:13px;color:#5f5a52">Si el botón no funciona, copia este enlace en el navegador:<br><span style="word-break:break-all">${opts.link}</span></p>
+</td></tr>
+<tr><td style="padding:14px 28px 24px;font-size:12px;color:#7a746a;border-top:1px solid #eee7da">${opts.footer}</td></tr>
+</table></td></tr></table></body></html>`
+}
+
+export function inviteEmail(opts: { to: string; name: string; schoolName: string; link: string; days: number }): MailMessage {
+  const name = escapeHtml(opts.name)
+  const school = escapeHtml(opts.schoolName)
+  const subject = `${opts.schoolName} te invitó a Dojirapp`
+  const footer = `Recibes este correo porque ${school} te agregó como alumno. Si no corresponde, ignóralo: sin crear la contraseña la cuenta no se puede usar.`
+  return {
+    to: opts.to,
+    subject,
+    html: layout({
+      title: `Hola, ${name}`,
+      paragraphs: [
+        `<strong>${school}</strong> te agregó a Dojirapp. Ahí verás tu asistencia, el material de tu grado y los avisos de examen.`,
+        `Crea tu contraseña para entrar. El enlace vale ${opts.days} días y sirve una sola vez.`,
+      ],
+      cta: 'Crear mi contraseña',
+      link: opts.link,
+      footer,
+    }),
+    text: [
+      `Hola, ${opts.name}`,
+      '',
+      `${opts.schoolName} te agregó a Dojirapp. Crea tu contraseña para entrar (el enlace vale ${opts.days} días y sirve una sola vez):`,
+      opts.link,
+      '',
+      `Si no corresponde, ignora este correo.`,
+    ].join('\n'),
+  }
+}
+
+export function resetEmail(opts: { to: string; name: string; link: string; validFor: string }): MailMessage {
+  const name = escapeHtml(opts.name)
+  return {
+    to: opts.to,
+    subject: 'Restablece tu contraseña de Dojirapp',
+    html: layout({
+      title: `Hola, ${name}`,
+      paragraphs: [
+        'Recibimos una solicitud para restablecer la contraseña de tu cuenta.',
+        `El enlace vale ${opts.validFor} y sirve una sola vez. Al cambiarla se cierran las sesiones abiertas.`,
+      ],
+      cta: 'Elegir nueva contraseña',
+      link: opts.link,
+      footer: 'Si no lo pediste, ignora este correo: tu contraseña actual sigue funcionando.',
+    }),
+    text: [
+      `Hola, ${opts.name}`,
+      '',
+      `Para restablecer tu contraseña de Dojirapp abre este enlace (vale ${opts.validFor}, un solo uso):`,
+      opts.link,
+      '',
+      'Si no lo pediste, ignora este correo.',
+    ].join('\n'),
+  }
+}

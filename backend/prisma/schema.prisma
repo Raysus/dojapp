@@ -108,6 +108,11 @@ model User {
   processorAgreementAcceptedAt DateTime?
   processorAgreementVersion    String?
 
+  /**
+   * Contraseña definida por otra persona: se pide cambiarla al entrar.
+   */
+  mustChangePassword Boolean @default(false)
+
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
   contentsCreated Content[]        @relation("CreatedContent")
@@ -123,6 +128,7 @@ model User {
   gradePromotions          GradePromotion[]          @relation("PromotionStudent")
   gradePromotionsMade      GradePromotion[]          @relation("PromotionBy")
   refreshTokens            RefreshToken[]
+  passwordTokens           PasswordToken[]
   orders                   Order[]
   ledgerEntries            LedgerEntry[]
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
@@ -140,6 +146,24 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+/**
+ * Enlace de un solo uso para crear (INVITE) o restablecer (RESET) la contraseña.
+ */
+model PasswordToken {
+  id        String    @id @default(uuid())
+  userId    String
+  purpose   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
   @@index([expiresAt])
 }
 
