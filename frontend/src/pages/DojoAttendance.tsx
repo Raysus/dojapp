@@ -314,17 +314,19 @@ export default function DojoAttendance() {
 
   const addDigit = (digit: string) => {
     setPinError(null);
-    const next = `${pin}${digit}`.slice(0, 4);
-    setPin(next);
-    if (next.length < 4) return;
+    setPin(current => (current.length >= 4 ? current : `${current}${digit}`));
+  };
+
+  useEffect(() => {
+    if (pin.length !== 4 || !pinMode) return;
     if (pinMode === 'setup') {
-      saveTatamiPin(next);
+      saveTatamiPin(pin);
       setPinMode(null);
       setPin('');
       setSearchParams({ tatami: '1' });
       return;
     }
-    if (!tatamiPinMatches(next)) {
+    if (!tatamiPinMatches(pin)) {
       setPin('');
       setPinError('Ese código no es. Prueba otra vez.');
       return;
@@ -332,7 +334,7 @@ export default function DojoAttendance() {
     setPinMode(null);
     setPin('');
     setSearchParams({}, { replace: true });
-  };
+  }, [pin, pinMode, setSearchParams]);
 
   const pinDialog = pinMode ? (
     <TatamiPinDialog
