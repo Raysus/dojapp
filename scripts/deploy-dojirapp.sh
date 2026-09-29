@@ -26,6 +26,7 @@ excludes=(
   --exclude dist
   --exclude .git
   --exclude android
+  --exclude ios
   --exclude coverage
   --exclude '*.log'
   --exclude .env
@@ -48,7 +49,14 @@ sleep 8
 docker compose ps dojirapp-api dojirapp-web
 '
 
+# Cloudflare answers 403 to CI runner IPs, so probe Caddy on the VPS itself.
 echo "→ health"
-curl -fsS -m 20 "https://dojirapp.cl/api/health"
+ssh_cmd "$REMOTE" 'for i in 1 2 3 4 5 6; do
+  if curl -fsS -k -m 10 --resolve dojirapp.cl:443:127.0.0.1 https://dojirapp.cl/api/health; then
+    exit 0
+  fi
+  sleep 5
+done
+exit 1'
 echo
 echo "OK"
