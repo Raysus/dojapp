@@ -19,25 +19,26 @@
 	}
 }
 
-(oikka_security_txt) {
+# RFC 9116. Usage: import security_txt <contact-email> <canonical-host>
+(security_txt) {
 	handle /.well-known/security.txt {
 		header Content-Type "text/plain; charset=utf-8"
 		header Cache-Control "public, max-age=86400"
 		respond <<TXT
-Contact: mailto:senseialvear@gmail.com
-Expires: 2027-09-15T00:00:00.000Z
+Contact: mailto:{args[0]}
+Expires: 2027-09-28T00:00:00.000Z
 Preferred-Languages: es
-Canonical: https://oikkaisshinryuchile.com/.well-known/security.txt
+Canonical: https://{args[1]}/.well-known/security.txt
 TXT 200
 	}
 	handle /security.txt {
 		header Content-Type "text/plain; charset=utf-8"
 		header Cache-Control "public, max-age=86400"
 		respond <<TXT
-Contact: mailto:senseialvear@gmail.com
-Expires: 2027-09-15T00:00:00.000Z
+Contact: mailto:{args[0]}
+Expires: 2027-09-28T00:00:00.000Z
 Preferred-Languages: es
-Canonical: https://oikkaisshinryuchile.com/.well-known/security.txt
+Canonical: https://{args[1]}/.well-known/security.txt
 TXT 200
 	}
 }
@@ -102,13 +103,14 @@ TXT 200
 
 	@oikka host oikkaisshinryuchile.com www.oikkaisshinryuchile.com
 	handle @oikka {
-		import oikka_security_txt
+		import security_txt senseialvear@gmail.com oikkaisshinryuchile.com
 		import large_uploads
 		reverse_proxy oikka-web:3002
 	}
 
 	@isshin host isshinryutemuco.cl www.isshinryutemuco.cl
 	handle @isshin {
+		import security_txt contacto@dojirapp.cl isshinryutemuco.cl
 		import large_uploads
 		reverse_proxy isshin:3001
 	}
@@ -126,6 +128,7 @@ https://dojirapp.cl, https://www.dojirapp.cl {
 	tls /etc/caddy/certs/dojirapp.crt /etc/caddy/certs/dojirapp.key
 	@www host www.dojirapp.cl
 	redir @www https://dojirapp.cl{uri} 308
+	import security_txt contacto@dojirapp.cl dojirapp.cl
 	import dojirapp_app
 }
 
@@ -142,7 +145,7 @@ https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/oikka.crt /etc/caddy/certs/oikka.key
-	import oikka_security_txt
+	import security_txt senseialvear@gmail.com oikkaisshinryuchile.com
 	import large_uploads
 	reverse_proxy oikka-web:3002
 }
@@ -152,6 +155,7 @@ https://isshinryutemuco.cl, https://www.isshinryutemuco.cl {
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/isshin-fullchain.pem /etc/caddy/certs/isshin-privkey.pem
+	import security_txt contacto@dojirapp.cl isshinryutemuco.cl
 	import large_uploads
 	reverse_proxy isshin:3001
 }
