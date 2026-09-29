@@ -442,7 +442,9 @@ export default function DojoConsents() {
                       · {new Date(h.createdAt).toLocaleString('es-CL')}
                       {h.source === 'STAFF'
                         ? ` · registrado por ${h.recordedBy ?? 'staff'}`
-                        : ' · desde la app'}
+                        : h.source === 'GUARDIAN'
+                          ? ' · desde la app del apoderado'
+                          : ' · desde la app'}
                       {h.signerName
                         ? ` · ${h.signerIsGuardian ? 'tutor/a' : 'firma'}: ${h.signerName}`
                         : ''}
@@ -569,7 +571,11 @@ export default function DojoConsents() {
                 <span className="muted">
                   {' '}
                   · {new Date(r.createdAt).toLocaleString('es-CL')}
-                  {r.source === 'STAFF' ? ' · registrado por staff' : ' · desde la app'}
+                  {r.source === 'STAFF'
+                    ? ' · registrado por staff'
+                    : r.source === 'GUARDIAN'
+                      ? ' · desde la app del apoderado'
+                      : ' · desde la app'}
                   {r.signerIsGuardian && r.signerName ? ` · tutor/a: ${r.signerName}` : ''}
                 </span>
               </li>

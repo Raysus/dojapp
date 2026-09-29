@@ -39,6 +39,8 @@ const DojoGradeRules = lazy(() => import('./pages/DojoGradeRules'));
 const DojoTournaments = lazy(() => import('./pages/DojoTournaments'));
 const DojoTournament = lazy(() => import('./pages/DojoTournament'));
 const DojoBudo = lazy(() => import('./pages/DojoBudo'));
+const DojoLessonPlans = lazy(() => import('./pages/DojoLessonPlans'));
+const FamilyPage = lazy(() => import('./pages/FamilyPage'));
 const DiplomaPage = lazy(() => import('./pages/DiplomaPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
@@ -236,6 +238,19 @@ export default function App() {
         />
 
         <Route
+          path="/familia"
+          element={
+            <AuthGuard>
+              <RoleGuard role={['GUARDIAN', 'STUDENT']}>
+                <LazyPage>
+                  <FamilyPage />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
           path="/account"
           element={
             <AuthGuard>
@@ -355,6 +370,19 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoBudo />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/planes-de-clase"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoLessonPlans />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

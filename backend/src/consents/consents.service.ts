@@ -80,6 +80,31 @@ export class ConsentsService {
     return blocks.find(b => b.dojoId === dto.dojoId) ?? null
   }
 
+  /** Caller must have checked the guardian link for this student and dojo. */
+  async saveAsGuardian(
+    studentId: string,
+    guardian: { id: string; name: string },
+    dojoId: string,
+    decisions: ConsentDecisionDto[],
+  ) {
+    await this.authz.assertStudentInDojo(studentId, dojoId)
+    await this.prisma.consentRecord.createMany({
+      data: uniqueByKind(decisions).map(d => ({
+        userId: studentId,
+        dojoId,
+        kind: d.kind,
+        granted: d.granted,
+        version: CONSENT_VERSIONS[d.kind],
+        source: CONSENT_SOURCE.GUARDIAN,
+        recordedById: guardian.id,
+        signerName: guardian.name,
+        signerIsGuardian: true,
+      })),
+    })
+    const blocks = await this.listMine(studentId)
+    return blocks.find(b => b.dojoId === dojoId) ?? null
+  }
+
   async dojoOverview(dojoId: string) {
     const [memberships, records] = await Promise.all([
       this.prisma.dojoMembership.findMany({

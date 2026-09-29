@@ -57,7 +57,7 @@ type StudentContentsByDojo = {
   }[];
 };
 
-type StudentStatsByDojo = {
+export type StudentStatsByDojo = {
   dojoId: string
   dojoName: string
   grade: string

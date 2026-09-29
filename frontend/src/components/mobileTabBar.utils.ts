@@ -57,6 +57,13 @@ export function getTabsForRole(role: string): TabItem[] {
     ];
   }
 
+  if (role === 'GUARDIAN') {
+    return [
+      { to: '/familia', label: 'Familia', icon: 'home' },
+      { to: '/account', label: 'Cuenta', icon: 'user' },
+    ];
+  }
+
   if (role === 'PROFESSOR') {
     return [
       {

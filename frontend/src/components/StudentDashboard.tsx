@@ -39,6 +39,21 @@ function StudentShortcuts() {
   );
 }
 
+function FamilyBanner({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <div className="card consentBanner">
+      <span>
+        Eres apoderado/a de {count === 1 ? 'un alumno' : `${count} alumnos`}: revisa su avance y sus
+        autorizaciones.
+      </span>
+      <Link className="button secondary" to="/familia">
+        Mi familia
+      </Link>
+    </div>
+  );
+}
+
 function ConsentsBanner({ pending }: { pending: number }) {
   if (!pending) return null;
   return (
@@ -124,6 +139,7 @@ export default function StudentDashboard() {
   const [statsWarning, setStatsWarning] = useState<string | null>(null);
   const [consentPending, setConsentPending] = useState(0);
   const [schedule, setSchedule] = useState<MyScheduleBlock[]>([]);
+  const [childCount, setChildCount] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -158,6 +174,7 @@ export default function StudentDashboard() {
         if (!mounted) return;
 
         setSchedule(mySchedule);
+        setChildCount(profile?.children ?? 0);
         setItems(contents);
         setStats(s);
         setEventBlocks(upcoming);
@@ -244,6 +261,7 @@ export default function StudentDashboard() {
         <div id="material" />
         <StudentShortcuts />
         <ConsentsBanner pending={consentPending} />
+        <FamilyBanner count={childCount} />
         <div className="row">
           <Link className="button secondary" to="/account">
             Completar mis datos
@@ -269,6 +287,7 @@ export default function StudentDashboard() {
       {eventosDojoId ? null : <div id="eventos" />}
 
       <ConsentsBanner pending={consentPending} />
+      <FamilyBanner count={childCount} />
 
       {statsWarning ? (
         <div className="alert error" role="status">

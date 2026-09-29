@@ -31,18 +31,28 @@ ${body}
 </table></td></tr></table></body></html>`
 }
 
-export function inviteEmail(opts: { to: string; name: string; schoolName: string; link: string; days: number }): MailMessage {
+export function inviteEmail(opts: {
+  to: string
+  name: string
+  schoolName: string
+  link: string
+  days: number
+  childName?: string
+}): MailMessage {
   const name = escapeHtml(opts.name)
   const school = escapeHtml(opts.schoolName)
+  const child = opts.childName ? escapeHtml(opts.childName) : null
   const subject = `${opts.schoolName} te invitó a Dojirapp`
-  const footer = `Recibes este correo porque ${school} te agregó como alumno. Si no corresponde, ignóralo: sin crear la contraseña la cuenta no se puede usar.`
+  const footer = `Recibes este correo porque ${school} te agregó como ${child ? `apoderado/a de ${child}` : 'alumno'}. Si no corresponde, ignóralo: sin crear la contraseña la cuenta no se puede usar.`
   return {
     to: opts.to,
     subject,
     html: layout({
       title: `Hola, ${name}`,
       paragraphs: [
-        `<strong>${school}</strong> te agregó a Dojirapp. Ahí verás tu asistencia, el material de tu grado y los avisos de examen.`,
+        child
+          ? `<strong>${school}</strong> te agregó a Dojirapp como apoderado/a de <strong>${child}</strong>. Ahí verás su asistencia, su grado, los avisos de examen y podrás responder sus autorizaciones.`
+          : `<strong>${school}</strong> te agregó a Dojirapp. Ahí verás tu asistencia, el material de tu grado y los avisos de examen.`,
         `Crea tu contraseña para entrar. El enlace vale ${opts.days} días y sirve una sola vez.`,
       ],
       cta: 'Crear mi contraseña',

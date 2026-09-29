@@ -1209,3 +1209,212 @@ button.pill {
   gap: 6px;
   margin-top: 8px;
 }
+
+.planBar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 12px 0 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.planBar-seg {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.planBar-seg--WARMUP,
+.lessonDot--WARMUP { background: #e0a43a; }
+.planBar-seg--KIHON,
+.lessonDot--KIHON { background: #c4452d; }
+.planBar-seg--KATA,
+.lessonDot--KATA { background: #4a6fa5; }
+.planBar-seg--KUMITE,
+.lessonDot--KUMITE { background: #8a3f8f; }
+.planBar-seg--GAMES,
+.lessonDot--GAMES { background: #3f9c6d; }
+.planBar-seg--CONDITIONING,
+.lessonDot--CONDITIONING { background: #6b6259; }
+.planBar-seg--CLOSING,
+.lessonDot--CLOSING { background: #2f4f4f; }
+.planBar-seg--OTHER,
+.lessonDot--OTHER { background: #9a938a; }
+
+.lessonBlocks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lessonBlock {
+  display: grid;
+  grid-template-columns: minmax(130px, 170px) 96px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.lessonBlock--WARMUP { border-left-color: #e0a43a; }
+.lessonBlock--KIHON { border-left-color: #c4452d; }
+.lessonBlock--KATA { border-left-color: #4a6fa5; }
+.lessonBlock--KUMITE { border-left-color: #8a3f8f; }
+.lessonBlock--GAMES { border-left-color: #3f9c6d; }
+.lessonBlock--CONDITIONING { border-left-color: #6b6259; }
+.lessonBlock--CLOSING { border-left-color: #2f4f4f; }
+.lessonBlock--OTHER { border-left-color: #9a938a; }
+
+.lessonBlock-minutes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lessonBlock-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.lessonBlock-actions .button {
+  min-width: 36px;
+  padding-inline: 8px;
+}
+
+@media (max-width: 640px) {
+  .lessonBlock {
+    grid-template-columns: 1fr 96px;
+  }
+
+  .lessonBlock-notes {
+    grid-column: 1 / -1;
+  }
+
+  .lessonBlock-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+.lessonPlanList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.lessonSummary {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.lessonDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.lessonTimeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.lessonTimeline li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 4px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.lessonTimeline-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.guardianList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.guardianList li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.familyChild {
+  display: grid;
+  gap: 12px;
+}
+
+.familyDojo {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.familyDojo p {
+  margin: 0;
+}
+
+.familyDojo-name {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.familyGrade {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+}
+
+.familyEvents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.familyConsents {
+  margin-top: 6px;
+}
+
+.familyConsents-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}

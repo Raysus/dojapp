@@ -66,10 +66,18 @@ export function examNotice(input: {
   dojoName: string
   gradeName: string | null
   notes: string | null
+  childName?: string
 }): PushMessage {
   const bits = [input.dojoName]
   if (input.gradeName) bits.push(input.gradeName)
   if (input.notes) bits.push(input.notes)
+  if (input.childName) {
+    return {
+      title: `Llamaron a examen a ${input.childName.trim().split(/\s+/)[0]}`,
+      body: bits.join(' · '),
+      url: '/familia',
+    }
+  }
   return {
     title: 'Te llamaron a examen',
     body: bits.join(' · '),

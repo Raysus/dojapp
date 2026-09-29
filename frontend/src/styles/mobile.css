@@ -190,6 +190,16 @@
   font-size: 28px;
 }
 
+.tatamiHeadActions {
+  display: flex;
+  gap: 8px;
+}
+
+.tatamiPinCard .lessonTimeline {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
 .tatamiGrid {
   display: grid;
   gap: 12px;

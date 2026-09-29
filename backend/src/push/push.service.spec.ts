@@ -27,6 +27,7 @@ describe('PushService', () => {
     dojoEvent: { findMany: jest.fn() },
     dojoMembership: { findMany: jest.fn() },
     ledgerEntry: { findMany: jest.fn() },
+    guardianLink: { findMany: jest.fn() },
   }
 
   beforeEach(() => {
@@ -38,6 +39,8 @@ describe('PushService', () => {
       { userId: 'student-1', endpoint: 'https://push.example/1', p256dh: 'k', auth: 'a' },
     ])
     prisma.pushPreference.findUnique.mockResolvedValue(null)
+    prisma.pushPreference.findMany.mockResolvedValue([])
+    prisma.guardianLink.findMany.mockResolvedValue([])
     prisma.dojo.findUnique.mockResolvedValue({ name: 'Hombu' })
     ;(webpush.sendNotification as jest.Mock).mockResolvedValue({})
   })
@@ -130,12 +133,9 @@ describe('PushService', () => {
   })
 
   it('skips the exam when the person turned it off', async () => {
-    prisma.pushPreference.findUnique.mockResolvedValue({
-      userId: 'student-1',
-      classOn: true,
-      examOn: false,
-      feeOn: true,
-    })
+    prisma.pushPreference.findMany.mockResolvedValue([
+      { userId: 'student-1', classOn: true, examOn: false, feeOn: true },
+    ])
 
     await service().notifyExamCalled({
       id: 'call-3',
@@ -147,5 +147,30 @@ describe('PushService', () => {
     })
 
     expect(webpush.sendNotification).not.toHaveBeenCalled()
+  })
+
+  it('also tells the guardians, pointing them to the family page', async () => {
+    const calledAt = new Date('2026-09-29T18:00:00.000Z')
+    prisma.guardianLink.findMany.mockResolvedValue([{ guardianId: 'mom', student: { name: 'Ana Pérez' } }])
+    prisma.pushDevice.findMany.mockResolvedValue([
+      { userId: 'student-1', endpoint: 'https://push.example/1', p256dh: 'k', auth: 'a' },
+      { userId: 'mom', endpoint: 'https://push.example/mom', p256dh: 'k', auth: 'a' },
+    ])
+
+    await service().notifyExamCalled({
+      id: 'call-4',
+      userId: 'student-1',
+      dojoId: 'dojo-1',
+      calledAt,
+      notes: null,
+      targetGrade: { name: '8° kyu' },
+    })
+
+    expect(webpush.sendNotification).toHaveBeenCalledTimes(2)
+    const [, payload] = (webpush.sendNotification as jest.Mock).mock.calls[1]
+    expect(JSON.parse(payload)).toMatchObject({ title: 'Llamaron a examen a Ana', url: '/familia' })
+    expect(prisma.pushDelivery.create).toHaveBeenCalledWith({
+      data: { dedupeKey: `exam:call-4:${calledAt.toISOString()}:mom`, userId: 'mom' },
+    })
   })
 })

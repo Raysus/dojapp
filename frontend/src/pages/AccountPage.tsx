@@ -227,6 +227,10 @@ export default function AccountPage() {
             <Link className="button secondary" to="/student">
               Ir a entrenamiento
             </Link>
+          ) : user.role === 'GUARDIAN' ? (
+            <Link className="button secondary" to="/familia">
+              Ir a mi familia
+            </Link>
           ) : undefined
         }
       />

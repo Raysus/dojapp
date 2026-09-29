@@ -12,6 +12,7 @@ import '../styles/login.css';
 function homeForRole(role: string) {
   if (role === 'PROFESSOR') return '/professor';
   if (role === 'STUDENT') return '/student';
+  if (role === 'GUARDIAN') return '/familia';
   if (role === 'ADMIN') return '/admin';
   return '/unauthorized';
 }

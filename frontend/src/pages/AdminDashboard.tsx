@@ -94,6 +94,7 @@ export default function AdminDashboard() {
 
   const roleLabel = (role: string) => {
     if (role === 'STUDENT') return 'Alumno';
+    if (role === 'GUARDIAN') return 'Apoderado/a';
     if (role === 'PROFESSOR') return 'Profesor';
     if (role === 'ADMIN') return 'Admin';
     if (role === 'INSTRUCTOR') return 'Instructor';

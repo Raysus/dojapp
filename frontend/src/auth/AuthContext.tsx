@@ -14,7 +14,7 @@ import { logoutRequest, type AuthTokens } from '../services/auth.service';
 interface UserPayload {
   sub: string;
   email: string;
-  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT';
+  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT' | 'GUARDIAN';
   name?: string;
   exp?: number;
   type?: string;

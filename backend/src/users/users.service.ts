@@ -73,6 +73,7 @@ export class UsersService {
             grade: { select: { id: true, name: true, order: true } },
           },
         },
+        _count: { select: { guardianOf: true } },
       },
     });
 
@@ -97,6 +98,7 @@ export class UsersService {
         role: m.role,
         grade: gradeByDojo.get(m.dojo.id) ?? null,
       })),
+      children: user._count?.guardianOf ?? 0,
     };
   }
 

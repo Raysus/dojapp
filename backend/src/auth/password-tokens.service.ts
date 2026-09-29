@@ -55,7 +55,7 @@ export class PasswordTokensService {
     return `${appPublicUrl()}/restablecer?token=${encodeURIComponent(raw)}`
   }
 
-  async sendInvite(user: { id: string; email: string; name: string }, schoolName: string) {
+  async sendInvite(user: { id: string; email: string; name: string }, schoolName: string, childName?: string) {
     const raw = await this.issue(user.id, 'INVITE', INVITE_TTL_DAYS * 24 * 60 * 60 * 1000)
     return this.mail.send(
       inviteEmail({
@@ -64,6 +64,7 @@ export class PasswordTokensService {
         schoolName,
         link: this.linkFor(raw),
         days: INVITE_TTL_DAYS,
+        childName,
       }),
     )
   }

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { BLOCK_LABEL, fitText, timeline } from '../platform/lessonPlan';
+import type { ClassPlan } from '../services/lessonPlans.service';
 
 type TatamiRow = {
   userId: string;
@@ -24,6 +26,7 @@ export default function TatamiBoard({
   pendingSync,
   onMark,
   onExit,
+  classPlan,
 }: {
   date: string;
   className?: string | null;
@@ -34,9 +37,12 @@ export default function TatamiBoard({
   pendingSync: boolean;
   onMark: (userId: string, status: 'present' | 'absent' | 'late') => void;
   onExit: () => void;
+  classPlan?: ClassPlan | null;
 }) {
   const present = items.filter(item => item.present || item.late).length;
   const [safetyFor, setSafetyFor] = useState<TatamiRow | null>(null);
+  const [showPlan, setShowPlan] = useState(false);
+  const plan = classPlan?.plan ?? null;
 
   return (
     <div className="tatamiBoard">
@@ -48,9 +54,16 @@ export default function TatamiBoard({
             {date} · {present}/{items.length} presentes
           </p>
         </div>
-        <button className="button secondary" type="button" onClick={onExit}>
-          Salir
-        </button>
+        <div className="tatamiHeadActions">
+          {plan ? (
+            <button className="button secondary" type="button" onClick={() => setShowPlan(true)}>
+              Plan
+            </button>
+          ) : null}
+          <button className="button secondary" type="button" onClick={onExit}>
+            Salir
+          </button>
+        </div>
       </header>
 
       {!online ? (
@@ -115,6 +128,37 @@ export default function TatamiBoard({
           );
         })}
       </ul>
+
+      {showPlan && plan ? (
+        <div
+          className="tatamiPin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tatami-plan-title"
+          onClick={() => setShowPlan(false)}
+        >
+          <div className="tatamiPinCard" onClick={e => e.stopPropagation()}>
+            <h2 id="tatami-plan-title">{plan.title}</h2>
+            <p className="muted">{fitText(plan.totalMinutes, classPlan?.classMinutes ?? null)}</p>
+            <ol className="lessonTimeline">
+              {timeline(plan.blocks).map((b, i) => (
+                <li key={i} className={`lessonBlock--${b.kind}`}>
+                  <span className="lessonTimeline-time">
+                    {b.from}–{b.to}′
+                  </span>
+                  <span>
+                    <strong>{BLOCK_LABEL[b.kind]}</strong>
+                    {b.notes ? <span className="muted"> · {b.notes}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <button className="button secondary" type="button" onClick={() => setShowPlan(false)}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {safetyFor ? (
         <div

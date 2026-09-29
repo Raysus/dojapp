@@ -12,12 +12,13 @@ export type UserProfile = {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT';
+  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT' | 'GUARDIAN';
   createdAt: string;
   processorAgreementAcceptedAt?: string | null;
   processorAgreementVersion?: string | null;
   mustChangePassword?: boolean;
   dojos: ProfileDojo[];
+  children?: number;
 };
 
 export type UpdateProfileResult = AuthTokens & {

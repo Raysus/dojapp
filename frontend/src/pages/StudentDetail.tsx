@@ -18,6 +18,7 @@ import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import StudentProfileCard from '../components/StudentProfileCard';
+import GuardiansCard from '../components/GuardiansCard';
 import StudentGradeCard from '../components/StudentGradeCard';
 import StudentBudoCard from '../components/StudentBudoCard';
 import ExamRubricForm from '../components/ExamRubricForm';
@@ -335,6 +336,10 @@ export default function StudentDetail() {
       ) : null}
 
       {dojoId && studentId ? <StudentProfileCard dojoId={dojoId} studentId={studentId} /> : null}
+
+      {dojoId && studentId ? (
+        <GuardiansCard dojoId={dojoId} studentId={studentId} studentName={student.name} />
+      ) : null}
 
       {dojoId && studentId ? (
         <StudentBudoCard

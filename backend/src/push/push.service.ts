@@ -128,22 +128,33 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   }) {
     try {
       if (!(await this.ensureKeys())) return
-      const [pref, devices, dojo] = await Promise.all([
-        this.prisma.pushPreference.findUnique({ where: { userId: call.userId } }),
-        this.prisma.pushDevice.findMany({ where: { userId: call.userId } }),
+      const [dojo, links] = await Promise.all([
         this.prisma.dojo.findUnique({ where: { id: call.dojoId }, select: { name: true } }),
-      ])
-      if (!allowsNotice(pref, 'exam')) return
-      await this.deliver(
-        call.userId,
-        `exam:${call.id}:${call.calledAt.toISOString()}`,
-        examNotice({
-          dojoName: dojo?.name ?? 'Tu escuela',
-          gradeName: call.targetGrade?.name ?? null,
-          notes: call.notes,
+        this.prisma.guardianLink.findMany({
+          where: { studentId: call.userId, dojoId: call.dojoId },
+          select: { guardianId: true, student: { select: { name: true } } },
         }),
-        devices,
-      )
+      ])
+      const audience = await this.audience([call.userId, ...links.map(link => link.guardianId)])
+      const base = {
+        dojoName: dojo?.name ?? 'Tu escuela',
+        gradeName: call.targetGrade?.name ?? null,
+        notes: call.notes,
+      }
+      const stamp = `exam:${call.id}:${call.calledAt.toISOString()}`
+      if (allowsNotice(audience.prefs.get(call.userId) ?? null, 'exam')) {
+        await this.deliver(call.userId, stamp, examNotice(base), audience.devices.get(call.userId) ?? [])
+      }
+      for (const link of links) {
+        if (link.guardianId === call.userId) continue
+        if (!allowsNotice(audience.prefs.get(link.guardianId) ?? null, 'exam')) continue
+        await this.deliver(
+          link.guardianId,
+          `${stamp}:${link.guardianId}`,
+          examNotice({ ...base, childName: link.student.name }),
+          audience.devices.get(link.guardianId) ?? [],
+        )
+      }
     } catch (err) {
       this.logger.warn(`Exam notice failed: ${(err as Error).message}`)
     }

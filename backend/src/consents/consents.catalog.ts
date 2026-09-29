@@ -23,4 +23,5 @@ export const CONSENT_VERSIONS: Record<ConsentKind, string> = {
 export const CONSENT_SOURCE = {
   SELF: 'SELF',
   STAFF: 'STAFF',
+  GUARDIAN: 'GUARDIAN',
 } as const

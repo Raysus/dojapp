@@ -503,6 +503,14 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/planes-de-clase`)}
+                  disabled={loadingDojoData}
+                >
+                  Planes de clase
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => navigate(`/dojos/${selectedDojo}/finance`)}
                   disabled={loadingDojoData}
                 >

@@ -34,6 +34,9 @@ import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
 import TatamiBoard from '../components/TatamiBoard';
 import TatamiPinDialog from '../components/TatamiPinDialog';
+import ClassPlanPanel from '../components/lessonPlan/ClassPlanPanel';
+import { cacheClassPlan, cachedClassPlan } from '../platform/lessonPlan';
+import { getClassPlan, type ClassPlan } from '../services/lessonPlans.service';
 import { IconDojo, IconUser } from '../components/icons';
 
 type Safety = {
@@ -147,6 +150,27 @@ export default function DojoAttendance() {
   }, [scheduleReady, slots, date]);
 
   const currentSlot = slots.find(s => s.id === slotId) ?? null;
+  const [classPlan, setClassPlanValue] = useState<ClassPlan | null>(null);
+
+  useEffect(() => {
+    if (!dojoId || !scheduleReady) return;
+    let alive = true;
+    void (async () => {
+      const cached = cachedClassPlan(dojoId, date, slotId);
+      if (alive) setClassPlanValue(cached);
+      if (!online) return;
+      try {
+        const fresh = await getClassPlan(dojoId, date, slotId);
+        cacheClassPlan(dojoId, fresh);
+        if (alive) setClassPlanValue(fresh);
+      } catch {
+        // keep the cached plan
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [dojoId, date, slotId, online, scheduleReady]);
   const slotsToday = useMemo(() => slotsForDate(slots, date), [slots, date]);
   const slotsOtherDays = useMemo(
     () => slots.filter(s => !slotsToday.some(t => t.id === s.id)),
@@ -460,6 +484,7 @@ export default function DojoAttendance() {
             setPinError(null);
             setPinMode('exit');
           }}
+          classPlan={classPlan}
         />
         {pinDialog}
       </>
@@ -572,6 +597,20 @@ export default function DojoAttendance() {
           </p>
         ) : null}
       </div>
+
+      {dojoId && scheduleReady ? (
+        <ClassPlanPanel
+          dojoId={dojoId}
+          date={date}
+          slotId={slotId}
+          value={classPlan}
+          online={online}
+          onChange={value => {
+            cacheClassPlan(dojoId, value);
+            setClassPlanValue(value);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <LoadingCard message="Cargando alumnos…" />

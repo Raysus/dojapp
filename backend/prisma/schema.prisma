@@ -30,6 +30,7 @@ enum UserRole {
   ADMIN
   PROFESSOR
   STUDENT
+  GUARDIAN
 }
 
 enum ExamCallStatus {
@@ -150,6 +151,10 @@ model User {
   budoRecordsMade          BudoRecord[]              @relation("BudoRecordBy")
   transfers                StudentTransfer[]         @relation("TransferStudent")
   transfersMade            StudentTransfer[]         @relation("TransferBy")
+  guardianOf               GuardianLink[]            @relation("GuardianLinkGuardian")
+  guardians                GuardianLink[]            @relation("GuardianLinkStudent")
+  guardianLinksMade        GuardianLink[]            @relation("GuardianLinkBy")
+  lessonPlans              LessonPlan[]
 }
 
 model RefreshToken {
@@ -241,6 +246,9 @@ model Dojo {
   budoRecords              BudoRecord[]
   transfersOut             StudentTransfer[]         @relation("TransferFrom")
   transfersIn              StudentTransfer[]         @relation("TransferTo")
+  guardianLinks            GuardianLink[]
+  lessonPlans              LessonPlan[]
+  classPlanDays            ClassPlanDay[]
 }
 
 model DojoMembership {
@@ -996,4 +1004,64 @@ model StudentTransfer {
   transferredBy User @relation("TransferBy", fields: [transferredById], references: [id], onDelete: Restrict)
 
   @@index([userId, createdAt])
+}
+
+/**
+ * Parent/guardian who follows a student of one dojo. Grants read access to the child's
+ * progress and lets them answer consents, never access to the dojo itself.
+ */
+model GuardianLink {
+  id          String   @id @default(uuid())
+  guardianId  String
+  studentId   String
+  dojoId      String
+  relation    String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  guardian  User @relation("GuardianLinkGuardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  student   User @relation("GuardianLinkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  dojo      Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdBy User @relation("GuardianLinkBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([guardianId, studentId, dojoId])
+  @@index([studentId, dojoId])
+}
+
+/**
+ * Reusable class plan made of timed blocks: [{ kind, minutes, notes }].
+ */
+model LessonPlan {
+  id          String    @id @default(uuid())
+  dojoId      String
+  title       String
+  focus       String?
+  blocks      Json
+  createdById String
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  dojo      Dojo           @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdBy User           @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  days      ClassPlanDay[]
+
+  @@index([dojoId, archivedAt])
+}
+
+/**
+ * Plan chosen for one class on one date. slotId follows Attendance: ClassSlot id or "".
+ */
+model ClassPlanDay {
+  id     String   @id @default(uuid())
+  dojoId String
+  slotId String   @default("")
+  date   DateTime @db.Date
+  planId String
+
+  dojo Dojo       @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  plan LessonPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([dojoId, slotId, date])
+  @@index([planId])
 }

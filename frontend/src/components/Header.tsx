@@ -7,6 +7,7 @@ import { IconBrand } from './icons';
 function getDefaultRoute(role?: string) {
   if (role === 'PROFESSOR') return '/professor';
   if (role === 'STUDENT') return '/student';
+  if (role === 'GUARDIAN') return '/familia';
   if (role === 'ADMIN') return '/admin';
   return '/';
 }

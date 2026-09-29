@@ -8,5 +8,6 @@ import { TournamentsService } from './tournaments.service'
   imports: [PrismaModule, AuthorizationModule],
   controllers: [TournamentsController, MyTournamentsController],
   providers: [TournamentsService],
+  exports: [TournamentsService],
 })
 export class TournamentsModule {}

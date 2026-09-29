@@ -33,7 +33,7 @@ export default function PushNoticesCard({ role }: { role: string }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const availability = currentPushAvailability()
-  const showFee = role !== 'STUDENT'
+  const showFee = role === 'PROFESSOR' || role === 'ADMIN'
 
   useEffect(() => {
     let mounted = true

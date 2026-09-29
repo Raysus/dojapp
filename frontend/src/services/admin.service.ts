@@ -4,7 +4,7 @@ export type AdminUser = {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT';
+  role: 'ADMIN' | 'PROFESSOR' | 'STUDENT' | 'GUARDIAN';
   createdAt: string;
   dojoMemberships?: { dojoId: string; role: 'STUDENT' | 'INSTRUCTOR' | 'PROFESSOR'; dojo?: { name: string } }[];
   studentGrades?: { dojoId: string; gradeId: string; grade?: { name: string; order: number } }[];

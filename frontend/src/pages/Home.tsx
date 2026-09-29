@@ -12,6 +12,7 @@ export default function Home() {
   if (user?.role === 'ADMIN') return <Navigate to="/admin" replace />
   if (user?.role === 'PROFESSOR') return <Navigate to="/professor" replace />
   if (user?.role === 'STUDENT') return <Navigate to="/student" replace />
+  if (user?.role === 'GUARDIAN') return <Navigate to="/familia" replace />
   if (user) return <Navigate to="/unauthorized" replace />
 
   if (isNativeApp()) return <Navigate to="/login" replace />

@@ -20,6 +20,10 @@ describe('mobileTabBar.utils', () => {
     ]);
   });
 
+  it('gives guardians their family page', () => {
+    expect(getTabsForRole('GUARDIAN').map(tab => tab.to)).toEqual(['/familia', '/account']);
+  });
+
   it('hides tab bar on content detail routes', () => {
     expect(shouldHideTabBar('/dojos/abc/contents/123')).toBe(true);
     expect(shouldHideTabBar('/dojos/abc/exams')).toBe(true);

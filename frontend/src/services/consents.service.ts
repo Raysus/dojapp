@@ -10,7 +10,7 @@ export type CurrentConsent = {
   version: string | null
   currentVersion: string
   decidedAt: string | null
-  source: 'SELF' | 'STAFF' | null
+  source: 'SELF' | 'STAFF' | 'GUARDIAN' | null
   signerName: string | null
   signerIsGuardian: boolean
 }
@@ -69,7 +69,7 @@ export type DojoConsentOverview = {
     name: string
     kind: ConsentKind
     granted: boolean
-    source: 'SELF' | 'STAFF'
+    source: 'SELF' | 'STAFF' | 'GUARDIAN'
     signerName: string | null
     signerIsGuardian: boolean
     createdAt: string
@@ -84,7 +84,7 @@ export type StudentConsentHistory = {
     kind: ConsentKind
     granted: boolean
     version: string
-    source: 'SELF' | 'STAFF'
+    source: 'SELF' | 'STAFF' | 'GUARDIAN'
     signerName: string | null
     signerIsGuardian: boolean
     note: string | null
