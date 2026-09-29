@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import {
   getMyContents,
@@ -19,6 +19,22 @@ import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
 
+function StudentShortcuts() {
+  return (
+    <nav className="studentShortcuts" aria-label="Atajos">
+      <Link className="button ghost" to="/student#material">
+        Material
+      </Link>
+      <Link className="button ghost" to="/student#examen">
+        Examen
+      </Link>
+      <Link className="button ghost" to="/student/autorizaciones">
+        Autorizaciones
+      </Link>
+    </nav>
+  );
+}
+
 function ConsentsBanner({ pending }: { pending: number }) {
   if (!pending) return null;
   return (
@@ -34,10 +50,16 @@ function ConsentsBanner({ pending }: { pending: number }) {
   );
 }
 
-function UpcomingEventsCard({ events }: { events: StudentUpcomingEvent[] }) {
+function UpcomingEventsCard({
+  events,
+  id,
+}: {
+  events: StudentUpcomingEvent[];
+  id?: string;
+}) {
   if (!events.length) return null;
   return (
-    <div className="card">
+    <div className="card" id={id}>
       <h3>Próximos eventos</h3>
       <ul className="content-list" style={{ marginTop: 14 }}>
         {events.map(event => (
@@ -69,6 +91,13 @@ export default function StudentDashboard() {
   const [statsWarning, setStatsWarning] = useState<string | null>(null);
   const [consentPending, setConsentPending] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const id = location.hash.replace('#', '');
+    if (!id || loading) return;
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, loading, items, eventBlocks]);
 
   useEffect(() => {
     let mounted = true;
@@ -138,6 +167,8 @@ export default function StudentDashboard() {
     };
   }, []);
 
+  const eventosDojoId = eventBlocks.find(block => block.events.length)?.dojoId ?? null;
+
   if (loading) return <LoadingCard message="Cargando tus contenidos…" />;
   if (error) {
     return (
@@ -172,16 +203,15 @@ export default function StudentDashboard() {
               : 'Pide a tu profesor o a un administrador que te asigne a una escuela y un grado. Cuando lo hagan, verás aquí tus contenidos.'
           }
         />
+        <div id="eventos" />
+        <div id="examen" />
+        <div id="material" />
+        <StudentShortcuts />
         <ConsentsBanner pending={consentPending} />
         <div className="row">
           <Link className="button secondary" to="/account">
             Completar mis datos
           </Link>
-          {hasMembership ? (
-            <Link className="button ghost" to="/student/autorizaciones">
-              Autorizaciones
-            </Link>
-          ) : null}
         </div>
       </div>
     );
@@ -193,16 +223,14 @@ export default function StudentDashboard() {
         title="Mi entrenamiento"
         subtitle="El material de tu grado y los próximos eventos de tu escuela. El de más adelante no aparece hasta que tu profesor lo habilite o apruebes el examen."
         action={
-          <div className="actionBar">
-            <Link className="button ghost" to="/student/autorizaciones">
-              Autorizaciones
-            </Link>
-            <Link className="button secondary" to="/account">
-              Mis datos
-            </Link>
-          </div>
+          <Link className="button secondary" to="/account">
+            Mis datos
+          </Link>
         }
       />
+
+      <StudentShortcuts />
+      {eventosDojoId ? null : <div id="eventos" />}
 
       <ConsentsBanner pending={consentPending} />
 
@@ -212,12 +240,13 @@ export default function StudentDashboard() {
         </div>
       ) : null}
 
-      {items.map(block => {
+      {items.map((block, index) => {
         const dojoStats = stats.find(s => s.dojoId === block.dojoId);
         const dojoEvents = eventBlocks.find(row => row.dojoId === block.dojoId)?.events ?? [];
+        const first = index === 0;
 
         return (
-          <section key={block.dojoId} className="stack">
+          <section key={block.dojoId} className="stack" id={first ? 'examen' : undefined}>
             <div className="card">
               <div className="dojo-cardHeader">
                 <div className="dojo-cardTitle">
@@ -263,9 +292,12 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            <UpcomingEventsCard events={dojoEvents} />
+            <UpcomingEventsCard
+              events={dojoEvents}
+              id={block.dojoId === eventosDojoId ? 'eventos' : undefined}
+            />
 
-            <div className="card">
+            <div className="card" id={first ? 'material' : undefined}>
               <h3>Contenidos</h3>
               {block.contents.length === 0 ? (
                 <EmptyState
@@ -317,7 +349,10 @@ export default function StudentDashboard() {
                 </div>
               </div>
             </div>
-            <UpcomingEventsCard events={block.events} />
+            <UpcomingEventsCard
+              events={block.events}
+              id={block.dojoId === eventosDojoId ? 'eventos' : undefined}
+            />
           </section>
         ))}
     </div>

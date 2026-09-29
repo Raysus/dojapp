@@ -172,6 +172,18 @@
   text-decoration: none;
 }
 
+.login-installHint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #c9c2b6;
+}
+
+.login-installHint a {
+  color: #e0b45a;
+  font-weight: 600;
+}
+
 .footer {
   margin-top: 14px;
   font-size: 12px;

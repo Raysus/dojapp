@@ -59,3 +59,44 @@ export async function saveAttendanceDraft(draft: AttendanceDraft): Promise<void>
 export async function clearAttendanceDraft(dojoId: string, date: string): Promise<void> {
   await removeRaw(draftKey(dojoId, date));
 }
+
+export type AttendanceRosterStudent = { userId: string; name: string };
+
+function rosterKey(dojoId: string) {
+  return `attendance_roster:${dojoId}`;
+}
+
+export async function saveAttendanceRoster(
+  dojoId: string,
+  items: AttendanceRosterStudent[],
+): Promise<void> {
+  const unique = new Map<string, AttendanceRosterStudent>();
+  for (const item of items) {
+    if (!item.userId || !item.name) continue;
+    unique.set(item.userId, { userId: item.userId, name: item.name });
+  }
+  if (!unique.size) return;
+  await setRaw(
+    rosterKey(dojoId),
+    JSON.stringify({
+      dojoId,
+      items: [...unique.values()],
+      savedAt: new Date().toISOString(),
+    }),
+  );
+}
+
+export async function loadAttendanceRoster(
+  dojoId: string,
+): Promise<AttendanceRosterStudent[] | null> {
+  const raw = await getRaw(rosterKey(dojoId));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { items?: AttendanceRosterStudent[] };
+    if (!Array.isArray(parsed.items)) return null;
+    const items = parsed.items.filter(item => item?.userId && item?.name);
+    return items.length ? items : null;
+  } catch {
+    return null;
+  }
+}

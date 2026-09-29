@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attendanceStatusLabel, cycleAttendanceMark } from './attendanceMark';
+import { attendanceStatusLabel, cycleAttendanceMark, setAttendanceStatus } from './attendanceMark';
 
 describe('attendanceMark', () => {
   it('cycles absent → present → late → absent', () => {
@@ -14,5 +14,11 @@ describe('attendanceMark', () => {
     const absent = cycleAttendanceMark(late);
     expect(absent).toEqual({ present: false, late: false });
     expect(attendanceStatusLabel(absent)).toBe('Ausente');
+  });
+
+  it('sets presente, ausente and tarde in one tap', () => {
+    expect(setAttendanceStatus('present')).toEqual({ present: true, late: false });
+    expect(setAttendanceStatus('late')).toEqual({ present: true, late: true });
+    expect(setAttendanceStatus('absent')).toEqual({ present: false, late: false });
   });
 });

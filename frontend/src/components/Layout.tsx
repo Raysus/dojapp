@@ -5,34 +5,40 @@ import MobileTabBar from './MobileTabBar';
 import NetworkBanner from './NetworkBanner';
 import ProcessorAgreementGate from './ProcessorAgreementGate';
 import PasswordChangeGate from './PasswordChangeGate';
-import { isNativeApp } from '../platform/native';
+import AppUpdateBar from '../mobile/AppUpdateBar';
+import MobileAppProvider from '../mobile/MobileAppProvider';
+import { isPhoneShell } from '../platform/native';
+import BiometricGate from './BiometricGate';
+import NativePushBridge from './NativePushBridge';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 export default function Layout() {
   useDocumentTitle();
 
-  if (isNativeApp()) {
-    return (
-      <PasswordChangeGate>
-        <ProcessorAgreementGate>
-          <MobileLayout />
-        </ProcessorAgreementGate>
-      </PasswordChangeGate>
-    );
-  }
+  const shell = isPhoneShell() ? (
+    <MobileLayout />
+  ) : (
+    <div className="appShell appShell--web">
+      <NetworkBanner />
+      <Header />
+      <main className="appMain">
+        <Outlet />
+      </main>
+      <MobileTabBar />
+    </div>
+  );
 
   return (
-    <PasswordChangeGate>
-      <ProcessorAgreementGate>
-        <div className="appShell appShell--web">
-          <NetworkBanner />
-          <Header />
-          <main className="appMain">
-            <Outlet />
-          </main>
-          <MobileTabBar />
-        </div>
-      </ProcessorAgreementGate>
-    </PasswordChangeGate>
+    <BiometricGate>
+      <PasswordChangeGate>
+        <ProcessorAgreementGate>
+          <MobileAppProvider>
+            <AppUpdateBar />
+            <NativePushBridge />
+            {shell}
+          </MobileAppProvider>
+        </ProcessorAgreementGate>
+      </PasswordChangeGate>
+    </BiometricGate>
   );
 }

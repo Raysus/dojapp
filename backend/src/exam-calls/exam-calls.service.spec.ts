@@ -4,6 +4,7 @@ import { ExamCallStatus } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { GradeProgressionService } from '../grades/grade-progression.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { PushService } from '../push/push.service'
 import { ExamCallsService } from './exam-calls.service'
 
 describe('ExamCallsService', () => {
@@ -34,6 +35,7 @@ describe('ExamCallsService', () => {
           assertStudentInDojo: jest.fn(),
         } },
         { provide: GradeProgressionService, useValue: grades },
+        { provide: PushService, useValue: { notifyExamCalled: jest.fn() } },
       ],
     }).compile()
 

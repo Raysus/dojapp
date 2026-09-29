@@ -13,7 +13,7 @@ export default function NativeShell() {
     async function initNativeShell() {
       try {
         await StatusBar.setStyle({ style: Style.Dark });
-        await StatusBar.setBackgroundColor({ color: '#0f172a' });
+        await StatusBar.setBackgroundColor({ color: '#070806' });
       } catch {
         // Plugins may be unavailable outside a native runtime.
       }

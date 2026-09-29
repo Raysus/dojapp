@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { isNativeApp } from '../platform/native';
 import { getTabsForRole, shouldHideTabBar } from './mobileTabBar.utils';
@@ -45,7 +45,8 @@ export default function MobileTabBar() {
   const compact = useCompactNav();
   const native = isNativeApp();
 
-  const visible = (native || compact) && !!user && !shouldHideTabBar(location.pathname);
+  const visible =
+    (native || compact) && !!user && !shouldHideTabBar(location.pathname, location.search);
 
   if (!visible) return null;
 
@@ -53,21 +54,24 @@ export default function MobileTabBar() {
 
   return (
     <nav className="mobileTabBar" aria-label="Navegación principal">
-      {tabs.map(tab => (
-        <NavLink
-          key={tab.to}
-          to={tab.to}
-          className={({ isActive }) => {
-            const active = tab.match ? tab.match(location.pathname) : isActive;
-            return `mobileTab${active ? ' active' : ''}`;
-          }}
-        >
-          <span className="mobileTabIcon" aria-hidden="true">
-            <TabIcon name={tab.icon} />
-          </span>
-          <span className="mobileTabLabel">{tab.label}</span>
-        </NavLink>
-      ))}
+      {tabs.map(tab => {
+        const active = tab.match
+          ? tab.match(location.pathname, location.hash)
+          : location.pathname === tab.to;
+        return (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            className={`mobileTab${active ? ' active' : ''}`}
+            aria-current={active ? 'page' : undefined}
+          >
+            <span className="mobileTabIcon" aria-hidden="true">
+              <TabIcon name={tab.icon} />
+            </span>
+            <span className="mobileTabLabel">{tab.label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

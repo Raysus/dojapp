@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "prebuild": "node scripts/sync-mobile-release.mjs",
     "build:mobile": "npm run build && npx cap sync android",
     "build:mobile:release": "npm run build && npx cap sync android",
     "build:apk": "bash scripts/build-apk.sh",
+    "sync:ios": "npm run build && npx cap sync ios",
     "setup:phone": "bash scripts/setup-phone.sh",
     "assets:generate": "npx capacitor-assets generate --iconBackgroundColor \"#0f172a\" --iconBackgroundColorDark \"#0f172a\" --splashBackgroundColor \"#0f172a\" --splashBackgroundColorDark \"#0f172a\"",
     "android:keystore": "powershell -ExecutionPolicy Bypass -File android/generate-keystore.ps1",
@@ -21,12 +23,16 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor/android": "^8.3.4",
+    "@capacitor/app": "^8.1.1",
     "@capacitor/browser": "^8.0.3",
     "@capacitor/cli": "^8.3.4",
     "@capacitor/core": "^8.3.4",
+    "@capacitor/ios": "^8.5.2",
     "@capacitor/network": "^8.0.1",
     "@capacitor/preferences": "^8.0.1",
+    "@capacitor/push-notifications": "^8.1.2",
     "@capacitor/splash-screen": "^8.0.1",
     "@capacitor/status-bar": "^8.0.2",
     "axios": "^1.13.3",

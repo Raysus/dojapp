@@ -31,6 +31,7 @@ const StudentConsentsPage = lazy(() => import('./pages/StudentConsentsPage'));
 const DojoConsents = lazy(() => import('./pages/DojoConsents'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
 const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
@@ -56,6 +57,14 @@ export default function App() {
         element={
           <LazyPage>
             <ResetPasswordPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/instalar"
+        element={
+          <LazyPage>
+            <InstallAppPage />
           </LazyPage>
         }
       />

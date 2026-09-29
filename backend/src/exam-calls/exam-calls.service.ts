@@ -3,6 +3,7 @@ import { ExamCallStatus } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { GradeProgressionService } from '../grades/grade-progression.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { PushService } from '../push/push.service'
 import type { ExamResult } from './dto/resolve-exam.dto'
 
 export type ExamCallInfo = {
@@ -19,6 +20,7 @@ export class ExamCallsService {
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
     private readonly grades: GradeProgressionService,
+    private readonly push: PushService,
   ) {}
 
   async callStudent(
@@ -66,6 +68,8 @@ export class ExamCallsService {
           data: { dojoId, userId: studentId, ...data },
           include: { targetGrade: { select: { id: true, name: true } } },
         })
+
+    void this.push.notifyExamCalled(call).catch(() => undefined)
 
     return call
   }

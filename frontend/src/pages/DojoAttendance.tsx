@@ -1,30 +1,47 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getNetworkErrorMessage, useNetworkStatus } from '../hooks/useNetworkStatus';
 import { getAttendanceForDate, markAttendance } from '../services/professor.service';
 import {
   clearAttendanceDraft,
   loadAttendanceDraft,
+  loadAttendanceRoster,
   saveAttendanceDraft,
+  saveAttendanceRoster,
 } from '../platform/attendanceDraft';
 import {
   attendanceStatusLabel,
   cycleAttendanceMark,
+  setAttendanceStatus,
 } from '../platform/attendanceMark';
+import { isNativeApp } from '../platform/native';
+import { readTatamiPin, saveTatamiPin, tatamiPinMatches } from '../platform/tatamiPin';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
+import TatamiBoard from '../components/TatamiBoard';
+import TatamiPinDialog from '../components/TatamiPinDialog';
 import { IconDojo, IconUser } from '../components/icons';
 
 type AttendanceRow = { userId: string; name: string; present: boolean; late: boolean };
+type NamedRow = { userId: string; name: string; present?: boolean; late?: boolean };
 
 function toISODate(d: Date) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function toRows(items: NamedRow[]): AttendanceRow[] {
+  return items.map(item => ({
+    userId: item.userId,
+    name: item.name,
+    present: Boolean(item.present) || Boolean(item.late),
+    late: Boolean(item.late),
+  }));
 }
 
 function rowClass(item: AttendanceRow) {
@@ -35,6 +52,9 @@ function rowClass(item: AttendanceRow) {
 
 export default function DojoAttendance() {
   const { dojoId } = useParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tatami = searchParams.get('tatami') === '1';
   const online = useNetworkStatus();
   const [date, setDate] = useState<string>(() => toISODate(new Date()));
   const [loading, setLoading] = useState(true);
@@ -43,6 +63,45 @@ export default function DojoAttendance() {
   const [pendingSync, setPendingSync] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<AttendanceRow[]>([]);
+  const [pinMode, setPinMode] = useState<'setup' | 'exit' | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.body.classList.toggle('tatami-open', tatami);
+    return () => document.body.classList.remove('tatami-open');
+  }, [tatami]);
+
+  useEffect(() => {
+    if (!tatami || !dojoId) return;
+    const url = `/dojos/${dojoId}/attendance?tatami=1`;
+    const onPop = () => {
+      navigate(url, { replace: true });
+      setPin('');
+      setPinError(null);
+      setPinMode('exit');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [tatami, dojoId, navigate]);
+
+  useEffect(() => {
+    if (!tatami || !isNativeApp()) return;
+    let remove: (() => void) | undefined;
+    void import('@capacitor/app')
+      .then(async ({ App }) => {
+        const handle = await App.addListener('backButton', () => {
+          setPin('');
+          setPinError(null);
+          setPinMode('exit');
+        });
+        remove = () => {
+          void handle.remove();
+        };
+      })
+      .catch(() => undefined);
+    return () => remove?.();
+  }, [tatami]);
 
   useEffect(() => {
     let mounted = true;
@@ -53,67 +112,70 @@ export default function DojoAttendance() {
         setSaved(false);
 
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
+        const remember = async (rows: NamedRow[]) => {
+          if (!dojoId || !rows.length) return;
+          await saveAttendanceRoster(
+            dojoId,
+            rows.map(row => ({ userId: row.userId, name: row.name })),
+          );
+        };
+
         if (draft?.pendingSync && draft.items.length) {
           if (!mounted) return;
-          setItems(
-            draft.items.map(x => ({
-              userId: x.userId,
-              name: x.name,
-              present: x.present,
-              late: Boolean(x.late),
-            })),
-          );
+          setItems(toRows(draft.items));
           setPendingSync(true);
+          await remember(draft.items);
           return;
         }
 
         if (!online) {
           if (draft?.items?.length) {
             if (!mounted) return;
-            setItems(
-              draft.items.map(x => ({
-                userId: x.userId,
-                name: x.name,
-                present: x.present,
-                late: Boolean(x.late),
-              })),
-            );
+            setItems(toRows(draft.items));
             setPendingSync(!!draft.pendingSync);
+            await remember(draft.items);
             return;
           }
-          setError('Sin conexión y no hay borrador local para esta fecha.');
+          const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
+          if (!mounted) return;
+          if (roster?.length) {
+            setItems(toRows(roster));
+            setPendingSync(false);
+            return;
+          }
+          setError(
+            'Sin conexión. Abre la lista una vez con internet para dejarla guardada en el teléfono.',
+          );
           setItems([]);
           return;
         }
 
         const data = await getAttendanceForDate(dojoId!, date);
         if (!mounted) return;
-        setItems(
-          data.map(x => ({
-            userId: x.userId,
-            name: x.name,
-            present: x.present || Boolean(x.late),
-            late: Boolean(x.late),
-          })),
-        );
+        setItems(toRows(data));
         setPendingSync(false);
+        await remember(data);
       } catch (e) {
         if (!mounted) return;
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
         if (draft?.items?.length) {
-          setItems(
-            draft.items.map(x => ({
-              userId: x.userId,
-              name: x.name,
-              present: x.present,
-              late: Boolean(x.late),
-            })),
-          );
+          setItems(toRows(draft.items));
           setPendingSync(!!draft.pendingSync);
+          await saveAttendanceRoster(
+            dojoId!,
+            draft.items.map(row => ({ userId: row.userId, name: row.name })),
+          );
           setError('Usando borrador local (no se pudo cargar del servidor).');
-        } else {
-          setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la asistencia.');
+          return;
         }
+        const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
+        if (roster?.length) {
+          setItems(toRows(roster));
+          setPendingSync(false);
+          setError('Sin conexión con el servidor. La lista es la última que quedó en el teléfono.');
+          return;
+        }
+        setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la asistencia.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -185,6 +247,17 @@ export default function DojoAttendance() {
     });
   };
 
+  const mark = (userId: string, status: 'present' | 'absent' | 'late') => {
+    setSaved(false);
+    setItems(prev => {
+      const next = prev.map(i =>
+        i.userId === userId ? { ...i, ...setAttendanceStatus(status) } : i,
+      );
+      persistDraft(next);
+      return next;
+    });
+  };
+
   const save = async () => {
     if (!dojoId) return;
     try {
@@ -229,11 +302,83 @@ export default function DojoAttendance() {
     }
   };
 
+  const openTatami = () => {
+    setPin('');
+    setPinError(null);
+    if (!readTatamiPin()) {
+      setPinMode('setup');
+      return;
+    }
+    setSearchParams({ tatami: '1' });
+  };
+
+  const addDigit = (digit: string) => {
+    setPinError(null);
+    const next = `${pin}${digit}`.slice(0, 4);
+    setPin(next);
+    if (next.length < 4) return;
+    if (pinMode === 'setup') {
+      saveTatamiPin(next);
+      setPinMode(null);
+      setPin('');
+      setSearchParams({ tatami: '1' });
+      return;
+    }
+    if (!tatamiPinMatches(next)) {
+      setPin('');
+      setPinError('Ese código no es. Prueba otra vez.');
+      return;
+    }
+    setPinMode(null);
+    setPin('');
+    setSearchParams({}, { replace: true });
+  };
+
+  const pinDialog = pinMode ? (
+    <TatamiPinDialog
+      mode={pinMode}
+      pin={pin}
+      error={pinError}
+      onDigit={addDigit}
+      onBackspace={() => {
+        setPinError(null);
+        setPin(current => current.slice(0, -1));
+      }}
+      onCancel={() => {
+        setPinMode(null);
+        setPin('');
+        setPinError(null);
+      }}
+    />
+  ) : null;
+
+  if (tatami) {
+    return (
+      <>
+        <TatamiBoard
+          date={date}
+          items={items}
+          loading={loading}
+          error={error}
+          online={online}
+          pendingSync={pendingSync}
+          onMark={mark}
+          onExit={() => {
+            setPin('');
+            setPinError(null);
+            setPinMode('exit');
+          }}
+        />
+        {pinDialog}
+      </>
+    );
+  }
+
   return (
     <div className="stack">
       <PageHeader
         title="Asistencia"
-        subtitle="Toca para ciclar ausente → presente → tarde. Si no hay red, se guarda un borrador local."
+        subtitle="Toca para ciclar ausente → presente → tarde. En el tatami dejas el teléfono en la puerta, con botones grandes."
         action={
           <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
             ← Volver
@@ -262,13 +407,21 @@ export default function DojoAttendance() {
             hint={lateCount ? `${lateCount} tarde` : 'Alumnos en clase'}
             accent="success"
           />
-          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+          <div className="attendanceActions">
             <button className="button" type="button" onClick={() => void save()} disabled={saving || loading}>
               {saving
                 ? 'Guardando…'
                 : !online
                   ? 'Guardar borrador offline'
                   : 'Guardar asistencia'}
+            </button>
+            <button
+              className="button secondary"
+              type="button"
+              onClick={openTatami}
+              disabled={loading || items.length === 0}
+            >
+              Pasar lista en el tatami
             </button>
           </div>
         </div>
@@ -302,7 +455,7 @@ export default function DojoAttendance() {
       ) : (
         <div className="card">
           <h3>Lista de alumnos</h3>
-          <ul className="content-list" style={{ marginTop: 12 }}>
+          <ul className="content-list attendanceGrid">
             {items.map(i => (
               <li key={i.userId} className={rowClass(i)}>
                 <button
@@ -322,6 +475,7 @@ export default function DojoAttendance() {
           </ul>
         </div>
       )}
+      {pinDialog}
     </div>
   );
 }

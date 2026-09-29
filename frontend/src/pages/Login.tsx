@@ -129,6 +129,11 @@ export default function Login() {
               {loading ? 'Entrando…' : 'Entrar'}
             </button>
 
+            <p className="login-installHint">
+              En el teléfono, después de entrar te mostramos cómo dejar {APP_NAME} en el ícono.{' '}
+              <Link to="/instalar">Ver el instructivo</Link>
+            </p>
+
             <div className="footer">
               <Link to="/">Conocer {APP_NAME}</Link>
               {' · '}

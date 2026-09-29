@@ -3,7 +3,13 @@ import { getTabsForRole, shouldHideTabBar } from '../components/mobileTabBar.uti
 
 describe('mobileTabBar.utils', () => {
   it('returns student tabs', () => {
-    expect(getTabsForRole('STUDENT').map(tab => tab.label)).toEqual(['Inicio', 'Cuenta']);
+    expect(getTabsForRole('STUDENT').map(tab => tab.label)).toEqual([
+      'Inicio',
+      'Material',
+      'Examen',
+      'Firmas',
+      'Cuenta',
+    ]);
   });
 
   it('returns professor tabs including attendance', () => {
@@ -19,6 +25,17 @@ describe('mobileTabBar.utils', () => {
     expect(shouldHideTabBar('/dojos/abc/exams')).toBe(true);
     expect(shouldHideTabBar('/dojos/abc/finance')).toBe(true);
     expect(shouldHideTabBar('/student')).toBe(false);
+    expect(shouldHideTabBar('/dojos/abc/attendance', '?tatami=1')).toBe(true);
+    expect(shouldHideTabBar('/dojos/abc/attendance')).toBe(false);
+  });
+
+  it('opens material and exam from the student hash', () => {
+    const [home, material, exam, firmas] = getTabsForRole('STUDENT');
+    expect(home.match?.('/student', '')).toBe(true);
+    expect(home.match?.('/student', '#material')).toBe(false);
+    expect(material.match?.('/student', '#material')).toBe(true);
+    expect(exam.match?.('/student', '#examen')).toBe(true);
+    expect(firmas.match?.('/student/autorizaciones')).toBe(true);
   });
 
   it('marks dojos tab active for selected dojo route', () => {

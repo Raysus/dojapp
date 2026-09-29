@@ -12,6 +12,7 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/acuerdo-dojo', title: 'Acuerdo con la escuela' },
   { match: '/planes', title: 'Planes' },
   { match: '/login', title: 'Iniciar sesión' },
+  { match: '/instalar', title: 'Instalar en el teléfono' },
   { match: '/recuperar', title: 'Recuperar contraseña' },
   { match: '/restablecer', title: 'Nueva contraseña' },
   { match: '/admin', title: 'Administración' },

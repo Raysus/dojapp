@@ -2,7 +2,7 @@ export type TabItem = {
   to: string;
   label: string;
   icon: 'home' | 'user' | 'dojo' | 'check' | 'settings';
-  match?: (pathname: string) => boolean;
+  match?: (pathname: string, hash?: string) => boolean;
 };
 
 const hideTabBarPatterns = [
@@ -14,14 +14,45 @@ const hideTabBarPatterns = [
   /^\/dojos\/[^/]+\/consents$/,
 ];
 
-export function shouldHideTabBar(pathname: string): boolean {
+export function shouldHideTabBar(pathname: string, search = ''): boolean {
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  if (
+    new URLSearchParams(query).get('tatami') === '1' &&
+    /^\/dojos\/[^/]+\/attendance$/.test(pathname)
+  ) {
+    return true;
+  }
   return hideTabBarPatterns.some(pattern => pattern.test(pathname));
 }
 
 export function getTabsForRole(role: string): TabItem[] {
   if (role === 'STUDENT') {
     return [
-      { to: '/student', label: 'Inicio', icon: 'home' },
+      {
+        to: '/student',
+        label: 'Inicio',
+        icon: 'home',
+        match: (pathname, hash) =>
+          pathname === '/student' && hash !== '#material' && hash !== '#examen',
+      },
+      {
+        to: '/student#material',
+        label: 'Material',
+        icon: 'dojo',
+        match: (pathname, hash) => pathname === '/student' && hash === '#material',
+      },
+      {
+        to: '/student#examen',
+        label: 'Examen',
+        icon: 'check',
+        match: (pathname, hash) => pathname === '/student' && hash === '#examen',
+      },
+      {
+        to: '/student/autorizaciones',
+        label: 'Firmas',
+        icon: 'settings',
+        match: pathname => pathname.startsWith('/student/autorizaciones'),
+      },
       { to: '/account', label: 'Cuenta', icon: 'user' },
     ];
   }

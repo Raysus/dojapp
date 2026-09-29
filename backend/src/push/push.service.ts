@@ -1,0 +1,363 @@
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, BadRequestException } from '@nestjs/common'
+import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client'
+import webpush from 'web-push'
+import { categoryLabel } from '../finance/finance.catalog'
+import { dayKey, parseDay } from '../finance/finance.util'
+import { todayInChile } from '../events/events.util'
+import { PrismaService } from '../prisma/prisma.service'
+import {
+  allowsNotice,
+  chileHour,
+  classNotice,
+  classSlot,
+  examNotice,
+  feeNotice,
+  reminderDay,
+  shiftDay,
+  wantsFeeReminder,
+  type PushMessage,
+} from './push.rules'
+import { sendFcm } from './push.fcm'
+
+type DeviceRow = {
+  endpoint: string
+  p256dh: string
+  auth: string
+  userId: string
+  kind?: string | null
+}
+
+type PrefRow = {
+  userId: string
+  classOn: boolean
+  examOn: boolean
+  feeOn: boolean
+}
+
+const TICK_MS = 15 * 60 * 1000
+const FIRST_TICK_MS = 20_000
+
+@Injectable()
+export class PushService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PushService.name)
+  private timers: NodeJS.Timeout[] = []
+  private publicKey: string | null = null
+  private ready = false
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  onModuleInit() {
+    if (process.env.JEST_WORKER_ID) return
+    const first = setTimeout(() => void this.runDueReminders(), FIRST_TICK_MS)
+    const every = setInterval(() => void this.runDueReminders(), TICK_MS)
+    first.unref()
+    every.unref()
+    this.timers.push(first, every)
+  }
+
+  onModuleDestroy() {
+    for (const timer of this.timers) clearTimeout(timer)
+    this.timers = []
+  }
+
+  async stateFor(userId: string) {
+    const configured = await this.ensureKeys()
+    const [pref, devices] = await Promise.all([
+      this.prisma.pushPreference.findUnique({ where: { userId } }),
+      this.prisma.pushDevice.count({ where: { userId } }),
+    ])
+    return {
+      configured,
+      publicKey: configured ? this.publicKey : null,
+      classOn: pref?.classOn ?? true,
+      examOn: pref?.examOn ?? true,
+      feeOn: pref?.feeOn ?? true,
+      subscribed: devices > 0,
+      fcm: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()),
+    }
+  }
+
+  async savePreferences(
+    userId: string,
+    input: { classOn: boolean; examOn: boolean; feeOn: boolean },
+  ) {
+    await this.prisma.pushPreference.upsert({
+      where: { userId },
+      create: { userId, ...input },
+      update: input,
+    })
+    return this.stateFor(userId)
+  }
+
+  async subscribe(
+    userId: string,
+    input: { endpoint: string; p256dh?: string; auth?: string; kind?: string },
+  ) {
+    if (typeof input.endpoint !== 'string' || input.endpoint.length < 10 || input.endpoint.length > 4096) {
+      throw new BadRequestException('Falta el identificador del teléfono.')
+    }
+    const kind = input.kind === 'fcm' ? 'fcm' : 'web'
+    if (kind === 'web' && !input.endpoint.startsWith('https://')) {
+      throw new BadRequestException('El aviso del navegador necesita una dirección https.')
+    }
+    await this.ensureKeys()
+    const keys = {
+      p256dh: input.p256dh || '-',
+      auth: input.auth || '-',
+    }
+    await this.prisma.pushDevice.upsert({
+      where: { endpoint: input.endpoint },
+      create: { userId, endpoint: input.endpoint, kind, ...keys },
+      update: { userId, kind, ...keys },
+    })
+    return { subscribed: true }
+  }
+
+  async clearDevices(userId: string) {
+    await this.prisma.pushDevice.deleteMany({ where: { userId } })
+    return { subscribed: false }
+  }
+
+  async notifyExamCalled(call: {
+    id: string
+    userId: string
+    dojoId: string
+    calledAt: Date
+    notes: string | null
+    targetGrade: { name: string } | null
+  }) {
+    try {
+      if (!(await this.ensureKeys())) return
+      const [pref, devices, dojo] = await Promise.all([
+        this.prisma.pushPreference.findUnique({ where: { userId: call.userId } }),
+        this.prisma.pushDevice.findMany({ where: { userId: call.userId } }),
+        this.prisma.dojo.findUnique({ where: { id: call.dojoId }, select: { name: true } }),
+      ])
+      if (!allowsNotice(pref, 'exam')) return
+      await this.deliver(
+        call.userId,
+        `exam:${call.id}:${call.calledAt.toISOString()}`,
+        examNotice({
+          dojoName: dojo?.name ?? 'Tu escuela',
+          gradeName: call.targetGrade?.name ?? null,
+          notes: call.notes,
+        }),
+        devices,
+      )
+    } catch (err) {
+      this.logger.warn(`Exam notice failed: ${(err as Error).message}`)
+    }
+  }
+
+  async runDueReminders(now = new Date()) {
+    try {
+      if (!(await this.ensureKeys())) return
+      const hour = chileHour(now)
+      const slot = classSlot(hour)
+      if (slot) await this.remindClasses(reminderDay(now, slot), slot)
+      if (wantsFeeReminder(hour)) await this.remindFees(todayInChile(now))
+    } catch (err) {
+      this.logger.warn(`Reminder tick failed: ${(err as Error).message}`)
+    }
+  }
+
+  private async remindClasses(day: string, slot: 'eve' | 'day') {
+    const events = await this.prisma.dojoEvent.findMany({
+      where: { date: parseDay(day) },
+      include: { dojo: { select: { name: true } } },
+    })
+    if (!events.length) return
+
+    const memberships = await this.prisma.dojoMembership.findMany({
+      where: { dojoId: { in: events.map(event => event.dojoId) } },
+      select: { userId: true, dojoId: true, role: true },
+    })
+    const audience = await this.audience(memberships.map(item => item.userId))
+
+    for (const event of events) {
+      for (const member of memberships.filter(item => item.dojoId === event.dojoId)) {
+        if (!allowsNotice(audience.prefs.get(member.userId) ?? null, 'class')) continue
+        const devices = audience.devices.get(member.userId) ?? []
+        await this.deliver(
+          member.userId,
+          `class:${event.id}:${member.userId}:${day}:${slot}`,
+          classNotice({
+            when: slot,
+            title: event.title,
+            time: event.time,
+            place: event.place,
+            dojoName: event.dojo.name,
+            dojoId: event.dojoId,
+            role: member.role,
+          }),
+          devices,
+        )
+      }
+    }
+  }
+
+  private async remindFees(today: string) {
+    const tomorrow = shiftDay(today, 1)
+    const entries = await this.prisma.ledgerEntry.findMany({
+      where: {
+        kind: LedgerKind.INCOME,
+        status: LedgerStatus.PENDING,
+        dueOn: { in: [parseDay(today), parseDay(tomorrow)] },
+      },
+      select: { id: true, dojoId: true, title: true, category: true, dueOn: true },
+    })
+    if (!entries.length) return
+
+    const memberships = await this.prisma.dojoMembership.findMany({
+      where: {
+        dojoId: { in: entries.map(entry => entry.dojoId) },
+        role: { in: [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR] },
+      },
+      select: { userId: true, dojoId: true },
+    })
+    const audience = await this.audience(memberships.map(item => item.userId))
+
+    for (const entry of entries) {
+      const dueToday = entry.dueOn ? dayKey(entry.dueOn) === today : false
+      for (const member of memberships.filter(item => item.dojoId === entry.dojoId)) {
+        if (!allowsNotice(audience.prefs.get(member.userId) ?? null, 'fee')) continue
+        await this.deliver(
+          member.userId,
+          `fee:${entry.id}:${member.userId}:${dueToday ? 'today' : 'tomorrow'}`,
+          feeNotice({
+            dueToday,
+            title: entry.title,
+            categoryLabel: categoryLabel('INCOME', entry.category),
+            dojoId: entry.dojoId,
+          }),
+          audience.devices.get(member.userId) ?? [],
+        )
+      }
+    }
+  }
+
+  private async audience(userIds: string[]) {
+    const ids = [...new Set(userIds)]
+    const prefs = new Map<string, PrefRow>()
+    const devices = new Map<string, DeviceRow[]>()
+    if (!ids.length) return { prefs, devices }
+
+    const [prefRows, deviceRows] = await Promise.all([
+      this.prisma.pushPreference.findMany({ where: { userId: { in: ids } } }),
+      this.prisma.pushDevice.findMany({ where: { userId: { in: ids } } }),
+    ])
+    for (const pref of prefRows) prefs.set(pref.userId, pref)
+    for (const device of deviceRows) {
+      const list = devices.get(device.userId) ?? []
+      list.push(device)
+      devices.set(device.userId, list)
+    }
+    return { prefs, devices }
+  }
+
+  private async deliver(userId: string, dedupeKey: string, message: PushMessage, devices: DeviceRow[]) {
+    if (!devices.length) return
+    if (!(await this.claim(dedupeKey, userId))) return
+    let sent = 0
+    for (const device of devices) {
+      if (device.kind === 'fcm') {
+        const result = await sendFcm(device.endpoint, message)
+        if (result === 'sent') sent += 1
+        if (result === 'drop') {
+          try {
+            await this.prisma.pushDevice.delete({ where: { endpoint: device.endpoint } })
+          } catch {
+            // Another tick already removed the token.
+          }
+        }
+        continue
+      }
+      if (await this.sendWeb(device, message)) sent += 1
+    }
+    if (sent === 0) await this.release(dedupeKey)
+  }
+
+  private async claim(dedupeKey: string, userId: string) {
+    try {
+      await this.prisma.pushDelivery.create({ data: { dedupeKey, userId } })
+      return true
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return false
+      throw err
+    }
+  }
+
+  private async release(dedupeKey: string) {
+    try {
+      await this.prisma.pushDelivery.delete({ where: { dedupeKey } })
+    } catch {
+      // Claim already gone.
+    }
+  }
+
+  private async sendWeb(device: DeviceRow, message: PushMessage) {
+    try {
+      await webpush.sendNotification(
+        {
+          endpoint: device.endpoint,
+          keys: { p256dh: device.p256dh, auth: device.auth },
+        },
+        JSON.stringify(message),
+      )
+      return true
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode
+      if (status === 404 || status === 410) {
+        try {
+          await this.prisma.pushDevice.delete({ where: { endpoint: device.endpoint } })
+        } catch {
+          // The browser already dropped it, or another tick removed the row.
+        }
+      } else {
+        this.logger.warn(`Push failed: ${(err as Error).message}`)
+      }
+      return false
+    }
+  }
+
+  private async ensureKeys() {
+    if (this.ready && this.publicKey) return true
+    const envPublic = process.env.VAPID_PUBLIC_KEY?.trim()
+    const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim()
+    let publicKey = envPublic || ''
+    let privateKey = envPrivate || ''
+
+    if (!publicKey || !privateKey) {
+      const stored = await this.prisma.pushVapidKey.findUnique({ where: { id: 'default' } })
+      if (stored) {
+        publicKey = stored.publicKey
+        privateKey = stored.privateKey
+      } else {
+        const generated = webpush.generateVAPIDKeys()
+        try {
+          await this.prisma.pushVapidKey.create({
+            data: {
+              id: 'default',
+              publicKey: generated.publicKey,
+              privateKey: generated.privateKey,
+            },
+          })
+          publicKey = generated.publicKey
+          privateKey = generated.privateKey
+          this.logger.log('Created VAPID keys for phone notices')
+        } catch {
+          const again = await this.prisma.pushVapidKey.findUnique({ where: { id: 'default' } })
+          if (!again) return false
+          publicKey = again.publicKey
+          privateKey = again.privateKey
+        }
+      }
+    }
+
+    const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:privacidad@dojirapp.cl'
+    webpush.setVapidDetails(subject, publicKey, privateKey)
+    this.publicKey = publicKey
+    this.ready = true
+    return true
+  }
+}

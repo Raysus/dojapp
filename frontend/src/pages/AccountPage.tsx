@@ -16,6 +16,10 @@ import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
 import { IconDojo, IconUser } from '../components/icons';
 import { professorDojoPath } from '../platform/routes';
+import { isNativeApp } from '../platform/native';
+import { useMobileApp } from '../mobile/mobileAppContext';
+import PushNoticesCard from '../components/PushNoticesCard';
+import BiometricLockCard from '../components/BiometricLockCard';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
 const roleLabels: Record<string, string> = {
   ADMIN: 'Administrador',
@@ -60,6 +64,7 @@ export default function AccountPage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const mobile = useMobileApp();
 
   useEffect(() => {
     let mounted = true;
@@ -228,6 +233,47 @@ export default function AccountPage() {
 
       {error ? <div className="alert error">{error}</div> : null}
       {success ? <div className="alert success">{success}</div> : null}
+
+      <section className="card stack">
+        <h2 style={{ margin: 0 }}>En el teléfono</h2>
+        {isNativeApp() ? (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Estás en la app
+              {mobile?.shellVersion ? ` ${mobile.shellVersion}` : ''}. Si publicamos un archivo
+              nuevo, te avisamos al abrirla.
+            </p>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={mobile?.checkingUpdate}
+              onClick={() => void mobile?.checkForUpdate(true)}
+            >
+              {mobile?.checkingUpdate ? 'Buscando…' : 'Buscar actualización'}
+            </button>
+            {mobile?.updateMessage ? <p>{mobile.updateMessage}</p> : null}
+          </>
+        ) : (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Déjala en el ícono del teléfono. En iPhone se agrega desde Safari. En Android puedes
+              descargar el archivo mientras no esté en la tienda.
+            </p>
+            <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <button className="button" type="button" onClick={() => mobile?.openInstallGuide()}>
+                Ver instructivo
+              </button>
+              <Link className="button secondary" to="/instalar">
+                Abrir la guía
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
+
+      <PushNoticesCard role={user.role} />
+
+      <BiometricLockCard />
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Perfil</h2>

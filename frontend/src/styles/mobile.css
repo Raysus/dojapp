@@ -147,6 +147,185 @@
   border-color: rgba(248, 113, 113, 0.35);
 }
 
+.studentShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#material,
+#examen,
+#eventos {
+  scroll-margin-top: 16px;
+}
+
+.attendanceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.attendanceGrid {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tatamiBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+}
+
+.tatamiHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tatamiHead h1 {
+  font-size: 28px;
+}
+
+.tatamiGrid {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tatamiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.tatamiName {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.tatamiActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tatamiBtn,
+.tatamiLate,
+.pinKey {
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tatamiBtn {
+  min-height: 72px;
+  font-size: 18px;
+}
+
+.tatamiBtn[aria-pressed='true'].is-present {
+  background: #1f6b3a;
+  border-color: #1f6b3a;
+  color: #f3efe6;
+}
+
+.tatamiBtn[aria-pressed='true'].is-absent {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
+  color: #f3efe6;
+}
+
+.tatamiLate[aria-pressed='true'] {
+  background: #b8893a;
+  border-color: #b8893a;
+  color: #070806;
+}
+
+.tatamiPin {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(7, 8, 6, 0.72);
+}
+
+.tatamiPinCard {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.tatamiPinDots {
+  font-size: 28px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.pinPad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pinKey {
+  font-size: 22px;
+}
+
+.biometricLock {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  background: #070806;
+  color: #f3efe6;
+}
+
+.biometricLock h1 {
+  color: #f3efe6;
+}
+
+body.tatami-open .appHeader,
+body.tatami-open .mobileTabBar,
+body.tatami-open .appUpdateBar {
+  display: none;
+}
+
+body.tatami-open .mobileMain,
+body.tatami-open .appMain {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .attendanceGrid,
+  .tatamiGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .appMain {
     padding: 16px;

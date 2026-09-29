@@ -539,3 +539,22 @@ button.pill {
     text-align: left;
   }
 }
+
+.pushToggle {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  align-items: start;
+  min-height: 44px;
+}
+
+.pushToggle input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+}
+
+.pushToggle strong,
+.pushToggle .muted {
+  display: block;
+}

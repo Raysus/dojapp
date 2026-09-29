@@ -133,6 +133,9 @@ model User {
   ledgerEntries            LedgerEntry[]
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
   consentRecords           ConsentRecord[]
+  pushDevices              PushDevice[]
+  pushPreference           PushPreference?
+  pushDeliveries           PushDelivery[]
 }
 
 model RefreshToken {
@@ -689,4 +692,49 @@ model ConsentRecord {
 
   @@index([dojoId, createdAt])
   @@index([userId, dojoId, kind, createdAt])
+}
+
+/**
+ * Web Push device for class, exam and fee notices.
+ * VAPID keys live in one row so a deploy can send without a manual secret.
+ */
+model PushVapidKey {
+  id         String @id
+  publicKey  String
+  privateKey String
+}
+
+model PushDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  kind      String   @default("web")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PushPreference {
+  userId  String  @id
+  classOn Boolean @default(true)
+  examOn  Boolean @default(true)
+  feeOn   Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushDelivery {
+  id        String   @id @default(uuid())
+  dedupeKey String   @unique
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

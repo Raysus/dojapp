@@ -24,6 +24,7 @@ import { EventsModule } from './events/events.module'
 import { PrivacyModule } from './privacy/privacy.module'
 import { ConsentsModule } from './consents/consents.module'
 import { MailModule } from './mail/mail.module'
+import { PushModule } from './push/push.module'
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { MailModule } from './mail/mail.module'
     EventsModule,
     PrivacyModule,
     ConsentsModule,
+    PushModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.

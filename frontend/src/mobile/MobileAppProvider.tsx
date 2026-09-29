@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { isNativeApp } from '../platform/native'
+import {
+  isNewerShell,
+  parseMobileRelease,
+  releaseManifestUrl,
+  resolveApkUrl,
+  type MobileRelease,
+} from '../platform/mobileRelease'
+import InstallGuide from './InstallGuideDialog'
+import { MobileAppContext, type MobileAppValue, type ShellUpdate } from './mobileAppContext'
+import '../styles/install.css'
+
+const DISMISS_KEY = 'dojirapp.phoneInstall.dismissed'
+const LATER_KEY = 'dojirapp.shellUpdate.later'
+
+function isStandalone() {
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
+}
+
+async function readShell() {
+  const { App } = await import('@capacitor/app')
+  return App.getInfo()
+}
+
+async function loadRelease(): Promise<{ release: MobileRelease; manifestUrl: string } | null> {
+  const manifestUrl = releaseManifestUrl(isNativeApp(), window.location.href)
+  const response = await fetch(manifestUrl, { cache: 'no-store' })
+  if (!response.ok) return null
+  const release = parseMobileRelease(await response.json())
+  if (!release) return null
+  return { release, manifestUrl: response.url || manifestUrl }
+}
+
+export default function MobileAppProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth()
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [shellVersion, setShellVersion] = useState<string | null>(null)
+  const [shellUpdate, setShellUpdate] = useState<ShellUpdate | null>(null)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null)
+  const [webUpdateReady, setWebUpdateReady] = useState(false)
+
+  const checkForUpdate = useCallback(async (manual = false) => {
+    if (!isNativeApp()) return
+    if (manual) {
+      setCheckingUpdate(true)
+      setUpdateMessage(null)
+    }
+    try {
+      const info = await readShell()
+      setShellVersion(info.version)
+      const loaded = await loadRelease()
+      if (!loaded) {
+        if (manual) setUpdateMessage('No pude revisar si hay una versión nueva.')
+        return
+      }
+      if (!isNewerShell(info.build, loaded.release.versionCode)) {
+        setShellUpdate(null)
+        if (manual) setUpdateMessage('Estás en la última versión.')
+        return
+      }
+      const later = sessionStorage.getItem(LATER_KEY)
+      const update = {
+        version: loaded.release.version,
+        notes: loaded.release.notes,
+        apkUrl: resolveApkUrl(loaded.release, loaded.manifestUrl),
+        versionCode: loaded.release.versionCode,
+      }
+      if (!manual && later === String(update.versionCode)) {
+        setShellUpdate(null)
+        return
+      }
+      setShellUpdate(update)
+    } catch {
+      if (manual) setUpdateMessage('No pude revisar si hay una versión nueva.')
+    } finally {
+      if (manual) setCheckingUpdate(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isNativeApp()) return
+    void checkForUpdate()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkForUpdate()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [checkForUpdate])
+
+  useEffect(() => {
+    if (isNativeApp() || !('serviceWorker' in navigator) || !import.meta.env.PROD) return
+    const mark = (worker: ServiceWorker | null) => {
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+          setWebUpdateReady(true)
+        }
+      })
+    }
+    void navigator.serviceWorker.register('/sw.js').then(registration => {
+      mark(registration.installing)
+      registration.addEventListener('updatefound', () => mark(registration.installing))
+      void registration.update()
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!user || isNativeApp() || isStandalone()) return
+    if (localStorage.getItem(DISMISS_KEY) === '1') return
+    setGuideOpen(true)
+  }, [user])
+
+  const applyWebUpdate = useCallback(() => {
+    const waiting = navigator.serviceWorker?.controller
+    navigator.serviceWorker?.getRegistration().then(registration => {
+      registration?.waiting?.postMessage('SKIP_WAITING')
+    })
+    if (waiting) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+        once: true,
+      })
+    } else {
+      window.location.reload()
+    }
+  }, [])
+
+  const value = useMemo<MobileAppValue>(
+    () => ({
+      openInstallGuide: () => setGuideOpen(true),
+      shellVersion,
+      shellUpdate,
+      checkingUpdate,
+      updateMessage,
+      checkForUpdate,
+      dismissShellUpdate: () => {
+        if (shellUpdate) sessionStorage.setItem(LATER_KEY, String(shellUpdate.versionCode))
+        setShellUpdate(null)
+      },
+      webUpdateReady,
+      applyWebUpdate,
+    }),
+    [
+      shellVersion,
+      shellUpdate,
+      checkingUpdate,
+      updateMessage,
+      checkForUpdate,
+      webUpdateReady,
+      applyWebUpdate,
+    ],
+  )
+
+  const closeGuide = useCallback(() => {
+    localStorage.setItem(DISMISS_KEY, '1')
+    setGuideOpen(false)
+  }, [])
+
+  return (
+    <MobileAppContext.Provider value={value}>
+      {children}
+      {guideOpen && !isNativeApp() ? <InstallGuide onClose={closeGuide} /> : null}
+    </MobileAppContext.Provider>
+  )
+}

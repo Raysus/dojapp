@@ -20,6 +20,7 @@ android/.gradle
 android/build
 android/local.properties
 frontend/.tmp
+public/descargas/*.apk
 
 keystore.properties
 *.jks

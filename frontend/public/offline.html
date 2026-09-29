@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dojirapp</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #070806;
+        color: #f3efe6;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        padding: 24px;
+      }
+      main {
+        max-width: 28rem;
+      }
+      p {
+        color: #e0b45a;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        font-weight: 700;
+      }
+      h1 {
+        font-size: 2rem;
+        margin: 0 0 12px;
+      }
+      button {
+        margin-top: 20px;
+        min-height: 44px;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 10px;
+        background: #e0b45a;
+        color: #070806;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Dojirapp</p>
+      <h1>Sin conexión</h1>
+      <p style="letter-spacing: 0; text-transform: none; color: #f3efe6; font-weight: 500">
+        No se pudo abrir la escuela. Revisa el WiFi y vuelve a intentar. Lo que ya
+        marcaste en asistencia se sincroniza al reconectar.
+      </p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+  </body>
+</html>
