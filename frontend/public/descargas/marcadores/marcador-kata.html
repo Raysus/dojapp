@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marcador Kata · Dojirapp</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070806'/%3E%3Cpath d='M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4' stroke='%23e0b45a' stroke-width='4.2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M12 32h40' stroke='%23e0b45a' stroke-width='5' stroke-linecap='round'/%3E%3Crect x='43.2' y='27.2' width='7.2' height='9.6' rx='1.2' fill='%23e0b45a'/%3E%3C/svg%3E">
+<style>
+:root {
+  --ink: #070806;
+  --ink-2: #12130f;
+  --ink-3: #1c1d18;
+  --line: rgba(243, 239, 230, 0.12);
+  --gi: #f3efe6;
+  --muted: rgba(243, 239, 230, 0.62);
+  --gold: #e0b45a;
+  --gold-soft: rgba(224, 180, 90, 0.16);
+  --strike: #c4452d;
+  --ok: #5fb36f;
+  --display: Oswald, "Bebas Neue", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --sans: Sora, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: radial-gradient(ellipse 80% 60% at 0% 0%, rgba(196, 69, 45, 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(224, 180, 90, 0.1), transparent 55%), var(--ink);
+  color: var(--gi);
+  font-family: var(--sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.top {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 8, 6, 0.7);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.brand svg { width: 38px; height: 38px; flex: none; }
+.brand b { display: block; font-family: var(--display); font-size: 1.35rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1; }
+.brand small { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); font-size: 0.82rem;
+}
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6b645a; }
+.pill.on { color: var(--gi); border-color: rgba(95, 179, 111, 0.45); }
+.pill.on::before { background: var(--ok); box-shadow: 0 0 0 4px rgba(95, 179, 111, 0.18); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--ink-3);
+  font-weight: 600; letter-spacing: 0.01em;
+  transition: background 0.15s, border-color 0.15s, transform 0.08s;
+}
+.btn:hover { border-color: rgba(243, 239, 230, 0.3); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.btn.gold:hover { background: #ecc574; }
+.btn.ghost { background: transparent; }
+.btn.big { min-height: 58px; font-size: 1.05rem; padding: 0 24px; border-radius: 14px; }
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 6px;
+  border: 1px solid currentColor; font-family: var(--sans); font-size: 0.72em; font-weight: 700;
+  opacity: 0.7; text-align: center;
+}
+
+.layout {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+  gap: 20px; padding: 20px 22px 28px; max-width: 1400px; margin: 0 auto;
+}
+.card {
+  background: linear-gradient(180deg, rgba(28, 29, 24, 0.92), rgba(18, 19, 15, 0.92));
+  border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px;
+}
+.card + .card { margin-top: 16px; }
+.card h2 {
+  margin: 0 0 14px; font-family: var(--display); font-weight: 600;
+  font-size: 0.95rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold);
+  display: flex; align-items: center; gap: 10px;
+}
+.card h2 .step {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--gold-soft); color: var(--gold); font-size: 0.8rem; letter-spacing: 0;
+}
+.card h2 .aside { margin-left: auto; color: var(--muted); font-family: var(--sans); letter-spacing: 0; text-transform: none; font-size: 0.8rem; font-weight: 500; }
+
+.fields { display: grid; grid-template-columns: 0.6fr 1.2fr 1.4fr; gap: 12px; }
+.field label { display: block; font-size: 0.75rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+.field input {
+  width: 100%; height: 46px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(7, 8, 6, 0.6); font-size: 1rem;
+}
+.field input::placeholder { color: rgba(243, 239, 230, 0.32); }
+.field input:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px var(--gold-soft); }
+
+.seg { display: inline-flex; padding: 4px; border-radius: 14px; background: rgba(7, 8, 6, 0.7); border: 1px solid var(--line); }
+.seg button {
+  min-width: 108px; height: 42px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--muted); font-weight: 700;
+}
+.seg button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+
+.judges { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.judge {
+  position: relative; border-radius: 16px; padding: 12px 10px 10px;
+  background: rgba(7, 8, 6, 0.55); border: 1px solid var(--line);
+  transition: border-color 0.15s, opacity 0.2s, background 0.2s;
+}
+.judge span { display: block; text-align: center; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
+.judge input {
+  display: block; width: 100%; margin-top: 6px; height: 72px; border: 0; border-radius: 12px;
+  background: transparent; text-align: center;
+  font-family: var(--display); font-size: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.judge input:focus { outline: none; background: var(--gold-soft); }
+.judge:focus-within { border-color: var(--gold); }
+.judge.bad { border-color: var(--strike); }
+.judge.bad input { color: #ff8a73; }
+.judge.drop { opacity: 0.55; }
+.judge.drop input { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(196, 69, 45, 0.9); }
+.judge .tag {
+  position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%);
+  padding: 2px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em;
+  background: var(--strike); color: #fff; text-transform: uppercase; white-space: nowrap; display: none;
+}
+.judge.drop .tag { display: block; }
+.hint { margin: 18px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+.result {
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 22px;
+}
+.mini span { display: block; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.mini b { font-family: var(--display); font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+.total { text-align: center; }
+.total span { display: block; font-size: 0.72rem; color: var(--gold); letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; }
+.total b { font-family: var(--display); font-size: 4.4rem; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.total b.empty { color: rgba(243, 239, 230, 0.2); }
+.actions { display: grid; gap: 10px; }
+.published { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: rgba(95, 179, 111, 0.12); color: #bfe3c5; font-size: 0.88rem; display: none; }
+.published.show { display: block; }
+
+.preview-wrap { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 16 / 9; background: #000; }
+.preview-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.preview-note { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; }
+
+.history { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; }
+.history li {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.history li:last-child { border-bottom: 0; }
+.history .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history .meta { grid-column: 1; color: var(--muted); font-size: 0.78rem; }
+.history .pts { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-family: var(--display); font-size: 1.7rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.empty-list { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
+
+.keys { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 0.82rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+  padding: 12px 18px; border-radius: 12px; background: var(--gi); color: var(--ink); font-weight: 600;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 20;
+  max-width: min(560px, 92vw); text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .fields { grid-template-columns: 1fr 1fr; }
+  .fields .field:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .top { flex-wrap: wrap; }
+  .judges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .result { grid-template-columns: 1fr 1fr; }
+  .total, .actions { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12130f"/><path d="M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4" stroke="#e0b45a" stroke-width="4.2" stroke-linecap="round"/><path d="M12 32h40" stroke="#e0b45a" stroke-width="5" stroke-linecap="round"/><rect x="43.2" y="27.2" width="7.2" height="9.6" rx="1.2" fill="#e0b45a"/></svg>
+    <div><b>Marcador Kata</b><small>Dojirapp · funciona sin internet</small></div>
+  </div>
+  <span class="pill" id="displayStatus">Pantalla pública cerrada</span>
+  <button class="btn gold" type="button" id="openDisplay">Abrir pantalla pública</button>
+</header>
+
+<main class="layout">
+  <section>
+    <div class="card">
+      <h2><span class="step">1</span>Datos del turno</h2>
+      <div class="fields">
+        <div class="field"><label for="tatami">Tatami</label><input id="tatami" maxlength="20" placeholder="1" autocomplete="off"></div>
+        <div class="field"><label for="category">Categoría</label><input id="category" maxlength="40" placeholder="Ej: Kata infantil 8-9 años" autocomplete="off"></div>
+        <div class="field"><label for="competitor">Competidor</label><input id="competitor" maxlength="50" placeholder="Nombre y escuela (opcional)" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>Puntajes de los jueces<span class="aside" id="ruleText"></span></h2>
+      <div class="seg" role="group" aria-label="Cantidad de jueces">
+        <button type="button" data-judges="3">3 jueces</button>
+        <button type="button" data-judges="5">5 jueces</button>
+        <button type="button" data-judges="7">7 jueces</button>
+      </div>
+      <div class="judges" id="judges"></div>
+      <p class="hint">Escribe cada nota y pasa al siguiente juez con <kbd>Enter</kbd>. Acepta coma o punto (8,5 o 8.5).</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>Resultado</h2>
+      <div class="result">
+        <div class="mini"><span>Menor</span><b id="low">—</b></div>
+        <div class="mini"><span>Mayor</span><b id="high">—</b></div>
+        <div class="total"><span>Puntaje total</span><b id="total" class="empty">0.0</b></div>
+        <div class="actions">
+          <button class="btn gold big" type="button" id="publish" disabled>Mostrar en pantalla <kbd>Enter</kbd></button>
+          <button class="btn big" type="button" id="next">Siguiente competidor</button>
+        </div>
+      </div>
+      <div class="published" id="publishedNote">En pantalla. Cuando termine el anuncio, pasa al siguiente competidor.</div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Lo que ve el público</h2>
+      <div class="preview-wrap"><iframe id="preview" title="Vista previa de la pantalla pública" tabindex="-1"></iframe></div>
+      <p class="preview-note">Abre la pantalla pública, arrástrala al proyector o TV y haz clic en ella para pantalla completa.</p>
+    </div>
+    <div class="card">
+      <h2>Historial del torneo<span class="aside"><button class="link" type="button" id="clearHistory">Borrar</button></span></h2>
+      <ul class="history" id="history"></ul>
+    </div>
+    <div class="card">
+      <h2>Atajos</h2>
+      <div class="keys">
+        <span><kbd>Enter</kbd> siguiente juez / mostrar</span>
+        <span><kbd>Enter</kbd> otra vez: siguiente competidor</span>
+        <span><kbd>Tab</kbd> moverse entre campos</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'dojirapp.marcador.kata.v1';
+  var RULES = {
+    3: 'Suman los 3 jueces',
+    5: 'Se descartan la nota más alta y la más baja; suman 3',
+    7: 'Se descartan la nota más alta y la más baja; suman 5'
+  };
+
+  var state = load() || {
+    tatami: '', category: '', competitor: '',
+    judges: 5, scores: ['', '', '', '', '', '', ''],
+    shown: null, history: [], turn: Date.now()
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var display = null;
+  var previewDoc = null;
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function parseScore(raw) {
+    var v = String(raw || '').trim().replace(',', '.');
+    if (!v) return { empty: true };
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) return { bad: true };
+    return { value: parseFloat(v) };
+  }
+  function fmt(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+  function compute() {
+    var n = state.judges;
+    var values = [];
+    var anyBad = false;
+    for (var i = 0; i < n; i++) {
+      var p = parseScore(state.scores[i]);
+      if (p.bad) anyBad = true;
+      values.push(p.value === undefined ? null : p.value);
+    }
+    var complete = !anyBad && values.every(function (v) { return v !== null; });
+    var filled = values.filter(function (v) { return v !== null; });
+    var result = { values: values, complete: complete, low: null, high: null, lowIdx: -1, highIdx: -1, total: null };
+    if (filled.length) {
+      result.low = Math.min.apply(null, filled);
+      result.high = Math.max.apply(null, filled);
+    }
+    if (!complete) return result;
+    var sum = values.reduce(function (a, b) { return a + b; }, 0);
+    if (n === 3) {
+      result.total = sum;
+    } else {
+      result.highIdx = values.indexOf(result.high);
+      for (var k = 0; k < n; k++) {
+        if (k !== result.highIdx && values[k] === result.low) { result.lowIdx = k; break; }
+      }
+      result.total = sum - values[result.highIdx] - values[result.lowIdx];
+    }
+    return result;
+  }
+
+  /* ---------- Operador ---------- */
+
+  function buildJudges() {
+    var wrap = $('judges');
+    wrap.style.setProperty('--n', state.judges);
+    wrap.innerHTML = '';
+    for (var i = 0; i < state.judges; i++) {
+      var box = document.createElement('div');
+      box.className = 'judge';
+      box.innerHTML = '<span>Juez ' + (i + 1) + '</span>' +
+        '<input inputmode="decimal" autocomplete="off" maxlength="5" aria-label="Nota del juez ' + (i + 1) + '">' +
+        '<em class="tag"></em>';
+      var input = box.querySelector('input');
+      input.value = state.scores[i] || '';
+      input.dataset.index = i;
+      input.addEventListener('input', onScoreInput);
+      input.addEventListener('keydown', onScoreKey);
+      input.addEventListener('focus', function () { this.select(); });
+      wrap.appendChild(box);
+    }
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.judges) === state.judges));
+    });
+    $('ruleText').textContent = RULES[state.judges];
+  }
+
+  function judgeInputs() { return Array.prototype.slice.call(document.querySelectorAll('#judges input')); }
+
+  function onScoreInput(e) {
+    var i = Number(e.target.dataset.index);
+    state.scores[i] = e.target.value;
+    if (state.shown) state.shown = null;
+    refresh();
+    if (/^\d[.,]\d$/.test(e.target.value.trim())) focusNext(i);
+  }
+
+  function onScoreKey(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var i = Number(e.target.dataset.index);
+    var r = compute();
+    if (r.complete) { publish(); return; }
+    focusNext(i);
+  }
+
+  function focusNext(i) {
+    var inputs = judgeInputs();
+    for (var k = 1; k <= inputs.length; k++) {
+      var j = (i + k) % inputs.length;
+      if (parseScore(inputs[j].value).value === undefined) { inputs[j].focus(); return; }
+    }
+    $('publish').focus();
+  }
+
+  function refresh() {
+    var r = compute();
+    judgeInputs().forEach(function (input, i) {
+      var box = input.parentElement;
+      var p = parseScore(input.value);
+      box.classList.toggle('bad', !!p.bad);
+      var drop = i === r.highIdx || i === r.lowIdx;
+      box.classList.toggle('drop', drop);
+      box.querySelector('.tag').textContent = i === r.highIdx ? 'Descartada ↑' : i === r.lowIdx ? 'Descartada ↓' : '';
+    });
+    $('low').textContent = r.low === null ? '—' : fmt(r.low);
+    $('high').textContent = r.high === null ? '—' : fmt(r.high);
+    var total = $('total');
+    total.textContent = r.total === null ? '0.0' : fmt(r.total);
+    total.classList.toggle('empty', r.total === null);
+    $('publish').disabled = !r.complete;
+    $('publishedNote').classList.toggle('show', !!state.shown);
+    save();
+    paintAll();
+  }
+
+  function publish() {
+    var r = compute();
+    if (!r.complete) { toast('Faltan notas por ingresar.'); return; }
+    state.shown = {
+      total: r.total,
+      values: r.values.slice(),
+      highIdx: r.highIdx,
+      lowIdx: r.lowIdx,
+      stamp: Date.now()
+    };
+    var entry = {
+      turn: state.turn,
+      at: Date.now(),
+      tatami: state.tatami,
+      category: state.category,
+      competitor: state.competitor,
+      total: r.total,
+      judges: state.judges
+    };
+    if (state.history[0] && state.history[0].turn === state.turn) state.history[0] = entry;
+    else state.history.unshift(entry);
+    state.history = state.history.slice(0, 200);
+    renderHistory();
+    refresh();
+    if (!isDisplayOpen()) toast('Puntaje listo. Abre la pantalla pública para que lo vea el público.');
+    $('next').focus();
+  }
+
+  function nextCompetitor() {
+    state.scores = ['', '', '', '', '', '', ''];
+    state.competitor = '';
+    state.shown = null;
+    state.turn = Date.now();
+    $('competitor').value = '';
+    buildJudges();
+    refresh();
+    $('competitor').focus();
+  }
+
+  function renderHistory() {
+    var list = $('history');
+    if (!state.history.length) {
+      list.innerHTML = '<li class="empty-list">Aún no hay puntajes mostrados.</li>';
+      return;
+    }
+    list.innerHTML = '';
+    state.history.forEach(function (h) {
+      var li = document.createElement('li');
+      var time = new Date(h.at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+      var meta = [h.category, h.tatami ? 'Tatami ' + h.tatami : '', h.judges + ' jueces', time].filter(Boolean).join(' · ');
+      li.innerHTML = '<span class="who"></span><span class="meta"></span><span class="pts"></span>';
+      li.querySelector('.who').textContent = h.competitor || 'Sin nombre';
+      li.querySelector('.meta').textContent = meta;
+      li.querySelector('.pts').textContent = fmt(h.total);
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------- Pantalla pública ---------- */
+
+  function displayDocument(isPopup) {
+    return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Kata · Pantalla pública</title>' +
+      '<style>' +
+      '*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}' +
+      'body{background:#070806;color:#f3efe6;font-family:Oswald,"Bebas Neue","Arial Narrow","Segoe UI",system-ui,sans-serif;cursor:none}' +
+      '#root{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:3.2vmin 4vmin;' +
+      'background:radial-gradient(ellipse 70% 60% at 50% 110%,rgba(224,180,90,.18),transparent 60%),radial-gradient(ellipse 60% 50% at 0% 0%,rgba(196,69,45,.2),transparent 60%),#070806}' +
+      '.top{display:flex;align-items:center;gap:3vmin;font-size:4.2vmin;letter-spacing:.08em;text-transform:uppercase}' +
+      '.tatami{padding:.5vmin 2.2vmin;border-radius:1.4vmin;background:#e0b45a;color:#070806;font-weight:700;white-space:nowrap}' +
+      '.cat{color:rgba(243,239,230,.85);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.center{display:grid;place-items:center;align-content:center;text-align:center;min-height:0}' +
+      '.name{font-size:7vmin;font-weight:600;letter-spacing:.03em;line-height:1.05;max-width:92vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.05em}' +
+      '.label{margin-top:1vmin;font-size:3vmin;letter-spacing:.3em;text-transform:uppercase;color:#e0b45a}' +
+      '.score{font-size:34vmin;font-weight:700;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:.01em;text-shadow:0 1.2vmin 5vmin rgba(0,0,0,.6)}' +
+      '.idle .score{color:rgba(243,239,230,.12)}' +
+      '.pop .score{animation:pop .6s cubic-bezier(.2,1.4,.4,1)}' +
+      '@keyframes pop{0%{transform:scale(.82);opacity:.2}100%{transform:none;opacity:1}}' +
+      '.judges{display:flex;justify-content:center;gap:1.8vmin;flex-wrap:wrap}' +
+      '.j{min-width:12vmin;padding:1.2vmin 1.6vmin;border-radius:1.6vmin;background:rgba(243,239,230,.07);border:.25vmin solid rgba(243,239,230,.12);text-align:center}' +
+      '.j small{display:block;font-size:2vmin;letter-spacing:.2em;color:rgba(243,239,230,.55)}' +
+      '.j b{display:block;font-size:5.4vmin;font-variant-numeric:tabular-nums}' +
+      '.j.drop{opacity:.4}.j.drop b{text-decoration:line-through;text-decoration-color:#c4452d;text-decoration-thickness:.5vmin}' +
+      '.idle .judges{visibility:hidden}' +
+      '.foot{display:flex;justify-content:space-between;align-items:end;margin-top:2vmin;font-size:2.2vmin;letter-spacing:.2em;text-transform:uppercase;color:rgba(243,239,230,.4)}' +
+      '#fs{position:fixed;inset:auto 0 3vmin;margin:auto;width:max-content;padding:1.4vmin 2.6vmin;border-radius:99px;border:0;background:#f3efe6;color:#070806;font:600 2.4vmin "Segoe UI",system-ui,sans-serif;cursor:pointer}' +
+      '</style></head><body>' +
+      '<div id="root" class="idle">' +
+      '<div class="top"><span class="tatami" id="tatami"></span><span class="cat" id="cat"></span></div>' +
+      '<div class="center"><div class="name" id="name"></div><div class="label">Puntaje</div><div class="score" id="score">—</div></div>' +
+      '<div><div class="judges" id="judges"></div><div class="foot"><span>Kata</span><span>Dojirapp</span></div></div>' +
+      '</div>' +
+      (isPopup
+        ? '<button id="fs" type="button">Clic aquí para pantalla completa</button>' +
+          '<script>(function(){var b=document.getElementById("fs");function s(){b.style.display=document.fullscreenElement?"none":"block"}' +
+          'b.onclick=function(){var d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d)};' +
+          'document.addEventListener("fullscreenchange",s);document.addEventListener("dblclick",function(){if(!document.fullscreenElement)b.onclick()});s()})()<\/script>'
+        : '') +
+      '</body></html>';
+  }
+
+  function paint(doc) {
+    if (!doc) return;
+    var root = doc.getElementById('root');
+    if (!root) return;
+    var tatami = doc.getElementById('tatami');
+    tatami.textContent = 'Tatami ' + state.tatami;
+    tatami.style.display = state.tatami ? '' : 'none';
+    doc.getElementById('cat').textContent = state.category || 'Kata';
+    doc.getElementById('name').textContent = state.competitor || '';
+    var shown = state.shown;
+    root.classList.toggle('idle', !shown);
+    var judges = doc.getElementById('judges');
+    judges.innerHTML = '';
+    if (!shown) {
+      doc.getElementById('score').textContent = '—';
+      root.classList.remove('pop');
+      return;
+    }
+    doc.getElementById('score').textContent = fmt(shown.total);
+    shown.values.forEach(function (v, i) {
+      var el = doc.createElement('div');
+      el.className = 'j' + (i === shown.highIdx || i === shown.lowIdx ? ' drop' : '');
+      el.innerHTML = '<small>J' + (i + 1) + '</small><b>' + fmt(v) + '</b>';
+      judges.appendChild(el);
+    });
+    var key = shown.stamp + (doc === previewDoc ? 'p' : 'd');
+    if (doc['__lastPop'] !== key) {
+      doc['__lastPop'] = key;
+      root.classList.remove('pop');
+      void root.offsetWidth;
+      root.classList.add('pop');
+    }
+  }
+
+  function isDisplayOpen() {
+    try { return !!(display && !display.closed); } catch (e) { return false; }
+  }
+
+  function ensureDisplay() {
+    if (!isDisplayOpen()) return null;
+    try {
+      if (!display.document.getElementById('root')) {
+        display.document.open();
+        display.document.write(displayDocument(true));
+        display.document.close();
+      }
+      return display.document;
+    } catch (e) { return null; }
+  }
+
+  function paintAll() {
+    paint(previewDoc);
+    paint(ensureDisplay());
+  }
+
+  function openDisplay() {
+    display = window.open('', 'dojirapp-kata-publico', 'popup=yes,width=1280,height=720');
+    if (!display) {
+      toast('El navegador bloqueó la ventana. Permite ventanas emergentes para este archivo y vuelve a intentar.');
+      return;
+    }
+    ensureDisplay();
+    paintAll();
+    updateStatus();
+    try { display.focus(); } catch (e) {}
+  }
+
+  function updateStatus() {
+    var el = $('displayStatus');
+    var open = isDisplayOpen();
+    el.classList.toggle('on', open);
+    el.textContent = open ? 'Pantalla pública conectada' : 'Pantalla pública cerrada';
+    $('openDisplay').textContent = open ? 'Traer pantalla pública' : 'Abrir pantalla pública';
+  }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3800);
+  }
+
+  /* ---------- Inicio ---------- */
+
+  ['tatami', 'category', 'competitor'].forEach(function (key) {
+    var input = $(key);
+    input.value = state[key] || '';
+    input.addEventListener('input', function () { state[key] = input.value; save(); paintAll(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); var first = judgeInputs()[0]; if (key === 'competitor' && first) first.focus(); }
+    });
+  });
+
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.judges = Number(b.dataset.judges);
+      state.shown = null;
+      buildJudges();
+      refresh();
+      judgeInputs()[0].focus();
+    });
+  });
+
+  $('publish').addEventListener('click', publish);
+  $('next').addEventListener('click', nextCompetitor);
+  $('openDisplay').addEventListener('click', openDisplay);
+  $('clearHistory').addEventListener('click', function () {
+    if (!state.history.length) return;
+    if (!confirm('¿Borrar el historial de puntajes de este computador?')) return;
+    state.history = [];
+    save();
+    renderHistory();
+  });
+
+  var preview = $('preview');
+  preview.addEventListener('load', function () {
+    previewDoc = preview.contentDocument;
+    paint(previewDoc);
+  });
+  preview.srcdoc = displayDocument(false);
+
+  window.addEventListener('beforeunload', function () { save(); });
+  setInterval(updateStatus, 1000);
+
+  buildJudges();
+  renderHistory();
+  refresh();
+  updateStatus();
+  var first = judgeInputs()[0];
+  if (first && !state.scores[0]) first.focus();
+})();
+</script>
+</body>
+</html>

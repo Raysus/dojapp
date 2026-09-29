@@ -477,6 +477,13 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate('/marcadores')}
+                >
+                  Marcadores de torneo
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => void refreshDojo()}
                   disabled={loadingDojoData}
                 >

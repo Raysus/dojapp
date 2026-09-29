@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marcador Kumite · Dojirapp</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070806'/%3E%3Cpath d='M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4' stroke='%23e0b45a' stroke-width='4.2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M12 32h40' stroke='%23e0b45a' stroke-width='5' stroke-linecap='round'/%3E%3Crect x='43.2' y='27.2' width='7.2' height='9.6' rx='1.2' fill='%23e0b45a'/%3E%3C/svg%3E">
+<style>
+:root {
+  --ink: #070806;
+  --ink-2: #12130f;
+  --ink-3: #1c1d18;
+  --line: rgba(243, 239, 230, 0.12);
+  --gi: #f3efe6;
+  --muted: rgba(243, 239, 230, 0.62);
+  --gold: #e0b45a;
+  --gold-soft: rgba(224, 180, 90, 0.16);
+  --aka: #d93a2b;
+  --aka-soft: rgba(217, 58, 43, 0.16);
+  --ao: #2f6fe4;
+  --ao-soft: rgba(47, 111, 228, 0.18);
+  --ok: #5fb36f;
+  --display: Oswald, "Bebas Neue", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --sans: Sora, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: radial-gradient(ellipse 60% 50% at 0% 0%, rgba(217, 58, 43, 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(47, 111, 228, 0.14), transparent 60%), var(--ink);
+  color: var(--gi);
+  font-family: var(--sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.top {
+  display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+  border-bottom: 1px solid var(--line); background: rgba(7, 8, 6, 0.72); backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.brand svg { width: 36px; height: 36px; flex: none; }
+.brand b { display: block; font-family: var(--display); font-size: 1.3rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1; }
+.brand small { color: var(--muted); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; white-space: nowrap;
+}
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6b645a; }
+.pill.on { color: var(--gi); border-color: rgba(95, 179, 111, 0.45); }
+.pill.on::before { background: var(--ok); box-shadow: 0 0 0 4px rgba(95, 179, 111, 0.18); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--ink-3); font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, transform 0.08s, opacity 0.15s;
+}
+.btn:hover { border-color: rgba(243, 239, 230, 0.3); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn.gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.btn.sm { min-height: 34px; padding: 0 10px; border-radius: 10px; font-size: 0.85rem; }
+kbd {
+  display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 6px;
+  border: 1px solid currentColor; font-family: var(--sans); font-size: 0.7em; font-weight: 700; opacity: 0.72; text-align: center;
+}
+
+.board {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 0.95fr) minmax(0, 1fr);
+  gap: 16px; padding: 16px 20px 24px; max-width: 1500px; margin: 0 auto; align-items: start;
+}
+.card {
+  background: linear-gradient(180deg, rgba(28, 29, 24, 0.94), rgba(18, 19, 15, 0.94));
+  border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px;
+}
+.card + .card { margin-top: 14px; }
+.card h3 {
+  margin: 0 0 12px; font-family: var(--display); font-weight: 600; font-size: 0.85rem;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted);
+}
+
+/* Competidores */
+.side { position: relative; overflow: hidden; }
+.side::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--c); }
+.side.aka { --c: var(--aka); --c-soft: var(--aka-soft); }
+.side.ao { --c: var(--ao); --c-soft: var(--ao-soft); }
+.side-head { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.side-tag {
+  padding: 6px 12px; border-radius: 10px; background: var(--c); color: #fff;
+  font-family: var(--display); font-weight: 700; font-size: 1.1rem; letter-spacing: 0.12em;
+}
+.side-head input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: rgba(7, 8, 6, 0.55);
+}
+.side-head input:focus { outline: none; border-color: var(--c); box-shadow: 0 0 0 3px var(--c-soft); }
+.team-count { display: none; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.team-on .team-count { display: block; }
+.team-count b { color: var(--gi); font-family: var(--display); font-size: 1.2rem; }
+.score {
+  margin: 10px 0 8px; text-align: center; font-family: var(--display); font-weight: 700;
+  font-size: 7.5rem; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums;
+  text-shadow: 0 10px 40px var(--c-soft);
+}
+.point-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.point-btns .btn { min-height: 64px; border-radius: 14px; border-color: transparent; background: var(--c); color: #fff; font-size: 1.05rem; flex-direction: column; gap: 2px; }
+.point-btns .btn small { font-size: 0.72rem; font-weight: 500; opacity: 0.85; }
+.point-btns .btn:hover { filter: brightness(1.1); }
+.pen { margin-top: 14px; }
+.pen-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px; }
+.pen-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pen-row button {
+  flex: 1; min-width: 86px; min-height: 40px; padding: 0 10px; border-radius: 10px;
+  border: 1px dashed rgba(243, 239, 230, 0.25); background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600;
+}
+.pen-row button:hover:not(:disabled) { border-color: var(--c); color: var(--gi); }
+.pen-row button.lit { border-style: solid; border-color: var(--gold); background: var(--gold-soft); color: var(--gold); opacity: 1; cursor: default; }
+.pen-row button.lit.fatal { border-color: #ff6b57; background: rgba(255, 107, 87, 0.16); color: #ff9b8c; }
+.decision { margin-top: 14px; width: 100%; }
+.side.winner { box-shadow: 0 0 0 2px var(--gold), 0 20px 60px rgba(224, 180, 90, 0.18); }
+.side.loser { opacity: 0.6; }
+.win-badge {
+  display: none; margin-top: 12px; padding: 10px 12px; border-radius: 12px; text-align: center;
+  background: var(--gold); color: var(--ink); font-weight: 700; letter-spacing: 0.04em;
+}
+.side.winner .win-badge { display: block; }
+
+/* Centro */
+.timer-card { text-align: center; }
+.time {
+  font-family: var(--display); font-weight: 700; font-size: 6.4rem; line-height: 1;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.02em; margin: 2px 0 12px;
+}
+.time.warn { color: var(--gold); }
+.time.over { color: #ff6b57; }
+.time-state { font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); min-height: 1.2em; }
+.start {
+  width: 100%; min-height: 70px; border-radius: 16px; border: 0; font-family: var(--display);
+  font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  background: var(--ok); color: #06140a; display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+.start.running { background: #f0c04a; color: #1c1300; }
+.start kbd { font-size: 0.55em; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.row .btn { flex: 1; }
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.presets button[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+.inline { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 12px; color: var(--muted); font-size: 0.85rem; flex-wrap: wrap; }
+.inline input {
+  width: 56px; height: 36px; text-align: center; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(7, 8, 6, 0.55); font-variant-numeric: tabular-nums;
+}
+.inline input:focus { outline: none; border-color: var(--gold); }
+
+.settings { display: grid; gap: 12px; }
+.set { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.9rem; }
+.set input[type="text"], .set input[type="number"] {
+  height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(7, 8, 6, 0.55);
+}
+.set input[type="text"] { flex: 1; max-width: 230px; }
+.set input[type="number"] { width: 72px; text-align: center; }
+.set input:focus { outline: none; border-color: var(--gold); }
+.switch { position: relative; width: 48px; height: 28px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: #3a3a33; transition: background 0.15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch input:checked + span { background: var(--gold); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.preview-wrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 16 / 9; background: #000; }
+.preview-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; color: var(--muted); font-size: 0.8rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+  padding: 12px 18px; border-radius: 12px; background: var(--gi); color: var(--ink); font-weight: 600;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 20;
+  max-width: min(560px, 92vw); text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1180px) {
+  .board { grid-template-columns: 1fr 1fr; }
+  .center { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .center .card + .card { margin-top: 0; }
+  .score { font-size: 5.5rem; }
+}
+@media (max-width: 720px) {
+  .board, .center { grid-template-columns: 1fr; }
+  .top { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12130f"/><path d="M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4" stroke="#e0b45a" stroke-width="4.2" stroke-linecap="round"/><path d="M12 32h40" stroke="#e0b45a" stroke-width="5" stroke-linecap="round"/><rect x="43.2" y="27.2" width="7.2" height="9.6" rx="1.2" fill="#e0b45a"/></svg>
+    <div><b>Marcador Kumite</b><small>Dojirapp · funciona sin internet</small></div>
+  </div>
+  <button class="btn" type="button" id="undo" title="Deshacer la última acción (Z)">↶ Deshacer <kbd>Z</kbd></button>
+  <button class="btn" type="button" id="newMatch">Nuevo combate <kbd>N</kbd></button>
+  <span class="pill" id="displayStatus">Pantalla pública cerrada</span>
+  <button class="btn gold" type="button" id="openDisplay">Abrir pantalla pública</button>
+</header>
+
+<main class="board" id="board">
+  <section class="card side aka" id="side-aka" data-side="aka">
+    <div class="side-head">
+      <span class="side-tag">AKA</span>
+      <input data-name="aka" maxlength="40" placeholder="Nombre (opcional)" autocomplete="off" aria-label="Nombre de AKA">
+      <span class="team-count">Victorias <b data-team="aka">0</b></span>
+    </div>
+    <div class="score" data-score="aka">0</div>
+    <div class="point-btns">
+      <button class="btn" type="button" data-point="aka" data-value="0.5">Waza-ari <small>½ punto · <kbd>Q</kbd></small></button>
+      <button class="btn" type="button" data-point="aka" data-value="1">Ippon <small>1 punto · <kbd>W</kbd></small></button>
+    </div>
+    <div class="pen">
+      <div class="pen-label"><span>Jogai · salida</span></div>
+      <div class="pen-row">
+        <button type="button" data-pen="jogai" data-level="K" data-side="aka">Keikoku</button>
+        <button type="button" data-pen="jogai" data-level="C" data-side="aka">Chui</button>
+        <button type="button" data-pen="jogai" data-level="H" data-side="aka">Hansoku</button>
+      </div>
+    </div>
+    <div class="pen">
+      <div class="pen-label"><span>Contacto</span></div>
+      <div class="pen-row">
+        <button type="button" data-pen="contact" data-level="C" data-side="aka">Hansoku-chui</button>
+        <button type="button" data-pen="contact" data-level="H" data-side="aka">Hansoku</button>
+      </div>
+    </div>
+    <button class="btn decision" type="button" data-decision="aka">Gana AKA por decisión</button>
+    <div class="win-badge" data-reason="aka"></div>
+  </section>
+
+  <section class="center">
+    <div class="card timer-card">
+      <div class="time-state" id="timeState">Listo</div>
+      <div class="time" id="time">2:00</div>
+      <button class="start" type="button" id="startStop">Iniciar <kbd>Espacio</kbd></button>
+      <div class="row">
+        <button class="btn sm" type="button" id="minus">−1 s</button>
+        <button class="btn sm" type="button" id="resetTime">Reiniciar tiempo</button>
+        <button class="btn sm" type="button" id="plus">+1 s</button>
+      </div>
+      <div class="presets" id="presets">
+        <button class="btn sm" type="button" data-preset="60">1:00</button>
+        <button class="btn sm" type="button" data-preset="120">2:00</button>
+        <button class="btn sm" type="button" data-preset="180">3:00</button>
+        <button class="btn sm" type="button" data-preset="300">5:00</button>
+      </div>
+      <div class="inline">
+        Otro tiempo
+        <input id="customMin" inputmode="numeric" maxlength="2" aria-label="Minutos">:
+        <input id="customSec" inputmode="numeric" maxlength="2" aria-label="Segundos">
+        <button class="btn sm" type="button" id="applyCustom">Usar</button>
+      </div>
+      <div class="inline">
+        Campana de aviso a los
+        <input id="warnSec" inputmode="numeric" maxlength="3" aria-label="Segundos para la campana de aviso"> s
+        <button class="btn sm" type="button" id="testBell">Probar campana</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Lo que ve el público</h3>
+      <div class="preview-wrap"><iframe id="preview" title="Vista previa de la pantalla pública" tabindex="-1"></iframe></div>
+    </div>
+
+    <div class="card">
+      <h3>Ajustes del combate</h3>
+      <div class="settings">
+        <label class="set">Categoría <input type="text" id="category" maxlength="40" placeholder="Kumite" autocomplete="off"></label>
+        <label class="set">Puntos para ganar <input type="number" id="winPoint" min="0.5" max="20" step="0.5"></label>
+        <div class="set">Por equipos (cuenta victorias)
+          <span class="switch"><input type="checkbox" id="team" aria-label="Por equipos"><span></span></span></div>
+        <div class="set">Invertir lados en la pantalla pública
+          <span class="switch"><input type="checkbox" id="swap" aria-label="Invertir lados"><span></span></span></div>
+        <button class="btn sm" type="button" id="resetAll">Reiniciar todo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Atajos de teclado</h3>
+      <div class="keys">
+        <span><kbd>Espacio</kbd> iniciar / parar</span>
+        <span><kbd>Z</kbd> deshacer</span>
+        <span><kbd>Q</kbd> waza-ari AKA</span>
+        <span><kbd>P</kbd> waza-ari AO</span>
+        <span><kbd>W</kbd> ippon AKA</span>
+        <span><kbd>O</kbd> ippon AO</span>
+        <span><kbd>N</kbd> nuevo combate</span>
+        <span><kbd>Esc</kbd> salir de un campo</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card side ao" id="side-ao" data-side="ao">
+    <div class="side-head">
+      <span class="side-tag">AO</span>
+      <input data-name="ao" maxlength="40" placeholder="Nombre (opcional)" autocomplete="off" aria-label="Nombre de AO">
+      <span class="team-count">Victorias <b data-team="ao">0</b></span>
+    </div>
+    <div class="score" data-score="ao">0</div>
+    <div class="point-btns">
+      <button class="btn" type="button" data-point="ao" data-value="0.5">Waza-ari <small>½ punto · <kbd>P</kbd></small></button>
+      <button class="btn" type="button" data-point="ao" data-value="1">Ippon <small>1 punto · <kbd>O</kbd></small></button>
+    </div>
+    <div class="pen">
+      <div class="pen-label"><span>Jogai · salida</span></div>
+      <div class="pen-row">
+        <button type="button" data-pen="jogai" data-level="K" data-side="ao">Keikoku</button>
+        <button type="button" data-pen="jogai" data-level="C" data-side="ao">Chui</button>
+        <button type="button" data-pen="jogai" data-level="H" data-side="ao">Hansoku</button>
+      </div>
+    </div>
+    <div class="pen">
+      <div class="pen-label"><span>Contacto</span></div>
+      <div class="pen-row">
+        <button type="button" data-pen="contact" data-level="C" data-side="ao">Hansoku-chui</button>
+        <button type="button" data-pen="contact" data-level="H" data-side="ao">Hansoku</button>
+      </div>
+    </div>
+    <button class="btn decision" type="button" data-decision="ao">Gana AO por decisión</button>
+    <div class="win-badge" data-reason="ao"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'dojirapp.marcador.kumite.v1';
+  var OTHER = { aka: 'ao', ao: 'aka' };
+  var SIDE_NAME = { aka: 'AKA', ao: 'AO' };
+  var PEN_TEXT = {
+    jogai: { K: 'Jogai keikoku', C: 'Jogai chui', H: 'Jogai hansoku' },
+    contact: { C: 'Hansoku-chui', H: 'Hansoku' }
+  };
+  var PEN_SHORT = {
+    jogai: { K: 'K', C: 'C', H: 'H' },
+    contact: { C: 'HC', H: 'H' }
+  };
+  var MATCH_KEYS = ['names', 'score', 'jogai', 'contact', 'winner', 'reason', 'teamWins', 'category', 'winPoint', 'team', 'swap'];
+
+  function freshMatch(base) {
+    return {
+      names: { aka: '', ao: '' },
+      score: { aka: 0, ao: 0 },
+      jogai: { aka: [], ao: [] },
+      contact: { aka: [], ao: [] },
+      winner: null,
+      reason: '',
+      teamWins: base ? base.teamWins : { aka: 0, ao: 0 },
+      category: base ? base.category : 'Kumite',
+      winPoint: base ? base.winPoint : 1,
+      team: base ? base.team : false,
+      swap: base ? base.swap : false,
+      duration: base ? base.duration : 120000,
+      remaining: base ? base.duration : 120000,
+      warnSec: base ? base.warnSec : 30
+    };
+  }
+
+  var state = load() || freshMatch(null);
+  var undoStack = loadUndo();
+  var running = false;
+  var lastTick = 0;
+  var warned = state.remaining <= state.warnSec * 1000;
+  var display = null;
+  var previewDoc = null;
+  var audioCtx = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var qa = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && s.score) return s;
+    } catch (e) {}
+    return null;
+  }
+  function loadUndo() {
+    try {
+      var u = JSON.parse(localStorage.getItem(STORE_KEY + '.undo'));
+      if (Array.isArray(u)) return u;
+    } catch (e) {}
+    return [];
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORE_KEY + '.undo', JSON.stringify(undoStack));
+    } catch (e) {}
+  }
+
+  function snapshot() {
+    var snap = {};
+    MATCH_KEYS.forEach(function (k) { snap[k] = JSON.parse(JSON.stringify(state[k])); });
+    undoStack.push(snap);
+    if (undoStack.length > 80) undoStack.shift();
+  }
+  function undo() {
+    var snap = undoStack.pop();
+    if (!snap) { toast('No hay nada que deshacer.'); return; }
+    MATCH_KEYS.forEach(function (k) { state[k] = snap[k]; });
+    syncInputs();
+    render();
+    toast('Acción deshecha.');
+  }
+
+  function fmtPts(n) {
+    var whole = Math.floor(n + 1e-9);
+    var half = n - whole >= 0.5 - 1e-9;
+    if (!half) return String(whole);
+    return (whole ? whole : '') + '½';
+  }
+
+  function fmtTime(ms) {
+    if (ms <= 0) return '0:00';
+    if (ms < 10000) return (Math.floor(ms / 100) / 10).toFixed(1);
+    var total = Math.ceil(ms / 1000);
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  /* ---------- Acciones ---------- */
+
+  function addPoint(side, value) {
+    if (state.winner) { toast('El combate ya tiene ganador. Usa Deshacer o Nuevo combate.'); return; }
+    snapshot();
+    state.score[side] = Math.round((state.score[side] + value) * 2) / 2;
+    if (state.score[side] >= state.winPoint) declare(side, 'Por puntos');
+    render();
+  }
+
+  function penalty(kind, level, side) {
+    if (state.winner) { toast('El combate ya tiene ganador. Usa Deshacer o Nuevo combate.'); return; }
+    if (state[kind][side].indexOf(level) !== -1) return;
+    snapshot();
+    state[kind][side].push(level);
+    if (level === 'H') declare(OTHER[side], PEN_TEXT[kind][level] + ' a ' + SIDE_NAME[side]);
+    render();
+  }
+
+  function decision(side) {
+    if (state.winner) return;
+    snapshot();
+    declare(side, 'Decisión de los jueces');
+    render();
+  }
+
+  function declare(side, reason) {
+    state.winner = side;
+    state.reason = reason;
+    if (state.team) state.teamWins[side] += 1;
+    stopTimer();
+  }
+
+  function newMatch() {
+    snapshot();
+    var keep = state;
+    state = freshMatch(keep);
+    warned = false;
+    stopTimer();
+    syncInputs();
+    render();
+  }
+
+  function resetAll() {
+    if (!confirm('¿Reiniciar todo? Se borran puntajes, victorias por equipo y ajustes.')) return;
+    undoStack = [];
+    stopTimer();
+    state = freshMatch(null);
+    warned = false;
+    syncInputs();
+    render();
+  }
+
+  /* ---------- Cronómetro ---------- */
+
+  function startTimer() {
+    if (state.remaining <= 0) { toast('Se acabó el tiempo. Reinicia el tiempo para seguir.'); return; }
+    ensureAudio();
+    running = true;
+    lastTick = performance.now();
+    renderTimer();
+  }
+  function stopTimer() {
+    if (!running) return;
+    tick();
+    running = false;
+    renderTimer();
+  }
+  function toggleTimer() { running ? stopTimer() : startTimer(); }
+
+  function tick() {
+    if (!running) return;
+    var now = performance.now();
+    state.remaining = Math.max(0, state.remaining - (now - lastTick));
+    lastTick = now;
+    if (!warned && state.warnSec > 0 && state.remaining <= state.warnSec * 1000 && state.remaining > 0) {
+      warned = true;
+      ring('warn');
+    }
+    if (state.remaining <= 0) {
+      running = false;
+      ring('end');
+    }
+  }
+
+  function setDuration(ms) {
+    stopTimer();
+    state.duration = ms;
+    state.remaining = ms;
+    warned = false;
+    renderTimer();
+  }
+  function resetTime() {
+    stopTimer();
+    state.remaining = state.duration;
+    warned = false;
+    renderTimer();
+  }
+  function nudge(deltaMs) {
+    state.remaining = Math.max(0, Math.min(state.remaining + deltaMs, 59 * 60000));
+    if (state.remaining > state.warnSec * 1000) warned = false;
+    renderTimer();
+  }
+
+  /* ---------- Sonido ---------- */
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+  function strike(ctx, at, dur, vol) {
+    [[880, 1], [1760, 0.4], [2640, 0.18], [3520, 0.08]].forEach(function (p) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = p[0];
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol * p[1], at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(at);
+      o.stop(at + dur + 0.05);
+    });
+  }
+  function ring(kind) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + 0.02;
+    if (kind === 'end') [0, 0.45, 0.9].forEach(function (d) { strike(ctx, t + d, 1.8, 0.55); });
+    else [0, 0.25].forEach(function (d) { strike(ctx, t + d, 0.9, 0.4); });
+  }
+
+  /* ---------- Render operador ---------- */
+
+  function syncInputs() {
+    qa('[data-name]').forEach(function (i) { i.value = state.names[i.dataset.name] || ''; });
+    $('category').value = state.category;
+    $('winPoint').value = state.winPoint;
+    $('team').checked = state.team;
+    $('swap').checked = state.swap;
+    $('warnSec').value = state.warnSec;
+  }
+
+  function render() {
+    ['aka', 'ao'].forEach(function (side) {
+      qa('[data-score="' + side + '"]')[0].textContent = fmtPts(state.score[side]);
+      qa('[data-team="' + side + '"]')[0].textContent = state.teamWins[side];
+      var card = $('side-' + side);
+      card.classList.toggle('winner', state.winner === side);
+      card.classList.toggle('loser', !!state.winner && state.winner !== side);
+      card.classList.toggle('team-on', state.team);
+      qa('[data-reason="' + side + '"]')[0].textContent = state.winner === side ? 'Gana ' + SIDE_NAME[side] + ' · ' + state.reason : '';
+    });
+    qa('[data-pen]').forEach(function (b) {
+      var lit = state[b.dataset.pen][b.dataset.side].indexOf(b.dataset.level) !== -1;
+      b.classList.toggle('lit', lit);
+      b.classList.toggle('fatal', lit && b.dataset.level === 'H');
+      b.disabled = lit || !!state.winner;
+    });
+    qa('[data-point], [data-decision]').forEach(function (b) { b.disabled = !!state.winner; });
+    $('undo').disabled = undoStack.length === 0;
+    renderTimer();
+    save();
+    paintAll();
+  }
+
+  function renderTimer() {
+    var el = $('time');
+    el.textContent = fmtTime(state.remaining);
+    var warn = state.remaining > 0 && state.remaining <= state.warnSec * 1000;
+    el.classList.toggle('warn', warn);
+    el.classList.toggle('over', state.remaining <= 0);
+    var btn = $('startStop');
+    btn.classList.toggle('running', running);
+    btn.innerHTML = (running ? 'Parar' : 'Iniciar') + ' <kbd>Espacio</kbd>';
+    $('timeState').textContent = state.remaining <= 0 ? 'Tiempo cumplido' : running ? 'Corriendo' : state.remaining < state.duration ? 'En pausa' : 'Listo';
+    qa('[data-preset]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.preset) * 1000 === state.duration));
+    });
+    paintTimer(previewDoc);
+    paintTimer(ensureDisplay());
+  }
+
+  /* ---------- Pantalla pública ---------- */
+
+  function sideMarkup(side) {
+    return '<div class="side ' + side + '" id="' + side + '">' +
+      '<div class="head"><span class="tag">' + SIDE_NAME[side] + '</span><span class="wins" id="' + side + '-wins"></span></div>' +
+      '<div class="name" id="' + side + '-name"></div>' +
+      '<div class="pts" id="' + side + '-pts">0</div>' +
+      '<div class="pens"><div class="penrow"><small>Jogai</small><span id="' + side + '-jogai"></span></div>' +
+      '<div class="penrow"><small>Contacto</small><span id="' + side + '-contact"></span></div></div>' +
+      '<div class="gana">Gana</div></div>';
+  }
+
+  function displayDocument(isPopup) {
+    return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Kumite · Pantalla pública</title><style>' +
+      '*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}' +
+      'body{background:#070806;color:#f3efe6;font-family:Oswald,"Bebas Neue","Arial Narrow","Segoe UI",system-ui,sans-serif;cursor:none}' +
+      '#root{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr;gap:2vmin;padding:2.6vmin 3vmin 3vmin}' +
+      '.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:3vmin}' +
+      '.cat{font-size:4vmin;letter-spacing:.1em;text-transform:uppercase;color:#e0b45a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.brand{justify-self:end;font-size:2.2vmin;letter-spacing:.24em;text-transform:uppercase;color:rgba(243,239,230,.4)}' +
+      '.clock{grid-column:2;text-align:center;padding:.6vmin 4vmin;border-radius:2vmin;background:rgba(243,239,230,.06);border:.3vmin solid rgba(243,239,230,.12)}' +
+      '.clock b{display:block;font-size:17vmin;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}' +
+      '.clock small{display:block;font-size:2.2vmin;letter-spacing:.3em;text-transform:uppercase;color:rgba(243,239,230,.5);min-height:1.2em}' +
+      '.clock.warn b{color:#e0b45a}.clock.over{border-color:#ff6b57}.clock.over b{color:#ff6b57}' +
+      '.sides{display:grid;grid-template-columns:1fr 1fr;gap:2.4vmin;min-height:0}' +
+      '.side{position:relative;display:grid;grid-template-rows:auto auto 1fr auto;padding:2.6vmin 3vmin;border-radius:3vmin;overflow:hidden;transition:opacity .3s,filter .3s}' +
+      '.side.aka{background:linear-gradient(160deg,#e3432f,#8f1d12)}.side.ao{background:linear-gradient(160deg,#3a7bf0,#123a8f)}' +
+      '.head{display:flex;justify-content:space-between;align-items:center}' +
+      '.tag{font-size:6vmin;font-weight:700;letter-spacing:.14em}' +
+      '.wins{font-size:3.4vmin;padding:.4vmin 2vmin;border-radius:99px;background:rgba(0,0,0,.25);display:none}' +
+      '.team .wins{display:block}' +
+      '.name{font-size:4.6vmin;font-weight:500;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}' +
+      '.pts{display:grid;place-items:center;font-size:30vmin;font-weight:700;line-height:.9;font-variant-numeric:tabular-nums;text-shadow:0 1.4vmin 5vmin rgba(0,0,0,.35)}' +
+      '.pts.bump{animation:bump .45s cubic-bezier(.2,1.5,.4,1)}@keyframes bump{0%{transform:scale(1.25)}100%{transform:none}}' +
+      '.pens{display:grid;gap:1vmin}' +
+      '.penrow{display:flex;align-items:center;gap:1.6vmin;min-height:5vmin}' +
+      '.penrow small{width:14vmin;font-size:2.2vmin;letter-spacing:.2em;text-transform:uppercase;opacity:.7}' +
+      '.penrow span{display:flex;gap:1vmin}' +
+      '.p{min-width:6vmin;padding:.3vmin 1.4vmin;border-radius:1vmin;background:#f3efe6;color:#070806;font-size:3.2vmin;font-weight:700;text-align:center}' +
+      '.p.h{background:#070806;color:#ff8a73;border:.3vmin solid #ff8a73}' +
+      '.gana{position:absolute;top:2.4vmin;right:-7vmin;transform:rotate(35deg);width:32vmin;text-align:center;padding:.8vmin 0;background:#e0b45a;color:#070806;font-size:4vmin;font-weight:700;letter-spacing:.2em;text-transform:uppercase;display:none}' +
+      '.side.win{box-shadow:0 0 0 .8vmin #e0b45a,0 0 8vmin rgba(224,180,90,.45)}.side.win .gana{display:block}' +
+      '.side.lose{opacity:.35;filter:saturate(.4)}' +
+      '#fs{position:fixed;inset:auto 0 3vmin;margin:auto;width:max-content;padding:1.4vmin 2.6vmin;border-radius:99px;border:0;background:#f3efe6;color:#070806;font:600 2.4vmin "Segoe UI",system-ui,sans-serif;cursor:pointer}' +
+      '</style></head><body><div id="root">' +
+      '<div class="top"><div class="cat" id="cat"></div><div class="clock" id="clock"><b id="time">0:00</b><small id="tstate"></small></div><div class="brand">Dojirapp</div></div>' +
+      '<div class="sides" id="sides"></div>' +
+      '</div>' +
+      (isPopup
+        ? '<button id="fs" type="button">Clic aquí para pantalla completa</button>' +
+          '<script>(function(){var b=document.getElementById("fs");function s(){b.style.display=document.fullscreenElement?"none":"block"}' +
+          'b.onclick=function(){var d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d)};' +
+          'document.addEventListener("fullscreenchange",s);document.addEventListener("dblclick",function(){if(!document.fullscreenElement)b.onclick()});s()})()<\/script>'
+        : '') +
+      '</body></html>';
+  }
+
+  function penChips(kind, list) {
+    return list.map(function (lv) {
+      return '<b class="p' + (lv === 'H' ? ' h' : '') + '">' + PEN_SHORT[kind][lv] + '</b>';
+    }).join('');
+  }
+
+  function paint(doc) {
+    if (!doc || !doc.getElementById('root')) return;
+    var sides = doc.getElementById('sides');
+    var order = state.swap ? ['aka', 'ao'] : ['ao', 'aka'];
+    if (sides.dataset.order !== order.join()) {
+      sides.innerHTML = sideMarkup(order[0]) + sideMarkup(order[1]);
+      sides.dataset.order = order.join();
+    }
+    doc.getElementById('cat').textContent = state.category || 'Kumite';
+    ['aka', 'ao'].forEach(function (side) {
+      var el = doc.getElementById(side);
+      el.classList.toggle('win', state.winner === side);
+      el.classList.toggle('lose', !!state.winner && state.winner !== side);
+      el.classList.toggle('team', state.team);
+      doc.getElementById(side + '-name').textContent = state.names[side] || '';
+      doc.getElementById(side + '-wins').textContent = state.teamWins[side] + ' vict.';
+      var pts = doc.getElementById(side + '-pts');
+      var txt = fmtPts(state.score[side]);
+      if (pts.textContent !== txt) {
+        pts.textContent = txt;
+        pts.classList.remove('bump');
+        void pts.offsetWidth;
+        pts.classList.add('bump');
+      }
+      doc.getElementById(side + '-jogai').innerHTML = penChips('jogai', state.jogai[side]);
+      doc.getElementById(side + '-contact').innerHTML = penChips('contact', state.contact[side]);
+    });
+    paintTimer(doc);
+  }
+
+  function paintTimer(doc) {
+    if (!doc || !doc.getElementById('root')) return;
+    doc.getElementById('time').textContent = fmtTime(state.remaining);
+    var clock = doc.getElementById('clock');
+    clock.classList.toggle('warn', state.remaining > 0 && state.remaining <= state.warnSec * 1000);
+    clock.classList.toggle('over', state.remaining <= 0);
+    doc.getElementById('tstate').textContent = state.remaining <= 0 ? 'Tiempo' : running ? '' : state.remaining < state.duration ? 'Pausa' : '';
+  }
+
+  function isDisplayOpen() {
+    try { return !!(display && !display.closed); } catch (e) { return false; }
+  }
+  function ensureDisplay() {
+    if (!isDisplayOpen()) return null;
+    try {
+      if (!display.document.getElementById('root')) {
+        display.document.open();
+        display.document.write(displayDocument(true));
+        display.document.close();
+        paint(display.document);
+      }
+      return display.document;
+    } catch (e) { return null; }
+  }
+  function paintAll() {
+    paint(previewDoc);
+    paint(ensureDisplay());
+  }
+  function openDisplay() {
+    display = window.open('', 'dojirapp-kumite-publico', 'popup=yes,width=1280,height=720');
+    if (!display) {
+      toast('El navegador bloqueó la ventana. Permite ventanas emergentes para este archivo y vuelve a intentar.');
+      return;
+    }
+    ensureDisplay();
+    paintAll();
+    updateStatus();
+    try { display.focus(); } catch (e) {}
+  }
+  function updateStatus() {
+    var el = $('displayStatus');
+    var open = isDisplayOpen();
+    el.classList.toggle('on', open);
+    el.textContent = open ? 'Pantalla pública conectada' : 'Pantalla pública cerrada';
+    $('openDisplay').textContent = open ? 'Traer pantalla pública' : 'Abrir pantalla pública';
+  }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
+  }
+
+  /* ---------- Eventos ---------- */
+
+  qa('[data-point]').forEach(function (b) {
+    b.addEventListener('click', function () { addPoint(b.dataset.point, Number(b.dataset.value)); });
+  });
+  qa('[data-pen]').forEach(function (b) {
+    b.addEventListener('click', function () { penalty(b.dataset.pen, b.dataset.level, b.dataset.side); });
+  });
+  qa('[data-decision]').forEach(function (b) {
+    b.addEventListener('click', function () { decision(b.dataset.decision); });
+  });
+  qa('[data-name]').forEach(function (i) {
+    i.addEventListener('input', function () { state.names[i.dataset.name] = i.value; save(); paintAll(); });
+  });
+  qa('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () { setDuration(Number(b.dataset.preset) * 1000); });
+  });
+
+  $('startStop').addEventListener('click', toggleTimer);
+  $('resetTime').addEventListener('click', resetTime);
+  $('minus').addEventListener('click', function () { nudge(-1000); });
+  $('plus').addEventListener('click', function () { nudge(1000); });
+  $('applyCustom').addEventListener('click', function () {
+    var m = parseInt($('customMin').value, 10) || 0;
+    var s = parseInt($('customSec').value, 10) || 0;
+    if (s > 59) s = 59;
+    var ms = (m * 60 + s) * 1000;
+    if (ms <= 0) { toast('Escribe minutos y segundos, por ejemplo 1 : 30.'); return; }
+    setDuration(ms);
+  });
+  $('warnSec').addEventListener('input', function () {
+    var v = parseInt(this.value, 10);
+    state.warnSec = isNaN(v) ? 0 : Math.max(0, v);
+    warned = state.remaining <= state.warnSec * 1000;
+    renderTimer();
+    save();
+  });
+  $('testBell').addEventListener('click', function () { ring('warn'); setTimeout(function () { ring('end'); }, 900); });
+
+  $('category').addEventListener('input', function () { state.category = this.value; save(); paintAll(); });
+  $('winPoint').addEventListener('change', function () {
+    var v = Math.round(Number(this.value) * 2) / 2;
+    if (!v || v < 0.5) v = 1;
+    state.winPoint = v;
+    this.value = v;
+    save();
+  });
+  $('team').addEventListener('change', function () { snapshot(); state.team = this.checked; render(); });
+  $('swap').addEventListener('change', function () { state.swap = this.checked; render(); });
+  $('resetAll').addEventListener('click', resetAll);
+  $('undo').addEventListener('click', undo);
+  $('newMatch').addEventListener('click', newMatch);
+  $('openDisplay').addEventListener('click', openDisplay);
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    var typing = tag === 'input' && e.target.type !== 'checkbox';
+    if (e.key === 'Escape' && typing) { e.target.blur(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); }
+      return;
+    }
+    var k = e.key.toLowerCase();
+    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); toggleTimer(); return; }
+    if (k === 'q') addPoint('aka', 0.5);
+    else if (k === 'w') addPoint('aka', 1);
+    else if (k === 'p') addPoint('ao', 0.5);
+    else if (k === 'o') addPoint('ao', 1);
+    else if (k === 'z') undo();
+    else if (k === 'n') newMatch();
+  });
+  document.addEventListener('pointerdown', ensureAudio, { once: true });
+
+  var preview = $('preview');
+  preview.addEventListener('load', function () {
+    previewDoc = preview.contentDocument;
+    paint(previewDoc);
+  });
+  preview.srcdoc = displayDocument(false);
+
+  setInterval(function () {
+    if (running) { tick(); renderTimer(); if (!running) save(); }
+  }, 100);
+  setInterval(function () { updateStatus(); if (running) save(); }, 1000);
+  window.addEventListener('beforeunload', function () { if (running) tick(); save(); });
+
+  syncInputs();
+  render();
+  updateStatus();
+})();
+</script>
+</body>
+</html>

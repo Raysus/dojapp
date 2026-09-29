@@ -27,6 +27,7 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: /^\/dojos\/[^/]+\/consents$/, title: 'Autorizaciones de la escuela' },
   { match: /^\/dojos\/[^/]+\/students\//, title: 'Detalle de alumno' },
   { match: /^\/dojos\/[^/]+\/contents\//, title: 'Contenido' },
+  { match: '/marcadores', title: 'Marcadores de torneo' },
   { match: '/marca', title: 'Marca' },
   { match: '/', title: APP_TAGLINE },
 ];

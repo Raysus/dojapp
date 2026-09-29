@@ -362,7 +362,8 @@
 
 .publicFoot nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 
 .publicFoot a {

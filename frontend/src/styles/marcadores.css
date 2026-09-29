@@ -1,0 +1,149 @@
+.boards {
+  width: min(960px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 28px;
+  padding-bottom: 24px;
+}
+
+.boards-hero {
+  padding-bottom: 8px;
+}
+
+.boards-hero p:last-child {
+  max-width: 52ch;
+}
+
+.boards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.boards-card {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 24px;
+  border: 1px solid #2a2c2a;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #181a17, #111210);
+  overflow: hidden;
+}
+
+.boards-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--gold-bright);
+}
+
+.boards-card--kumite::before {
+  background: linear-gradient(90deg, #d93a2b 50%, #2f6fe4 50%);
+}
+
+.boards-card h2 {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gi);
+}
+
+.boards-card ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #c5ccc8;
+  font-size: 0.92rem;
+}
+
+.boards-card li {
+  display: flex;
+  gap: 10px;
+}
+
+.boards-card li::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 0.55em;
+  border-radius: 50%;
+  background: var(--gold-bright);
+}
+
+.boards-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.boards-actions .button {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.boards-steps {
+  padding: 24px;
+  border: 1px solid #2a2c2a;
+  border-radius: var(--radius);
+}
+
+.boards-steps h2 {
+  color: var(--gi);
+  margin-bottom: 14px;
+}
+
+.boards-steps ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.boards-steps li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  color: #c5ccc8;
+  counter-increment: step;
+}
+
+.boards-steps li::before {
+  content: counter(step);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.boards-note {
+  margin-top: 16px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .boards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .boards-card,
+  .boards-steps {
+    padding: 20px;
+  }
+}
