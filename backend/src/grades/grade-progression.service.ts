@@ -36,7 +36,7 @@ export class GradeProgressionService {
     const [studentGrade] = await this.prisma.$transaction([
       this.prisma.studentGrade.upsert({
         where: { userId_dojoId: { userId: params.userId, dojoId: params.dojoId } },
-        update: { gradeId: params.toGradeId },
+        update: { gradeId: params.toGradeId, ...(changed ? { stripes: 0 } : {}) },
         create: {
           userId: params.userId,
           dojoId: params.dojoId,
@@ -80,7 +80,9 @@ export class GradeProgressionService {
         fromGrade: { select: { id: true, name: true, order: true } },
         toGrade: { select: { id: true, name: true, order: true } },
         promotedBy: { select: { id: true, name: true } },
-        examCall: { select: { id: true, status: true, calledAt: true } },
+        examCall: {
+          select: { id: true, status: true, calledAt: true, certificateCode: true, finalScore: true },
+        },
       },
     })
   }

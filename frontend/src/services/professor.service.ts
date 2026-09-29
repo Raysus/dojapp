@@ -1,4 +1,5 @@
 import { api } from '../api/axios';
+import type { ExamScores } from '../types/student';
 
 export type DojoProgressMetric = {
   userId: string;
@@ -14,6 +15,10 @@ export type DojoProgressMetric = {
   inactive: boolean;
   examCalled: boolean;
   readyForExam: boolean;
+  stripes?: number;
+  maxStripes?: number;
+  requirementsMet?: boolean | null;
+  requirementGaps?: string[];
 };
 
 export type AttendanceMetrics = {
@@ -120,15 +125,21 @@ export async function getExamBoard(dojoId: string) {
   return res.data as { dojoId: string; pending: ExamBoardPending[] };
 }
 
+export type ExamEvaluation = {
+  notes?: string;
+  scores?: ExamScores;
+};
+
 export async function resolveExamResult(
   dojoId: string,
   studentId: string,
   result: ExamResult,
-  notes?: string,
+  evaluation: ExamEvaluation = {},
 ) {
   const res = await api.post(`/dojos/${dojoId}/students/${studentId}/exam-call/result`, {
     result,
-    notes,
+    notes: evaluation.notes?.trim() || undefined,
+    scores: evaluation.scores && Object.keys(evaluation.scores).length ? evaluation.scores : undefined,
   });
   return res.data;
 }

@@ -25,6 +25,7 @@ import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo, IconUser } from './icons';
+import StripeDots from './StripeDots';
 import type { BillingUsage } from '../services/billing.service';
 import { apiErrorMessage } from '../utils/apiError';
 
@@ -478,6 +479,14 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/grados`)}
+                  disabled={loadingDojoData}
+                >
+                  Grados
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => navigate(`/dojos/${selectedDojo}/finance`)}
                   disabled={loadingDojoData}
                 >
@@ -680,6 +689,10 @@ export default function ProfessorDashboard() {
                             </span>
                             {(() => {
                               const m = roster.find(r => r.userId === student.id);
+                              return m?.maxStripes ? <StripeDots count={m.stripes ?? 0} max={m.maxStripes} /> : null;
+                            })()}
+                            {(() => {
+                              const m = roster.find(r => r.userId === student.id);
                               const noPublish = noPublishIds.has(student.id);
                               if (!m && !noPublish) return null;
                               return (
@@ -688,6 +701,10 @@ export default function ProfessorDashboard() {
                                     <span className="pill pill-exam">Convocado</span>
                                   ) : m?.readyForExam ? (
                                     <span className="pill pill-ready">Listo</span>
+                                  ) : m?.requirementGaps?.length ? (
+                                    <span className="pill" title={m.requirementGaps.join(' · ')}>
+                                      {m.requirementGaps[0]}
+                                    </span>
                                   ) : null}
                                   {m?.inactive ? (
                                     <span className="pill pill-inactive">Inactivo</span>

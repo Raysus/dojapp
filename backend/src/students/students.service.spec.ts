@@ -6,6 +6,7 @@ import { ExamCallsService } from '../exam-calls/exam-calls.service'
 import { GradeProgressionService } from '../grades/grade-progression.service'
 import { BillingService } from '../billing/billing.service'
 import { PasswordTokensService } from '../auth/password-tokens.service'
+import { GradeRulesService } from '../grade-rules/grade-rules.service'
 
 describe('StudentsService', () => {
   let service: StudentsService
@@ -41,6 +42,7 @@ describe('StudentsService', () => {
           sendInvite: jest.fn(),
           sendReset: jest.fn(),
         } },
+        { provide: GradeRulesService, useValue: { evaluate: jest.fn().mockResolvedValue(new Map()) } },
       ],
     }).compile()
 

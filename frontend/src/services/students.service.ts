@@ -49,6 +49,8 @@ export type StudentStatsByDojo = {
   attendance: { attendedClasses: number; totalClasses: number; percentage: number }
   examCall: ExamCallInfo
   gradeHistory?: GradeHistoryEntry[]
+  stripes?: { count: number; max: number }
+  nextGrade?: { name: string; requirementsMet: boolean; gaps: string[] } | null
 }
 
 export const getMyInfo = async () => {

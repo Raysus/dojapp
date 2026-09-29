@@ -17,7 +17,11 @@ export interface GradeHistoryEntry {
   toGrade: string;
   promotedBy: string;
   viaExam: boolean;
+  certificateCode?: string | null;
+  finalScore?: number | null;
 }
+
+export type ExamScores = Partial<Record<'kihon' | 'kata' | 'kumite' | 'attitude', number>>;
 
 export interface ExamHistoryEntry {
   id: string;
@@ -28,6 +32,10 @@ export interface ExamHistoryEntry {
   calledBy: string;
   resolvedBy: string | null;
   notes: string | null;
+  scores?: ExamScores | null;
+  finalScore?: number | null;
+  certificateCode?: string | null;
+  certificateNumber?: number | null;
 }
 
 export interface StudentContent {

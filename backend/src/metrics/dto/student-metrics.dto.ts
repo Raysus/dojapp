@@ -12,4 +12,9 @@ export interface StudentMetrics {
     inactive: boolean;
     examCalled: boolean;
     readyForExam: boolean;
+    stripes: number;
+    maxStripes: number;
+    /** null when the school set no requirement for the next grade. */
+    requirementsMet: boolean | null;
+    requirementGaps: string[];
 }

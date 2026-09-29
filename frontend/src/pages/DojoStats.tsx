@@ -194,7 +194,12 @@ export default function DojoStats() {
                           <span className="pill pill-ready">Listo</span>
                         ) : null}
                         {s.inactive ? <span className="pill pill-inactive">Inactivo</span> : null}
-                        {!s.examCalled && !s.readyForExam && !s.inactive ? '—' : null}
+                        {!s.examCalled && s.requirementGaps?.length ? (
+                          <span className="pill" title={s.requirementGaps.join(' · ')}>
+                            {s.requirementGaps[0]}
+                          </span>
+                        ) : null}
+                        {!s.examCalled && !s.readyForExam && !s.inactive && !s.requirementGaps?.length ? '—' : null}
                       </span>
                     </td>
                   </tr>

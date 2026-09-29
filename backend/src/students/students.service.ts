@@ -16,6 +16,7 @@ import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
 import { summarizeAttendance } from '../common/attendance-stats';
+import { GradeRulesService } from '../grade-rules/grade-rules.service';
 import {
   PasswordTokensService,
   STAFF_RESET_TTL_HOURS,
@@ -84,7 +85,15 @@ type StudentStatsByDojo = {
     toGrade: string
     promotedBy: string
     viaExam: boolean
+    certificateCode: string | null
+    finalScore: number | null
   }>
+  stripes: { count: number; max: number }
+  nextGrade: {
+    name: string
+    requirementsMet: boolean
+    gaps: string[]
+  } | null
 }
 
 
@@ -97,6 +106,7 @@ export class StudentsService {
     private grades: GradeProgressionService,
     private billing: BillingService,
     private passwordTokens: PasswordTokensService,
+    private gradeRules: GradeRulesService,
   ) { }
 
   getMyInfo(userId: string) {
@@ -181,6 +191,7 @@ export class StudentsService {
         toGrade: row.toGrade.name,
         promotedBy: row.promotedBy.name,
         viaExam: Boolean(row.examCallId),
+        certificateCode: row.examCall?.certificateCode ?? null,
       })),
       examHistory: examHistory.map(row => ({
         id: row.id,
@@ -191,6 +202,10 @@ export class StudentsService {
         calledBy: row.calledBy.name,
         resolvedBy: row.resolvedBy?.name ?? null,
         notes: row.notes,
+        scores: (row.scores as Record<string, number> | null) ?? null,
+        finalScore: row.finalScore,
+        certificateCode: row.certificateCode,
+        certificateNumber: row.certificateNumber,
       })),
     }
   }
@@ -437,6 +452,7 @@ export class StudentsService {
             fromGrade: { select: { name: true } },
             toGrade: { select: { name: true } },
             promotedBy: { select: { name: true } },
+            examCall: { select: { certificateCode: true, finalScore: true } },
           },
         })
       : []
@@ -450,11 +466,22 @@ export class StudentsService {
         toGrade: row.toGrade.name,
         promotedBy: row.promotedBy.name,
         viaExam: Boolean(row.examCallId),
+        certificateCode: row.examCall?.certificateCode ?? null,
+        finalScore: row.examCall?.finalScore ?? null,
       })
       historyByDojo.set(row.dojoId, list)
     }
 
+    const evaluations = new Map(
+      await Promise.all(
+        dojoIds.map(
+          async (dojoId) => [dojoId, (await this.gradeRules.evaluate(dojoId, [userId])).get(userId)] as const,
+        ),
+      ),
+    )
+
     return visible.map((v) => {
+      const evaluation = evaluations.get(v.dojoId)
       const total = v.contents.length
       const completed = v.contents.filter((c) => completedIds.has(c.id)).length
       const percentage = total ? Math.round((completed / total) * 100) : 0
@@ -486,6 +513,14 @@ export class StudentsService {
           notes: null,
         },
         gradeHistory: historyByDojo.get(v.dojoId) ?? [],
+        stripes: { count: evaluation?.stripes ?? 0, max: evaluation?.maxStripes ?? 0 },
+        nextGrade: evaluation?.nextGrade
+          ? {
+              name: evaluation.nextGrade.name,
+              requirementsMet: evaluation.requirements?.met ?? true,
+              gaps: evaluation.requirements?.gaps ?? [],
+            }
+          : null,
       }
     })
   }

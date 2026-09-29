@@ -8,9 +8,10 @@ import { AuthorizationModule } from 'src/authorization/authorization.module';
 import { ExamCallsModule } from '../exam-calls/exam-calls.module';
 import { GradeProgressionModule } from '../grades/grade-progression.module';
 import { BillingModule } from '../billing/billing.module';
+import { GradeRulesModule } from '../grade-rules/grade-rules.module';
 
 @Module({
-    imports: [PrismaModule, AuthModule, AuthorizationModule, ExamCallsModule, GradeProgressionModule, BillingModule],
+    imports: [PrismaModule, AuthModule, AuthorizationModule, ExamCallsModule, GradeProgressionModule, BillingModule, GradeRulesModule],
     controllers: [StudentsController, DojoStudentsController],
     providers: [StudentsService],
     exports: [StudentsService],

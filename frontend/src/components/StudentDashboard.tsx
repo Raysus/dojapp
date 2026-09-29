@@ -20,6 +20,7 @@ import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
+import StripeDots from './StripeDots';
 
 function StudentShortcuts() {
   return (
@@ -290,6 +291,16 @@ export default function StudentDashboard() {
                   <div>
                     <h2>{block.dojoName}</h2>
                     <p className="muted">Grado: {block.grade}</p>
+                    {dojoStats?.stripes?.max ? (
+                      <StripeDots count={dojoStats.stripes.count} max={dojoStats.stripes.max} />
+                    ) : null}
+                    {dojoStats?.nextGrade && !dojoStats.examCall?.called ? (
+                      <p className="muted">
+                        {dojoStats.nextGrade.requirementsMet
+                          ? `Cumples los requisitos para rendir ${dojoStats.nextGrade.name}.`
+                          : `Para rendir ${dojoStats.nextGrade.name}: ${dojoStats.nextGrade.gaps.join(' · ').toLowerCase()}.`}
+                      </p>
+                    ) : null}
                     {dojoStats?.examCall?.called ? (
                       <p className="exam-callNotice" role="status">
                         Estás llamado a examen
@@ -317,6 +328,14 @@ export default function StudentDashboard() {
                               · {new Date(row.promotedAt).toLocaleDateString('es-CL')}
                               {row.viaExam ? ' · examen' : ''}
                             </span>
+                            {row.certificateCode ? (
+                              <>
+                                {' '}
+                                <Link className="link" to={`/diploma/${row.certificateCode}`}>
+                                  Diploma
+                                </Link>
+                              </>
+                            ) : null}
                           </li>
                         ))}
                       </ul>

@@ -18,6 +18,9 @@ import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import StudentProfileCard from '../components/StudentProfileCard';
+import StudentGradeCard from '../components/StudentGradeCard';
+import ExamRubricForm from '../components/ExamRubricForm';
+import { emptyRubric, formatScore, RUBRIC_PARTS, rubricToEvaluation } from '../platform/examRubric';
 import { getStudentConsents, type CurrentConsent } from '../services/consents.service';
 import { CONSENT_BY_KIND, CONSENT_STATE_LABEL } from '../legal/consents';
 
@@ -47,6 +50,8 @@ export default function StudentDetail() {
   const [consents, setConsents] = useState<CurrentConsent[] | null>(null);
   const [linkSending, setLinkSending] = useState(false);
   const [linkNotice, setLinkNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rubric, setRubric] = useState(emptyRubric);
+  const [gradeVersion, setGradeVersion] = useState(0);
 
   const reloadVisible = useCallback(async () => {
     if (!dojoId || !studentId) return;
@@ -137,6 +142,7 @@ export default function StudentDetail() {
       await assignStudentGrade(dojoId, studentId, gradeId);
       await reloadStudent();
       await reloadVisible();
+      setGradeVersion(v => v + 1);
     } catch (e) {
       console.error(e);
       setGradeError('No se pudo guardar el grado');
@@ -196,15 +202,22 @@ export default function StudentDetail() {
 
   const handleExamResult = async (result: ExamResult) => {
     if (!dojoId || !studentId) return;
-    if (result === 'PASSED' && !window.confirm('¿Confirmar aprobación? Se actualizará el grado del alumno.')) {
+    const evaluation = rubricToEvaluation(rubric);
+    if (!evaluation.ok) {
+      setExamError(evaluation.error);
+      return;
+    }
+    if (result === 'PASSED' && !window.confirm('¿Confirmar aprobación? Se actualizará el grado del alumno y se emitirá su diploma.')) {
       return;
     }
     setExamSaving(true);
     setExamError(null);
     try {
-      await resolveExamResult(dojoId, studentId, result);
+      await resolveExamResult(dojoId, studentId, result, evaluation);
+      setRubric(emptyRubric());
       await reloadStudent();
       await reloadVisible();
+      setGradeVersion(v => v + 1);
     } catch (e) {
       console.error(e);
       setExamError('No se pudo registrar el resultado del examen');
@@ -316,6 +329,10 @@ export default function StudentDetail() {
         />
       </div>
 
+      {dojoId && studentId ? (
+        <StudentGradeCard dojoId={dojoId} studentId={studentId} refreshKey={gradeVersion} />
+      ) : null}
+
       {dojoId && studentId ? <StudentProfileCard dojoId={dojoId} studentId={studentId} /> : null}
 
       {consents ? (
@@ -414,15 +431,16 @@ export default function StudentDetail() {
           </p>
         ) : null}
 
-        {examError ? <p className="alert error" style={{ marginTop: 12 }}>{examError}</p> : null}
+        {examError && !examCall?.called ? <p className="alert error" style={{ marginTop: 12 }}>{examError}</p> : null}
       </div>
 
       {examCall?.called ? (
         <div className="card">
           <h3>Resultado de examen</h3>
           <p className="muted" style={{ marginTop: 6 }}>
-            Cierra el llamado desde esta ficha o desde Examen.
+            La pauta queda en su historial. Si aprueba, se emite un diploma con folio verificable.
           </p>
+          <ExamRubricForm idPrefix="student-rubric" value={rubric} onChange={setRubric} disabled={examSaving} />
           <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
             <button className="button" type="button" disabled={examSaving} onClick={() => void handleExamResult('PASSED')}>
               Aprobó
@@ -434,6 +452,7 @@ export default function StudentDetail() {
               Aplazó
             </button>
           </div>
+          {examError ? <p className="alert error" style={{ marginTop: 12 }}>{examError}</p> : null}
         </div>
       ) : null}
 
@@ -452,7 +471,13 @@ export default function StudentDetail() {
                     <div className="muted">
                       {formatDate(row.promotedAt)} · {row.promotedBy}
                       {row.viaExam ? ' · examen' : ''}
+                      {row.finalScore != null ? ` · nota ${formatScore(row.finalScore)}` : ''}
                     </div>
+                    {row.certificateCode ? (
+                      <a className="link" href={`/diploma/${row.certificateCode}`} target="_blank" rel="noopener">
+                        Ver diploma
+                      </a>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -473,6 +498,18 @@ export default function StudentDetail() {
                       {row.resolvedBy ? ` · ${row.resolvedBy}` : ` · ${row.calledBy}`}
                       {row.notes ? ` · ${row.notes}` : ''}
                     </div>
+                    {row.scores && Object.keys(row.scores).length ? (
+                      <div className="examScores">
+                        {RUBRIC_PARTS.filter(p => row.scores?.[p.key] != null).map(p => (
+                          <span key={p.key} className="pill">
+                            {p.label} {formatScore(row.scores![p.key]!)}
+                          </span>
+                        ))}
+                        {row.finalScore != null ? (
+                          <span className="pill examScores-final">Final {formatScore(row.finalScore)}</span>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

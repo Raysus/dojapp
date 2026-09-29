@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { ExamCallStatus } from '@prisma/client'
+import { ExamCallStatus, Prisma } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { GradeProgressionService } from '../grades/grade-progression.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { PushService } from '../push/push.service'
 import type { ExamResult } from './dto/resolve-exam.dto'
+import { finalScoreOf, newCertificateCode, normalizeScores } from './exam-rubric'
 
 export type ExamCallInfo = {
   called: boolean
@@ -108,7 +109,7 @@ export class ExamCallsService {
     studentId: string,
     resolvedById: string,
     result: ExamResult,
-    notes?: string,
+    input: { notes?: string; scores?: Record<string, unknown>; finalScore?: number } = {},
   ) {
     await this.authz.assertInstructorInDojo(resolvedById, dojoId)
     await this.authz.assertStudentInDojo(studentId, dojoId)
@@ -124,35 +125,103 @@ export class ExamCallsService {
         : result === 'FAILED'
           ? ExamCallStatus.FAILED
           : ExamCallStatus.DEFERRED
+    const { notes } = input
+    const scores = normalizeScores(input.scores)
+    const finalScore = finalScoreOf(scores, input.finalScore)
 
+    let targetGradeId = pending.targetGradeId
     if (result === 'PASSED') {
-      const toGradeId = pending.targetGradeId ?? (await this.nextGradeId(dojoId, studentId))
-      if (!toGradeId) {
+      targetGradeId = pending.targetGradeId ?? (await this.nextGradeId(dojoId, studentId))
+      if (!targetGradeId) {
         throw new BadRequestException('No hay un grado objetivo para aprobar este examen')
       }
       await this.grades.setCurrentGrade({
         userId: studentId,
         dojoId,
-        toGradeId,
+        toGradeId: targetGradeId,
         promotedById: resolvedById,
         examCallId: pending.id,
         notes: notes ?? 'Aprobado en examen',
       })
     }
 
-    return this.prisma.examCall.update({
-      where: { id: pending.id },
-      data: {
-        status,
-        notes: notes ?? pending.notes,
-        resolvedAt: new Date(),
-        resolvedById,
-      },
-      include: {
-        targetGrade: { select: { id: true, name: true, order: true } },
-        user: { select: { id: true, name: true } },
+    const data = {
+      status,
+      targetGradeId,
+      notes: notes ?? pending.notes,
+      resolvedAt: new Date(),
+      resolvedById,
+      scores: scores ?? Prisma.DbNull,
+      finalScore,
+    }
+    const include = {
+      targetGrade: { select: { id: true, name: true, order: true } },
+      user: { select: { id: true, name: true } },
+    }
+
+    if (result !== 'PASSED') {
+      return this.prisma.examCall.update({ where: { id: pending.id }, data, include })
+    }
+
+    // Folio is sequential per school; retry if two exams close at the same time.
+    for (let attempt = 0; ; attempt++) {
+      const last = await this.prisma.examCall.aggregate({
+        where: { dojoId },
+        _max: { certificateNumber: true },
+      })
+      try {
+        return await this.prisma.examCall.update({
+          where: { id: pending.id },
+          data: {
+            ...data,
+            certificateNumber: (last._max.certificateNumber ?? 0) + 1,
+            certificateCode: newCertificateCode(),
+          },
+          include,
+        })
+      } catch (err) {
+        const conflict =
+          err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+        if (!conflict || attempt >= 4) throw err
+      }
+    }
+  }
+
+  /** Public diploma check: only what is printed on the diploma itself. */
+  async getCertificate(code: string) {
+    const call = await this.prisma.examCall.findUnique({
+      where: { certificateCode: code.toUpperCase().replace(/[^A-Z0-9]/g, '') },
+      select: {
+        status: true,
+        certificateNumber: true,
+        certificateCode: true,
+        resolvedAt: true,
+        user: { select: { name: true } },
+        targetGrade: { select: { name: true } },
+        resolvedBy: { select: { name: true } },
+        dojo: {
+          select: {
+            name: true,
+            style: { select: { name: true } },
+            organization: { select: { name: true } },
+          },
+        },
       },
     })
+    if (!call || call.status !== ExamCallStatus.PASSED || !call.certificateCode) {
+      throw new NotFoundException('No encontramos un diploma con ese código')
+    }
+    return {
+      code: call.certificateCode,
+      number: call.certificateNumber,
+      studentName: call.user.name,
+      grade: call.targetGrade?.name ?? '',
+      dojoName: call.dojo.name,
+      styleName: call.dojo.style.name,
+      organizationName: call.dojo.organization?.name ?? null,
+      issuedAt: call.resolvedAt?.toISOString() ?? null,
+      signedBy: call.resolvedBy?.name ?? null,
+    }
   }
 
   async listBoard(dojoId: string, requestedById: string) {

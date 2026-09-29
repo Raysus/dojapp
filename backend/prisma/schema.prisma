@@ -142,6 +142,8 @@ model User {
   studentProfiles          StudentProfile[]
   followUps                StudentFollowUp[]         @relation("FollowUpStudent")
   followUpsMade            StudentFollowUp[]         @relation("FollowUpBy")
+  stripeAwards             StripeAward[]             @relation("StripeStudent")
+  stripeAwardsGiven        StripeAward[]             @relation("StripeBy")
 }
 
 model RefreshToken {
@@ -227,6 +229,8 @@ model Dojo {
   classSlots               ClassSlot[]
   studentProfiles          StudentProfile[]
   followUps                StudentFollowUp[]
+  gradeRequirements        GradeRequirement[]
+  stripeAwards             StripeAward[]
 }
 
 model DojoMembership {
@@ -259,9 +263,44 @@ model Grade {
   examCalls                ExamCall[]
   promotionsFrom           GradePromotion[]          @relation("PromotionFromGrade")
   promotionsTo             GradePromotion[]          @relation("PromotionToGrade")
+  requirements             GradeRequirement[]
+  stripeAwards             StripeAward[]
 
   @@unique([styleId, order])
   @@unique([styleId, name])
+}
+
+/// Per school: what it takes to reach this grade, and how many stripes the grade has.
+model GradeRequirement {
+  dojoId     String
+  gradeId    String
+  minMonths  Int?
+  minClasses Int?
+  minAge     Int?
+  stripes    Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  dojo  Dojo  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  grade Grade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+
+  @@id([dojoId, gradeId])
+}
+
+model StripeAward {
+  id          String   @id @default(uuid())
+  dojoId      String
+  userId      String
+  gradeId     String
+  stripe      Int
+  awardedById String
+  awardedAt   DateTime @default(now())
+
+  dojo      Dojo  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  user      User  @relation("StripeStudent", fields: [userId], references: [id], onDelete: Cascade)
+  grade     Grade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  awardedBy User  @relation("StripeBy", fields: [awardedById], references: [id], onDelete: Cascade)
+
+  @@index([dojoId, userId, awardedAt])
 }
 
 model StudentGrade {
@@ -269,6 +308,7 @@ model StudentGrade {
   userId    String
   dojoId    String
   gradeId   String
+  stripes   Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -480,6 +520,11 @@ model ExamCall {
   resolvedAt    DateTime?
   resolvedById  String?
   updatedAt     DateTime       @updatedAt
+  /// Exam rubric on the Chilean 1.0–7.0 scale: { kihon, kata, kumite, attitude }.
+  scores            Json?
+  finalScore        Float?
+  certificateNumber Int?
+  certificateCode   String?        @unique
 
   dojo        Dojo             @relation(fields: [dojoId], references: [id])
   user        User             @relation("ExamCallStudent", fields: [userId], references: [id])
@@ -488,6 +533,7 @@ model ExamCall {
   targetGrade Grade?           @relation(fields: [targetGradeId], references: [id])
   promotions  GradePromotion[]
 
+  @@unique([dojoId, certificateNumber])
   @@index([dojoId, status])
   @@index([userId, status])
   @@index([dojoId, userId, status])

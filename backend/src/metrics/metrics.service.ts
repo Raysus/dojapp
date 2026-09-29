@@ -7,6 +7,7 @@ import { BillingService } from '../billing/billing.service';
 import { daysSince, INACTIVE_AFTER_DAYS, isReadyForExam } from '../common/readiness';
 import { isContentOpenToGrade } from '../contents/content-visibility';
 import { summarizeAttendance } from '../common/attendance-stats';
+import { GradeRulesService } from '../grade-rules/grade-rules.service';
 
 @Injectable()
 export class MetricsService {
@@ -14,6 +15,7 @@ export class MetricsService {
         private prisma: PrismaService,
         private authz: AuthorizationService,
         private billing: BillingService,
+        private gradeRules: GradeRulesService,
     ) { }
 
     async getDojoMetrics(professorId: string, dojoId: string): Promise<StudentMetrics[]> {
@@ -48,6 +50,7 @@ export class MetricsService {
             attendanceSessions,
             presentRows,
             pendingCalls,
+            evaluations,
         ] = await Promise.all([
             this.prisma.studentGrade.findMany({
                 where: { dojoId, userId: { in: userIds } },
@@ -88,6 +91,7 @@ export class MetricsService {
                 },
                 select: { userId: true },
             }),
+            this.gradeRules.evaluate(dojoId, userIds),
         ]);
 
         const gradeByUser = new Map(studentGrades.map(sg => [sg.userId, sg]));
@@ -138,8 +142,15 @@ export class MetricsService {
                     inactive,
                     examCalled: calledSet.has(userId),
                     readyForExam: false,
+                    stripes: 0,
+                    maxStripes: 0,
+                    requirementsMet: null,
+                    requirementGaps: [],
                 };
             }
+
+            const evaluation = evaluations.get(userId);
+            const requirements = evaluation?.requirements?.configured ? evaluation.requirements : null;
 
             const visibleIds = allContents
                 .filter(c => isContentOpenToGrade(c.grade?.order ?? null, studentGrade.grade.order))
@@ -164,8 +175,13 @@ export class MetricsService {
                 inactive,
                 examCalled: calledSet.has(userId),
                 readyForExam: examReadinessEnabled
-                    ? isReadyForExam(attendancePercentage, percentage, true)
+                    ? isReadyForExam(attendancePercentage, percentage, true) &&
+                      requirements?.met !== false
                     : false,
+                stripes: evaluation?.stripes ?? 0,
+                maxStripes: evaluation?.maxStripes ?? 0,
+                requirementsMet: requirements ? requirements.met : null,
+                requirementGaps: requirements?.gaps ?? [],
             };
         });
     }
