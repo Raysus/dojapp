@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing'
+import { AuthorizationService } from '../authorization/authorization.service'
 import { ContentsController } from './contents.controller'
 import { ContentsService } from './contents.service'
 
@@ -8,7 +9,10 @@ describe('ContentsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContentsController],
-      providers: [{ provide: ContentsService, useValue: {} }],
+      providers: [
+        { provide: ContentsService, useValue: {} },
+        { provide: AuthorizationService, useValue: {} },
+      ],
     }).compile()
 
     controller = module.get<ContentsController>(ContentsController)

@@ -29,7 +29,7 @@ export class PrivacyController {
     return this.privacy.resolve(id)
   }
 
-  /** Manual retention sweep (also optional on boot via PRIVACY_RETENTION_ON_BOOT=true). */
+  /** Manual retention sweep; it also runs on a schedule (PRIVACY_RETENTION_INTERVAL_HOURS). */
   @Roles(UserRole.ADMIN)
   @Post('retention/purge')
   @Throttle({ default: { limit: 3, ttl: 60_000 } })

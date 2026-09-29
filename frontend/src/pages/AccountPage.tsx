@@ -17,7 +17,6 @@ import EmptyState from '../components/ui/EmptyState';
 import { IconDojo, IconUser } from '../components/icons';
 import { professorDojoPath } from '../platform/routes';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
-
 const roleLabels: Record<string, string> = {
   ADMIN: 'Administrador',
   PROFESSOR: 'Profesor',
@@ -112,7 +111,7 @@ export default function AccountPage() {
           : prev,
       );
       setSuccess('Perfil actualizado.');
-    } catch (err: any) {
+    } catch (err) {
       setError(apiErrorMessage(err, 'No se pudo guardar el perfil.'));
     } finally {
       setSavingProfile(false);
@@ -139,7 +138,7 @@ export default function AccountPage() {
       setNewPassword('');
       setConfirmPassword('');
       setSuccess('Contraseña actualizada.');
-    } catch (err: any) {
+    } catch (err) {
       setError(apiErrorMessage(err, 'No se pudo cambiar la contraseña.'));
     } finally {
       setSavingPassword(false);
@@ -154,7 +153,7 @@ export default function AccountPage() {
       const tokens = await logoutOtherSessions();
       login(tokens);
       setSuccess('Se cerraron las demás sesiones. Esta sigue activa.');
-    } catch (err: any) {
+    } catch (err) {
       setError(apiErrorMessage(err, 'No se pudieron cerrar las otras sesiones.'));
     } finally {
       setRevokingSessions(false);
@@ -263,7 +262,7 @@ export default function AccountPage() {
             </label>
           </div>
           <p className="muted" style={{ marginTop: 8 }}>
-            Estos son tus datos de acceso. El grado y el dojo los asigna tu sensei.
+            Estos son tus datos de acceso. El grado y la escuela los asigna tu profesor.
           </p>
           <button className="button" type="submit" disabled={savingProfile} style={{ marginTop: 14 }}>
             {savingProfile ? 'Guardando…' : 'Guardar perfil'}
@@ -272,12 +271,12 @@ export default function AccountPage() {
       </section>
 
       <section className="card stack">
-        <h2 style={{ margin: 0 }}>Mis dojos</h2>
+        <h2 style={{ margin: 0 }}>Mis escuelas</h2>
         {!profile.dojos.length ? (
           <EmptyState
             icon={<IconDojo />}
-            title="Sin dojos"
-            description="Cuando te asignen a un dojo, aparecerá aquí."
+            title="Sin escuelas"
+            description="Cuando te asignen a una escuela, aparecerá aquí."
           />
         ) : (
           <ul className="content-list">

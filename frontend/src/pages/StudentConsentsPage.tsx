@@ -111,7 +111,7 @@ export default function StudentConsentsPage() {
     <div className="stack">
       <PageHeader
         title="Autorizaciones"
-        subtitle="Uso de imagen, avisos y otras autorizaciones para tu dojo. Todas son voluntarias y puedes cambiarlas cuando quieras."
+        subtitle="Uso de imagen, avisos y otras autorizaciones para tu escuela. Todas son voluntarias y puedes cambiarlas cuando quieras."
         action={
           <Link className="button secondary" to="/student">
             ← Volver
@@ -134,8 +134,8 @@ export default function StudentConsentsPage() {
       {!blocks.length && !error ? (
         <EmptyState
           icon={<IconDojo />}
-          title="Sin dojo asignado"
-          description="Cuando tu sensei te agregue a un dojo, aquí podrás responder sus autorizaciones."
+          title="Sin escuela asignada"
+          description="Cuando tu profesor te agregue a una escuela, aquí podrás responder sus autorizaciones."
         />
       ) : null}
 

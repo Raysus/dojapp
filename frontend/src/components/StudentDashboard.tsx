@@ -159,17 +159,17 @@ export default function StudentDashboard() {
           title="Mi entrenamiento"
           subtitle={
             hasMembership
-              ? 'Tu dojo aún no tiene grado o contenidos disponibles.'
-              : 'Aún no tienes un dojo asignado.'
+              ? 'Tu escuela aún no tiene grado o contenidos disponibles.'
+              : 'Aún no tienes una escuela asignada.'
           }
         />
         <EmptyState
           icon={<IconDojo />}
-          title={hasMembership ? 'Sin contenidos disponibles' : 'Sin dojo asignado'}
+          title={hasMembership ? 'Sin contenidos disponibles' : 'Sin escuela asignada'}
           description={
             hasMembership
-              ? 'Pide a tu sensei que te asigne un grado o publique material para tu nivel.'
-              : 'Pide a tu sensei o a un administrador que te asigne a un dojo y un grado. Cuando lo hagan, verás aquí tus contenidos.'
+              ? 'Pide a tu profesor que te asigne un grado o publique material para tu nivel.'
+              : 'Pide a tu profesor o a un administrador que te asigne a una escuela y un grado. Cuando lo hagan, verás aquí tus contenidos.'
           }
         />
         <ConsentsBanner pending={consentPending} />
@@ -191,7 +191,7 @@ export default function StudentDashboard() {
     <div className="stack">
       <PageHeader
         title="Mi entrenamiento"
-        subtitle="El material de tu grado y los próximos eventos de tu dojo. El de más adelante no aparece hasta que tu sensei lo habilite o apruebes el examen."
+        subtitle="El material de tu grado y los próximos eventos de tu escuela. El de más adelante no aparece hasta que tu profesor lo habilite o apruebes el examen."
         action={
           <div className="actionBar">
             <Link className="button ghost" to="/student/autorizaciones">
@@ -270,8 +270,8 @@ export default function StudentDashboard() {
               {block.contents.length === 0 ? (
                 <EmptyState
                   icon={<IconDojo />}
-                  title="Sin contenidos en este dojo"
-                  description="Cuando tu sensei publique material para tu grado, aparecerá aquí."
+                  title="Sin contenidos en esta escuela"
+                  description="Cuando tu profesor publique material para tu grado, aparecerá aquí."
                 />
               ) : (
                 <ul className="content-list" style={{ marginTop: 14 }}>

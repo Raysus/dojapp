@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LEGAL } from '../legal/constants'
 
@@ -9,15 +9,13 @@ const STORAGE_KEY = 'dojirapp_privacy_notice_v1'
  * Analítica de terceros no está activa en Dojirapp.
  */
 export default function PrivacyNotice() {
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
+  const [visible, setVisible] = useState(() => {
     try {
-      if (!localStorage.getItem(STORAGE_KEY)) setVisible(true)
+      return !localStorage.getItem(STORAGE_KEY)
     } catch {
-      setVisible(true)
+      return true
     }
-  }, [])
+  })
 
   if (!visible) return null
 

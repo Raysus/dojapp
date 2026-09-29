@@ -19,20 +19,20 @@ export default function ProfessorAttendanceHub() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <LoadingCard message="Cargando dojos…" />;
+  if (loading) return <LoadingCard message="Cargando escuelas…" />;
 
   return (
     <div className="stack">
       <PageHeader
         title="Asistencia"
-        subtitle="Elige un dojo para pasar lista."
+        subtitle="Elige una escuela para pasar lista."
       />
 
       {dojos.length === 0 ? (
         <EmptyState
           icon={<IconDojo />}
-          title="No tienes dojos asignados"
-          description="Pide a un administrador que te asigne a un dojo."
+          title="No tienes escuelas asignadas"
+          description="Pide a un administrador que te asigne a una escuela."
         />
       ) : (
         dojos.map(dojo => (

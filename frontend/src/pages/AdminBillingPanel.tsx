@@ -86,12 +86,12 @@ export default function AdminBillingPanel() {
       </div>
 
       <div className="card">
-        <h2>Suscripciones por dojo</h2>
+        <h2>Suscripciones por escuela</h2>
         <div className="tableWrap" style={{ marginTop: 14 }}>
           <table className="dataTable">
             <thead>
               <tr>
-                <th>Dojo</th>
+                <th>Escuela</th>
                 <th>Alumnos</th>
                 <th>Plan</th>
               </tr>

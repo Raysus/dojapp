@@ -1,10 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing'
 import { StudentsService } from './students.service'
 import { PrismaService } from '../prisma/prisma.service'
-import { AuthorizationService } from 'src/authorization/authorization.service'
+import { AuthorizationService } from '../authorization/authorization.service'
 import { ExamCallsService } from '../exam-calls/exam-calls.service'
 import { GradeProgressionService } from '../grades/grade-progression.service'
 import { BillingService } from '../billing/billing.service'
+import { PasswordTokensService } from '../auth/password-tokens.service'
 
 describe('StudentsService', () => {
   let service: StudentsService
@@ -34,6 +35,11 @@ describe('StudentsService', () => {
         { provide: BillingService, useValue: {
           assertCanAddStudentSeat: jest.fn(),
           getUsage: jest.fn(),
+        } },
+        { provide: PasswordTokensService, useValue: {
+          mailEnabled: false,
+          sendInvite: jest.fn(),
+          sendReset: jest.fn(),
         } },
       ],
     }).compile()

@@ -11,7 +11,11 @@ import {
   updateDojoEvent,
   type DojoEvent,
 } from '../services/dojos.service';
-import { addStudentToDojo, getStudentsByDojo } from '../services/students.service';
+import {
+  addStudentToDojo,
+  getStudentsByDojo,
+  type DojoStudentListItem,
+} from '../services/students.service';
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getDojoConsents } from '../services/consents.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
@@ -22,6 +26,7 @@ import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo, IconUser } from './icons';
 import type { BillingUsage } from '../services/billing.service';
+import { apiErrorMessage } from '../utils/apiError';
 
 type Grade = { id: string; name: string; order: number };
 type Content = { id: string; title: string; type: string; gradeId: string | null };
@@ -54,7 +59,7 @@ const emptyEventForm = {
 export default function ProfessorDashboard() {
   const { dojoId: routeDojoId } = useParams<{ dojoId?: string }>();
   const [dojos, setDojos] = useState<Dojo[]>([]);
-  const [students, setStudents] = useState<any[]>([]);
+  const [students, setStudents] = useState<DojoStudentListItem[]>([]);
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
   const [noPublishIds, setNoPublishIds] = useState<Set<string>>(new Set());
   const [consentPending, setConsentPending] = useState(0);
@@ -140,7 +145,7 @@ export default function ProfessorDashboard() {
       } catch (e) {
         if (!mounted) return;
         setFormError(
-          getNetworkErrorMessage(e) ?? 'No se pudo cargar la información del dojo.',
+          getNetworkErrorMessage(e) ?? 'No se pudo cargar la información de la escuela.',
         );
       } finally {
         if (mounted) setLoadingDojoData(false);
@@ -231,10 +236,10 @@ export default function ProfessorDashboard() {
               : 'Alumno agregado.',
       );
       await refreshDojo();
-    } catch (err: any) {
+    } catch (err) {
       setFormError(
         getNetworkErrorMessage(err) ??
-          err?.response?.data?.message ??
+          apiErrorMessage(err) ??
           'No se pudo agregar el alumno.',
       );
     } finally {
@@ -272,10 +277,10 @@ export default function ProfessorDashboard() {
       setShowAddContent(false);
       setFormSuccess('Contenido creado correctamente.');
       await refreshDojo();
-    } catch (err: any) {
+    } catch (err) {
       setFormError(
         getNetworkErrorMessage(err) ??
-          err?.response?.data?.message ??
+          apiErrorMessage(err) ??
           'No se pudo crear el contenido.',
       );
     } finally {
@@ -341,7 +346,7 @@ export default function ProfessorDashboard() {
     } catch (err: unknown) {
       setFormError(
         getNetworkErrorMessage(err) ??
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          apiErrorMessage(err) ??
           'No se pudo guardar el evento.',
       );
     } finally {
@@ -364,7 +369,7 @@ export default function ProfessorDashboard() {
     }
   };
 
-  if (loadingDojos) return <LoadingCard message="Cargando dojos…" />;
+  if (loadingDojos) return <LoadingCard message="Cargando escuelas…" />;
 
   return (
     <div className="stack">
@@ -372,8 +377,8 @@ export default function ProfessorDashboard() {
         title={selectedDojoName ? selectedDojoName : 'Panel del profesor'}
         subtitle={
           selectedDojo
-            ? 'Alumnos, asistencia, examen, contenido, eventos y caja de este dojo.'
-            : 'Selecciona un dojo para gestionar alumnos, clases y caja.'
+            ? 'Alumnos, asistencia, examen, contenido, eventos y caja de esta escuela.'
+            : 'Selecciona una escuela para gestionar alumnos, clases y caja.'
         }
         action={
           selectedDojo ? (
@@ -382,7 +387,7 @@ export default function ProfessorDashboard() {
               type="button"
               onClick={() => navigate('/professor')}
             >
-              ← Mis dojos
+              ← Mis escuelas
             </button>
           ) : undefined
         }
@@ -395,8 +400,8 @@ export default function ProfessorDashboard() {
         dojos.length === 0 ? (
           <EmptyState
             icon={<IconDojo />}
-            title="No tienes dojos asignados"
-            description="Pide a un administrador que te asigne a un dojo como profesor o instructor."
+            title="No tienes escuelas asignadas"
+            description="Pide a un administrador que te asigne a una escuela como profesor o instructor."
           />
         ) : (
           dojos.map(dojo => (
@@ -413,7 +418,7 @@ export default function ProfessorDashboard() {
                   type="button"
                   onClick={() => openDojo(dojo.id)}
                 >
-                  Abrir dojo
+                  Abrir escuela
                 </button>
               </div>
             </div>
@@ -425,7 +430,7 @@ export default function ProfessorDashboard() {
             <div className="dojo-cardHeader">
               <div>
                 <h3>Acciones rápidas</h3>
-                <p className="muted">Herramientas del dojo seleccionado</p>
+                <p className="muted">Herramientas de la escuela seleccionada</p>
               </div>
               <div className="actionBar">
                 <button
@@ -621,7 +626,7 @@ export default function ProfessorDashboard() {
                 <EmptyState
                   icon={<IconUser />}
                   title="Sin alumnos"
-                  description="Agrega el primer alumno de este dojo con el botón + Alumno."
+                  description="Agrega el primer alumno de esta escuela con el botón + Alumno."
                 />
               ) : (
                 <ul className="content-list" style={{ marginTop: 12 }}>
@@ -687,7 +692,7 @@ export default function ProfessorDashboard() {
                 <div>
                   <h3>Contenidos</h3>
                   <p className="muted">
-                    Pertenecen al arte marcial de este dojo. Global = lo ve todo el estilo. Por
+                    Pertenecen al arte marcial de esta escuela. Global = lo ve todo el estilo. Por
                     grado = lo ve quien ya tiene ese grado o uno posterior. El alumno no ve títulos
                     de más adelante hasta que lo publiques en un grado que ya tenga, o suba de
                     grado.
@@ -873,7 +878,7 @@ export default function ProfessorDashboard() {
               <div>
                 <h3>Eventos</h3>
                 <p className="muted">
-                  Encuentros, seminarios o fechas de examen. El alumno ve los próximos de este dojo.
+                  Encuentros, seminarios o fechas de examen. El alumno ve los próximos de esta escuela.
                 </p>
               </div>
               <button

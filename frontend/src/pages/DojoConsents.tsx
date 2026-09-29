@@ -279,7 +279,7 @@ export default function DojoConsents() {
           <div>
             <h3 style={{ margin: 0 }}>Antes de publicar fotos o videos</h3>
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              Estos alumnos no deben aparecer en redes ni en el sitio web del dojo.
+              Estos alumnos no deben aparecer en redes ni en el sitio web de la escuela.
             </p>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function DojoConsents() {
           <p className="alert success" style={{ margin: 0 }}>
             {kpis.totalStudents
               ? 'Todos los alumnos autorizan la publicación de su imagen.'
-              : 'Aún no hay alumnos en este dojo.'}
+              : 'Aún no hay alumnos en esta escuela.'}
           </p>
         )}
       </div>
@@ -547,7 +547,7 @@ export default function DojoConsents() {
           <p className="muted">
             {overview.students.length
               ? 'Ningún alumno coincide con el filtro.'
-              : 'Aún no hay alumnos en este dojo.'}
+              : 'Aún no hay alumnos en esta escuela.'}
           </p>
         )}
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>

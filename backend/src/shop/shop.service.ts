@@ -125,7 +125,7 @@ export class ShopService {
     user: { sub: string; role: UserRole },
   ) {
     if (!dto.organizationId && !dto.dojoId) {
-      throw new BadRequestException('El producto necesita organización o dojo')
+      throw new BadRequestException('El producto necesita organización o escuela')
     }
 
     const visibility = dto.visibility ?? Visibility.PUBLIC
@@ -143,7 +143,7 @@ export class ShopService {
       const dojoOrgId = membership.dojo.organizationId ?? null
       if (dto.organizationId && dto.organizationId !== dojoOrgId) {
         throw new ForbiddenException(
-          'La organización no corresponde a este dojo',
+          'La organización no corresponde a esta escuela',
         )
       }
     }

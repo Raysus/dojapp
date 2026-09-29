@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getAttendanceMetrics, getDojoProgressMetrics } from '../services/professor.service';
+import {
+  getAttendanceMetrics,
+  getDojoProgressMetrics,
+  type AttendanceMetrics,
+  type DojoProgressMetric,
+} from '../services/professor.service';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
@@ -11,8 +16,8 @@ export default function DojoStats() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [progress, setProgress] = useState<any[]>([]);
-  const [attendance, setAttendance] = useState<any | null>(null);
+  const [progress, setProgress] = useState<DojoProgressMetric[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceMetrics | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -29,7 +34,7 @@ export default function DojoStats() {
         setAttendance(a);
       } catch {
         if (!mounted) return;
-        setError('No se pudieron cargar las estadísticas del dojo.');
+        setError('No se pudieron cargar las estadísticas de la escuela.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -54,7 +59,7 @@ export default function DojoStats() {
   if (loading) {
     return (
       <div className="stack">
-        <PageHeader title="Estadísticas del dojo" subtitle="Resumen de progreso y asistencia." />
+        <PageHeader title="Estadísticas de la escuela" subtitle="Resumen de progreso y asistencia." />
         <LoadingCard message="Cargando métricas…" />
       </div>
     );
@@ -64,7 +69,7 @@ export default function DojoStats() {
     return (
       <div className="stack">
         <PageHeader
-          title="Estadísticas del dojo"
+          title="Estadísticas de la escuela"
           action={
             <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
               ← Volver
@@ -79,7 +84,7 @@ export default function DojoStats() {
   return (
     <div className="stack">
       <PageHeader
-        title="Estadísticas del dojo"
+        title="Estadísticas de la escuela"
         subtitle="Progreso de contenidos y asistencia por alumno."
         action={
           <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
@@ -124,7 +129,7 @@ export default function DojoStats() {
             </thead>
             <tbody>
               {progress.map(s => {
-                const att = attendance?.students?.find((x: { userId: string }) => x.userId === s.userId);
+                const att = attendance?.students?.find(x => x.userId === s.userId);
                 return (
                   <tr key={s.userId}>
                     <td>{s.name}</td>

@@ -155,7 +155,7 @@ export class StudentsService {
     }
 
     if (!student.dojoMemberships.length) {
-      throw new NotFoundException('Alumno no pertenece a este dojo')
+      throw new NotFoundException('Alumno no pertenece a esta escuela')
     }
 
     const [examCall, gradeHistory, examHistory] = await Promise.all([
@@ -214,10 +214,10 @@ export class StudentsService {
     });
 
     if (!dojo) {
-      throw new NotFoundException('Dojo no existe');
+      throw new NotFoundException('La escuela no existe');
     }
 
-    // 3. Verificar que el alumno pertenece al dojo
+    // 3. Verificar que el alumno pertenece a la escuela
     await this.authz.assertStudentInDojo(studentId, dojoId);
     // 4. Obtener UserStyle del alumno
     const userStyle = await this.prisma.userStyle.findUnique({
@@ -501,10 +501,10 @@ export class StudentsService {
     dojoId: string,
     authUser: { sub: string; role: UserRole },
   ) {
-    // Permiso: profesor/instructor en el dojo
+    // Permiso: profesor/instructor en la escuela
     await this.authz.assertDojoRole(authUser.sub, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR]);
 
-    // Grado del estudiante en este dojo
+    // Grado del estudiante en esta escuela
     const sg = await this.prisma.studentGrade.findUnique({
       where: { userId_dojoId: { userId: studentId, dojoId } },
       include: {
@@ -514,7 +514,7 @@ export class StudentsService {
     });
 
     if (!sg) {
-      throw new NotFoundException('El alumno no tiene grado asignado en este dojo');
+      throw new NotFoundException('El alumno no tiene grado asignado en esta escuela');
     }
 
     const contents = await this.prisma.content.findMany({
@@ -556,7 +556,7 @@ export class StudentsService {
       where: { id: gradeId },
     });
     if (!grade || grade.styleId !== dojo.styleId) {
-      throw new BadRequestException('Grade does not belong to dojo style');
+      throw new BadRequestException('El grado no corresponde al estilo de la escuela');
     }
 
     return this.grades.setCurrentGrade({
@@ -702,7 +702,7 @@ export class StudentsService {
     });
 
     if (!dojo) {
-      throw new NotFoundException('Dojo no existe');
+      throw new NotFoundException('La escuela no existe');
     }
 
     const content = await this.prisma.content.findUnique({
@@ -715,7 +715,7 @@ export class StudentsService {
     }
 
     if (content.styleId !== dojo.styleId) {
-      throw new BadRequestException('Contenido no pertenece a este dojo');
+      throw new BadRequestException('Contenido no pertenece a esta escuela');
     }
 
     const existing = await this.prisma.studentContent.findUnique({
@@ -763,14 +763,14 @@ export class StudentsService {
       where: { id: dojoId },
       select: { id: true, styleId: true, name: true },
     });
-    if (!dojo) throw new NotFoundException('Dojo no existe');
+    if (!dojo) throw new NotFoundException('La escuela no existe');
 
     const grade = await this.prisma.grade.findUnique({
       where: { id: dto.gradeId },
       select: { id: true, styleId: true },
     });
     if (!grade || grade.styleId !== dojo.styleId) {
-      throw new BadRequestException('Grado no pertenece al dojo');
+      throw new BadRequestException('Grado no pertenece a la escuela');
     }
 
     let user = await this.prisma.user.findUnique({
@@ -828,7 +828,7 @@ export class StudentsService {
       dojoId,
       toGradeId: dto.gradeId,
       promotedById: actorUserId,
-      notes: 'Alta en el dojo',
+      notes: 'Alta en la escuela',
     });
 
     return { ...user, invitation };
@@ -855,7 +855,7 @@ export class StudentsService {
       },
     });
     if (!membership || membership.role !== DojoRole.STUDENT) {
-      throw new NotFoundException('Alumno no encontrado en este dojo');
+      throw new NotFoundException('Alumno no encontrado en esta escuela');
     }
     if (membership.user.role !== UserRole.STUDENT) {
       throw new BadRequestException('Solo se puede enviar el enlace a cuentas de alumno');

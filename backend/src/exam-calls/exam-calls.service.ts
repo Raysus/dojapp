@@ -38,7 +38,7 @@ export class ExamCallsService {
       })
 
       if (!grade || grade.style.dojos.length === 0) {
-        throw new NotFoundException('El grado objetivo no pertenece a este dojo')
+        throw new NotFoundException('El grado objetivo no pertenece a esta escuela')
       }
     }
 

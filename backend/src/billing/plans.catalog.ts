@@ -40,7 +40,7 @@ export const BILLING_PLANS = [
     slug: 'dojo',
     name: 'Hajime',
     description: 'Para abrir la lista y probar el flujo con un grupo chico.',
-    maxActiveStudents: 15,
+    maxActiveStudents: 10,
     priceCents: 0,
     requiresQuote: false,
     highlighted: false,

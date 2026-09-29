@@ -8,6 +8,7 @@ import { professorDojoPath } from '../platform/routes'
 import { formatContentType } from '../utils/contentType'
 import PageHeader from '../components/ui/PageHeader'
 import LoadingCard from '../components/ui/LoadingCard'
+import { apiErrorMessage } from '../utils/apiError'
 import {
   isDirectVideoUrl,
   isYouTubeUrl,
@@ -63,9 +64,9 @@ export default function ContentViewer() {
         const res = await api.get<Content>(`/dojos/${dojoId}/contents/${contentId}`)
         if (!mounted) return
         setContent(res.data)
-      } catch (e: any) {
+      } catch (e) {
         if (!mounted) return
-        setErr(getNetworkErrorMessage(e) ?? e?.response?.data?.message ?? 'No se pudo cargar el contenido')
+        setErr(getNetworkErrorMessage(e) ?? apiErrorMessage(e) ?? 'No se pudo cargar el contenido')
       } finally {
         if (mounted) setLoading(false)
       }

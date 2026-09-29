@@ -23,6 +23,7 @@ import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
 import AdminBillingPanel from './AdminBillingPanel';
+import { apiErrorMessage } from '../utils/apiError';
 
 type Tab = 'catalog' | 'users' | 'content' | 'billing' | 'monitoring';
 
@@ -109,8 +110,8 @@ export default function AdminDashboard() {
       if (!assignForm.userId && data.length) {
         setAssignForm(prev => ({ ...prev, userId: data[0].id }));
       }
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar usuarios');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar usuarios');
     } finally {
       setUsersLoading(false);
     }
@@ -123,8 +124,8 @@ export default function AdminDashboard() {
       setHealth(h);
       setStats(s);
       setMonitoringLoaded(true);
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar monitoreo');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar monitoreo');
     }
   }
 
@@ -140,8 +141,8 @@ export default function AdminDashboard() {
       if (!gradeForm.styleId && data.length) {
         setGradeForm(prev => ({ ...prev, styleId: data[0].id }));
       }
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar estilos');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar estilos');
     }
   }
 
@@ -156,8 +157,8 @@ export default function AdminDashboard() {
       if (!assignForm.dojoId && data.length) {
         setAssignForm(prev => ({ ...prev, dojoId: data[0].id }));
       }
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar dojos');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudieron cargar las escuelas');
     }
   }
 
@@ -174,8 +175,8 @@ export default function AdminDashboard() {
     try {
       const data = await listGrades(forDojoId);
       setGrades(data);
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar grados');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar grados');
     }
   }
 
@@ -188,8 +189,8 @@ export default function AdminDashboard() {
     try {
       const data = await listGrades(forDojoId);
       setAssignGrades(data);
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar grados');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar grados');
     }
   }
 
@@ -206,8 +207,8 @@ export default function AdminDashboard() {
       setGradeForm(prev =>
         prev.styleId === forStyleId ? { ...prev, order: String(nextOrder) } : prev,
       );
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'No se pudo cargar grados del estilo');
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? 'No se pudo cargar grados del estilo');
     }
   }
 
@@ -234,20 +235,17 @@ export default function AdminDashboard() {
     if (tab !== 'content') return;
     void loadGrades(dojoId);
     setContentForm(prev => ({ ...prev, gradeId: '' }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dojoId, tab]);
 
   useEffect(() => {
     if (tab !== 'users') return;
     void loadAssignGrades(assignForm.dojoId);
     setAssignForm(prev => ({ ...prev, gradeId: '' }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignForm.dojoId, tab]);
 
   useEffect(() => {
     if (tab !== 'catalog') return;
     void loadStyleGrades(gradeForm.styleId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gradeForm.styleId, tab]);
 
   async function onCreateStyle(e: React.FormEvent) {
@@ -263,8 +261,8 @@ export default function AdminDashboard() {
       setStyleForm({ name: '', description: '' });
       setSuccess('Arte marcial / estilo creado.');
       await loadStyles();
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo crear el estilo');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo crear el estilo');
     } finally {
       setStyleLoading(false);
     }
@@ -285,11 +283,11 @@ export default function AdminDashboard() {
         styleId: dojoForm.styleId,
       });
       setDojoForm(prev => ({ ...prev, name: '' }));
-      setSuccess('Dojo creado correctamente.');
+      setSuccess('Escuela creada correctamente.');
       await loadDojos();
       await loadStyles();
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo crear el dojo');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo crear la escuela');
     } finally {
       setDojoLoading(false);
     }
@@ -319,8 +317,8 @@ export default function AdminDashboard() {
       setSuccess('Grado creado correctamente.');
       await loadStyleGrades(gradeForm.styleId);
       await loadStyles();
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo crear el grado');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo crear el grado');
     } finally {
       setGradeLoading(false);
     }
@@ -341,8 +339,8 @@ export default function AdminDashboard() {
       setUserForm({ name: '', email: '', password: '', role: 'STUDENT' });
       setSuccess('Usuario creado correctamente.');
       await refreshUsers();
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo crear usuario');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo crear usuario');
     }
   }
 
@@ -366,10 +364,10 @@ export default function AdminDashboard() {
         gradeId: assignForm.gradeId || undefined,
       });
 
-      setSuccess('Usuario asignado al dojo.');
+      setSuccess('Usuario asignado a la escuela.');
       await refreshUsers();
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo asignar usuario al dojo');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo asignar usuario a la escuela');
     } finally {
       setAssignLoading(false);
     }
@@ -402,8 +400,8 @@ export default function AdminDashboard() {
 
       setContentForm({ title: '', type: 'TEXT', url: '', body: '', gradeId: '' });
       setSuccess('Contenido creado correctamente.');
-    } catch (e2: any) {
-      setError(e2?.response?.data?.message ?? 'No se pudo crear contenido');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo crear contenido');
     } finally {
       setContentLoading(false);
     }
@@ -472,7 +470,7 @@ export default function AdminDashboard() {
           <div className="card">
             <h2>Crear arte marcial / estilo</h2>
             <p className="muted" style={{ marginTop: 6 }}>
-              Ejemplos: Judo, Taekwondo, Karate Shotokan, Jiu-jitsu brasileño, Kung fu. Los grados y dojos se asocian a un estilo.
+              Ejemplos: Judo, Taekwondo, Karate Shotokan, Jiu-jitsu brasileño, Kung fu. Los grados y escuelas se asocian a un estilo.
             </p>
             <form className="form" onSubmit={onCreateStyle} style={{ marginTop: 14 }}>
               <div className="formGrid">
@@ -508,20 +506,20 @@ export default function AdminDashboard() {
           </div>
 
           <div className="card">
-            <h2>Crear dojo</h2>
+            <h2>Crear escuela</h2>
             <p className="muted" style={{ marginTop: 6 }}>
-              Un dojo pertenece a un estilo / arte marcial.
+              Una escuela pertenece a un estilo / arte marcial.
             </p>
             <form className="form" onSubmit={onCreateDojo} style={{ marginTop: 14 }}>
               <div className="formGrid">
                 <label className="fieldLabel">
-                  Nombre del dojo
+                  Nombre de la escuela
                   <input
                     className="input"
                     value={dojoForm.name}
                     onChange={e => setDojoForm({ ...dojoForm, name: e.target.value })}
                     required
-                    placeholder="Dojo Central"
+                    placeholder="Escuela Central"
                   />
                 </label>
                 <label className="fieldLabel">
@@ -545,10 +543,10 @@ export default function AdminDashboard() {
               </div>
               <div className="row" style={{ marginTop: 14 }}>
                 <button className="button" type="submit" disabled={dojoLoading || !styles.length}>
-                  {dojoLoading ? 'Creando…' : 'Crear dojo'}
+                  {dojoLoading ? 'Creando…' : 'Crear escuela'}
                 </button>
                 {!styles.length ? (
-                  <span className="muted">Crea un estilo antes de añadir dojos.</span>
+                  <span className="muted">Crea un estilo antes de añadir escuelas.</span>
                 ) : null}
               </div>
             </form>
@@ -558,7 +556,7 @@ export default function AdminDashboard() {
             <h2>Crear grado</h2>
             <p className="muted" style={{ marginTop: 6 }}>
               Los grados pertenecen al estilo. Si el arte usa cintas, la cinta y su numeración son
-              el mismo grado. Otras artes usan un nivel sin cinta. Se reutilizan en todos sus dojos.
+              el mismo grado. Otras artes usan un nivel sin cinta. Se reutilizan en todas sus escuelas.
             </p>
             <form className="form" onSubmit={onCreateGrade} style={{ marginTop: 14 }}>
               <div className="formGrid">
@@ -655,7 +653,7 @@ export default function AdminDashboard() {
                     <tr>
                       <th>Nombre</th>
                       <th>Descripción</th>
-                      <th>Dojos</th>
+                      <th>Escuelas</th>
                       <th>Grados</th>
                     </tr>
                   </thead>
@@ -664,7 +662,7 @@ export default function AdminDashboard() {
                       <tr key={s.id}>
                         <td data-label="Nombre">{s.name}</td>
                         <td data-label="Descripción">{s.description || '—'}</td>
-                        <td data-label="Dojos">{s._count?.dojos ?? 0}</td>
+                        <td data-label="Escuelas">{s._count?.dojos ?? 0}</td>
                         <td data-label="Grados">{s._count?.grades ?? 0}</td>
                       </tr>
                     ))}
@@ -675,15 +673,15 @@ export default function AdminDashboard() {
           </div>
 
           <div className="card">
-            <h2>Dojos</h2>
+            <h2>Escuelas</h2>
             {dojos.length === 0 ? (
               <p className="muted" style={{ marginTop: 12 }}>
-                No hay dojos todavía.
+                No hay escuelas todavía.
               </p>
             ) : (
               <div className="tableWrap" style={{ marginTop: 12 }}>
                 <table className="dataTable">
-                  <caption className="srOnly">Listado de dojos</caption>
+                  <caption className="srOnly">Listado de escuelas</caption>
                   <thead>
                     <tr>
                       <th>Nombre</th>
@@ -777,7 +775,7 @@ export default function AdminDashboard() {
           </div>
 
           <div className="card">
-            <h2>Asignar usuario a un dojo</h2>
+            <h2>Asignar usuario a una escuela</h2>
             <p className="muted" style={{ marginTop: 6 }}>
               Selecciona usuario, dojo, rol y grado (obligatorio para alumnos).
             </p>
@@ -816,7 +814,7 @@ export default function AdminDashboard() {
                 </label>
 
                 <label className="fieldLabel">
-                  Rol en dojo
+                  Rol en la escuela
                   <select
                     className="input"
                     value={assignForm.dojoRole}
@@ -859,7 +857,7 @@ export default function AdminDashboard() {
                   {assignLoading ? 'Asignando…' : 'Asignar'}
                 </button>
                 {selectedAssignDojo ? (
-                  <span className="muted">Dojo seleccionado: {selectedAssignDojo.name}</span>
+                  <span className="muted">Escuela seleccionada: {selectedAssignDojo.name}</span>
                 ) : null}
               </div>
             </form>
@@ -892,7 +890,7 @@ export default function AdminDashboard() {
                       <th>Nombre</th>
                       <th>Email</th>
                       <th>Rol</th>
-                      <th>Dojos</th>
+                      <th>Escuelas</th>
                       <th>Creado</th>
                     </tr>
                   </thead>
@@ -904,7 +902,7 @@ export default function AdminDashboard() {
                         <td data-label="Rol">
                           <span className="pill">{roleLabel(u.role)}</span>
                         </td>
-                        <td data-label="Dojos">
+                        <td data-label="Escuelas">
                           {(u.dojoMemberships ?? []).length === 0 && <span className="muted">—</span>}
                           {(u.dojoMemberships ?? []).map(m => (
                             <div key={m.dojoId} className="muted">
@@ -1052,7 +1050,7 @@ export default function AdminDashboard() {
             {stats ? (
               <div className="stat-grid" style={{ marginTop: 14 }}>
                 <StatCard label="Usuarios" value={stats.users} />
-                <StatCard label="Dojos" value={stats.dojos} />
+                <StatCard label="Escuelas" value={stats.dojos} />
                 <StatCard label="Contenido" value={stats.contents} />
                 <StatCard label="Membresías" value={stats.memberships} />
                 <StatCard label="Progreso alumno" value={stats.studentContents} />

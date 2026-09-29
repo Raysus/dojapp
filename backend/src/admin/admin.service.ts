@@ -147,7 +147,7 @@ export class AdminService {
     if (!style) throw new BadRequestException('Estilo no existe')
 
     const existing = await this.prisma.dojo.findFirst({ where: { name } })
-    if (existing) throw new BadRequestException('Ya existe un dojo con ese nombre')
+    if (existing) throw new BadRequestException('Ya existe una escuela con ese nombre')
 
     return this.prisma.dojo.create({
       data: { name, styleId: body.styleId },
@@ -252,7 +252,7 @@ export class AdminService {
         select: { styleId: true },
       })
       if (!grade || grade.styleId !== dojo.styleId) {
-        throw new BadRequestException('Grado no pertenece al dojo')
+        throw new BadRequestException('Grado no pertenece a la escuela')
       }
     }
 
@@ -346,7 +346,7 @@ export class AdminService {
           orderBy: { order: 'asc' },
         })
         if (!defaultGrade) {
-          throw new BadRequestException('El dojo no tiene grados configurados')
+          throw new BadRequestException('La escuela no tiene grados configurados')
         }
         gradeId = defaultGrade.id
       }
@@ -356,7 +356,7 @@ export class AdminService {
         select: { id: true, styleId: true },
       })
       if (!grade || grade.styleId !== dojo.styleId) {
-        throw new BadRequestException('Grado no pertenece al dojo')
+        throw new BadRequestException('Grado no pertenece a la escuela')
       }
 
       await this.prisma.studentGrade.upsert({
@@ -489,7 +489,7 @@ export class AdminService {
     const name = body.name?.trim()
     if (name && name !== dojo.name) {
       const clash = await this.prisma.dojo.findFirst({ where: { name } })
-      if (clash) throw new BadRequestException('Ya existe un dojo con ese nombre')
+      if (clash) throw new BadRequestException('Ya existe una escuela con ese nombre')
     }
 
     if (body.styleId && body.styleId !== dojo.styleId) {

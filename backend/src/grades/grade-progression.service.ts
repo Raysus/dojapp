@@ -23,7 +23,7 @@ export class GradeProgressionService {
       where: { id: params.toGradeId },
     })
     if (!toGrade || toGrade.styleId !== dojo.styleId) {
-      throw new BadRequestException('Grado inválido para este dojo')
+      throw new BadRequestException('Grado inválido para esta escuela')
     }
 
     const current = await this.prisma.studentGrade.findUnique({

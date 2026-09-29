@@ -26,9 +26,9 @@ export class DojoContentsService {
             where: { userId_dojoId: { userId, dojoId } },
             select: { role: true },
         })
-        if (!membership) throw new ForbiddenException('No perteneces a este dojo')
+        if (!membership) throw new ForbiddenException('No perteneces a esta escuela')
 
-        // Staff del dojo ve todo el contenido del estilo
+        // Staff de la escuela ve todo el contenido del estilo
         if (
             membership.role === DojoRole.PROFESSOR ||
             membership.role === DojoRole.INSTRUCTOR

@@ -15,50 +15,37 @@ export default function ProcessorAgreementGate({
 }) {
   const { user } = useAuth()
   const location = useLocation()
-  const [needed, setNeeded] = useState(false)
-  const [checking, setChecking] = useState(true)
+  const [result, setResult] = useState<{ userId: string; needed: boolean } | null>(null)
 
   const mustCheck =
     !!user && (user.role === 'PROFESSOR' || user.role === 'ADMIN')
+  const userId = user?.sub
 
   const onAgreementRoute = location.pathname.startsWith('/acuerdo-dojo')
 
   useEffect(() => {
-    if (!mustCheck) {
-      setNeeded(false)
-      setChecking(false)
-      return
-    }
-    if (onAgreementRoute) {
-      setChecking(false)
-      return
-    }
+    if (!mustCheck || onAgreementRoute || !userId) return
 
     let mounted = true
-    setChecking(true)
     void getMyProfile()
       .then(me => {
         if (!mounted) return
         const ok =
           me.processorAgreementVersion === LEGAL.processorAgreementVersion &&
           !!me.processorAgreementAcceptedAt
-        setNeeded(!ok)
+        setResult({ userId, needed: !ok })
       })
       .catch(() => {
-        if (mounted) setNeeded(false)
-      })
-      .finally(() => {
-        if (mounted) setChecking(false)
+        if (mounted) setResult({ userId, needed: false })
       })
 
     return () => {
       mounted = false
     }
-  }, [mustCheck, onAgreementRoute, user?.sub, location.pathname])
+  }, [mustCheck, onAgreementRoute, userId, location.pathname])
 
-  if (!mustCheck || onAgreementRoute) return <>{children}</>
-  if (checking) return <>{children}</>
-  if (!needed) return <>{children}</>
+  const needed = !!result && result.userId === userId && result.needed
+  if (!mustCheck || onAgreementRoute || !needed) return <>{children}</>
 
   return (
     <>
@@ -78,7 +65,7 @@ export default function ProcessorAgreementGate({
       >
         <div className="card stack" style={{ maxWidth: 440, width: '100%' }}>
           <h2 id="processor-agreement-title" style={{ margin: 0 }}>
-            Acuerdo con tu dojo
+            Acuerdo con tu escuela
           </h2>
           <p className="muted" style={{ marginTop: 0 }}>
             Antes de gestionar alumnos debes aceptar el acuerdo dojo (responsable) ↔ {LEGAL.platformController}{' '}

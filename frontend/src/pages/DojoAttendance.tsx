@@ -297,7 +297,7 @@ export default function DojoAttendance() {
         <EmptyState
           icon={<IconDojo />}
           title="Sin alumnos"
-          description="Este dojo no tiene alumnos registrados todavía. Pide a un admin que asigne alumnos."
+          description="Esta escuela no tiene alumnos registrados todavía. Pide a un admin que asigne alumnos."
         />
       ) : (
         <div className="card">

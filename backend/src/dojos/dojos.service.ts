@@ -122,7 +122,7 @@ export class DojosService {
         const membership = await this.authz.getMembership(userId, dojoId);
 
         if (!membership) {
-            throw new ForbiddenException('No perteneces a este dojo');
+            throw new ForbiddenException('No perteneces a esta escuela');
         }
 
         const userStyle = await this.prisma.userStyle.findUnique({

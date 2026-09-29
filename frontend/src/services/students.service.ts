@@ -2,9 +2,16 @@ import { api } from '../api/axios'
 import type { ExamCallInfo, GradeHistoryEntry, Student } from '../types/student'
 import type { Content } from '../types/content'
 
+export type DojoStudentListItem = {
+  id: string
+  name: string | null
+  email: string | null
+  grade?: { id: string; name: string } | null
+}
+
 export const getStudentsByDojo = async (dojoId: string) => {
   const res = await api.get(`/dojos/${dojoId}/students`)
-  return res.data
+  return res.data as DojoStudentListItem[]
 }
 
 export const getStudentDetail = async (

@@ -108,7 +108,7 @@ export class UsersService {
     if (!user) throw new NotFoundException('Usuario no encontrado');
     if (user.role !== UserRole.PROFESSOR && user.role !== UserRole.ADMIN) {
       throw new BadRequestException(
-        'Solo senseis, instructores o administradores firman este acuerdo',
+        'Solo profesores, instructores o administradores firman este acuerdo',
       );
     }
 

@@ -6,7 +6,7 @@ export const APP_PROFILES = [
   },
   {
     id: 'PROFESSOR',
-    name: 'Sensei',
+    name: 'Profesor',
     blurb: 'Corre la escuela: lista, asistencia, examen, material y caja.',
   },
   {
@@ -20,7 +20,7 @@ export const DOJO_PROFILES = [
   {
     id: 'PROFESSOR',
     name: 'Profesor',
-    blurb: 'Sensei de la sede. Ve el archivo completo del estilo.',
+    blurb: 'Profesor a cargo de la sede. Ve el archivo completo del estilo.',
     occupiesStudentSeat: false,
   },
   {

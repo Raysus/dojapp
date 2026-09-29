@@ -8,7 +8,7 @@ describe('mobileTabBar.utils', () => {
 
   it('returns professor tabs including attendance', () => {
     expect(getTabsForRole('PROFESSOR').map(tab => tab.label)).toEqual([
-      'Dojos',
+      'Escuelas',
       'Asistencia',
       'Cuenta',
     ]);

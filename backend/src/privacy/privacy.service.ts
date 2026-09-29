@@ -1,24 +1,43 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreatePrivacyRequestDto } from './dto/create-privacy-request.dto'
 
 /** Default retention windows (months) — align with LEGAL in frontend. */
 const LEAD_MONTHS = 24
 const ARCO_RESOLVED_MONTHS = 24
+const DEFAULT_RETENTION_INTERVAL_HOURS = 24 * 7
+const FIRST_RUN_DELAY_MS = 5 * 60 * 1000
 
 @Injectable()
-export class PrivacyService implements OnModuleInit {
+export class PrivacyService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrivacyService.name)
+  private timers: NodeJS.Timeout[] = []
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async onModuleInit() {
-    if (process.env.PRIVACY_RETENTION_ON_BOOT !== 'true') return
+  /** Retention sweep shortly after boot and then every PRIVACY_RETENTION_INTERVAL_HOURS (0 disables). */
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test') return
+    const hours = Number(process.env.PRIVACY_RETENTION_INTERVAL_HOURS ?? DEFAULT_RETENTION_INTERVAL_HOURS)
+    if (!Number.isFinite(hours) || hours <= 0) return
+    const first = setTimeout(() => void this.runScheduledPurge(), FIRST_RUN_DELAY_MS)
+    const every = setInterval(() => void this.runScheduledPurge(), hours * 60 * 60 * 1000)
+    first.unref()
+    every.unref()
+    this.timers.push(first, every)
+  }
+
+  onModuleDestroy() {
+    for (const t of this.timers) clearTimeout(t)
+    this.timers = []
+  }
+
+  private async runScheduledPurge() {
     try {
       const result = await this.purgeRetention()
-      this.logger.log(`Retention on boot: ${JSON.stringify(result)}`)
+      this.logger.log(`Retention sweep: ${JSON.stringify(result.deleted)}`)
     } catch (err) {
-      this.logger.warn(`Retention on boot failed: ${(err as Error)?.message ?? err}`)
+      this.logger.warn(`Retention sweep failed: ${(err as Error)?.message ?? err}`)
     }
   }
 

@@ -40,7 +40,7 @@ describe('StudentDashboard', () => {
 
     renderWithProviders(<StudentDashboard />);
 
-    expect(await screen.findByText('Sin dojo asignado')).toBeInTheDocument();
+    expect(await screen.findByText('Sin escuela asignada')).toBeInTheDocument();
     expect(screen.getByText('Completar mis datos')).toBeInTheDocument();
   });
 

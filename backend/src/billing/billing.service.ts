@@ -85,7 +85,7 @@ export class BillingService {
     ])
 
     if (!subscription) {
-      throw new NotFoundException('Dojo no existe')
+      throw new NotFoundException('La escuela no existe')
     }
 
     const cap = subscription.plan.maxActiveStudents
@@ -132,7 +132,7 @@ export class BillingService {
     const usage = await this.getUsage(dojoId)
     if (usage.status !== SubscriptionStatus.ACTIVE) {
       throw new BadRequestException(
-        'La suscripción de este dojo no está activa. Pide reactivarla desde el panel de administración.',
+        'La suscripción de esta escuela no está activa. Pide reactivarla desde el panel de administración.',
       )
     }
     if (usage.atCap) {
@@ -147,7 +147,7 @@ export class BillingService {
       this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { id: true } }),
       this.prisma.billingPlan.findUnique({ where: { id: planId } }),
     ])
-    if (!dojo) throw new NotFoundException('Dojo no existe')
+    if (!dojo) throw new NotFoundException('La escuela no existe')
     if (!plan || !plan.active) throw new BadRequestException('Plan inválido')
 
     return this.prisma.dojoSubscription.upsert({

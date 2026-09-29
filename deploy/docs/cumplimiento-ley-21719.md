@@ -41,7 +41,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 ## Retención automatizable
 
 - Admin: `POST /privacy/retention/purge` (borra leads >24m, ARCO resueltas >24m, tokens vencidos/revocados).
-- Opcional al arranque de API: `PRIVACY_RETENTION_ON_BOOT=true`.
+- Automática: 5 min después de arrancar la API y luego cada 7 días (`PRIVACY_RETENTION_INTERVAL_HOURS`, 0 = apagada).
 - Cuentas activas y ARCO abiertas **no** se borran automáticamente (requieren ARCO o baja manual).
 
 ## Checklist despliegue / proceso
@@ -56,7 +56,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 - [x] HTTPS Dojirapp en `dojirapp.cl` (Cloudflare Full/strict + Origin CA).
 - [x] Banner de cookies / gate GA en OIKKA e Isshin.
 - [x] Plantillas: brecha, acuerdo dojo, encargado hosting, protocolo menores (esta carpeta).
-- [x] Aceptación electrónica sensei/admin: `/acuerdo-dojo` + gate en app (versión `2026-09-26`).
+- [x] Aceptación electrónica sensei/admin: `/acuerdo-dojo` + gate en app (versión `2026-09-28`, incluye Resend).
 - [x] RUT del responsable de plataforma en políticas/docs: 18.194.675-K.
 - [x] Nombre civil del responsable: Raúl Antonio Gutiérrez Elgueta.
 

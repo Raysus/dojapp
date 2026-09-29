@@ -11,12 +11,10 @@ type ThemeContextType = {
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setThemeState] = useState<Theme>('light');
-
-    useEffect(() => {
-        const saved = localStorage.getItem('theme') as Theme | null;
-        if (saved === 'light' || saved === 'dark') setThemeState(saved);
-    }, []);
+    const [theme, setThemeState] = useState<Theme>(() => {
+        const saved = localStorage.getItem('theme');
+        return saved === 'dark' ? 'dark' : 'light';
+    });
 
     useEffect(() => {
         document.documentElement.dataset.theme = theme;
@@ -35,6 +33,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => {
     const ctx = useContext(ThemeContext);
     if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');

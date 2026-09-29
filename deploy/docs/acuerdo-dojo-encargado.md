@@ -1,6 +1,6 @@
 # Acuerdo de tratamiento — Dojo (responsable) ↔ Dojirapp (encargado)
 
-Versión: **2026-09-26**. Aceptación electrónica en https://dojirapp.cl/acuerdo-dojo
+Versión: **2026-09-28** (agrega Resend como subencargado de envío de correos). Aceptación electrónica en https://dojirapp.cl/acuerdo-dojo
 (también PDF/impresión de esta página si se requiere firma manuscrita).
 
 No sustituye revisión legal.
@@ -26,7 +26,7 @@ El Encargado presta Dojirapp (cuentas, asistencia, grados, contenidos, examen, e
 
 El Encargado tratará los datos solo según este acuerdo, la política de privacidad, las funciones del producto y las instrucciones documentadas del Responsable.
 
-No usará datos de alumnos del dojo para marketing propio ni los cederá salvo subencargados necesarios (hosting VPS, Cloudflare) bajo confidencialidad equivalente.
+No usará datos de alumnos del dojo para marketing propio ni los cederá salvo subencargados necesarios (hosting VPS, Cloudflare, Resend para correos transaccionales) bajo confidencialidad equivalente.
 
 ## Seguridad y menores
 

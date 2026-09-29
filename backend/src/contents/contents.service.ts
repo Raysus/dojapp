@@ -16,7 +16,7 @@ export class ContentsService {
   userId: string,
   data: CreateContentDto,
 ) {
-  // 1️⃣ Validar que el usuario tenga rol en el dojo
+  // 1️⃣ Validar que el usuario tenga rol en la escuela
   await this.authz.assertDojoRole(
     userId,
     dojoId,
@@ -29,7 +29,7 @@ export class ContentsService {
   });
 
   if (!dojo) {
-    throw new ForbiddenException('Dojo no existe');
+    throw new ForbiddenException('La escuela no existe');
   }
 
   if (data.gradeId) {
@@ -39,7 +39,7 @@ export class ContentsService {
     });
 
     if (!grade || grade.styleId !== dojo.styleId) {
-      throw new ForbiddenException('Grado no pertenece al dojo');
+      throw new ForbiddenException('Grado no pertenece a la escuela');
     }
   }
 
@@ -109,7 +109,7 @@ export class ContentsService {
     });
 
     if (!dojo) {
-      throw new ForbiddenException('Dojo no existe');
+      throw new ForbiddenException('La escuela no existe');
     }
 
     await this.authz.assertUserInDojo(userId, dojoId);
@@ -171,7 +171,7 @@ export class ContentsService {
     const membership = await this.authz.getMembership(userId, dojoId);
 
     if (!membership) {
-      throw new ForbiddenException('No perteneces a este dojo');
+      throw new ForbiddenException('No perteneces a esta escuela');
     }
 
     const studentGrade = await this.prisma.studentGrade.findUnique({
@@ -215,10 +215,10 @@ export class ContentsService {
     userId: string,
     dto: CreateContentDto,
   ) {
-    // 1. Validar permisos en el dojo
+    // 1. Validar permisos en la escuela
     await this.authz.assertInstructorInDojo(userId, dojoId);
 
-    // 2. Validar que el grado pertenece al estilo del dojo
+    // 2. Validar que el grado pertenece al estilo de la escuela
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
     });
@@ -228,7 +228,7 @@ export class ContentsService {
     });
 
     if (!dojo || !grade || grade.styleId !== dojo.styleId) {
-      throw new ForbiddenException('Grado no pertenece al dojo');
+      throw new ForbiddenException('Grado no pertenece a la escuela');
     }
 
     // 3. Crear contenido
@@ -252,7 +252,7 @@ export class ContentsService {
     });
 
     if (!dojo) {
-      throw new ForbiddenException('Dojo no encontrado');
+      throw new ForbiddenException('Escuela no encontrada');
     }
 
 

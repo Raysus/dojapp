@@ -249,7 +249,7 @@ export default function StudentDetail() {
         subtitle={
           visible
             ? `${visible.dojoName} · ${currentGradeLabel}`
-            : `${student.email} · Sin grado asignado en este dojo`
+            : `${student.email} · Sin grado asignado en esta escuela`
         }
         action={
           <button className="button secondary" type="button" onClick={goBack}>

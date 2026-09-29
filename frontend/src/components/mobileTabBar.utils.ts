@@ -30,7 +30,7 @@ export function getTabsForRole(role: string): TabItem[] {
     return [
       {
         to: '/professor',
-        label: 'Dojos',
+        label: 'Escuelas',
         icon: 'dojo',
         match: pathname =>
           pathname === '/professor' || pathname.startsWith('/professor/dojos/'),

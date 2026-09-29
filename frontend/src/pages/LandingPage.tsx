@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap } from '../brand'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -319,7 +319,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
     slug: 'dojo',
     name: 'Hajime',
     description: 'Para abrir la lista y probar el flujo con un grupo chico.',
-    maxActiveStudents: 15,
+    maxActiveStudents: 10,
     priceCents: 0,
     currency: 'CLP',
     requiresQuote: false,
@@ -373,7 +373,7 @@ export default function LandingPage() {
   const [plans, setPlans] = useState<PublicBillingPlan[]>(FALLBACK_PLANS)
   const [rankId, setRankId] = useState<RankId>('cinturones')
   const [gradeOrder, setGradeOrder] = useState(2)
-  const [peekTitle, setPeekTitle] = useState('Forma del grado')
+  const [peekChoice, setPeekChoice] = useState<{ key: string; title: string } | null>(null)
   const [releasedEarly, setReleasedEarly] = useState(false)
   const [role, setRole] = useState<'alumno' | 'instructor' | 'sensei'>('alumno')
   const [heroPanel, setHeroPanel] = useState<HeroPanel>('alumno')
@@ -384,16 +384,14 @@ export default function LandingPage() {
   const rank = RANK_SYSTEMS.find(item => item.id === rankId) ?? RANK_SYSTEMS[0]
   const grade = rank.grades.find(item => item.order === gradeOrder) ?? rank.grades[1]
   const nextGrade = rank.grades.find(item => item.order === grade.order + 1)
-  const catalog = useMemo(() => libraryFor(rank.grades), [rank])
-  const library = useMemo(
-    () =>
-      catalog.map(item => ({
-        ...item,
-        open: item.minOrder <= grade.order || (releasedEarly && item.title === 'Criterio de examen'),
-      })),
-    [catalog, grade.order, releasedEarly],
-  )
-  const visibleLibrary = useMemo(() => library.filter(item => item.open), [library])
+  const library = libraryFor(rank.grades).map(item => ({
+    ...item,
+    open: item.minOrder <= grade.order || (releasedEarly && item.title === 'Criterio de examen'),
+  }))
+  const visibleLibrary = library.filter(item => item.open)
+  const peekKey = `${rank.id}:${grade.order}:${releasedEarly}`
+  const peekTitle =
+    peekChoice?.key === peekKey ? peekChoice.title : visibleLibrary[visibleLibrary.length - 1]?.title
   const peek = visibleLibrary.find(item => item.title === peekTitle) ?? visibleLibrary[0]
   const activeType = CONTENT_TYPES.find(item => item.title === typeTitle) ?? CONTENT_TYPES[0]
   const roleNeeds =
@@ -413,10 +411,6 @@ export default function LandingPage() {
     document.getElementById(id)?.scrollIntoView()
   }, [])
 
-  useEffect(() => {
-    const top = [...visibleLibrary].reverse()[0]
-    if (top) setPeekTitle(top.title)
-  }, [grade.order, releasedEarly, rankId])
 
   return (
     <PublicShell current="inicio" wide>
@@ -694,7 +688,7 @@ export default function LandingPage() {
                     <button
                       type="button"
                       className={`landingPreview-row is-open${item.title === peek?.title ? ' is-on' : ''}`}
-                      onClick={() => setPeekTitle(item.title)}
+                      onClick={() => setPeekChoice({ key: peekKey, title: item.title })}
                       aria-pressed={item.title === peek?.title}
                       aria-label={`${item.title}. ${item.type}`}
                     >

@@ -57,6 +57,7 @@ services:
       HEALTH_PROBE_TOKEN: ${HEALTH_PROBE_TOKEN:-}
       RUN_SEED: ${RUN_SEED:-false}
       ALLOW_PROD_SEED: ${ALLOW_PROD_SEED:-false}
+      PRIVACY_RETENTION_INTERVAL_HOURS: ${PRIVACY_RETENTION_INTERVAL_HOURS:-168}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-Dojirapp <no-reply@dojirapp.cl>}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://dojirapp.cl}

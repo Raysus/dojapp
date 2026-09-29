@@ -37,7 +37,7 @@ export class PermissionsService {
     const membership = await this.getMembership(userId, dojoId)
 
     if (!membership) {
-      throw new ForbiddenException('No perteneces a este dojo')
+      throw new ForbiddenException('No perteneces a esta escuela')
     }
 
     if (roles && roles.length > 0 && !roles.includes(membership.role)) {
@@ -66,7 +66,7 @@ export class PermissionsService {
     ])
 
     if (!membership || !allowedRoles.has(membership.role)) {
-      throw new ForbiddenException('No tienes permisos en este dojo')
+      throw new ForbiddenException('No tienes permisos en esta escuela')
     }
 
     return membership
@@ -76,7 +76,7 @@ export class PermissionsService {
     const membership = await this.getMembership(userId, dojoId)
 
     if (!membership || membership.role !== DojoRole.PROFESSOR) {
-      throw new ForbiddenException('No tienes acceso a este dojo')
+      throw new ForbiddenException('No tienes acceso a esta escuela')
     }
 
     return membership
@@ -86,7 +86,7 @@ export class PermissionsService {
     const membership = await this.getMembership(studentUserId, dojoId)
 
     if (!membership || membership.role !== DojoRole.STUDENT) {
-      throw new ForbiddenException('El usuario no es alumno del dojo')
+      throw new ForbiddenException('El usuario no es alumno de la escuela')
     }
 
     return membership
