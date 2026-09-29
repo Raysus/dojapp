@@ -18,6 +18,14 @@ vi.mock('../services/schedule.service', () => ({
   getMySchedule: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('../services/tournaments.service', () => ({
+  getMyTournaments: vi.fn().mockResolvedValue({ medals: { gold: 0, silver: 0, bronze: 0 }, results: [] }),
+}));
+
+vi.mock('../services/budo.service', () => ({
+  getMyBudo: vi.fn().mockResolvedValue({ records: [], transfers: [] }),
+}));
+
 import { getMyContents, getMyStats, getMyUpcomingEvents } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
 

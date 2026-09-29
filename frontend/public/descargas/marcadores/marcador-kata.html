@@ -276,6 +276,21 @@ kbd {
     shown: null, history: [], turn: Date.now()
   };
 
+  // Opened from a Dojirapp bracket: #competitor=…&cat=… loads the next competitor.
+  (function applyHash() {
+    var h;
+    try { h = new URLSearchParams(location.hash.replace(/^#/, '')); } catch (e) { return; }
+    if (!h.has('competitor') && !h.has('cat')) return;
+    if (h.get('cat')) state.category = h.get('cat').slice(0, 40);
+    if (h.has('competitor')) {
+      state.competitor = (h.get('competitor') || '').slice(0, 50);
+      state.scores = ['', '', '', '', '', '', ''];
+      state.shown = null;
+    }
+    save();
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  })();
+
   var $ = function (id) { return document.getElementById(id); };
   var display = null;
   var previewDoc = null;

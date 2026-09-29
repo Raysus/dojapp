@@ -21,6 +21,7 @@ import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
 import { IconDojo } from './icons';
 import StripeDots from './StripeDots';
+import MyBudoCard from './MyBudoCard';
 
 function StudentShortcuts() {
   return (
@@ -410,6 +411,8 @@ export default function StudentDashboard() {
             />
           </section>
         ))}
+
+      <MyBudoCard />
     </div>
   );
 }

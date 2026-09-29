@@ -144,6 +144,12 @@ model User {
   followUpsMade            StudentFollowUp[]         @relation("FollowUpBy")
   stripeAwards             StripeAward[]             @relation("StripeStudent")
   stripeAwardsGiven        StripeAward[]             @relation("StripeBy")
+  tournamentsCreated       Tournament[]              @relation("TournamentBy")
+  tournamentEntries        TournamentEntry[]
+  budoRecords              BudoRecord[]              @relation("BudoRecordStudent")
+  budoRecordsMade          BudoRecord[]              @relation("BudoRecordBy")
+  transfers                StudentTransfer[]         @relation("TransferStudent")
+  transfersMade            StudentTransfer[]         @relation("TransferBy")
 }
 
 model RefreshToken {
@@ -231,6 +237,10 @@ model Dojo {
   followUps                StudentFollowUp[]
   gradeRequirements        GradeRequirement[]
   stripeAwards             StripeAward[]
+  tournaments              Tournament[]
+  budoRecords              BudoRecord[]
+  transfersOut             StudentTransfer[]         @relation("TransferFrom")
+  transfersIn              StudentTransfer[]         @relation("TransferTo")
 }
 
 model DojoMembership {
@@ -509,17 +519,17 @@ model StudentProgressSnapshot {
 }
 
 model ExamCall {
-  id            String         @id @default(uuid())
-  dojoId        String
-  userId        String
-  calledById    String
-  targetGradeId String?
-  status        ExamCallStatus @default(PENDING)
-  notes         String?
-  calledAt      DateTime       @default(now())
-  resolvedAt    DateTime?
-  resolvedById  String?
-  updatedAt     DateTime       @updatedAt
+  id                String         @id @default(uuid())
+  dojoId            String
+  userId            String
+  calledById        String
+  targetGradeId     String?
+  status            ExamCallStatus @default(PENDING)
+  notes             String?
+  calledAt          DateTime       @default(now())
+  resolvedAt        DateTime?
+  resolvedById      String?
+  updatedAt         DateTime       @updatedAt
   /// Exam rubric on the Chilean 1.0–7.0 scale: { kihon, kata, kumite, attitude }.
   scores            Json?
   finalScore        Float?
@@ -856,4 +866,134 @@ model PushDelivery {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+enum TournamentDiscipline {
+  KATA
+  KUMITE
+}
+
+/// A tournament the school hosts (categories and brackets) or attends (entries and results only).
+model Tournament {
+  id          String   @id @default(uuid())
+  dojoId      String
+  title       String
+  date        DateTime @db.Date
+  place       String?
+  hosted      Boolean  @default(false)
+  notes       String   @default("")
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dojo       Dojo                 @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdBy  User                 @relation("TournamentBy", fields: [createdById], references: [id], onDelete: Restrict)
+  categories TournamentCategory[]
+  entries    TournamentEntry[]
+
+  @@index([dojoId, date])
+}
+
+model TournamentCategory {
+  id            String               @id @default(uuid())
+  tournamentId  String
+  name          String
+  discipline    TournamentDiscipline
+  /// M, F or MIXED
+  gender        String               @default("MIXED")
+  minAge        Int?
+  maxAge        Int?
+  minWeight     Float?
+  maxWeight     Float?
+  minGradeOrder Int?
+  maxGradeOrder Int?
+  sortOrder     Int                  @default(0)
+
+  tournament Tournament        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  entries    TournamentEntry[]
+  matches    TournamentMatch[]
+
+  @@index([tournamentId])
+}
+
+/// A competitor: a student of the school, or a guest from another club when the school hosts.
+model TournamentEntry {
+  id           String   @id @default(uuid())
+  tournamentId String
+  categoryId   String?
+  userId       String?
+  name         String
+  clubName     String?
+  gender       String?
+  weightKg     Float?
+  /// 1 gold, 2 silver, 3 bronze
+  place        Int?
+  resultNote   String?
+  createdAt    DateTime @default(now())
+
+  tournament Tournament          @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  category   TournamentCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  user       User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, categoryId, userId])
+  @@index([tournamentId])
+  @@index([userId])
+}
+
+model TournamentMatch {
+  id            String   @id @default(uuid())
+  categoryId    String
+  round         Int
+  slot          Int
+  akaEntryId    String?
+  aoEntryId     String?
+  winnerEntryId String?
+  akaScore      String?
+  aoScore       String?
+  updatedAt     DateTime @updatedAt
+
+  category TournamentCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, round, slot])
+}
+
+/// Libreta de budo: seminars, courses and other training outside regular classes.
+model BudoRecord {
+  id          String   @id @default(uuid())
+  userId      String
+  dojoId      String
+  kind        String
+  title       String
+  date        DateTime @db.Date
+  instructor  String?
+  place       String?
+  hours       Float?
+  notes       String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  user      User @relation("BudoRecordStudent", fields: [userId], references: [id], onDelete: Cascade)
+  dojo      Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdBy User @relation("BudoRecordBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([userId, date])
+  @@index([dojoId, date])
+}
+
+model StudentTransfer {
+  id              String   @id @default(uuid())
+  userId          String
+  fromDojoId      String
+  toDojoId        String
+  gradeId         String?
+  note            String?
+  transferredById String
+  createdAt       DateTime @default(now())
+
+  user          User @relation("TransferStudent", fields: [userId], references: [id], onDelete: Cascade)
+  fromDojo      Dojo @relation("TransferFrom", fields: [fromDojoId], references: [id], onDelete: Cascade)
+  toDojo        Dojo @relation("TransferTo", fields: [toDojoId], references: [id], onDelete: Cascade)
+  transferredBy User @relation("TransferBy", fields: [transferredById], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
 }

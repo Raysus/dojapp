@@ -373,6 +373,20 @@ kbd {
 
   var state = load() || freshMatch(null);
   var undoStack = loadUndo();
+
+  // Opened from a Dojirapp bracket: #aka=…&ao=…&cat=… starts a clean match with those names.
+  (function applyHash() {
+    var h;
+    try { h = new URLSearchParams(location.hash.replace(/^#/, '')); } catch (e) { return; }
+    if (!h.has('aka') && !h.has('ao')) return;
+    state = freshMatch(state);
+    state.teamWins = { aka: 0, ao: 0 };
+    state.names = { aka: (h.get('aka') || '').slice(0, 40), ao: (h.get('ao') || '').slice(0, 40) };
+    if (h.get('cat')) state.category = h.get('cat').slice(0, 40);
+    undoStack = [];
+    save();
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  })();
   var running = false;
   var lastTick = 0;
   var warned = state.remaining <= state.warnSec * 1000;

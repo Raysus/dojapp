@@ -1,0 +1,485 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { DojoRole, Prisma, TournamentMatch } from '@prisma/client'
+import { AuthorizationService } from '../authorization/authorization.service'
+import { emptyToNull } from '../events/events.util'
+import { parseDay } from '../finance/finance.util'
+import { ageOn } from '../grade-rules/grade-rules.logic'
+import { PrismaService } from '../prisma/prisma.service'
+import {
+  AddEntriesDto,
+  CategoryDto,
+  CreateTournamentDto,
+  MatchResultDto,
+  UpdateEntryDto,
+  UpdateTournamentDto,
+} from './dto/tournaments.dto'
+import { BracketMatch, buildBracket, placements, setWinner, shuffled, suggestCategory } from './tournaments.logic'
+
+const day = (date: Date) => date.toISOString().slice(0, 10)
+
+export type Medals = { gold: number; silver: number; bronze: number }
+
+export function countMedals(entries: Array<{ place: number | null }>): Medals {
+  return {
+    gold: entries.filter(e => e.place === 1).length,
+    silver: entries.filter(e => e.place === 2).length,
+    bronze: entries.filter(e => e.place === 3).length,
+  }
+}
+
+const toBracket = (m: TournamentMatch): BracketMatch => ({
+  round: m.round,
+  slot: m.slot,
+  aka: m.akaEntryId,
+  ao: m.aoEntryId,
+  winner: m.winnerEntryId,
+})
+
+const isAutoBye = (m: TournamentMatch) => m.round === 1 && Boolean(m.akaEntryId) && !m.aoEntryId
+
+@Injectable()
+export class TournamentsService {
+  random: () => number = Math.random
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authz: AuthorizationService,
+  ) {}
+
+  async list(dojoId: string, requesterId: string) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const rows = await this.prisma.tournament.findMany({
+      where: { dojoId },
+      orderBy: { date: 'desc' },
+      include: {
+        entries: { where: { userId: { not: null } }, select: { userId: true, place: true } },
+        _count: { select: { categories: true } },
+      },
+    })
+    return rows.map(t => ({
+      id: t.id,
+      title: t.title,
+      date: day(t.date),
+      place: t.place,
+      hosted: t.hosted,
+      categories: t._count.categories,
+      competitors: new Set(t.entries.map(e => e.userId)).size,
+      medals: countMedals(t.entries),
+    }))
+  }
+
+  async create(dojoId: string, requesterId: string, dto: CreateTournamentDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const created = await this.prisma.tournament.create({
+      data: {
+        dojoId,
+        title: dto.title.trim(),
+        date: parseDay(dto.date),
+        place: emptyToNull(dto.place),
+        hosted: dto.hosted ?? false,
+        notes: dto.notes?.trim() ?? '',
+        createdById: requesterId,
+      },
+    })
+    return { id: created.id }
+  }
+
+  async update(dojoId: string, id: string, requesterId: string, dto: UpdateTournamentDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.owned(dojoId, id)
+    await this.prisma.tournament.update({
+      where: { id },
+      data: {
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.date !== undefined ? { date: parseDay(dto.date) } : {}),
+        ...(dto.place !== undefined ? { place: emptyToNull(dto.place) } : {}),
+        ...(dto.hosted !== undefined ? { hosted: dto.hosted } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes.trim() } : {}),
+      },
+    })
+    return this.readDetail(dojoId, id)
+  }
+
+  async remove(dojoId: string, id: string, requesterId: string) {
+    await this.authz.assertProfessorInDojo(requesterId, dojoId)
+    await this.owned(dojoId, id)
+    await this.prisma.tournament.delete({ where: { id } })
+    return { ok: true }
+  }
+
+  async detail(dojoId: string, id: string, requesterId: string) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    return this.readDetail(dojoId, id)
+  }
+
+  async addCategory(dojoId: string, id: string, requesterId: string, dto: CategoryDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.owned(dojoId, id)
+    const count = await this.prisma.tournamentCategory.count({ where: { tournamentId: id } })
+    await this.prisma.tournamentCategory.create({
+      data: { tournamentId: id, sortOrder: count, ...this.categoryData(dto) },
+    })
+    return this.readDetail(dojoId, id)
+  }
+
+  async updateCategory(dojoId: string, id: string, categoryId: string, requesterId: string, dto: CategoryDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.category(dojoId, id, categoryId)
+    await this.prisma.tournamentCategory.update({ where: { id: categoryId }, data: this.categoryData(dto) })
+    return this.readDetail(dojoId, id)
+  }
+
+  async removeCategory(dojoId: string, id: string, categoryId: string, requesterId: string) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.category(dojoId, id, categoryId)
+    await this.prisma.$transaction([
+      this.prisma.tournamentEntry.updateMany({ where: { categoryId }, data: { place: null } }),
+      this.prisma.tournamentCategory.delete({ where: { id: categoryId } }),
+    ])
+    return this.readDetail(dojoId, id)
+  }
+
+  async addEntries(dojoId: string, id: string, requesterId: string, dto: AddEntriesDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const tournament = await this.owned(dojoId, id)
+    if (dto.categoryId) await this.category(dojoId, id, dto.categoryId)
+
+    if (dto.guest) {
+      if (!tournament.hosted) {
+        throw new BadRequestException('Los competidores de otros clubes solo se inscriben en torneos que organizas')
+      }
+      await this.prisma.tournamentEntry.create({
+        data: {
+          tournamentId: id,
+          categoryId: dto.categoryId ?? null,
+          name: dto.guest.name.trim(),
+          clubName: emptyToNull(dto.guest.clubName),
+          gender: dto.gender ?? null,
+          weightKg: dto.weightKg ?? null,
+        },
+      })
+    }
+
+    const userIds = [...new Set(dto.userIds ?? [])]
+    if (userIds.length) {
+      const single = userIds.length === 1
+      const [members, grades, categories, existing] = await Promise.all([
+        this.prisma.dojoMembership.findMany({
+          where: { dojoId, role: DojoRole.STUDENT, userId: { in: userIds } },
+          select: { user: { select: { id: true, name: true, birthDate: true } } },
+        }),
+        this.prisma.studentGrade.findMany({
+          where: { dojoId, userId: { in: userIds } },
+          select: { userId: true, grade: { select: { order: true } } },
+        }),
+        this.prisma.tournamentCategory.findMany({
+          where: { tournamentId: id },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        }),
+        this.prisma.tournamentEntry.findMany({
+          where: { tournamentId: id, userId: { in: userIds } },
+          select: { userId: true, categoryId: true },
+        }),
+      ])
+      if (members.length !== userIds.length) {
+        throw new BadRequestException('Hay alumnos que no pertenecen a esta escuela')
+      }
+      const orderByUser = new Map(grades.map(g => [g.userId, g.grade.order]))
+      const data: Prisma.TournamentEntryCreateManyInput[] = []
+      for (const { user } of members) {
+        const categoryId =
+          dto.categoryId ??
+          suggestCategory(categories, {
+            age: user.birthDate ? ageOn(user.birthDate, tournament.date) : null,
+            weightKg: single ? (dto.weightKg ?? null) : null,
+            gradeOrder: orderByUser.get(user.id) ?? null,
+            gender: single ? (dto.gender ?? null) : null,
+          })
+        if (existing.some(e => e.userId === user.id && e.categoryId === categoryId)) continue
+        data.push({
+          tournamentId: id,
+          categoryId,
+          userId: user.id,
+          name: user.name,
+          gender: single ? (dto.gender ?? null) : null,
+          weightKg: single ? (dto.weightKg ?? null) : null,
+        })
+      }
+      if (data.length) await this.prisma.tournamentEntry.createMany({ data })
+    }
+    return this.readDetail(dojoId, id)
+  }
+
+  async updateEntry(dojoId: string, id: string, entryId: string, requesterId: string, dto: UpdateEntryDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const entry = await this.entry(dojoId, id, entryId)
+    if (dto.categoryId !== undefined && dto.categoryId !== entry.categoryId) {
+      if (dto.categoryId) await this.category(dojoId, id, dto.categoryId)
+      await this.releaseFromBracket(entry)
+    }
+    await this.prisma.tournamentEntry.update({
+      where: { id: entryId },
+      data: {
+        ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId || null } : {}),
+        ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
+        ...(dto.weightKg !== undefined ? { weightKg: dto.weightKg } : {}),
+        ...(dto.place !== undefined ? { place: dto.place } : {}),
+        ...(dto.resultNote !== undefined ? { resultNote: emptyToNull(dto.resultNote) } : {}),
+      },
+    })
+    return this.readDetail(dojoId, id)
+  }
+
+  async removeEntry(dojoId: string, id: string, entryId: string, requesterId: string) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const entry = await this.entry(dojoId, id, entryId)
+    await this.releaseFromBracket(entry)
+    await this.prisma.tournamentEntry.delete({ where: { id: entryId } })
+    return this.readDetail(dojoId, id)
+  }
+
+  async generateBracket(dojoId: string, id: string, categoryId: string, requesterId: string, force = false) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.category(dojoId, id, categoryId)
+    const [current, entries] = await Promise.all([
+      this.prisma.tournamentMatch.findMany({ where: { categoryId } }),
+      this.prisma.tournamentEntry.findMany({ where: { categoryId }, select: { id: true } }),
+    ])
+    if (!force && current.some(m => m.winnerEntryId && !isAutoBye(m))) {
+      throw new ConflictException('La llave ya tiene resultados. Confirma si quieres sortearla de nuevo')
+    }
+    if (entries.length < 2) {
+      throw new BadRequestException('Se necesitan al menos 2 competidores en la categoría')
+    }
+    const bracket = buildBracket(shuffled(entries.map(e => e.id), this.random))
+    await this.prisma.$transaction([
+      this.prisma.tournamentMatch.deleteMany({ where: { categoryId } }),
+      this.prisma.tournamentMatch.createMany({
+        data: bracket.map(m => ({
+          categoryId,
+          round: m.round,
+          slot: m.slot,
+          akaEntryId: m.aka,
+          aoEntryId: m.ao,
+          winnerEntryId: m.winner,
+        })),
+      }),
+      this.prisma.tournamentEntry.updateMany({ where: { categoryId }, data: { place: null } }),
+    ])
+    return this.readDetail(dojoId, id)
+  }
+
+  async setMatchResult(dojoId: string, id: string, matchId: string, requesterId: string, dto: MatchResultDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    const match = await this.prisma.tournamentMatch.findFirst({
+      where: { id: matchId, category: { tournamentId: id, tournament: { dojoId } } },
+    })
+    if (!match) throw new NotFoundException('Combate no encontrado')
+
+    const [rows, entries] = await Promise.all([
+      this.prisma.tournamentMatch.findMany({ where: { categoryId: match.categoryId } }),
+      this.prisma.tournamentEntry.findMany({ where: { categoryId: match.categoryId }, select: { id: true, place: true } }),
+    ])
+
+    let next = rows.map(toBracket)
+    if (dto.winnerEntryId !== undefined) {
+      try {
+        next = setWinner(next, match.round, match.slot, dto.winnerEntryId || null)
+      } catch (err) {
+        throw new BadRequestException(
+          (err as Error).message === 'bye' ? 'Este competidor pasa directo a la siguiente ronda' : 'Ese competidor no está en este combate',
+        )
+      }
+    }
+
+    const ops: Prisma.PrismaPromise<unknown>[] = []
+    for (const row of rows) {
+      const after = next.find(m => m.round === row.round && m.slot === row.slot)!
+      const fightersChanged = after.aka !== row.akaEntryId || after.ao !== row.aoEntryId
+      const scores =
+        row.id === matchId
+          ? {
+              ...(dto.akaScore !== undefined ? { akaScore: emptyToNull(dto.akaScore) } : {}),
+              ...(dto.aoScore !== undefined ? { aoScore: emptyToNull(dto.aoScore) } : {}),
+            }
+          : fightersChanged
+            ? { akaScore: null, aoScore: null }
+            : {}
+      if (fightersChanged || after.winner !== row.winnerEntryId || Object.keys(scores).length) {
+        ops.push(
+          this.prisma.tournamentMatch.update({
+            where: { id: row.id },
+            data: { akaEntryId: after.aka, aoEntryId: after.ao, winnerEntryId: after.winner, ...scores },
+          }),
+        )
+      }
+    }
+
+    const places = placements(next)
+    for (const entry of entries) {
+      const place = places.get(entry.id) ?? null
+      if (place !== entry.place) {
+        ops.push(this.prisma.tournamentEntry.update({ where: { id: entry.id }, data: { place } }))
+      }
+    }
+    if (ops.length) await this.prisma.$transaction(ops)
+    return this.readDetail(dojoId, id)
+  }
+
+  async studentResults(dojoId: string, studentId: string, requesterId: string) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.authz.assertStudentInDojo(studentId, dojoId)
+    return this.results({ userId: studentId, tournament: { dojoId } })
+  }
+
+  myResults(userId: string) {
+    return this.results({ userId })
+  }
+
+  private async results(where: { userId: string; tournament?: { dojoId: string } }) {
+    const rows = await this.prisma.tournamentEntry.findMany({
+      where,
+      include: {
+        tournament: { select: { id: true, title: true, date: true, place: true, dojo: { select: { name: true } } } },
+        category: { select: { name: true, discipline: true } },
+      },
+      orderBy: { tournament: { date: 'desc' } },
+    })
+    return {
+      medals: countMedals(rows),
+      results: rows.map(r => ({
+        id: r.id,
+        tournamentId: r.tournament.id,
+        title: r.tournament.title,
+        date: day(r.tournament.date),
+        venue: r.tournament.place,
+        dojoName: r.tournament.dojo.name,
+        category: r.category?.name ?? null,
+        discipline: r.category?.discipline ?? null,
+        place: r.place,
+        resultNote: r.resultNote,
+      })),
+    }
+  }
+
+  private async readDetail(dojoId: string, id: string) {
+    const tournament = await this.owned(dojoId, id)
+    const [categories, entries] = await Promise.all([
+      this.prisma.tournamentCategory.findMany({
+        where: { tournamentId: id },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        include: { matches: { orderBy: [{ round: 'asc' }, { slot: 'asc' }] } },
+      }),
+      this.prisma.tournamentEntry.findMany({ where: { tournamentId: id }, orderBy: { name: 'asc' } }),
+    ])
+    const userIds = entries.map(e => e.userId).filter((v): v is string => Boolean(v))
+    const [grades, users] = userIds.length
+      ? await Promise.all([
+          this.prisma.studentGrade.findMany({
+            where: { dojoId, userId: { in: userIds } },
+            select: { userId: true, grade: { select: { name: true } } },
+          }),
+          this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, birthDate: true } }),
+        ])
+      : [[], []]
+    const gradeByUser = new Map(grades.map(g => [g.userId, g.grade.name]))
+    const birthByUser = new Map(users.map(u => [u.id, u.birthDate]))
+
+    return {
+      id: tournament.id,
+      title: tournament.title,
+      date: day(tournament.date),
+      place: tournament.place,
+      hosted: tournament.hosted,
+      notes: tournament.notes,
+      medals: countMedals(entries.filter(e => e.userId)),
+      categories: categories.map(c => ({
+        id: c.id,
+        name: c.name,
+        discipline: c.discipline,
+        gender: c.gender,
+        minAge: c.minAge,
+        maxAge: c.maxAge,
+        minWeight: c.minWeight,
+        maxWeight: c.maxWeight,
+        minGradeOrder: c.minGradeOrder,
+        maxGradeOrder: c.maxGradeOrder,
+        matches: c.matches.map(m => ({
+          id: m.id,
+          round: m.round,
+          slot: m.slot,
+          akaEntryId: m.akaEntryId,
+          aoEntryId: m.aoEntryId,
+          winnerEntryId: m.winnerEntryId,
+          akaScore: m.akaScore,
+          aoScore: m.aoScore,
+        })),
+      })),
+      entries: entries.map(e => {
+        const birth = e.userId ? birthByUser.get(e.userId) : null
+        return {
+          id: e.id,
+          categoryId: e.categoryId,
+          userId: e.userId,
+          name: e.name,
+          clubName: e.clubName,
+          gender: e.gender,
+          weightKg: e.weightKg,
+          place: e.place,
+          resultNote: e.resultNote,
+          grade: e.userId ? (gradeByUser.get(e.userId) ?? null) : null,
+          age: birth ? ageOn(birth, tournament.date) : null,
+        }
+      }),
+    }
+  }
+
+  private categoryData(dto: CategoryDto) {
+    return {
+      name: dto.name.trim(),
+      discipline: dto.discipline,
+      gender: dto.gender ?? 'MIXED',
+      minAge: dto.minAge ?? null,
+      maxAge: dto.maxAge ?? null,
+      minWeight: dto.minWeight ?? null,
+      maxWeight: dto.maxWeight ?? null,
+      minGradeOrder: dto.minGradeOrder ?? null,
+      maxGradeOrder: dto.maxGradeOrder ?? null,
+    }
+  }
+
+  private async owned(dojoId: string, id: string) {
+    const tournament = await this.prisma.tournament.findFirst({ where: { id, dojoId } })
+    if (!tournament) throw new NotFoundException('Torneo no encontrado')
+    return tournament
+  }
+
+  private async category(dojoId: string, id: string, categoryId: string) {
+    const category = await this.prisma.tournamentCategory.findFirst({
+      where: { id: categoryId, tournamentId: id, tournament: { dojoId } },
+    })
+    if (!category) throw new NotFoundException('Categoría no encontrada')
+    return category
+  }
+
+  private async entry(dojoId: string, id: string, entryId: string) {
+    const entry = await this.prisma.tournamentEntry.findFirst({
+      where: { id: entryId, tournamentId: id, tournament: { dojoId } },
+    })
+    if (!entry) throw new NotFoundException('Competidor no encontrado')
+    return entry
+  }
+
+  /** An undecided bracket is discarded so it can be drawn again; one with results must be redrawn on purpose. */
+  private async releaseFromBracket(entry: { id: string; categoryId: string | null }) {
+    if (!entry.categoryId) return
+    const matches = await this.prisma.tournamentMatch.findMany({ where: { categoryId: entry.categoryId } })
+    if (!matches.some(m => m.akaEntryId === entry.id || m.aoEntryId === entry.id)) return
+    if (matches.some(m => m.winnerEntryId && !isAutoBye(m))) {
+      throw new BadRequestException(
+        'La llave de su categoría ya tiene resultados. Sortéala de nuevo antes de moverlo o quitarlo',
+      )
+    }
+    await this.prisma.tournamentMatch.deleteMany({ where: { categoryId: entry.categoryId } })
+  }
+}

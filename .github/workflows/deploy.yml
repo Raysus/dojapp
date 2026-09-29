@@ -29,7 +29,7 @@ jobs:
       - run: npx prisma generate
       # Full suite still includes Nest scaffolding specs without mocks; run the maintained set.
       - run: >
-          npm test -- --runInBand --testPathPatterns='events|plans.catalog|finance|billing.service|exam-calls|content-visibility|health.controller|readiness|catalog-filter|shop.service|admin.service|attendance.service|attendance-stats|metrics.service|push|schedule|profiles|follow-ups|grade-rules|students.service'
+          npm test -- --runInBand --testPathPatterns='events|plans.catalog|finance|billing.service|exam-calls|content-visibility|health.controller|readiness|catalog-filter|shop.service|admin.service|attendance.service|attendance-stats|metrics.service|push|schedule|profiles|follow-ups|grade-rules|students.service|tournaments|budo'
 
   test-frontend:
     name: Test web

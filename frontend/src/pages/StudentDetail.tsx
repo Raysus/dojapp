@@ -19,6 +19,7 @@ import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import StudentProfileCard from '../components/StudentProfileCard';
 import StudentGradeCard from '../components/StudentGradeCard';
+import StudentBudoCard from '../components/StudentBudoCard';
 import ExamRubricForm from '../components/ExamRubricForm';
 import { emptyRubric, formatScore, RUBRIC_PARTS, rubricToEvaluation } from '../platform/examRubric';
 import { getStudentConsents, type CurrentConsent } from '../services/consents.service';
@@ -334,6 +335,18 @@ export default function StudentDetail() {
       ) : null}
 
       {dojoId && studentId ? <StudentProfileCard dojoId={dojoId} studentId={studentId} /> : null}
+
+      {dojoId && studentId ? (
+        <StudentBudoCard
+          dojoId={dojoId}
+          studentId={studentId}
+          studentName={student.name}
+          onTransferred={toDojoName => {
+            window.alert(`${student.name} ahora es alumno de ${toDojoName}.`);
+            goBack();
+          }}
+        />
+      ) : null}
 
       {consents ? (
         <div className="card">

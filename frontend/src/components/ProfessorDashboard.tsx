@@ -487,6 +487,22 @@ export default function ProfessorDashboard() {
                 <button
                   className="button ghost"
                   type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/torneos`)}
+                  disabled={loadingDojoData}
+                >
+                  Torneos
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/libreta`)}
+                  disabled={loadingDojoData}
+                >
+                  Libreta
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
                   onClick={() => navigate(`/dojos/${selectedDojo}/finance`)}
                   disabled={loadingDojoData}
                 >

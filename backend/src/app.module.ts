@@ -29,6 +29,8 @@ import { ScheduleModule } from './schedule/schedule.module'
 import { ProfilesModule } from './profiles/profiles.module'
 import { FollowUpsModule } from './follow-ups/follow-ups.module'
 import { GradeRulesModule } from './grade-rules/grade-rules.module'
+import { TournamentsModule } from './tournaments/tournaments.module'
+import { BudoModule } from './budo/budo.module'
 
 @Module({
   imports: [
@@ -65,6 +67,8 @@ import { GradeRulesModule } from './grade-rules/grade-rules.module'
     ProfilesModule,
     FollowUpsModule,
     GradeRulesModule,
+    TournamentsModule,
+    BudoModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.
