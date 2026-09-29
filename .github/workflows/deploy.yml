@@ -54,6 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_RELEASE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,6 +84,12 @@ jobs:
         env:
           CAP_SERVER_URL: https://dojirapp.cl
         run: npx cap sync android
+      - name: Add Firebase Android config
+        if: env.HAS_GOOGLE_SERVICES == 'true'
+        working-directory: frontend/android/app
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s\n' "$GOOGLE_SERVICES_JSON" > google-services.json
       - name: Assemble debug APK
         working-directory: frontend/android
         run: |
