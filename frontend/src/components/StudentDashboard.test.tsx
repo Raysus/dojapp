@@ -14,6 +14,10 @@ vi.mock('../services/users.service', () => ({
   getMyProfile: vi.fn(),
 }));
 
+vi.mock('../services/schedule.service', () => ({
+  getMySchedule: vi.fn().mockResolvedValue([]),
+}));
+
 import { getMyContents, getMyStats, getMyUpcomingEvents } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
 

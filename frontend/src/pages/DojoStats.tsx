@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  getAttendanceByClass,
   getAttendanceMetrics,
   getDojoProgressMetrics,
+  type AttendanceByClass,
   type AttendanceMetrics,
   type DojoProgressMetric,
 } from '../services/professor.service';
 import { professorDojoPath } from '../platform/routes';
+import { slotTimeLabel, weekdayLabel } from '../platform/schedule';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
@@ -18,6 +21,7 @@ export default function DojoStats() {
 
   const [progress, setProgress] = useState<DojoProgressMetric[]>([]);
   const [attendance, setAttendance] = useState<AttendanceMetrics | null>(null);
+  const [byClass, setByClass] = useState<AttendanceByClass | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -25,13 +29,15 @@ export default function DojoStats() {
       try {
         setLoading(true);
         setError(null);
-        const [p, a] = await Promise.all([
+        const [p, a, c] = await Promise.all([
           getDojoProgressMetrics(dojoId!),
           getAttendanceMetrics(dojoId!),
+          getAttendanceByClass(dojoId!).catch(() => null),
         ]);
         if (!mounted) return;
         setProgress(p);
         setAttendance(a);
+        setByClass(c);
       } catch {
         if (!mounted) return;
         setError('No se pudieron cargar las estadísticas de la escuela.');
@@ -112,6 +118,48 @@ export default function DojoStats() {
           hint="14 días o más sin asistir"
         />
       </div>
+
+      {byClass && byClass.classes.some(c => c.sessions > 0) ? (
+        <div className="card">
+          <h3>Asistencia por clase</h3>
+          <p className="muted">
+            Últimas {byClass.weeks} semanas. Cada barra es una sesión; sirve para ver qué horario se está
+            vaciando.
+          </p>
+          <ul className="classStats">
+            {byClass.classes.map(c => {
+              const max = Math.max(1, ...c.recent.map(r => r.present));
+              return (
+                <li key={c.slotId || 'day'}>
+                  <div className="classStatsHead">
+                    <span>
+                      <strong>{c.name}</strong>{' '}
+                      <span className="muted">
+                        {c.weekday ? `${weekdayLabel(c.weekday)} ${slotTimeLabel(c)}` : ''}
+                        {c.archived ? ' · ya no está en el horario' : ''}
+                      </span>
+                    </span>
+                    <span className="muted">
+                      {c.sessions ? `${c.avgPresent} por clase · ${c.sessions} sesiones` : 'Sin sesiones'}
+                    </span>
+                  </div>
+                  {c.recent.length ? (
+                    <div className="classStatsBars" aria-hidden>
+                      {c.recent.map(r => (
+                        <span
+                          key={r.date}
+                          style={{ height: `${Math.round((r.present / max) * 100)}%` }}
+                          title={`${r.date.slice(0, 10)} · ${r.present} presentes`}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="card">
         <h3>Detalle por alumno</h3>

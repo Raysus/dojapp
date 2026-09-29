@@ -33,6 +33,8 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
 const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
+const DojoSchedule = lazy(() => import('./pages/DojoSchedule'));
+const DojoFollowUps = lazy(() => import('./pages/DojoFollowUps'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>;
@@ -262,6 +264,32 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoAttendance />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/horario"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoSchedule />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/seguimiento"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoFollowUps />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

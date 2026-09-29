@@ -558,3 +558,157 @@ button.pill {
 .pushToggle .muted {
   display: block;
 }
+
+.healthPill,
+.followUpRisk {
+  margin-left: 8px;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--card));
+}
+
+.followUpRisk {
+  margin-left: 0;
+}
+
+.scheduleWeek {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.scheduleSlots {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.scheduleSlots li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.scheduleSlots li.is-editing {
+  border-color: var(--primary);
+}
+
+.scheduleSlots strong,
+.scheduleSlots .muted {
+  display: block;
+}
+
+.scheduleSlotActions {
+  display: flex;
+  gap: 6px;
+}
+
+.button.small {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.followUpList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.followUpItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.followUpItem.is-done {
+  opacity: 0.7;
+}
+
+.followUpMain {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.followUpName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.followUpActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.followUpActions .button {
+  text-decoration: none;
+}
+
+.classStats {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.classStats li {
+  display: grid;
+  gap: 6px;
+}
+
+.classStatsHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.classStatsBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+}
+
+.classStatsBars span {
+  flex: 1;
+  min-height: 3px;
+  max-width: 28px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+.scheduleNext {
+  display: grid;
+  gap: 8px;
+}
+
+.scheduleNext li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scheduleNext li.is-next {
+  font-weight: 700;
+  color: var(--primary);
+}

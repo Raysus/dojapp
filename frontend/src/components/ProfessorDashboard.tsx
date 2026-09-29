@@ -85,6 +85,7 @@ export default function ProfessorDashboard() {
   const selectedDojo = routeDojoId ?? null;
   const selectedDojoName = dojos.find(d => d.id === selectedDojo)?.name;
   const selectedBilling = dojos.find(d => d.id === selectedDojo)?.billing ?? null;
+  const inactiveCount = roster.filter(m => m.inactive).length;
 
   useEffect(() => {
     getMyDojos()
@@ -456,6 +457,23 @@ export default function ProfessorDashboard() {
                   disabled={loadingDojoData}
                 >
                   Asistencia
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/horario`)}
+                  disabled={loadingDojoData}
+                >
+                  Horario
+                </button>
+                <button
+                  className="button ghost"
+                  type="button"
+                  onClick={() => navigate(`/dojos/${selectedDojo}/seguimiento`)}
+                  disabled={loadingDojoData}
+                >
+                  Seguimiento
+                  {inactiveCount ? ` (${inactiveCount})` : ''}
                 </button>
                 <button
                   className="button ghost"

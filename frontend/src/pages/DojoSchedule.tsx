@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import EmptyState from '../components/ui/EmptyState';
+import LoadingCard from '../components/ui/LoadingCard';
+import PageHeader from '../components/ui/PageHeader';
+import { IconDojo } from '../components/icons';
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { saveScheduleCache } from '../platform/attendanceDraft';
+import { professorDojoPath } from '../platform/routes';
+import { WEEKDAYS, slotTimeLabel } from '../platform/schedule';
+import {
+  archiveClassSlot,
+  createClassSlot,
+  getDojoSchedule,
+  updateClassSlot,
+  type ClassSlot,
+} from '../services/schedule.service';
+import { apiErrorMessage } from '../utils/apiError';
+
+const emptyForm = { weekday: 1, name: '', startTime: '19:00', endTime: '20:30' };
+
+const NAME_IDEAS = ['Niños', 'Infantil', 'Juvenil', 'Adultos', 'Principiantes', 'Avanzados', 'Competencia', 'Kata', 'Kumite'];
+
+export default function DojoSchedule() {
+  const { dojoId } = useParams();
+  const [slots, setSlots] = useState<ClassSlot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dojoId) return;
+    let alive = true;
+    getDojoSchedule(dojoId)
+      .then(rows => {
+        if (!alive) return;
+        setSlots(rows);
+        void saveScheduleCache(dojoId, rows);
+      })
+      .catch(e => alive && setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el horario.'))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [dojoId]);
+
+  const byDay = useMemo(
+    () =>
+      WEEKDAYS.map(day => ({
+        ...day,
+        slots: slots
+          .filter(s => s.weekday === day.value)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      })),
+    [slots],
+  );
+
+  const replaceSlots = (next: ClassSlot[]) => {
+    setSlots(next);
+    if (dojoId) void saveScheduleCache(dojoId, next);
+  };
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!dojoId) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const payload = {
+      weekday: Number(form.weekday),
+      name: form.name.trim(),
+      startTime: form.startTime,
+      endTime: form.endTime || null,
+    };
+    try {
+      if (editingId) {
+        const updated = await updateClassSlot(dojoId, editingId, payload);
+        replaceSlots(slots.map(s => (s.id === editingId ? updated : s)));
+        setNotice(`Clase «${updated.name}» actualizada.`);
+      } else {
+        const created = await createClassSlot(dojoId, payload);
+        replaceSlots([...slots, created]);
+        setNotice(`Clase «${created.name}» agregada.`);
+      }
+      setEditingId(null);
+      setForm(current => ({ ...emptyForm, weekday: current.weekday }));
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo guardar la clase.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onEdit = (slot: ClassSlot) => {
+    setEditingId(slot.id);
+    setNotice(null);
+    setForm({
+      weekday: slot.weekday,
+      name: slot.name,
+      startTime: slot.startTime,
+      endTime: slot.endTime ?? '',
+    });
+  };
+
+  const onArchive = async (slot: ClassSlot) => {
+    if (!dojoId) return;
+    const ok = window.confirm(
+      `¿Quitar «${slot.name}» del horario? La asistencia ya tomada en esa clase se conserva.`,
+    );
+    if (!ok) return;
+    setError(null);
+    try {
+      await archiveClassSlot(dojoId, slot.id);
+      replaceSlots(slots.filter(s => s.id !== slot.id));
+      if (editingId === slot.id) {
+        setEditingId(null);
+        setForm(emptyForm);
+      }
+      setNotice(`«${slot.name}» salió del horario.`);
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo quitar la clase.');
+    }
+  };
+
+  return (
+    <div className="stack">
+      <PageHeader
+        title="Horario semanal"
+        subtitle="Las clases fijas de la semana. Al pasar lista se abre sola la clase que está por empezar y cada alumno se mide con las clases a las que va."
+        action={
+          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
+            ← Volver
+          </Link>
+        }
+      />
+
+      {error ? (
+        <div className="alert error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      {notice ? <div className="alert success">{notice}</div> : null}
+
+      <div className="card">
+        <h3>{editingId ? 'Editar clase' : 'Agregar clase'}</h3>
+        <form className="form" onSubmit={e => void onSubmit(e)} style={{ marginTop: 12 }}>
+          <div className="formGrid">
+            <label className="fieldLabel">
+              Día
+              <select
+                className="input"
+                value={form.weekday}
+                onChange={e => setForm(prev => ({ ...prev, weekday: Number(e.target.value) }))}
+              >
+                {WEEKDAYS.map(day => (
+                  <option key={day.value} value={day.value}>
+                    {day.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="fieldLabel">
+              Nombre
+              <input
+                className="input"
+                value={form.name}
+                onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
+                required
+                maxLength={80}
+                list="class-name-ideas"
+                placeholder="Ej. Niños, Adultos, Competencia"
+              />
+              <datalist id="class-name-ideas">
+                {NAME_IDEAS.map(name => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+            <label className="fieldLabel">
+              Inicio
+              <input
+                className="input"
+                type="time"
+                value={form.startTime}
+                onChange={e => setForm(prev => ({ ...prev, startTime: e.target.value }))}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Término
+              <input
+                className="input"
+                type="time"
+                value={form.endTime}
+                onChange={e => setForm(prev => ({ ...prev, endTime: e.target.value }))}
+              />
+            </label>
+          </div>
+          <div className="actionBar" style={{ marginTop: 14 }}>
+            <button className="button" type="submit" disabled={saving}>
+              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar al horario'}
+            </button>
+            {editingId ? (
+              <button
+                className="button ghost"
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setForm(emptyForm);
+                }}
+              >
+                Cancelar
+              </button>
+            ) : null}
+          </div>
+        </form>
+      </div>
+
+      {loading ? (
+        <LoadingCard message="Cargando horario…" />
+      ) : !slots.length ? (
+        <EmptyState
+          icon={<IconDojo />}
+          title="Aún no hay clases en el horario"
+          description="Agrega las clases fijas de la semana. Mientras tanto, la asistencia sigue funcionando como lista del día."
+        />
+      ) : (
+        <div className="scheduleWeek">
+          {byDay
+            .filter(day => day.slots.length)
+            .map(day => (
+              <section key={day.value} className="card scheduleDay">
+                <h3>{day.label}</h3>
+                <ul className="scheduleSlots">
+                  {day.slots.map(slot => (
+                    <li key={slot.id} className={editingId === slot.id ? 'is-editing' : undefined}>
+                      <div>
+                        <strong>{slot.name}</strong>
+                        <span className="muted">{slotTimeLabel(slot)}</span>
+                      </div>
+                      <div className="scheduleSlotActions">
+                        <Link
+                          className="button ghost small"
+                          to={`/dojos/${dojoId}/attendance?slot=${slot.id}`}
+                        >
+                          Lista
+                        </Link>
+                        <button className="button ghost small" type="button" onClick={() => onEdit(slot)}>
+                          Editar
+                        </button>
+                        <button
+                          className="button ghost small"
+                          type="button"
+                          onClick={() => void onArchive(slot)}
+                          aria-label={`Quitar ${slot.name} del horario`}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

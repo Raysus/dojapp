@@ -19,4 +19,9 @@ export class MarkAttendanceDto {
     @IsOptional()
     @IsDateString()
     date?: string
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(64)
+    slotId?: string
 }

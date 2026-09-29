@@ -6,6 +6,7 @@ import { AuthorizationService } from '../authorization/authorization.service';
 import { BillingService } from '../billing/billing.service';
 import { daysSince, INACTIVE_AFTER_DAYS, isReadyForExam } from '../common/readiness';
 import { isContentOpenToGrade } from '../contents/content-visibility';
+import { summarizeAttendance } from '../common/attendance-stats';
 
 @Injectable()
 export class MetricsService {
@@ -44,9 +45,8 @@ export class MetricsService {
             studentGrades,
             allContents,
             completions,
-            attendanceDays,
-            attendedByUser,
-            lastPresent,
+            attendanceSessions,
+            presentRows,
             pendingCalls,
         ] = await Promise.all([
             this.prisma.studentGrade.findMany({
@@ -73,18 +73,12 @@ export class MetricsService {
                 },
             }),
             this.prisma.attendance.groupBy({
-                by: ['date'],
+                by: ['date', 'slotId'],
                 where: { dojoId },
             }),
-            this.prisma.attendance.groupBy({
-                by: ['userId'],
+            this.prisma.attendance.findMany({
                 where: { dojoId, present: true },
-                _count: { _all: true },
-            }),
-            this.prisma.attendance.groupBy({
-                by: ['userId'],
-                where: { dojoId, present: true },
-                _max: { date: true },
+                select: { userId: true, date: true, slotId: true },
             }),
             this.prisma.examCall.findMany({
                 where: {
@@ -99,9 +93,8 @@ export class MetricsService {
         const gradeByUser = new Map(studentGrades.map(sg => [sg.userId, sg]));
         const completedByUser = new Map<string, Set<string>>();
         const lastActivityByUser = new Map<string, Date>();
-        const totalClasses = attendanceDays.length;
-        const attendedMap = new Map(attendedByUser.map(row => [row.userId, row._count._all]));
-        const lastPresentMap = new Map(lastPresent.map(row => [row.userId, row._max.date]));
+        const attendance = summarizeAttendance(attendanceSessions, presentRows);
+        const totalClasses = attendance.totalSessions;
         const calledSet = new Set(pendingCalls.map(row => row.userId));
 
         for (const row of completions) {
@@ -121,11 +114,9 @@ export class MetricsService {
         return memberships.map(membership => {
             const userId = membership.userId;
             const studentGrade = gradeByUser.get(userId);
-            const attendedClasses = attendedMap.get(userId) ?? 0;
-            const attendancePercentage = totalClasses
-                ? Math.round((attendedClasses / totalClasses) * 100)
-                : 0;
-            const lastPresentAt = lastPresentMap.get(userId) ?? null;
+            const own = attendance.forUser(userId);
+            const attendancePercentage = own.percentage;
+            const lastPresentAt = own.lastPresentAt;
             const daysSincePresent = daysSince(lastPresentAt);
             const inactive =
                 daysSincePresent === null

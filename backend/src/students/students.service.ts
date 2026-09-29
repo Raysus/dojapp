@@ -15,6 +15,7 @@ import { StudentProgressHistory } from './dto/student-progress-history.dto';
 import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
+import { summarizeAttendance } from '../common/attendance-stats';
 import {
   PasswordTokensService,
   STAFF_RESET_TTL_HOURS,
@@ -390,7 +391,7 @@ export class StudentsService {
    *
    * - Progress is computed over the same visible contents as /students/me/contents
    *   (global + up to the student's grade in each dojo).
-   * - Attendance is computed over distinct attendance days for the dojo.
+   * - Attendance is computed over the sessions of the classes the student attends (see summarizeAttendance).
    */
   async getMyStats(userId: string): Promise<StudentStatsByDojo[]> {
     const visible = await this.getAvailableContents(userId)
@@ -406,27 +407,26 @@ export class StudentsService {
     )
 
     const dojoIds = visible.map((v) => v.dojoId)
-    const [totalDaysByDojo, attendedByDojo] = await Promise.all([
+    const [sessionsAll, ownPresent] = await Promise.all([
       this.prisma.attendance.groupBy({
-        by: ['dojoId', 'date'],
+        by: ['dojoId', 'date', 'slotId'],
         where: { dojoId: { in: dojoIds } },
       }),
-      this.prisma.attendance.groupBy({
-        by: ['dojoId'],
+      this.prisma.attendance.findMany({
         where: { dojoId: { in: dojoIds }, userId, present: true },
-        _count: { _all: true },
+        select: { dojoId: true, userId: true, date: true, slotId: true },
       }),
     ])
 
-    const totalClassesMap = new Map<string, number>()
-    for (const row of totalDaysByDojo) {
-      totalClassesMap.set(row.dojoId, (totalClassesMap.get(row.dojoId) ?? 0) + 1)
-    }
-
-    const attendedMap = new Map<string, number>()
-    for (const row of attendedByDojo) {
-      attendedMap.set(row.dojoId, row._count._all)
-    }
+    const attendanceByDojo = new Map(
+      dojoIds.map((dojoId) => [
+        dojoId,
+        summarizeAttendance(
+          sessionsAll.filter((s) => s.dojoId === dojoId),
+          ownPresent.filter((r) => r.dojoId === dojoId),
+        ).forUser(userId),
+      ]),
+    )
 
     const examCallsByDojo = await this.examCalls.getPendingByDojos(userId, dojoIds)
     const promotions = dojoIds.length
@@ -459,11 +459,10 @@ export class StudentsService {
       const completed = v.contents.filter((c) => completedIds.has(c.id)).length
       const percentage = total ? Math.round((completed / total) * 100) : 0
 
-      const totalClasses = totalClassesMap.get(v.dojoId) ?? 0
-      const attendedClasses = attendedMap.get(v.dojoId) ?? 0
-      const attendancePercentage = totalClasses
-        ? Math.round((attendedClasses / totalClasses) * 100)
-        : 0
+      const ownAttendance = attendanceByDojo.get(v.dojoId)
+      const totalClasses = ownAttendance?.total ?? 0
+      const attendedClasses = ownAttendance?.attended ?? 0
+      const attendancePercentage = ownAttendance?.percentage ?? 0
 
       return {
         dojoId: v.dojoId,

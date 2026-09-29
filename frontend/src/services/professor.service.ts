@@ -39,10 +39,30 @@ export type AttendanceForDate = Array<{
   userId: string;
   name: string;
   date: string;
+  slotId?: string;
   present: boolean;
   late?: boolean;
   note?: string | null;
+  regular?: boolean;
+  medicalNotes?: string | null;
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
 }>;
+
+export type AttendanceByClass = {
+  weeks: number;
+  classes: Array<{
+    slotId: string;
+    name: string;
+    weekday: number;
+    startTime: string;
+    endTime: string | null;
+    archived: boolean;
+    sessions: number;
+    avgPresent: number;
+    recent: Array<{ date: string; present: number }>;
+  }>;
+};
 
 export type ExamBoardPending = {
   id: string;
@@ -67,19 +87,32 @@ export async function getAttendanceMetrics(dojoId: string) {
   return res.data as AttendanceMetrics;
 }
 
-export async function getAttendanceForDate(dojoId: string, dateISO?: string) {
-  const res = await api.get(`/dojos/${dojoId}/attendance`, {
-    params: dateISO ? { date: dateISO } : undefined,
-  });
+export async function getAttendanceForDate(dojoId: string, dateISO?: string, slotId?: string) {
+  const params: Record<string, string> = {};
+  if (dateISO) params.date = dateISO;
+  if (slotId) params.slotId = slotId;
+  const res = await api.get(`/dojos/${dojoId}/attendance`, { params });
   return res.data as AttendanceForDate;
 }
 
 export async function markAttendance(
   dojoId: string,
-  items: Array<{ userId: string; present: boolean; late?: boolean; note?: string | null; date?: string }>,
+  items: Array<{
+    userId: string;
+    present: boolean;
+    late?: boolean;
+    note?: string | null;
+    date?: string;
+    slotId?: string;
+  }>,
 ) {
   const res = await api.post(`/dojos/${dojoId}/attendance`, items);
   return res.data;
+}
+
+export async function getAttendanceByClass(dojoId: string) {
+  const res = await api.get(`/dojos/${dojoId}/attendance/by-class`);
+  return res.data as AttendanceByClass;
 }
 
 export async function getExamBoard(dojoId: string) {

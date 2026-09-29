@@ -12,6 +12,8 @@ import {
 } from '../services/students.service';
 import { getMyProfile } from '../services/users.service';
 import { getMyConsents } from '../services/consents.service';
+import { getMySchedule, type MyScheduleBlock } from '../services/schedule.service';
+import { WEEKDAYS, slotTimeLabel } from '../platform/schedule';
 import { formatContentType } from '../utils/contentType';
 import { formatEventWhen } from '../utils/eventFormat';
 import PageHeader from './ui/PageHeader';
@@ -46,6 +48,35 @@ function ConsentsBanner({ pending }: { pending: number }) {
       <Link className="button" to="/student/autorizaciones">
         Responder
       </Link>
+    </div>
+  );
+}
+
+function ScheduleCard({ block }: { block: MyScheduleBlock | undefined }) {
+  if (!block?.slots.length) return null;
+  const nextSlot = block.next ? block.slots.find(s => s.id === block.next?.slotId) : null;
+  const days = WEEKDAYS.map(day => ({
+    ...day,
+    slots: block.slots.filter(s => s.weekday === day.value),
+  })).filter(day => day.slots.length);
+  return (
+    <div className="card">
+      <h3>Horario</h3>
+      {nextSlot && block.next ? (
+        <p className="exam-callNotice" role="status" style={{ marginTop: 10 }}>
+          Próxima clase: {formatEventWhen(block.next.date, nextSlot.startTime)} · {nextSlot.name}
+        </p>
+      ) : null}
+      <ul className="scheduleNext" style={{ marginTop: 12, listStyle: 'none', padding: 0 }}>
+        {days.map(day => (
+          <li key={day.value}>
+            <span>{day.label}</span>
+            <span className="muted">
+              {day.slots.map(s => `${s.name} ${slotTimeLabel(s)}`).join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -90,6 +121,7 @@ export default function StudentDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [statsWarning, setStatsWarning] = useState<string | null>(null);
   const [consentPending, setConsentPending] = useState(0);
+  const [schedule, setSchedule] = useState<MyScheduleBlock[]>([]);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -107,7 +139,7 @@ export default function StudentDashboard() {
         setError(null);
         setStatsWarning(null);
 
-        const [contents, s, profile, upcoming, consents] = await Promise.all([
+        const [contents, s, profile, upcoming, consents, mySchedule] = await Promise.all([
           getMyContents(),
           getMyStats().catch(() => {
             if (mounted) {
@@ -118,10 +150,12 @@ export default function StudentDashboard() {
           getMyProfile().catch(() => null),
           getMyUpcomingEvents().catch(() => [] as StudentEventsByDojo[]),
           getMyConsents().catch(() => []),
+          getMySchedule().catch(() => [] as MyScheduleBlock[]),
         ]);
 
         if (!mounted) return;
 
+        setSchedule(mySchedule);
         setItems(contents);
         setStats(s);
         setEventBlocks(upcoming);
@@ -291,6 +325,8 @@ export default function StudentDashboard() {
                 </div>
               </div>
             </div>
+
+            <ScheduleCard block={schedule.find(row => row.dojoId === block.dojoId)} />
 
             <UpcomingEventsCard
               events={dojoEvents}

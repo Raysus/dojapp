@@ -113,6 +113,9 @@ model User {
    */
   mustChangePassword Boolean @default(false)
 
+  phone     String?
+  birthDate DateTime? @db.Date
+
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
   contentsCreated Content[]        @relation("CreatedContent")
@@ -136,6 +139,9 @@ model User {
   pushDevices              PushDevice[]
   pushPreference           PushPreference?
   pushDeliveries           PushDelivery[]
+  studentProfiles          StudentProfile[]
+  followUps                StudentFollowUp[]         @relation("FollowUpStudent")
+  followUpsMade            StudentFollowUp[]         @relation("FollowUpBy")
 }
 
 model RefreshToken {
@@ -218,14 +224,18 @@ model Dojo {
   ledgerEntries            LedgerEntry[]
   events                   DojoEvent[]
   consentRecords           ConsentRecord[]
+  classSlots               ClassSlot[]
+  studentProfiles          StudentProfile[]
+  followUps                StudentFollowUp[]
 }
 
 model DojoMembership {
   id String @id @default(uuid())
 
-  userId String
-  dojoId String
-  role   DojoRole
+  userId    String
+  dojoId    String
+  role      DojoRole
+  createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])
   dojo Dojo @relation(fields: [dojoId], references: [id])
@@ -365,15 +375,78 @@ model Attendance {
   late    Boolean  @default(false)
   note    String?
 
+  /**
+   * ClassSlot id, or "" for attendance taken without a schedule (one list per day).
+   */
+  slotId String @default("")
+
   dojo Dojo @relation(fields: [dojoId], references: [id])
 
   user User @relation("AttendanceStudent", fields: [userId], references: [id])
 
   takenBy User @relation("AttendanceTakenBy", fields: [takenById], references: [id])
 
-  @@unique([dojoId, userId, date])
+  @@unique([dojoId, userId, date, slotId])
   @@index([dojoId, date])
   @@index([userId, date])
+}
+
+/**
+ * Weekly class in the dojo schedule. Archived instead of deleted so past attendance keeps its name.
+ */
+model ClassSlot {
+  id         String    @id @default(uuid())
+  dojoId     String
+  /**
+   * 1 = lunes … 7 = domingo.
+   */
+  weekday    Int
+  startTime  String
+  endTime    String?
+  name       String
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  @@index([dojoId, weekday])
+}
+
+/**
+ * Sensei's file on a student in one dojo. Health and emergency data are shown on the tatami;
+ * privateNotes are for staff only.
+ */
+model StudentProfile {
+  userId         String
+  dojoId         String
+  emergencyName  String?
+  emergencyPhone String?
+  medicalNotes   String?
+  privateNotes   String?
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, dojoId])
+}
+
+/**
+ * Contact made by staff to a student who stopped coming or is starting out.
+ */
+model StudentFollowUp {
+  id            String   @id @default(uuid())
+  dojoId        String
+  userId        String
+  contactedById String
+  contactedAt   DateTime @default(now())
+  note          String?
+
+  dojo        Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  user        User @relation("FollowUpStudent", fields: [userId], references: [id], onDelete: Cascade)
+  contactedBy User @relation("FollowUpBy", fields: [contactedById], references: [id], onDelete: Cascade)
+
+  @@index([dojoId, userId, contactedAt])
 }
 
 model StudentProgressSnapshot {

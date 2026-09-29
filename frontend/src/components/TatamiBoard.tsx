@@ -1,7 +1,22 @@
-type TatamiRow = { userId: string; name: string; present: boolean; late: boolean };
+import { useState } from 'react';
+
+type TatamiRow = {
+  userId: string;
+  name: string;
+  present: boolean;
+  late: boolean;
+  medicalNotes?: string | null;
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
+};
+
+function telHref(phone: string) {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
 
 export default function TatamiBoard({
   date,
+  className,
   items,
   loading,
   error,
@@ -11,6 +26,7 @@ export default function TatamiBoard({
   onExit,
 }: {
   date: string;
+  className?: string | null;
   items: TatamiRow[];
   loading: boolean;
   error: string | null;
@@ -20,13 +36,14 @@ export default function TatamiBoard({
   onExit: () => void;
 }) {
   const present = items.filter(item => item.present || item.late).length;
+  const [safetyFor, setSafetyFor] = useState<TatamiRow | null>(null);
 
   return (
     <div className="tatamiBoard">
       <header className="tatamiHead">
         <div>
           <p className="muted">Lista de hoy</p>
-          <h1>Asistencia</h1>
+          <h1>{className || 'Asistencia'}</h1>
           <p>
             {date} · {present}/{items.length} presentes
           </p>
@@ -51,38 +68,83 @@ export default function TatamiBoard({
       ) : null}
 
       <ul className="tatamiGrid">
-        {items.map(item => (
-          <li key={item.userId} className="tatamiCard">
-            <p className="tatamiName">{item.name}</p>
-            <div className="tatamiActions">
+        {items.map(item => {
+          const hasSafety = Boolean(item.medicalNotes || item.emergencyPhone);
+          return (
+            <li key={item.userId} className="tatamiCard">
+              <div className="tatamiNameRow">
+                <p className="tatamiName">{item.name}</p>
+                {hasSafety ? (
+                  <button
+                    type="button"
+                    className={`tatamiSafety ${item.medicalNotes ? 'has-health' : ''}`}
+                    onClick={() => setSafetyFor(item)}
+                    aria-label={`Salud y contacto de emergencia de ${item.name}`}
+                  >
+                    {item.medicalNotes ? 'Salud' : 'Contacto'}
+                  </button>
+                ) : null}
+              </div>
+              <div className="tatamiActions">
+                <button
+                  type="button"
+                  className="tatamiBtn is-present"
+                  aria-pressed={item.present && !item.late}
+                  onClick={() => onMark(item.userId, 'present')}
+                >
+                  Presente
+                </button>
+                <button
+                  type="button"
+                  className="tatamiBtn is-absent"
+                  aria-pressed={!item.present && !item.late}
+                  onClick={() => onMark(item.userId, 'absent')}
+                >
+                  Ausente
+                </button>
+              </div>
               <button
                 type="button"
-                className="tatamiBtn is-present"
-                aria-pressed={item.present && !item.late}
-                onClick={() => onMark(item.userId, 'present')}
+                className="tatamiLate"
+                aria-pressed={item.late}
+                onClick={() => onMark(item.userId, 'late')}
               >
-                Presente
+                Tarde
               </button>
-              <button
-                type="button"
-                className="tatamiBtn is-absent"
-                aria-pressed={!item.present && !item.late}
-                onClick={() => onMark(item.userId, 'absent')}
-              >
-                Ausente
-              </button>
-            </div>
-            <button
-              type="button"
-              className="tatamiLate"
-              aria-pressed={item.late}
-              onClick={() => onMark(item.userId, 'late')}
-            >
-              Tarde
-            </button>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
+
+      {safetyFor ? (
+        <div
+          className="tatamiPin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tatami-safety-title"
+          onClick={() => setSafetyFor(null)}
+        >
+          <div className="tatamiPinCard" onClick={e => e.stopPropagation()}>
+            <h2 id="tatami-safety-title">{safetyFor.name}</h2>
+            {safetyFor.medicalNotes ? (
+              <div className="tatamiSafetyNotes">
+                <p className="muted">Salud y lesiones</p>
+                <p>{safetyFor.medicalNotes}</p>
+              </div>
+            ) : null}
+            {safetyFor.emergencyPhone ? (
+              <a className="button tatamiCall" href={telHref(safetyFor.emergencyPhone)}>
+                Llamar a {safetyFor.emergencyName || 'contacto de emergencia'} · {safetyFor.emergencyPhone}
+              </a>
+            ) : (
+              <p className="muted">Sin contacto de emergencia registrado.</p>
+            )}
+            <button className="button secondary" type="button" onClick={() => setSafetyFor(null)}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

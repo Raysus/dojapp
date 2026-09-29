@@ -25,9 +25,10 @@ export class AttendanceController {
     getForDate(
         @Param('dojoId') dojoId: string,
         @Query('date') date: string | undefined,
+        @Query('slotId') slotId: string | undefined,
         @Req() req,
     ) {
-        return this.attendanceService.getAttendanceForDate(dojoId, req.user.sub, date)
+        return this.attendanceService.getAttendanceForDate(dojoId, req.user.sub, date, slotId ?? '')
     }
 
     @UseGuards(JwtAuthGuard, DojoRoleGuard)
@@ -54,6 +55,7 @@ export class AttendanceController {
                 late: item.late,
                 note: item.note,
                 date: item.date ? new Date(item.date) : undefined,
+                slotId: item.slotId ?? '',
             })),
         })
     }
@@ -63,5 +65,12 @@ export class AttendanceController {
     @Get('metrics')
     getMetrics(@Param('dojoId') dojoId: string, @Req() req) {
         return this.attendanceService.getAttendanceMetrics(dojoId, req.user.sub)
+    }
+
+    @UseGuards(JwtAuthGuard, DojoRoleGuard)
+    @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+    @Get('by-class')
+    getByClass(@Param('dojoId') dojoId: string, @Req() req) {
+        return this.attendanceService.getAttendanceByClass(dojoId, req.user.sub)
     }
 }

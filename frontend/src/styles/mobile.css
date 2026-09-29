@@ -213,6 +213,44 @@
   font-weight: 700;
 }
 
+.tatamiNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tatamiSafety {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tatamiSafety.has-health {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
+  color: #f3efe6;
+}
+
+.tatamiSafetyNotes p:last-child {
+  font-size: 18px;
+  white-space: pre-line;
+}
+
+.tatamiCall {
+  min-height: 56px;
+  text-decoration: none;
+  text-align: center;
+}
+
 .tatamiActions {
   display: grid;
   grid-template-columns: 1fr 1fr;

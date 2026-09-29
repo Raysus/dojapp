@@ -1,0 +1,180 @@
+import { Injectable } from '@nestjs/common'
+import { DojoRole } from '@prisma/client'
+import { subDays } from 'date-fns'
+import { AuthorizationService } from '../authorization/authorization.service'
+import { emptyToNull } from '../events/events.util'
+import { PrismaService } from '../prisma/prisma.service'
+import { ScheduleService } from '../schedule/schedule.service'
+import { nextClass } from '../schedule/schedule.util'
+import { classifyFollowUp } from './follow-ups.rules'
+import { CreateFollowUpDto } from './dto/follow-up.dto'
+
+@Injectable()
+export class FollowUpsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authz: AuthorizationService,
+    private readonly schedule: ScheduleService,
+  ) {}
+
+  async list(dojoId: string, requesterId: string, now = new Date()) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+
+    const [dojo, memberships, lastPresent, recent, firstSeen, profiles, contacts, slots] =
+      await Promise.all([
+        this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } }),
+        this.prisma.dojoMembership.findMany({
+          where: { dojoId, role: DojoRole.STUDENT },
+          select: {
+            userId: true,
+            createdAt: true,
+            user: { select: { name: true, phone: true } },
+          },
+        }),
+        this.prisma.attendance.groupBy({
+          by: ['userId'],
+          where: { dojoId, present: true },
+          _max: { date: true },
+        }),
+        this.prisma.attendance.groupBy({
+          by: ['userId'],
+          where: { dojoId, present: true, date: { gte: subDays(now, 14) } },
+          _count: { _all: true },
+        }),
+        this.prisma.attendance.groupBy({
+          by: ['userId'],
+          where: { dojoId },
+          _min: { date: true },
+        }),
+        this.prisma.studentProfile.findMany({
+          where: { dojoId },
+          select: { userId: true, emergencyName: true, emergencyPhone: true },
+        }),
+        this.prisma.studentFollowUp.findMany({
+          where: { dojoId },
+          orderBy: { contactedAt: 'desc' },
+          distinct: ['userId'],
+          select: {
+            userId: true,
+            contactedAt: true,
+            note: true,
+            contactedBy: { select: { name: true } },
+          },
+        }),
+        this.schedule.activeSlots(dojoId),
+      ])
+
+    const lastPresentBy = new Map(lastPresent.map(r => [r.userId, r._max.date]))
+    const recentBy = new Map(recent.map(r => [r.userId, r._count._all]))
+    const firstSeenBy = new Map(firstSeen.map(r => [r.userId, r._min.date]))
+    const profileBy = new Map(profiles.map(p => [p.userId, p]))
+    const contactBy = new Map(contacts.map(c => [c.userId, c]))
+    let trackingSince: Date | null = null
+    for (const row of firstSeen) {
+      const d = row._min.date
+      if (d && (!trackingSince || d < trackingSince)) trackingSince = d
+    }
+
+    const items = memberships.flatMap(m => {
+      const first = firstSeenBy.get(m.userId)
+      const joinedAt = first && first < m.createdAt ? first : m.createdAt
+      const lastPresentAt = lastPresentBy.get(m.userId) ?? null
+      const contact = contactBy.get(m.userId)
+      const rule = classifyFollowUp(
+        {
+          joinedAt,
+          lastPresentAt,
+          presentLast14: recentBy.get(m.userId) ?? 0,
+          lastContactAt: contact?.contactedAt ?? null,
+          trackingSince,
+        },
+        now,
+      )
+      if (!rule.kind) return []
+      const profile = profileBy.get(m.userId)
+      const ownPhone = m.user.phone?.trim() || null
+      return [
+        {
+          userId: m.userId,
+          name: m.user.name,
+          kind: rule.kind,
+          atRisk: rule.atRisk,
+          phone: ownPhone ?? profile?.emergencyPhone ?? null,
+          phoneIsEmergency: !ownPhone && Boolean(profile?.emergencyPhone),
+          emergencyName: profile?.emergencyName ?? null,
+          joinedAt: joinedAt.toISOString(),
+          daysSinceJoined: rule.daysSinceJoined,
+          lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,
+          daysSincePresent: rule.daysSincePresent,
+          presentLast14: recentBy.get(m.userId) ?? 0,
+          recentlyContacted: rule.recentlyContacted,
+          lastContact: contact
+            ? {
+              at: contact.contactedAt.toISOString(),
+              by: contact.contactedBy.name,
+              note: contact.note,
+            }
+            : null,
+        },
+      ]
+    })
+
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es')
+    const pending = (x: { recentlyContacted: boolean }) => (x.recentlyContacted ? 1 : 0)
+
+    const beginners = items
+      .filter(x => x.kind === 'beginner')
+      .sort(
+        (a, b) =>
+          pending(a) - pending(b) ||
+          Number(b.atRisk) - Number(a.atRisk) ||
+          a.daysSinceJoined - b.daysSinceJoined ||
+          byName(a, b),
+      )
+    // Recent drop-outs first: they are the easiest to bring back.
+    const inactive = items
+      .filter(x => x.kind === 'inactive')
+      .sort(
+        (a, b) =>
+          pending(a) - pending(b) ||
+          (a.daysSincePresent ?? 9999) - (b.daysSincePresent ?? 9999) ||
+          byName(a, b),
+      )
+
+    const next = nextClass(slots, now)
+    return {
+      dojoName: dojo?.name ?? '',
+      hasAttendance: trackingSince !== null,
+      nextClass: next
+        ? {
+          name: next.slot.name,
+          weekday: next.slot.weekday,
+          startTime: next.slot.startTime,
+          date: next.date,
+        }
+        : null,
+      beginners,
+      inactive,
+    }
+  }
+
+  async record(dojoId: string, requesterId: string, dto: CreateFollowUpDto) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.authz.assertStudentInDojo(dto.userId, dojoId)
+    const row = await this.prisma.studentFollowUp.create({
+      data: {
+        dojoId,
+        userId: dto.userId,
+        contactedById: requesterId,
+        note: emptyToNull(dto.note),
+      },
+      select: { id: true, contactedAt: true, note: true, contactedBy: { select: { name: true } } },
+    })
+    return {
+      id: row.id,
+      at: row.contactedAt.toISOString(),
+      by: row.contactedBy.name,
+      note: row.note,
+    }
+  }
+}

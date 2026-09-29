@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import EmptyState from '../components/ui/EmptyState';
+import LoadingCard from '../components/ui/LoadingCard';
+import PageHeader from '../components/ui/PageHeader';
+import StatCard from '../components/ui/StatCard';
+import { IconUser } from '../components/icons';
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { professorDojoPath } from '../platform/routes';
+import { weekdayLabel } from '../platform/schedule';
+import { followUpMessage, whatsappLink } from '../platform/whatsapp';
+import {
+  getFollowUps,
+  recordFollowUp,
+  type FollowUpBoard,
+  type FollowUpItem,
+} from '../services/studentCare.service';
+import { apiErrorMessage } from '../utils/apiError';
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function relativeDays(days: number) {
+  if (days === 0) return 'hoy';
+  if (days === 1) return 'ayer';
+  return `hace ${days} días`;
+}
+
+function statusLine(item: FollowUpItem) {
+  if (item.kind === 'beginner') {
+    const start = `Empezó ${relativeDays(item.daysSinceJoined)}`;
+    if (item.daysSincePresent === null) return `${start} · aún no viene a clases`;
+    return `${start} · ${plural(item.presentLast14, 'clase', 'clases')} en las últimas 2 semanas`;
+  }
+  if (item.daysSincePresent === null) return 'No tiene clases registradas';
+  return `Última clase ${relativeDays(item.daysSincePresent)}`;
+}
+
+export default function DojoFollowUps() {
+  const { dojoId } = useParams();
+  const [board, setBoard] = useState<FollowUpBoard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!dojoId) return;
+    try {
+      setError(null);
+      setBoard(await getFollowUps(dojoId));
+    } catch (e) {
+      setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el seguimiento.');
+    } finally {
+      setLoading(false);
+    }
+  }, [dojoId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const markContacted = async (item: FollowUpItem, note?: string) => {
+    if (!dojoId) return;
+    setBusy(item.userId);
+    setError(null);
+    try {
+      const contact = await recordFollowUp(dojoId, item.userId, note);
+      setBoard(prev => {
+        if (!prev) return prev;
+        const update = (list: FollowUpItem[]) =>
+          list.map(x => (x.userId === item.userId ? { ...x, recentlyContacted: true, lastContact: contact } : x));
+        return { ...prev, beginners: update(prev.beginners), inactive: update(prev.inactive) };
+      });
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo registrar el contacto.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onManualContact = (item: FollowUpItem) => {
+    const note = window.prompt(`¿Cómo contactaste a ${item.name}? (opcional)`, 'Hablamos en persona');
+    if (note === null) return;
+    void markContacted(item, note);
+  };
+
+  const renderItem = (item: FollowUpItem) => {
+    const message = board
+      ? followUpMessage({
+          kind: item.kind,
+          studentName: item.name,
+          toGuardian: item.phoneIsEmergency,
+          dojoName: board.dojoName,
+          nextClass: board.nextClass,
+        })
+      : '';
+    const wa = whatsappLink(item.phone, message);
+    return (
+      <li key={item.userId} className={`followUpItem${item.recentlyContacted ? ' is-done' : ''}`}>
+        <div className="followUpMain">
+          <Link className="followUpName" to={`/dojos/${dojoId}/students/${item.userId}`}>
+            <IconUser aria-hidden /> {item.name}
+          </Link>
+          <p className="muted">{statusLine(item)}</p>
+          <div className="student-pills">
+            {item.atRisk && !item.recentlyContacted ? <span className="pill followUpRisk">Escríbele</span> : null}
+            {item.lastContact ? (
+              <span className="pill" title={item.lastContact.note ?? undefined}>
+                Contactado {relativeDays(Math.max(0, Math.floor((Date.now() - new Date(item.lastContact.at).getTime()) / 86_400_000)))} por {item.lastContact.by}
+              </span>
+            ) : null}
+            {item.phoneIsEmergency ? (
+              <span className="pill">Teléfono de {item.emergencyName || 'emergencia'}</span>
+            ) : null}
+          </div>
+        </div>
+        <div className="followUpActions">
+          {wa ? (
+            <a
+              className="button"
+              href={wa}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => void markContacted(item, 'WhatsApp')}
+            >
+              WhatsApp
+            </a>
+          ) : (
+            <Link className="button secondary" to={`/dojos/${dojoId}/students/${item.userId}`}>
+              Agregar teléfono
+            </Link>
+          )}
+          <button
+            className="button ghost"
+            type="button"
+            disabled={busy === item.userId}
+            onClick={() => onManualContact(item)}
+          >
+            Marcar contactado
+          </button>
+        </div>
+      </li>
+    );
+  };
+
+  const beginnersAtRisk = board?.beginners.filter(x => x.atRisk && !x.recentlyContacted).length ?? 0;
+  const inactivePending = board?.inactive.filter(x => !x.recentlyContacted).length ?? 0;
+  const contactedWeek =
+    (board?.beginners.filter(x => x.recentlyContacted).length ?? 0) +
+    (board?.inactive.filter(x => x.recentlyContacted).length ?? 0);
+
+  return (
+    <div className="stack">
+      <PageHeader
+        title="Seguimiento"
+        subtitle="Un mensaje a tiempo retiene más alumnos que cualquier promoción. Los primeros 90 días son los que más cuentan."
+        action={
+          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
+            ← Volver
+          </Link>
+        }
+      />
+
+      {error ? (
+        <div className="alert error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <LoadingCard message="Revisando quién falta…" />
+      ) : board ? (
+        <>
+          <div className="stat-grid">
+            <StatCard
+              label="Principiantes para escribir"
+              value={beginnersAtRisk}
+              hint={plural(board.beginners.length, 'principiante', 'principiantes')}
+              accent={beginnersAtRisk ? 'warning' : 'success'}
+            />
+            <StatCard
+              label="Inactivos sin contactar"
+              value={inactivePending}
+              hint="Más de 14 días sin venir"
+              accent={inactivePending ? 'warning' : 'success'}
+            />
+            <StatCard label="Contactados esta semana" value={contactedWeek} accent="success" />
+          </div>
+
+          {!board.hasAttendance ? (
+            <div className="alert warning">
+              Aún no hay asistencia registrada.{' '}
+              <Link className="link" to={`/dojos/${dojoId}/attendance`}>
+                Pasa lista
+              </Link>{' '}
+              un par de semanas y aquí verás quién se está alejando.
+            </div>
+          ) : null}
+
+          {board.nextClass ? (
+            <p className="muted">
+              El mensaje invita a la próxima clase: {weekdayLabel(board.nextClass.weekday).toLowerCase()}{' '}
+              {board.nextClass.startTime} · {board.nextClass.name}. Puedes editarlo en WhatsApp antes de enviarlo.
+            </p>
+          ) : (
+            <p className="muted">
+              Con el <Link className="link" to={`/dojos/${dojoId}/horario`}>horario semanal</Link> el mensaje
+              invita directo a la próxima clase.
+            </p>
+          )}
+
+          <div className="card">
+            <h3>Principiantes · primeros 90 días</h3>
+            {board.beginners.length ? (
+              <ul className="followUpList">{board.beginners.map(renderItem)}</ul>
+            ) : (
+              <p className="muted" style={{ marginTop: 10 }}>
+                No hay alumnos nuevos en los últimos 90 días.
+              </p>
+            )}
+          </div>
+
+          <div className="card">
+            <h3>Inactivos</h3>
+            {board.inactive.length ? (
+              <ul className="followUpList">{board.inactive.map(renderItem)}</ul>
+            ) : (
+              <EmptyState
+                icon={<IconUser />}
+                title="Nadie se está alejando"
+                description="Todos tus alumnos con más de 90 días vinieron en las últimas dos semanas."
+              />
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}

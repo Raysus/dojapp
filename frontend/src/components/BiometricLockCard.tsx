@@ -11,12 +11,11 @@ import {
 
 export default function BiometricLockCard() {
   const native = isNativeApp()
-  const [enabled, setEnabled] = useState(false)
+  const [enabled, setEnabled] = useState(isBiometricLockEnabled)
   const [available, setAvailable] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    setEnabled(isBiometricLockEnabled())
     if (!native) return
     void biometricAvailable().then(setAvailable)
   }, [native])

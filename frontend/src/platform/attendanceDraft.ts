@@ -6,13 +6,15 @@ export type AttendanceDraftItem = { userId: string; name: string; present: boole
 export type AttendanceDraft = {
   dojoId: string;
   date: string;
+  /** Class of the weekly schedule; empty or missing for the day-wide list. */
+  slotId?: string;
   items: AttendanceDraftItem[];
   updatedAt: string;
   pendingSync: boolean;
 };
 
-function draftKey(dojoId: string, date: string) {
-  return `attendance_draft:${dojoId}:${date}`;
+function draftKey(dojoId: string, date: string, slotId?: string) {
+  return slotId ? `attendance_draft:${dojoId}:${date}:${slotId}` : `attendance_draft:${dojoId}:${date}`;
 }
 
 async function getRaw(key: string): Promise<string | null> {
@@ -42,8 +44,9 @@ async function removeRaw(key: string): Promise<void> {
 export async function loadAttendanceDraft(
   dojoId: string,
   date: string,
+  slotId?: string,
 ): Promise<AttendanceDraft | null> {
-  const raw = await getRaw(draftKey(dojoId, date));
+  const raw = await getRaw(draftKey(dojoId, date, slotId));
   if (!raw) return null;
   try {
     return JSON.parse(raw) as AttendanceDraft;
@@ -53,14 +56,21 @@ export async function loadAttendanceDraft(
 }
 
 export async function saveAttendanceDraft(draft: AttendanceDraft): Promise<void> {
-  await setRaw(draftKey(draft.dojoId, draft.date), JSON.stringify(draft));
+  await setRaw(draftKey(draft.dojoId, draft.date, draft.slotId), JSON.stringify(draft));
 }
 
-export async function clearAttendanceDraft(dojoId: string, date: string): Promise<void> {
-  await removeRaw(draftKey(dojoId, date));
+export async function clearAttendanceDraft(dojoId: string, date: string, slotId?: string): Promise<void> {
+  await removeRaw(draftKey(dojoId, date, slotId));
 }
 
-export type AttendanceRosterStudent = { userId: string; name: string };
+/** Safety data travels with the roster so the tatami shows it without internet. */
+export type AttendanceRosterStudent = {
+  userId: string;
+  name: string;
+  medicalNotes?: string | null;
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
+};
 
 function rosterKey(dojoId: string) {
   return `attendance_roster:${dojoId}`;
@@ -73,7 +83,13 @@ export async function saveAttendanceRoster(
   const unique = new Map<string, AttendanceRosterStudent>();
   for (const item of items) {
     if (!item.userId || !item.name) continue;
-    unique.set(item.userId, { userId: item.userId, name: item.name });
+    unique.set(item.userId, {
+      userId: item.userId,
+      name: item.name,
+      medicalNotes: item.medicalNotes ?? null,
+      emergencyName: item.emergencyName ?? null,
+      emergencyPhone: item.emergencyPhone ?? null,
+    });
   }
   if (!unique.size) return;
   await setRaw(
@@ -98,5 +114,37 @@ export async function loadAttendanceRoster(
     return items.length ? items : null;
   } catch {
     return null;
+  }
+}
+
+export type CachedClassSlot = {
+  id: string;
+  weekday: number;
+  startTime: string;
+  endTime: string | null;
+  name: string;
+};
+
+function scheduleKey(dojoId: string) {
+  return `attendance_schedule:${dojoId}`;
+}
+
+export async function saveScheduleCache(dojoId: string, slots: CachedClassSlot[]): Promise<void> {
+  await setRaw(
+    scheduleKey(dojoId),
+    JSON.stringify(
+      slots.map(({ id, weekday, startTime, endTime, name }) => ({ id, weekday, startTime, endTime, name })),
+    ),
+  );
+}
+
+export async function loadScheduleCache(dojoId: string): Promise<CachedClassSlot[]> {
+  const raw = await getRaw(scheduleKey(dojoId));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as CachedClassSlot[];
+    return Array.isArray(parsed) ? parsed.filter(s => s?.id && s?.name) : [];
+  } catch {
+    return [];
   }
 }

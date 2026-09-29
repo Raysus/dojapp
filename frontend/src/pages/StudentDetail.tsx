@@ -17,6 +17,7 @@ import { getDojoGrades } from '../services/dojos.service';
 import { professorDojoPath } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
+import StudentProfileCard from '../components/StudentProfileCard';
 import { getStudentConsents, type CurrentConsent } from '../services/consents.service';
 import { CONSENT_BY_KIND, CONSENT_STATE_LABEL } from '../legal/consents';
 
@@ -314,6 +315,8 @@ export default function StudentDetail() {
           hint="Según grado actual"
         />
       </div>
+
+      {dojoId && studentId ? <StudentProfileCard dojoId={dojoId} studentId={studentId} /> : null}
 
       {consents ? (
         <div className="card">

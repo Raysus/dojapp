@@ -1,14 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getNetworkErrorMessage, useNetworkStatus } from '../hooks/useNetworkStatus';
 import { getAttendanceForDate, markAttendance } from '../services/professor.service';
+import { getDojoSchedule } from '../services/schedule.service';
 import {
   clearAttendanceDraft,
   loadAttendanceDraft,
   loadAttendanceRoster,
+  loadScheduleCache,
   saveAttendanceDraft,
   saveAttendanceRoster,
+  saveScheduleCache,
+  type CachedClassSlot,
 } from '../platform/attendanceDraft';
+import {
+  currentTime,
+  pickDefaultSlot,
+  slotTimeLabel,
+  slotsForDate,
+  weekdayLabel,
+} from '../platform/schedule';
 import {
   attendanceStatusLabel,
   cycleAttendanceMark,
@@ -25,8 +36,19 @@ import TatamiBoard from '../components/TatamiBoard';
 import TatamiPinDialog from '../components/TatamiPinDialog';
 import { IconDojo, IconUser } from '../components/icons';
 
-type AttendanceRow = { userId: string; name: string; present: boolean; late: boolean };
-type NamedRow = { userId: string; name: string; present?: boolean; late?: boolean };
+type Safety = {
+  medicalNotes?: string | null;
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
+};
+type AttendanceRow = Safety & { userId: string; name: string; present: boolean; late: boolean };
+type NamedRow = Safety & {
+  userId: string;
+  name: string;
+  present?: boolean;
+  late?: boolean;
+  regular?: boolean;
+};
 
 function toISODate(d: Date) {
   const y = d.getFullYear();
@@ -35,13 +57,27 @@ function toISODate(d: Date) {
   return `${y}-${m}-${day}`;
 }
 
-function toRows(items: NamedRow[]): AttendanceRow[] {
-  return items.map(item => ({
-    userId: item.userId,
-    name: item.name,
-    present: Boolean(item.present) || Boolean(item.late),
-    late: Boolean(item.late),
-  }));
+/** Regulars of the class first, so the tatami list starts with who usually comes. */
+function toRows(items: NamedRow[], safetyById?: Map<string, Safety>): AttendanceRow[] {
+  const ordered = items.some(item => item.regular)
+    ? [...items].sort((a, b) => Number(Boolean(b.regular)) - Number(Boolean(a.regular)))
+    : items;
+  return ordered.map(item => {
+    const safety = safetyById?.get(item.userId);
+    return {
+      userId: item.userId,
+      name: item.name,
+      present: Boolean(item.present) || Boolean(item.late),
+      late: Boolean(item.late),
+      medicalNotes: item.medicalNotes ?? safety?.medicalNotes ?? null,
+      emergencyName: item.emergencyName ?? safety?.emergencyName ?? null,
+      emergencyPhone: item.emergencyPhone ?? safety?.emergencyPhone ?? null,
+    };
+  });
+}
+
+function draftItems(items: AttendanceRow[]) {
+  return items.map(({ userId, name, present, late }) => ({ userId, name, present, late }));
 }
 
 function rowClass(item: AttendanceRow) {
@@ -66,6 +102,56 @@ export default function DojoAttendance() {
   const [pinMode, setPinMode] = useState<'setup' | 'exit' | null>(null);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [slots, setSlots] = useState<CachedClassSlot[]>([]);
+  const [scheduleReady, setScheduleReady] = useState(false);
+  const [slotId, setSlotId] = useState('');
+  const requestedSlot = useRef(searchParams.get('slot'));
+  const slotPickedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!dojoId) return;
+    let alive = true;
+    void (async () => {
+      let list = await loadScheduleCache(dojoId);
+      if (online) {
+        try {
+          list = await getDojoSchedule(dojoId);
+          await saveScheduleCache(dojoId, list);
+        } catch {
+          // keep the cached schedule
+        }
+      }
+      if (!alive) return;
+      setSlots(list);
+      setScheduleReady(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [dojoId, online]);
+
+  useEffect(() => {
+    if (!scheduleReady || slotPickedFor.current === date) return;
+    slotPickedFor.current = date;
+    const requested = requestedSlot.current;
+    requestedSlot.current = null;
+    if (requested && slots.some(s => s.id === requested)) {
+      setSlotId(requested);
+      return;
+    }
+    setSlotId(
+      date === toISODate(new Date())
+        ? pickDefaultSlot(slots, date, currentTime())
+        : (slotsForDate(slots, date)[0]?.id ?? ''),
+    );
+  }, [scheduleReady, slots, date]);
+
+  const currentSlot = slots.find(s => s.id === slotId) ?? null;
+  const slotsToday = useMemo(() => slotsForDate(slots, date), [slots, date]);
+  const slotsOtherDays = useMemo(
+    () => slots.filter(s => !slotsToday.some(t => t.id === s.id)),
+    [slots, slotsToday],
+  );
 
   useEffect(() => {
     document.body.classList.toggle('tatami-open', tatami);
@@ -111,32 +197,33 @@ export default function DojoAttendance() {
         setError(null);
         setSaved(false);
 
-        const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
-        const remember = async (rows: NamedRow[]) => {
+        const slot = slotId || undefined;
+        const draft = dojoId ? await loadAttendanceDraft(dojoId, date, slot) : null;
+        const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
+        const safety = new Map((roster ?? []).map(row => [row.userId, row]));
+        const remember = async (rows: AttendanceRow[]) => {
           if (!dojoId || !rows.length) return;
-          await saveAttendanceRoster(
-            dojoId,
-            rows.map(row => ({ userId: row.userId, name: row.name })),
-          );
+          await saveAttendanceRoster(dojoId, rows);
         };
 
         if (draft?.pendingSync && draft.items.length) {
           if (!mounted) return;
-          setItems(toRows(draft.items));
+          const rows = toRows(draft.items, safety);
+          setItems(rows);
           setPendingSync(true);
-          await remember(draft.items);
+          await remember(rows);
           return;
         }
 
         if (!online) {
           if (draft?.items?.length) {
             if (!mounted) return;
-            setItems(toRows(draft.items));
+            const rows = toRows(draft.items, safety);
+            setItems(rows);
             setPendingSync(!!draft.pendingSync);
-            await remember(draft.items);
+            await remember(rows);
             return;
           }
-          const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
           if (!mounted) return;
           if (roster?.length) {
             setItems(toRows(roster));
@@ -150,25 +237,23 @@ export default function DojoAttendance() {
           return;
         }
 
-        const data = await getAttendanceForDate(dojoId!, date);
+        const data = await getAttendanceForDate(dojoId!, date, slotId);
         if (!mounted) return;
-        setItems(toRows(data));
+        const rows = toRows(data);
+        setItems(rows);
         setPendingSync(false);
-        await remember(data);
+        await remember(rows);
       } catch (e) {
         if (!mounted) return;
-        const draft = dojoId ? await loadAttendanceDraft(dojoId, date) : null;
+        const draft = dojoId ? await loadAttendanceDraft(dojoId, date, slotId || undefined) : null;
+        const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
+        const safety = new Map((roster ?? []).map(row => [row.userId, row]));
         if (draft?.items?.length) {
-          setItems(toRows(draft.items));
+          setItems(toRows(draft.items, safety));
           setPendingSync(!!draft.pendingSync);
-          await saveAttendanceRoster(
-            dojoId!,
-            draft.items.map(row => ({ userId: row.userId, name: row.name })),
-          );
           setError('Usando borrador local (no se pudo cargar del servidor).');
           return;
         }
-        const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
         if (roster?.length) {
           setItems(toRows(roster));
           setPendingSync(false);
@@ -180,11 +265,11 @@ export default function DojoAttendance() {
         if (mounted) setLoading(false);
       }
     }
-    if (dojoId) void load();
+    if (dojoId && scheduleReady && slotPickedFor.current === date) void load();
     return () => {
       mounted = false;
     };
-  }, [dojoId, date, online]);
+  }, [dojoId, date, online, slotId, scheduleReady]);
 
   useEffect(() => {
     if (!online || !pendingSync || !dojoId || !items.length) return;
@@ -199,10 +284,11 @@ export default function DojoAttendance() {
             present: i.present,
             late: i.late,
             date,
+            slotId,
           })),
         );
         if (cancelled) return;
-        await clearAttendanceDraft(dojoId!, date);
+        await clearAttendanceDraft(dojoId!, date, slotId || undefined);
         setPendingSync(false);
         setSaved(true);
         setError(null);
@@ -216,7 +302,7 @@ export default function DojoAttendance() {
     return () => {
       cancelled = true;
     };
-  }, [online, pendingSync, dojoId, date, items]);
+  }, [online, pendingSync, dojoId, date, slotId, items]);
 
   const presentCount = useMemo(
     () => items.filter(i => i.present || i.late).length,
@@ -229,7 +315,8 @@ export default function DojoAttendance() {
     void saveAttendanceDraft({
       dojoId,
       date,
-      items: next,
+      slotId: slotId || undefined,
+      items: draftItems(next),
       updatedAt: new Date().toISOString(),
       pendingSync: true,
     });
@@ -267,7 +354,8 @@ export default function DojoAttendance() {
       await saveAttendanceDraft({
         dojoId,
         date,
-        items,
+        slotId: slotId || undefined,
+        items: draftItems(items),
         updatedAt: new Date().toISOString(),
         pendingSync: true,
       });
@@ -286,9 +374,10 @@ export default function DojoAttendance() {
           present: i.present,
           late: i.late,
           date,
+          slotId,
         })),
       );
-      await clearAttendanceDraft(dojoId, date);
+      await clearAttendanceDraft(dojoId, date, slotId || undefined);
       setPendingSync(false);
       setSaved(true);
     } catch (e) {
@@ -359,6 +448,7 @@ export default function DojoAttendance() {
       <>
         <TatamiBoard
           date={date}
+          className={currentSlot ? `${currentSlot.name} · ${slotTimeLabel(currentSlot)}` : null}
           items={items}
           loading={loading}
           error={error}
@@ -402,6 +492,43 @@ export default function DojoAttendance() {
               onChange={e => setDate(e.target.value)}
               style={{ marginTop: 8 }}
             />
+            {slots.length ? (
+              <>
+                <label className="muted" htmlFor="attendance-class" style={{ display: 'block', marginTop: 12 }}>
+                  Clase
+                </label>
+                <select
+                  id="attendance-class"
+                  className="input"
+                  value={slotId}
+                  onChange={e => setSlotId(e.target.value)}
+                  style={{ marginTop: 8 }}
+                >
+                  {slotsToday.map(slot => (
+                    <option key={slot.id} value={slot.id}>
+                      {slot.name} · {slotTimeLabel(slot)}
+                    </option>
+                  ))}
+                  {slotsOtherDays.length ? (
+                    <optgroup label="Otros días">
+                      {slotsOtherDays.map(slot => (
+                        <option key={slot.id} value={slot.id}>
+                          {weekdayLabel(slot.weekday)} · {slot.name} · {slotTimeLabel(slot)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  <option value="">Lista del día (sin clase)</option>
+                </select>
+              </>
+            ) : scheduleReady ? (
+              <p className="muted" style={{ marginTop: 10 }}>
+                ¿Tienes varias clases?{' '}
+                <Link className="link" to={`/dojos/${dojoId}/horario`}>
+                  Arma el horario semanal
+                </Link>
+              </p>
+            ) : null}
           </div>
           <StatCard
             label="Presentes"
@@ -456,7 +583,10 @@ export default function DojoAttendance() {
         />
       ) : (
         <div className="card">
-          <h3>Lista de alumnos</h3>
+          <h3>{currentSlot ? `${currentSlot.name} · ${slotTimeLabel(currentSlot)}` : 'Lista de alumnos'}</h3>
+          {currentSlot ? (
+            <p className="muted">Primero aparecen quienes vienen seguido a esta clase.</p>
+          ) : null}
           <ul className="content-list attendanceGrid">
             {items.map(i => (
               <li key={i.userId} className={rowClass(i)}>
@@ -467,6 +597,11 @@ export default function DojoAttendance() {
                 >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}
+                    {i.medicalNotes ? (
+                      <span className="pill healthPill" title={i.medicalNotes}>
+                        Salud
+                      </span>
+                    ) : null}
                   </span>
                   <span className={`pill attendance-status ${i.late ? 'late' : i.present ? 'present' : ''}`}>
                     {attendanceStatusLabel(i)}
