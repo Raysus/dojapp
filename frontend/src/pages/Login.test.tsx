@@ -16,14 +16,39 @@ vi.mock('react-router-dom', async () => {
 
 vi.mock('../services/auth.service', () => ({
   loginRequest: vi.fn(),
+  loginMfaRequest: vi.fn(),
+  isMfaChallenge: (res: { mfa_required?: boolean }) => res.mfa_required === true,
 }));
 
-import { loginRequest } from '../services/auth.service';
+import { loginMfaRequest, loginRequest } from '../services/auth.service';
 
 describe('Login', () => {
   beforeEach(() => {
     navigateMock.mockReset();
     vi.mocked(loginRequest).mockReset();
+    vi.mocked(loginMfaRequest).mockReset();
+  });
+
+  it('asks for the authenticator code when the account has two-step verification', async () => {
+    vi.mocked(loginRequest).mockResolvedValueOnce({ mfa_required: true, mfa_token: 'tok-mfa-123' });
+    vi.mocked(loginMfaRequest).mockResolvedValueOnce({
+      access_token: makeJwt({ sub: '9', email: 'admin@dojo.cl', role: 'ADMIN', type: 'access' }),
+      refresh_token: makeJwt({ sub: '9', email: 'admin@dojo.cl', role: 'ADMIN', type: 'refresh' }),
+    });
+
+    renderWithProviders(<Login />);
+
+    await userEvent.type(await screen.findByLabelText('Email'), 'admin@dojo.cl');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'secreto123');
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await userEvent.type(await screen.findByLabelText('Código'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Verificar' }));
+
+    await waitFor(() => {
+      expect(loginMfaRequest).toHaveBeenCalledWith('tok-mfa-123', '123456');
+      expect(navigateMock).toHaveBeenCalledWith('/admin');
+    });
   });
 
   it('shows validation error message on failed login', async () => {

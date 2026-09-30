@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { loginRequest } from '../services/auth.service';
+import {
+  isMfaChallenge,
+  loginMfaRequest,
+  loginRequest,
+  type AuthTokens,
+} from '../services/auth.service';
+import { apiErrorMessage } from '../utils/apiError';
 import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -25,6 +31,8 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
 
   const navigate = useNavigate();
   const { login, user, loading: authLoading } = useAuth();
@@ -37,26 +45,60 @@ export default function Login() {
     return <Navigate to={homeForRole(user.role)} replace />;
   }
 
+  const finishLogin = (tokens: AuthTokens) => {
+    const nextUser = login(tokens);
+    if (!nextUser) {
+      setError('Error al iniciar sesión');
+      return;
+    }
+    navigate(homeForRole(nextUser.role));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     try {
       setLoading(true);
-      const tokens = await loginRequest(email, password);
-      const nextUser = login(tokens);
-
-      if (!nextUser) {
-        setError('Error al iniciar sesión');
+      const result = await loginRequest(email, password);
+      if (isMfaChallenge(result)) {
+        setMfaToken(result.mfa_token);
+        setMfaCode('');
         return;
       }
-
-      navigate(homeForRole(nextUser.role));
+      finishLogin(result);
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'Credenciales inválidas');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaToken) return;
+    setError('');
+
+    try {
+      setLoading(true);
+      finishLogin(await loginMfaRequest(mfaToken, mfaCode.trim()));
+    } catch (err) {
+      const message = getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'Código incorrecto';
+      setError(message);
+      if (/expir|Demasiados/i.test(message)) {
+        setMfaToken(null);
+        setPassword('');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelMfa = () => {
+    setMfaToken(null);
+    setMfaCode('');
+    setPassword('');
+    setError('');
   };
 
   return (
@@ -75,6 +117,49 @@ export default function Login() {
         </div>
 
         <div className="login-card">
+          {mfaToken ? (
+            <>
+              <h2 className="login-title">Verificación en dos pasos</h2>
+              <p className="login-subtitle">
+                Escribe el código de 6 dígitos de tu app de autenticación, o uno de tus códigos de
+                recuperación.
+              </p>
+              <form className="form" onSubmit={handleMfaSubmit} noValidate>
+                <div className="field">
+                  <label className="label" htmlFor="login-mfa">
+                    Código
+                  </label>
+                  <input
+                    id="login-mfa"
+                    className="input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="123456"
+                    value={mfaCode}
+                    onChange={e => setMfaCode(e.target.value)}
+                    maxLength={20}
+                    autoFocus
+                    required
+                  />
+                </div>
+
+                {error && (
+                  <div className="error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <button className="btn" type="submit" disabled={loading || mfaCode.trim().length < 6}>
+                  {loading ? 'Verificando…' : 'Verificar'}
+                </button>
+                <button className="login-forgot" type="button" onClick={cancelMfa}>
+                  Volver
+                </button>
+              </form>
+            </>
+          ) : (
+          <>
           <h2 className="login-title">Entrar</h2>
           <p className="login-subtitle">Correo y contraseña de tu escuela.</p>
 
@@ -145,6 +230,8 @@ export default function Login() {
               <Link to="/terminos">Términos</Link>
             </div>
           </form>
+          </>
+          )}
         </div>
       </div>
     </PublicShell>

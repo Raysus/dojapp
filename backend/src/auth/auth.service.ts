@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt'
 import { createHash, randomUUID } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
 import { UserRole } from '@prisma/client'
+import { MfaService } from './mfa.service'
 
 type TokenUser = {
   sub: string
@@ -18,14 +19,19 @@ type TokenUser = {
 
 const ACCESS_TTL_SEC = 60 * 60 * 2
 const REFRESH_TTL_SEC = 60 * 60 * 24 * 30
+const MFA_TOKEN_TTL_SEC = 5 * 60
+const MFA_MAX_ATTEMPTS = 5
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name)
+  /** Failed code attempts per pending MFA login (jti); single API instance. */
+  private readonly mfaAttempts = new Map<string, { count: number; expiresAt: number }>()
 
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private mfa: MfaService,
   ) {}
 
   private hashToken(token: string) {
@@ -75,6 +81,7 @@ export class AuthService {
         password: true,
         role: true,
         name: true,
+        mfaEnabledAt: true,
       },
     })
 
@@ -88,12 +95,55 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas')
     }
 
+    if (user.mfaEnabledAt) {
+      const mfa_token = this.jwtService.sign(
+        { sub: user.id, type: 'mfa' as const, jti: randomUUID() },
+        { expiresIn: MFA_TOKEN_TTL_SEC },
+      )
+      return { mfa_required: true as const, mfa_token }
+    }
+
     return this.tokensFor({
       sub: user.id,
       email: user.email,
       role: user.role,
       name: user.name,
     })
+  }
+
+  async loginWithMfa(mfaToken: string, code: string) {
+    let payload: { sub: string; type?: string; jti?: string; exp?: number }
+    try {
+      payload = this.jwtService.verify(mfaToken)
+    } catch {
+      throw new UnauthorizedException('La verificación expiró. Vuelve a ingresar tu contraseña.')
+    }
+    if (payload.type !== 'mfa' || !payload.jti) {
+      throw new UnauthorizedException('La verificación expiró. Vuelve a ingresar tu contraseña.')
+    }
+
+    const now = Date.now()
+    for (const [key, entry] of this.mfaAttempts) {
+      if (entry.expiresAt <= now) this.mfaAttempts.delete(key)
+    }
+    const attempts = this.mfaAttempts.get(payload.jti)
+    if (attempts && attempts.count >= MFA_MAX_ATTEMPTS) {
+      throw new UnauthorizedException('Demasiados intentos. Vuelve a ingresar tu contraseña.')
+    }
+
+    if (!(await this.mfa.verifyForUser(payload.sub, code))) {
+      this.mfaAttempts.set(payload.jti, {
+        count: (attempts?.count ?? 0) + 1,
+        expiresAt: (payload.exp ?? now / 1000 + MFA_TOKEN_TTL_SEC) * 1000,
+      })
+      throw new UnauthorizedException('Código incorrecto')
+    }
+    this.mfaAttempts.set(payload.jti, {
+      count: MFA_MAX_ATTEMPTS,
+      expiresAt: (payload.exp ?? now / 1000 + MFA_TOKEN_TTL_SEC) * 1000,
+    })
+
+    return this.issueTokensForUser(payload.sub)
   }
 
   async refresh(refreshToken: string) {

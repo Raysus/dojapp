@@ -114,6 +114,16 @@ model User {
    */
   mustChangePassword Boolean @default(false)
 
+  /**
+   * Verificación en dos pasos (TOTP). Secretos cifrados con MFA_ENCRYPTION_KEY; códigos de
+   * recuperación solo como hash SHA-256. mfaLastStep evita reutilizar un código ya aceptado.
+   */
+  mfaSecret        String?
+  mfaPendingSecret String?
+  mfaEnabledAt     DateTime?
+  mfaLastStep      Int?
+  mfaRecoveryCodes String[]  @default([])
+
   phone     String?
   birthDate DateTime? @db.Date
 

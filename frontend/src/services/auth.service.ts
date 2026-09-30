@@ -8,10 +8,30 @@ export type AuthTokens = {
   expires_in?: string | number;
 };
 
-export const loginRequest = async (email: string, password: string): Promise<AuthTokens> => {
+export type MfaChallenge = {
+  mfa_required: true;
+  mfa_token: string;
+};
+
+export const isMfaChallenge = (res: AuthTokens | MfaChallenge): res is MfaChallenge =>
+  'mfa_required' in res && res.mfa_required === true;
+
+export const loginRequest = async (
+  email: string,
+  password: string,
+): Promise<AuthTokens | MfaChallenge> => {
   const res = await axios.post(`${getApiBaseUrl()}/auth/login`, {
     email,
     password,
+  });
+
+  return res.data;
+};
+
+export const loginMfaRequest = async (mfaToken: string, code: string): Promise<AuthTokens> => {
+  const res = await axios.post(`${getApiBaseUrl()}/auth/login/mfa`, {
+    mfa_token: mfaToken,
+    code,
   });
 
   return res.data;

@@ -20,6 +20,7 @@ import { isNativeApp } from '../platform/native';
 import { useMobileApp } from '../mobile/mobileAppContext';
 import PushNoticesCard from '../components/PushNoticesCard';
 import BiometricLockCard from '../components/BiometricLockCard';
+import TwoFactorCard from '../components/TwoFactorCard';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
 const roleLabels: Record<string, string> = {
   ADMIN: 'Administrador',
@@ -449,6 +450,8 @@ export default function AccountPage() {
           </button>
         </div>
       </section>
+
+      <TwoFactorCard />
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Preferencias</h2>

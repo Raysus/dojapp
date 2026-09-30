@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { PasswordTokensService } from './password-tokens.service';
+import { MfaService } from './mfa.service';
 import { PrismaModule } from '../prisma/prisma.module';
 
 const jwtSecret = process.env.JWT_SECRET;
@@ -27,7 +28,7 @@ if (!jwtSecret) {
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, PasswordTokensService],
+  providers: [AuthService, JwtStrategy, PasswordTokensService, MfaService],
   exports: [AuthService, PasswordTokensService],
 })
 export class AuthModule {}

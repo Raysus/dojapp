@@ -64,6 +64,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 - [x] Registro de accesos con retención de 30 días y tokens de enlaces redactados.
 - [x] Respaldo semanal cifrado de la BD.
 - [x] Límite de intentos de login (API Dojirapp y admin OIKKA/Isshin).
+- [x] Verificación en dos pasos (TOTP) opcional en Dojirapp: secreto cifrado AES-256-GCM, códigos de recuperación solo como hash.
 
 ### Pendiente humano / legal (no automatizable aquí)
 

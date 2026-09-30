@@ -1,10 +1,34 @@
-import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Public } from './decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { MfaService } from './mfa.service';
 import { PasswordTokensService } from './password-tokens.service';
+
+class MfaCodeDto {
+  @IsString()
+  @MinLength(6)
+  @MaxLength(20)
+  code: string;
+}
+
+class MfaLoginDto extends MfaCodeDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(1000)
+  mfa_token: string;
+}
+
+class MfaDisableDto extends MfaCodeDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password: string;
+}
+
+type AuthedRequest = { user: { sub: string } };
 
 class ForgotPasswordDto {
   @IsEmail()
@@ -42,6 +66,7 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private passwordTokens: PasswordTokensService,
+    private mfa: MfaService,
   ) {}
 
   @Public()
@@ -74,6 +99,51 @@ export class AuthController {
   @Post('login')
   login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('login/mfa')
+  loginWithMfa(@Body() body: MfaLoginDto) {
+    return this.authService.loginWithMfa(body.mfa_token, body.code);
+  }
+
+  @Get('mfa')
+  mfaStatus(@Req() req: AuthedRequest) {
+    return this.mfa.status(req.user.sub);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('mfa/setup')
+  mfaSetup(@Req() req: AuthedRequest) {
+    return this.mfa.setup(req.user.sub);
+  }
+
+  /** Other sessions were opened without the second factor, so they are closed here. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('mfa/enable')
+  async mfaEnable(@Req() req: AuthedRequest, @Body() body: MfaCodeDto) {
+    const { recoveryCodes } = await this.mfa.enable(req.user.sub, body.code);
+    await this.authService.logout(undefined, req.user.sub);
+    const tokens = await this.authService.issueTokensForUser(req.user.sub);
+    return { recoveryCodes, ...tokens };
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('mfa/disable')
+  mfaDisable(@Req() req: AuthedRequest, @Body() body: MfaDisableDto) {
+    return this.mfa.disable(req.user.sub, body.password, body.code);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('mfa/recovery-codes')
+  mfaRecoveryCodes(@Req() req: AuthedRequest, @Body() body: MfaCodeDto) {
+    return this.mfa.regenerateRecoveryCodes(req.user.sub, body.code);
   }
 
   @Public()

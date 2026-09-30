@@ -27,7 +27,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    if (payload.type === 'refresh') {
+    if (payload.type !== 'access') {
       throw new UnauthorizedException('Token de acceso requerido')
     }
     return payload
