@@ -1,16 +1,37 @@
 {
 	# Manual certs for branded domains (Cloudflare Origin / Let's Encrypt files).
 	auto_https off
+	servers {
+		# Traffic arrives via docker-proxy (private gateway IP); CSF only admits Cloudflare on 80/443,
+		# so CF-Connecting-IP is the real visitor IP.
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
 }
 
 (security_headers) {
 	header {
 		-Server
+		-X-Powered-By
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		X-Frame-Options "DENY"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
+}
+
+# CSP. The nonce lets Cloudflare's injected bot-detection inline script run (it reuses the header nonce).
+(csp_dojirapp) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-{http.request.uuid}' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://cloudflareinsights.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://mozilla.github.io; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
+(csp_sites) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-{http.request.uuid}' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com https://cloudflareinsights.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.google.com https://maps.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
+# Pass the real visitor IP (see trusted_proxies) to Node apps, which use trust proxy = 1.
+(real_ip) {
+	header_up X-Forwarded-For {client_ip}
 }
 
 (large_uploads) {
@@ -45,9 +66,12 @@ TXT 200
 
 (dojirapp_app) {
 	import security_headers
+	import csp_dojirapp
 	handle /api/* {
 		uri strip_prefix /api
-		reverse_proxy dojirapp-api:3000
+		reverse_proxy dojirapp-api:3000 {
+			import real_ip
+		}
 	}
 	reverse_proxy dojirapp-web:80
 }
@@ -105,14 +129,20 @@ TXT 200
 	handle @oikka {
 		import security_txt senseialvear@gmail.com oikkaisshinryuchile.com
 		import large_uploads
-		reverse_proxy oikka-web:3002
+		import csp_sites
+		reverse_proxy oikka-web:3002 {
+			import real_ip
+		}
 	}
 
 	@isshin host isshinryutemuco.cl www.isshinryutemuco.cl
 	handle @isshin {
 		import security_txt contacto@dojirapp.cl isshinryutemuco.cl
 		import large_uploads
-		reverse_proxy isshin:3001
+		import csp_sites
+		reverse_proxy isshin:3001 {
+			import real_ip
+		}
 	}
 
 	handle {
@@ -147,7 +177,10 @@ https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {
 	tls /etc/caddy/certs/oikka.crt /etc/caddy/certs/oikka.key
 	import security_txt senseialvear@gmail.com oikkaisshinryuchile.com
 	import large_uploads
-	reverse_proxy oikka-web:3002
+	import csp_sites
+	reverse_proxy oikka-web:3002 {
+		import real_ip
+	}
 }
 
 https://isshinryutemuco.cl, https://www.isshinryutemuco.cl {
@@ -157,5 +190,8 @@ https://isshinryutemuco.cl, https://www.isshinryutemuco.cl {
 	tls /etc/caddy/certs/isshin-fullchain.pem /etc/caddy/certs/isshin-privkey.pem
 	import security_txt contacto@dojirapp.cl isshinryutemuco.cl
 	import large_uploads
-	reverse_proxy isshin:3001
+	import csp_sites
+	reverse_proxy isshin:3001 {
+		import real_ip
+	}
 }
