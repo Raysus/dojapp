@@ -14,4 +14,4 @@ MAIL_FROM = "Dojirapp <no-reply@dojirapp.cl>"
 
 [[kv_namespaces]]
 binding = "STATE"
-id = "KV_NAMESPACE_ID"
+id = "7456400ab98f419e821866e0338cc501"
