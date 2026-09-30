@@ -34,6 +34,24 @@
 	header_up X-Forwarded-For {client_ip}
 }
 
+# Access log: visitor IPs are personal data (Ley 21.719 RAT), so keep 30 days. Password reset
+# links carry ?token=, which also leaks through same-origin Referer headers.
+(access_log) {
+	log {
+		output file /data/logs/access.log {
+			roll_size 50MiB
+			roll_keep 30
+			roll_keep_for 720h
+		}
+		format filter {
+			request>uri query {
+				replace token REDACTED
+			}
+			request>headers>Referer delete
+		}
+	}
+}
+
 (large_uploads) {
 	request_body {
 		max_size 100MB
@@ -103,6 +121,7 @@ TXT 200
 
 :80 {
 	encode gzip
+	import access_log
 	import security_headers
 
 	handle /.well-known/acme-challenge/* {
@@ -153,6 +172,7 @@ TXT 200
 
 https://dojirapp.cl, https://www.dojirapp.cl {
 	encode gzip
+	import access_log
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/dojirapp.crt /etc/caddy/certs/dojirapp.key
@@ -164,6 +184,7 @@ https://dojirapp.cl, https://www.dojirapp.cl {
 
 https://mantenedor.dojirapp.cl {
 	encode gzip
+	import access_log
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/dojirapp.crt /etc/caddy/certs/dojirapp.key
@@ -172,6 +193,7 @@ https://mantenedor.dojirapp.cl {
 
 https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {
 	encode gzip
+	import access_log
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/oikka.crt /etc/caddy/certs/oikka.key
@@ -185,6 +207,7 @@ https://oikkaisshinryuchile.com, https://www.oikkaisshinryuchile.com {
 
 https://isshinryutemuco.cl, https://www.isshinryutemuco.cl {
 	encode gzip
+	import access_log
 	import security_headers
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	tls /etc/caddy/certs/isshin-fullchain.pem /etc/caddy/certs/isshin-privkey.pem
