@@ -1,6 +1,6 @@
 # Acuerdo de tratamiento — Dojo (responsable) ↔ Dojirapp (encargado)
 
-Versión: **2026-09-28** (agrega Resend como subencargado de envío de correos). Aceptación electrónica en https://dojirapp.cl/acuerdo-dojo
+Versión: **2026-09-30** (agrega Google como custodio de respaldos cifrados y detalla medidas de seguridad). Aceptación electrónica en https://dojirapp.cl/acuerdo-dojo
 (también PDF/impresión de esta página si se requiere firma manuscrita).
 
 No sustituye revisión legal.
@@ -26,11 +26,11 @@ El Encargado presta Dojirapp (cuentas, asistencia, grados, contenidos, examen, e
 
 El Encargado tratará los datos solo según este acuerdo, la política de privacidad, las funciones del producto y las instrucciones documentadas del Responsable.
 
-No usará datos de alumnos del dojo para marketing propio ni los cederá salvo subencargados necesarios (hosting VPS, Cloudflare, Resend para correos transaccionales) bajo confidencialidad equivalente.
+No usará datos de alumnos del dojo para marketing propio ni los cederá salvo subencargados necesarios (hosting VPS, Cloudflare, Resend para correos transaccionales y de respaldos, Google para custodiar copias de respaldo cifradas) bajo confidencialidad equivalente.
 
 ## Seguridad y menores
 
-HTTPS, roles, hashing de contraseñas, backups acotados, rate limiting, canal ARCO. Sin categorías sensibles innecesarias en campos libres.
+HTTPS, roles, hashing de contraseñas, verificación en dos pasos disponible, respaldos semanales cifrados (AES-256; 60 días en servidor, hasta 12 meses en correo del operador), registro de accesos por 30 días, límite de intentos de login, canal ARCO. Sin categorías sensibles innecesarias en campos libres.
 
 Si el Responsable registra menores, declara autorización del tutor/a antes del alta.
 

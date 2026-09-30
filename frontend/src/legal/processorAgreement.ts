@@ -34,7 +34,7 @@ export function getProcessorAgreementSections() {
     {
       title: 'Seguridad y menores',
       body: [
-        'Medidas mínimas del Encargado: HTTPS, control de acceso por roles, hashing de contraseñas, backups acotados, rate limiting y canal ARCO.',
+        'Medidas mínimas del Encargado: HTTPS, control de acceso por roles, hashing de contraseñas, verificación en dos pasos disponible para cada cuenta, respaldos semanales cifrados (AES-256) con plazo de conservación, registro de accesos por 30 días, límite de intentos de inicio de sesión y canal ARCO.',
         'El Responsable no cargará categorías sensibles innecesarias en campos libres.',
         'Si registra menores de 18 años, declara contar con autorización del tutor/a (o marco legal aplicable) antes del alta.',
       ],

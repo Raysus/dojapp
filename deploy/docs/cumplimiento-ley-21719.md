@@ -31,7 +31,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 | 10 | Portabilidad / export | Copia de datos del titular | Usuario autenticado | Ejercicio de derechos | Obligación legal | Entrega puntual al titular | Titular (JSON) |
 | 11 | Autorizaciones del alumno (imagen, video, avisos, torneos, riesgos) | Decisión sí/no, fecha, versión, nombre del tutor/a | Alumnos (posible menores) y tutores | Acreditar consentimiento del dojo | Consentimiento (dojo responsable) | Mientras exista la membresía + 24 meses (prueba) | Staff del dojo; hosting |
 | 12 | Registro de accesos web (Caddy) | IP, fecha, URL (sin tokens ni Referer), navegador, país | Visitantes de los 3 sitios | Seguridad, detección de abusos, diagnóstico | Interés legítimo | 30 días (rotación automática) | Hosting; Cloudflare (proxy) |
-| 13 | Respaldo cifrado de la BD | Copia de todos los datos de Dojirapp (cifrada AES-256) | Todos los titulares de Dojirapp | Continuidad y recuperación ante incidentes | Interés legítimo / obligación de seguridad | Servidor: 60 días; copia semanal al correo del responsable | Hosting; Google (Gmail, solo archivo cifrado); Resend (envío) |
+| 13 | Respaldo cifrado de la BD | Copia de todos los datos de Dojirapp (cifrada AES-256) | Todos los titulares de Dojirapp | Continuidad y recuperación ante incidentes | Interés legítimo / obligación de seguridad | Servidor: 60 días; correo del responsable: hasta 12 meses | Hosting; Google (Gmail, solo archivo cifrado); Resend (envío) |
 
 ## Canales ARCO
 
@@ -58,7 +58,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 - [x] HTTPS Dojirapp en `dojirapp.cl` (Cloudflare Full/strict + Origin CA).
 - [x] Banner de cookies / gate GA en OIKKA e Isshin.
 - [x] Plantillas: brecha, acuerdo dojo, encargado hosting, protocolo menores (esta carpeta).
-- [x] Aceptación electrónica sensei/admin: `/acuerdo-dojo` + gate en app (versión `2026-09-28`, incluye Resend).
+- [x] Aceptación electrónica sensei/admin: `/acuerdo-dojo` + gate en app (versión `2026-09-30`, incluye Resend y Google como custodio de respaldos cifrados).
 - [x] RUT del responsable de plataforma en políticas/docs: 18.194.675-K.
 - [x] Nombre civil del responsable: Raúl Antonio Gutiérrez Elgueta.
 - [x] Registro de accesos con retención de 30 días y tokens de enlaces redactados.

@@ -6,7 +6,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from './users.service';
 
 /** Keep in sync with frontend LEGAL.processorAgreementVersion */
-export const PROCESSOR_AGREEMENT_VERSION = '2026-09-28';
+export const PROCESSOR_AGREEMENT_VERSION = '2026-09-30';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)

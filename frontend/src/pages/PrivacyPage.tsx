@@ -77,7 +77,11 @@ export default function PrivacyPage() {
 
         <h3>2. Datos que tratamos</h3>
         <ul>
-          <li>Cuenta: nombre, correo, rol y contraseña (almacenada con hash irreversibile).</li>
+          <li>Cuenta: nombre, correo, rol y contraseña (almacenada con hash irreversible).</li>
+          <li>
+            Verificación en dos pasos, si la activas: la clave de tu app de autenticación (guardada
+            cifrada) y tus códigos de recuperación (guardados solo como hash).
+          </li>
           <li>Membresías a escuelas, grados, progreso de contenidos y llamados a examen.</li>
           <li>Asistencia registrada por el staff de la escuela.</li>
           <li>Eventos de la escuela publicados por el staff.</li>
@@ -85,6 +89,11 @@ export default function PrivacyPage() {
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
           <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>
+          <li>
+            Registro de accesos al sitio: dirección IP, fecha y hora, página visitada, navegador y
+            país aproximado. Los enlaces con códigos de un solo uso (por ejemplo, restablecer
+            contraseña) se guardan sin el código.
+          </li>
           <li>Solicitudes de ejercicio de derechos (ARCO+).</li>
           <li>
             Autorizaciones del alumno (uso de imagen, avisos, torneos, declaración de riesgos):
@@ -136,21 +145,38 @@ export default function PrivacyPage() {
           y el correo del destinatario para enviar invitaciones y enlaces de contraseña; no se usa
           para publicidad.
         </p>
+        <p>
+          Cada semana se genera una copia de respaldo de la base de datos, cifrada con AES-256 antes
+          de salir del servidor. Esa copia se guarda en el servidor y se envía (por Resend) al correo
+          del operador, alojado en Google (Estados Unidos). Sin la clave, que conserva solo el
+          operador, ni Resend ni Google pueden leer su contenido.
+        </p>
+        <p>
+          Cloudflare (Estados Unidos) está delante del sitio para cifrar la conexión y bloquear
+          ataques; por eso ve la dirección IP y las páginas que visitas, y no instala cookies.
+        </p>
 
         <h3>6. Conservación</h3>
         <ul>
           <li>Cuentas activas: mientras dure el servicio; tras baja, hasta {LEGAL.retentionAccountMonths} meses salvo obligación legal.</li>
           <li>Solicitudes de plan y derechos: hasta {LEGAL.retentionLeadMonths} meses.</li>
-          <li>Registros técnicos de seguridad: hasta {LEGAL.retentionLogMonths} meses.</li>
+          <li>Registro de accesos al sitio (IP): {LEGAL.retentionAccessLogDays} días, con borrado automático.</li>
+          <li>Otros registros técnicos de seguridad: hasta {LEGAL.retentionLogMonths} meses.</li>
+          <li>
+            Copias de respaldo cifradas: {LEGAL.retentionBackupServerDays} días en el servidor y hasta{' '}
+            {LEGAL.retentionBackupMailMonths} meses en el correo del operador.
+          </li>
         </ul>
         <p>Pasado el plazo, se eliminan o anonimizan en la medida técnica razonable.</p>
 
         <h3>7. Seguridad</h3>
         <p>
-          Contraseñas con hash, control de acceso por roles, limitación de tasa en login, tokens
-          revocables y endurecimiento del borde (HTTPS en dominios productivos, cabeceras de
-          seguridad). Ningún sistema es 100 % invulnerable; ante un incidente relevante avisaremos
-          según la ley.
+          Contraseñas con hash, verificación en dos pasos opcional para cada cuenta, control de
+          acceso por roles, límite de intentos de inicio de sesión, tokens revocables, respaldos
+          semanales cifrados y endurecimiento del servidor (HTTPS, cabeceras de seguridad, acceso
+          solo a través de Cloudflare, administración solo con llave SSH, actualizaciones de
+          seguridad automáticas y aviso si el sitio deja de responder). Ningún sistema es 100 %
+          invulnerable; ante un incidente relevante avisaremos según la ley.
         </p>
 
         <h3>8. Cookies</h3>

@@ -25,14 +25,18 @@ export const LEGAL = {
   country: 'Chile',
   laws: 'Ley N° 21.719 sobre protección de datos personales y Ley N° 19.628',
   agency: 'Agencia de Protección de Datos Personales (cuando opere)',
-  updatedAt: '28 de septiembre de 2026',
+  updatedAt: '30 de septiembre de 2026',
   retentionAccountMonths: 24,
   retentionLeadMonths: 24,
   retentionLogMonths: 12,
+  retentionAccessLogDays: 30,
+  retentionBackupServerDays: 60,
+  retentionBackupMailMonths: 12,
   responseDays: 30,
   /** Versión del acuerdo escuela ↔ encargado (bump al cambiar texto material). */
-  processorAgreementVersion: '2026-09-28',
-  subProcessors: 'Hosting VPS, Cloudflare (CDN/DNS/TLS y reenvío de correo) y Resend (envío de correos transaccionales)',
+  processorAgreementVersion: '2026-09-30',
+  subProcessors:
+    'Hosting VPS, Cloudflare (CDN/DNS/TLS, protección del sitio y reenvío de correo), Resend (envío de correos transaccionales y de respaldos) y Google (custodia de copias de respaldo cifradas)',
 } as const
 
 export const PRIVACY_RIGHTS = [

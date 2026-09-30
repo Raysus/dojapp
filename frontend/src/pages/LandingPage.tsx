@@ -196,7 +196,7 @@ const PRIVACY_FEATURES = [
   {
     icon: <IconCheck />,
     title: 'Seguridad y retención',
-    text: 'Conexión cifrada, contraseñas con hash, acceso por rol y limpieza periódica de datos que ya no hacen falta.',
+    text: 'Conexión cifrada, contraseñas con hash, verificación en dos pasos, respaldos cifrados cada semana, acceso por rol y limpieza periódica de datos que ya no hacen falta.',
   },
   {
     icon: <IconSettings />,
