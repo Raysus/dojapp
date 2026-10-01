@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { isNativeApp } from '../platform/native'
 import {
+  entryBundleFrom,
   isNewerShell,
   parseMobileRelease,
   releaseManifestUrl,
   resolveApkUrl,
+  runningEntryBundle,
   type MobileRelease,
 } from '../platform/mobileRelease'
 import InstallGuide from './InstallGuideDialog'
@@ -14,6 +16,8 @@ import '../styles/install.css'
 
 const DISMISS_KEY = 'dojirapp.phoneInstall.dismissed'
 const LATER_KEY = 'dojirapp.shellUpdate.later'
+const WEB_RELOADED_KEY = 'dojirapp.webUpdate.reloaded'
+const UP_TO_DATE = 'Tienes la última versión. Las pantallas nuevas llegan solas al abrir la app.'
 
 function isStandalone() {
   const nav = navigator as Navigator & { standalone?: boolean }
@@ -34,13 +38,28 @@ async function loadRelease(): Promise<{ release: MobileRelease; manifestUrl: str
   return { release, manifestUrl: response.url || manifestUrl }
 }
 
+async function webBundleChanged(): Promise<boolean> {
+  const running = runningEntryBundle(document)
+  if (!running) return false
+  const response = await fetch(new URL('/', window.location.href).href, { cache: 'no-store' })
+  if (!response.ok) return false
+  const live = entryBundleFrom(await response.text())
+  return Boolean(live && live !== running)
+}
+
+function takeReloadedMessage(): string | null {
+  if (sessionStorage.getItem(WEB_RELOADED_KEY) !== '1') return null
+  sessionStorage.removeItem(WEB_RELOADED_KEY)
+  return 'Listo, ya tienes las pantallas más nuevas.'
+}
+
 export default function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const [guideOpen, setGuideOpen] = useState(false)
   const [shellVersion, setShellVersion] = useState<string | null>(null)
   const [shellUpdate, setShellUpdate] = useState<ShellUpdate | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
-  const [updateMessage, setUpdateMessage] = useState<string | null>(null)
+  const [updateMessage, setUpdateMessage] = useState<string | null>(takeReloadedMessage)
   const [webUpdateReady, setWebUpdateReady] = useState(false)
 
   const checkForUpdate = useCallback(async (manual = false) => {
@@ -53,13 +72,20 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
       const info = await readShell()
       setShellVersion(info.version)
       const loaded = await loadRelease()
-      if (!loaded) {
-        if (manual) setUpdateMessage('No pude revisar si hay una versión nueva.')
-        return
-      }
-      if (!isNewerShell(info.build, loaded.release.versionCode)) {
+      if (!loaded || !isNewerShell(info.build, loaded.release.versionCode)) {
         setShellUpdate(null)
-        if (manual) setUpdateMessage('Estás en la última versión.')
+        if (await webBundleChanged()) {
+          if (manual) {
+            sessionStorage.setItem(WEB_RELOADED_KEY, '1')
+            window.location.reload()
+          } else {
+            setWebUpdateReady(true)
+          }
+          return
+        }
+        if (manual) {
+          setUpdateMessage(loaded ? UP_TO_DATE : 'No pude revisar si hay una versión nueva.')
+        }
         return
       }
       const later = sessionStorage.getItem(LATER_KEY)

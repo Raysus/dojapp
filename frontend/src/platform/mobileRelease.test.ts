@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  entryBundleFrom,
   isNewerShell,
   parseMobileRelease,
   releaseManifestUrl,
@@ -39,6 +40,17 @@ describe('mobile release', () => {
     expect(releaseManifestUrl(true, 'https://dojirapp.cl/professor')).toBe(
       'https://dojirapp.cl/mobile-release.json',
     )
+  })
+
+  it('finds the entry bundle in the served page and in a script url', () => {
+    const html =
+      '<script type="module" crossorigin src="/assets/index-DP1webOb.js"></script>' +
+      '<link rel="modulepreload" href="/assets/vendor-Ab12.js">'
+    expect(entryBundleFrom(html)).toBe('/assets/index-DP1webOb.js')
+    expect(entryBundleFrom('https://dojirapp.cl/assets/index-DP1webOb.js')).toBe(
+      '/assets/index-DP1webOb.js',
+    )
+    expect(entryBundleFrom('/src/main.tsx')).toBeNull()
   })
 
   it('builds the apk url from the manifest origin', () => {

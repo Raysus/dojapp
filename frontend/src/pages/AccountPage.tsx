@@ -266,8 +266,8 @@ export default function AccountPage() {
               <>
                 <p className="muted" style={{ marginTop: 0 }}>
                   Estás en la app
-                  {mobile?.shellVersion ? ` ${mobile.shellVersion}` : ''}. Si publicamos un archivo
-                  nuevo, te avisamos al abrirla.
+                  {mobile?.shellVersion ? ` ${mobile.shellVersion}` : ''}. Las pantallas se
+                  actualizan solas. Si hay que instalar un archivo nuevo, te avisamos.
                 </p>
                 <button
                   className="button secondary"

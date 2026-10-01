@@ -40,6 +40,17 @@ export function releaseManifestUrl(native: boolean, pageHref: string): string {
   return '/mobile-release.json'
 }
 
+const ENTRY_BUNDLE = /\/assets\/index-[\w-]+\.js/
+
+export function entryBundleFrom(source: string): string | null {
+  return source.match(ENTRY_BUNDLE)?.[0] ?? null
+}
+
+export function runningEntryBundle(doc: Document): string | null {
+  const script = doc.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')
+  return script ? entryBundleFrom(script.src) : null
+}
+
 export function resolveApkUrl(release: MobileRelease, manifestUrl: string): string {
   return new URL(release.apkPath, manifestUrl).href
 }

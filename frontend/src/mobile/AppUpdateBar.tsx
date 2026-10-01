@@ -29,7 +29,7 @@ export default function AppUpdateBar() {
   if (mobile.webUpdateReady) {
     return (
       <div className="appUpdateBar" role="status">
-        <p>Hay cambios nuevos de la escuela.</p>
+        <p>Hay una versión nueva de Dojirapp.</p>
         <button className="button" type="button" onClick={mobile.applyWebUpdate}>
           Recargar
         </button>
