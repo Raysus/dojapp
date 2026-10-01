@@ -1,30 +1,9 @@
 import { PrismaClient, DojoRole, UserRole, ContentType } from '@prisma/client'
 import * as bcrypt from 'bcrypt'
 import { BILLING_PLANS, DEFAULT_PLAN_SLUG } from '../src/billing/plans.catalog'
+import { seedCatalog } from './catalog'
 
 const prisma = new PrismaClient()
-
-async function getOrCreateStyle() {
-  return prisma.style.upsert({
-    where: { name: 'Shotokan' },
-    update: {},
-    create: {
-      name: 'Shotokan',
-      description: 'Estilo tradicional de karate japonés',
-    },
-  })
-}
-
-async function getOrCreateGrade(styleId: string, order: number, name: string) {
-  const existing = await prisma.grade.findFirst({
-    where: { styleId, order },
-  })
-  if (existing) return existing
-
-  return prisma.grade.create({
-    data: { styleId, order, name },
-  })
-}
 
 async function getOrCreateDojo(styleId: string) {
   const existing = await prisma.dojo.findFirst({
@@ -387,12 +366,11 @@ async function seedPlatformCatalog() {
 async function main() {
   const DEFAULT_PASSWORD_HASH = await bcrypt.hash('123456', 10)
 
-  // STYLE
-  const shotokan = await getOrCreateStyle()
-
-  // GRADES (sin @@unique, se maneja con findFirst)
-  const white = await getOrCreateGrade(shotokan.id, 1, 'Cinturón Blanco')
-  const yellow = await getOrCreateGrade(shotokan.id, 2, 'Cinturón Amarillo')
+  // STYLES, GRADES AND ORGANIZATIONS (catálogo de referencia)
+  const catalog = await seedCatalog(prisma)
+  const shotokan = { id: catalog['Shotokan'].id }
+  const white = { id: catalog['Shotokan'].gradeIds[0] }
+  const yellow = { id: catalog['Shotokan'].gradeIds[1] }
 
   // DOJO
   const dojo = await getOrCreateDojo(shotokan.id)
