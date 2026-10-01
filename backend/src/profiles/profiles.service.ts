@@ -15,6 +15,9 @@ export type StudentProfileView = {
   medicalNotes: string | null
   privateNotes: string | null
   updatedAt: string | null
+  /** What the student entered in their own account; shown when the school has none. */
+  selfEmergencyName: string | null
+  selfEmergencyPhone: string | null
 }
 
 @Injectable()
@@ -68,7 +71,7 @@ export class ProfilesService {
     const [user, profile] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: studentId },
-        select: { phone: true, birthDate: true },
+        select: { phone: true, birthDate: true, emergencyName: true, emergencyPhone: true },
       }),
       this.prisma.studentProfile.findUnique({
         where: { userId_dojoId: { userId: studentId, dojoId } },
@@ -82,6 +85,8 @@ export class ProfilesService {
       medicalNotes: profile?.medicalNotes ?? null,
       privateNotes: profile?.privateNotes ?? null,
       updatedAt: profile?.updatedAt ? profile.updatedAt.toISOString() : null,
+      selfEmergencyName: user?.emergencyName ?? null,
+      selfEmergencyPhone: user?.emergencyPhone ?? null,
     }
   }
 }

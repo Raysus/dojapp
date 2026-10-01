@@ -12,6 +12,7 @@ import {
   CreateGradeDto,
   CreateOrganizationDto,
   CreateStyleDto,
+  OrganizationRepresentativeDto,
   UpdateAdminUserDto,
   UpdateDojoDto,
   UpdateGradeDto,
@@ -136,6 +137,22 @@ export class AdminController {
     @Body() body: UpdateOrganizationDto,
   ) {
     return this.adminService.updateOrganization(organizationId, body)
+  }
+
+  @Post('organizations/:organizationId/representatives')
+  async addOrganizationRepresentative(
+    @Param('organizationId') organizationId: string,
+    @Body() body: OrganizationRepresentativeDto,
+  ) {
+    return this.adminService.addOrganizationRepresentative(organizationId, body.userId)
+  }
+
+  @Delete('organizations/:organizationId/representatives/:userId')
+  async removeOrganizationRepresentative(
+    @Param('organizationId') organizationId: string,
+    @Param('userId') userId: string,
+  ) {
+    return this.adminService.removeOrganizationRepresentative(organizationId, userId)
   }
 
   @Get('dojos')

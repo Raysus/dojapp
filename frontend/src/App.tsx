@@ -9,6 +9,7 @@ import PlansPage from './pages/PlansPage';
 import BrandPage from './pages/BrandPage';
 import LoadingCard from './components/ui/LoadingCard';
 import PrivacyNotice from './components/PrivacyNotice';
+import ScreenErrorBoundary from './components/ScreenErrorBoundary';
 
 const ProfessorDashboard = lazy(() => import('./components/ProfessorDashboard'));
 const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
@@ -32,7 +33,6 @@ const DojoConsents = lazy(() => import('./pages/DojoConsents'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
-const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
 const DojoSchedule = lazy(() => import('./pages/DojoSchedule'));
 const DojoFollowUps = lazy(() => import('./pages/DojoFollowUps'));
 const DojoGradeRules = lazy(() => import('./pages/DojoGradeRules'));
@@ -44,12 +44,16 @@ const FamilyPage = lazy(() => import('./pages/FamilyPage'));
 const DiplomaPage = lazy(() => import('./pages/DiplomaPage'));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>;
+  return (
+    <ScreenErrorBoundary>
+      <Suspense fallback={<LoadingCard message="Cargando…" />}>{children}</Suspense>
+    </ScreenErrorBoundary>
+  );
 }
 
 export default function App() {
   return (
-    <>
+    <ScreenErrorBoundary>
       <PrivacyNotice />
       <Routes>
       <Route path="/login" element={<Login />} />
@@ -77,14 +81,7 @@ export default function App() {
           </LazyPage>
         }
       />
-      <Route
-        path="/marcadores"
-        element={
-          <LazyPage>
-            <MarcadoresPage />
-          </LazyPage>
-        }
-      />
+      <Route path="/marcadores" element={<Navigate to="/" replace />} />
       <Route
         path="/diploma/:code"
         element={
@@ -466,6 +463,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    </>
+    </ScreenErrorBoundary>
   );
 }

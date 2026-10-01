@@ -144,7 +144,7 @@ export class DojosService {
         const gradeOrder = userStyle?.grade?.order ?? 0;
 
         return this.prisma.content.findMany({
-            where: studentContentWhere(membership.dojo.styleId, gradeOrder),
+            where: studentContentWhere(membership.dojo, gradeOrder),
             orderBy: {
                 grade: {
                     order: 'asc',

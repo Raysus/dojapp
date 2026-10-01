@@ -44,11 +44,11 @@ export default function ContentViewer() {
 
   const goBack = () => {
     if (user?.role === 'PROFESSOR' && dojoId) {
-      navigate(professorDojoPath(dojoId))
+      navigate(`${professorDojoPath(dojoId)}/material`)
       return
     }
     if (user?.role === 'STUDENT') {
-      navigate('/student')
+      navigate('/student/material')
       return
     }
     navigate(-1)
@@ -112,7 +112,7 @@ export default function ContentViewer() {
           <p className="muted">{err}</p>
         </div>
         <button className="button secondary" onClick={goBack}>
-          ← Volver
+          ← Material
         </button>
       </div>
     )
@@ -264,7 +264,7 @@ export default function ContentViewer() {
         onClick={goBack}
         style={{ width: 'fit-content' }}
       >
-        ← Volver
+        ← Material
       </button>
     </div>
   )

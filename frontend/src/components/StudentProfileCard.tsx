@@ -31,6 +31,7 @@ function toForm(p: StudentProfile | null): Form {
 export default function StudentProfileCard({ dojoId, studentId }: { dojoId: string; studentId: string }) {
   const [form, setForm] = useState<Form>(toForm(null));
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [selfEmergency, setSelfEmergency] = useState<{ name: string; phone: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -42,6 +43,11 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
         if (!alive) return;
         setForm(toForm(p));
         setUpdatedAt(p.updatedAt);
+        setSelfEmergency(
+          p.selfEmergencyName || p.selfEmergencyPhone
+            ? { name: p.selfEmergencyName ?? '', phone: p.selfEmergencyPhone ?? '' }
+            : null,
+        );
       })
       .catch(() => alive && setNotice({ ok: false, text: 'No se pudo cargar la ficha.' }))
       .finally(() => alive && setLoading(false));
@@ -142,6 +148,26 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
               />
             </label>
           </div>
+          {selfEmergency && !form.emergencyName && !form.emergencyPhone ? (
+            <div className="alert" style={{ marginTop: 12 }}>
+              El alumno anotó en su cuenta: {selfEmergency.name || 'contacto'}
+              {selfEmergency.phone ? ` · ${selfEmergency.phone}` : ''}. Se usa en el tatami
+              mientras la escuela no registre otro.{' '}
+              <button
+                className="button ghost small"
+                type="button"
+                onClick={() =>
+                  setForm(prev => ({
+                    ...prev,
+                    emergencyName: selfEmergency.name,
+                    emergencyPhone: selfEmergency.phone,
+                  }))
+                }
+              >
+                Copiar a la ficha
+              </button>
+            </div>
+          ) : null}
           <label className="fieldLabel" style={{ marginTop: 12 }}>
             Salud y lesiones (se ve en el tatami)
             <textarea

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { BUDO_KIND_LABEL } from '../platform/tournament';
 import { addBudoRecord, listBudoGroups, removeBudoRecord, type BudoGroup, type BudoKind } from '../services/budo.service';
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service';
@@ -101,11 +101,7 @@ export default function DojoBudo() {
       <PageHeader
         title="Libreta de budo"
         subtitle="Seminarios, cursos y gasshuku fuera de las clases. Queda en la libreta de cada alumno y lo acompaña si cambia de escuela."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

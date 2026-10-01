@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useParams } from 'react-router-dom'
 import { formatClp } from '../brand'
+import { Sheet } from '../components/AppUi'
 import EmptyState from '../components/ui/EmptyState'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
-import StatCard from '../components/ui/StatCard'
-import { IconDojo } from '../components/icons'
+import { IconWallet } from '../components/icons'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
-import { professorDojoPath } from '../platform/routes'
+import { schoolBack } from '../platform/routes'
 import {
   createFinanceEntry,
   deleteFinanceEntry,
@@ -60,6 +60,7 @@ export default function DojoFinance() {
   const [month, setMonth] = useState(currentMonth())
   const [kindFilter, setKindFilter] = useState<'' | LedgerKind>('')
   const [form, setForm] = useState(emptyForm)
+  const [formOpen, setFormOpen] = useState(false)
 
   const categories = form.kind === 'INCOME' ? incomeCats : expenseCats
 
@@ -85,7 +86,7 @@ export default function DojoFinance() {
       setIncomeCats(catalog.income)
       setExpenseCats(catalog.expense)
     } catch (e) {
-      setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la contabilidad.')
+      setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la caja.')
     } finally {
       setLoading(false)
     }
@@ -117,6 +118,7 @@ export default function DojoFinance() {
         paid: form.paid,
       })
       setForm(prev => ({ ...emptyForm, kind: prev.kind, category: prev.category }))
+      setFormOpen(false)
       await load()
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudo guardar el movimiento.')
@@ -151,37 +153,55 @@ export default function DojoFinance() {
   const kpis = summary?.kpis
   const canOrg = Boolean(summary?.organization)
   const subtitle = useMemo(() => {
-    if (!summary) return 'Ingresos, gastos, vencimientos y KPIs.'
+    if (!summary) return 'Lo que entra y sale de la escuela.'
     if (scope === 'organization' && summary.organization) {
-      return `${summary.organization.name} · sedes que enseñas`
+      return `${summary.organization.name} · todas las sedes que enseñas.`
     }
-    return `${summary.dojo.name} · anota lo que entra y sale. Dojirapp no cobra al alumno.`
+    return 'Lo que entra y sale de la escuela. Dojirapp no le cobra al alumno.'
   }, [scope, summary])
+
+  const openForm = (kind: LedgerKind) => {
+    const cats = kind === 'INCOME' ? incomeCats : expenseCats
+    setForm(prev => ({
+      ...emptyForm,
+      kind,
+      category: prev.kind === kind ? prev.category : cats[0]?.id ?? prev.category,
+    }))
+    setError(null)
+    setFormOpen(true)
+  }
+  const closeForm = useCallback(() => setFormOpen(false), [])
+
+  const header = (
+    <PageHeader
+      title="Caja"
+      subtitle={subtitle}
+      back={schoolBack(dojoId)}
+    />
+  )
 
   if (loading && !summary) {
     return (
       <div className="stack">
-        <PageHeader title="Contabilidad" subtitle="Ingresos, gastos y fechas de pago." />
+        {header}
         <LoadingCard message="Cargando caja…" />
       </div>
     )
   }
 
+  const kindFilters: Array<{ id: '' | LedgerKind; label: string }> = [
+    { id: '', label: 'Todos' },
+    { id: 'INCOME', label: 'Ingresos' },
+    { id: 'EXPENSE', label: 'Gastos' },
+  ]
+
   return (
     <div className="stack">
-      <PageHeader
-        title="Contabilidad"
-        subtitle={subtitle}
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
-      />
+      {header}
 
-      <div className="actionBar">
-        <label className="fieldLabel">
-          Mes
+      <div className="cashToolbar">
+        <label className="cashMonth">
+          <span className="muted">Mes</span>
           <input
             className="input"
             type="month"
@@ -193,82 +213,187 @@ export default function DojoFinance() {
           />
         </label>
         {canOrg ? (
-          <div className="actionBar" role="tablist" aria-label="Sede u organización">
-            <button
-              type="button"
-              className={`button ${scope === 'dojo' ? '' : 'ghost'}`}
-              onClick={() => {
-                setScope('dojo')
-                void load('dojo', month, kindFilter)
-              }}
-            >
-              Esta sede
-            </button>
-            <button
-              type="button"
-              className={`button ${scope === 'organization' ? '' : 'ghost'}`}
-              onClick={() => {
-                setScope('organization')
-                void load('organization', month, kindFilter)
-              }}
-            >
-              Organización
-            </button>
+          <div className="segmented" role="group" aria-label="Sede u organización">
+            {(['dojo', 'organization'] as FinanceScope[]).map(item => (
+              <button
+                key={item}
+                type="button"
+                className={scope === item ? 'is-active' : undefined}
+                aria-pressed={scope === item}
+                onClick={() => {
+                  setScope(item)
+                  void load(item, month, kindFilter)
+                }}
+              >
+                {item === 'dojo' ? 'Esta sede' : 'Organización'}
+              </button>
+            ))}
           </div>
         ) : null}
+        <button className="button cashAdd" type="button" onClick={() => openForm('INCOME')}>
+          + Movimiento
+        </button>
       </div>
 
-      {error ? <div className="alert error">{error}</div> : null}
-
-      {summary?.notices.map(item => (
-        <div key={item.title} className={`alert ${item.tone === 'warning' ? 'warning' : 'success'}`}>
-          <strong>{item.title}.</strong> {item.text}
-        </div>
-      ))}
+      {error && !formOpen ? <div className="alert error">{error}</div> : null}
 
       {kpis ? (
-        <div className="stat-grid">
-          <StatCard label="Ingresos del mes" value={formatClp(kpis.incomePaidCents)} accent="success" />
-          <StatCard label="Gastos del mes" value={formatClp(kpis.expensePaidCents)} />
-          <StatCard
-            label="Saldo del mes"
-            value={formatClp(kpis.balanceCents)}
-            accent={kpis.balanceCents < 0 ? 'warning' : 'success'}
-          />
-          <StatCard
-            label="Vencidos"
-            value={kpis.overdueCount}
-            hint={kpis.overdueCents ? formatClp(kpis.overdueCents) : 'Al día'}
-            accent={kpis.overdueCount ? 'warning' : 'default'}
-          />
-          <StatCard
-            label="Alumnos"
-            value={kpis.studentCap != null ? `${kpis.students} / ${kpis.studentCap}` : kpis.students}
-          />
-          <StatCard
-            label="Asistencia"
-            value={`${kpis.attendanceAvg}%`}
-            hint={`${kpis.pendingExams} examen${kpis.pendingExams === 1 ? '' : 'es'} pendiente${kpis.pendingExams === 1 ? '' : 's'}`}
-          />
-        </div>
+        <section className="card cashBalance" aria-label="Saldo del mes">
+          <span className="muted">Saldo del mes</span>
+          <strong className={kpis.balanceCents < 0 ? 'is-negative' : undefined}>
+            {kpis.balanceCents < 0
+              ? `−${formatClp(-kpis.balanceCents)}`
+              : formatClp(kpis.balanceCents)}
+          </strong>
+          <div className="cashBalance-split">
+            <div>
+              <span className="muted">Entró</span>
+              <b className="is-income">{formatClp(kpis.incomePaidCents)}</b>
+            </div>
+            <div>
+              <span className="muted">Salió</span>
+              <b>{formatClp(kpis.expensePaidCents)}</b>
+            </div>
+          </div>
+          {kpis.pendingIncomeCents || kpis.pendingExpenseCents || kpis.overdueCount ? (
+            <p className="cashBalance-pending">
+              {kpis.pendingIncomeCents ? `Por cobrar ${formatClp(kpis.pendingIncomeCents)}` : ''}
+              {kpis.pendingIncomeCents && kpis.pendingExpenseCents ? ' · ' : ''}
+              {kpis.pendingExpenseCents ? `Por pagar ${formatClp(kpis.pendingExpenseCents)}` : ''}
+              {kpis.overdueCount ? (
+                <span className="cashOverdue">
+                  {' '}
+                  {kpis.overdueCount} vencido{kpis.overdueCount === 1 ? '' : 's'} (
+                  {formatClp(kpis.overdueCents)})
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </section>
       ) : null}
 
-      <div className="grid-2">
-        <div className="card">
-          <h3>Registrar movimiento</h3>
-          <p className="muted">
-            Mensualidad, examen, arriendo o el plan. Lo anotas cuando entra o sale, con fecha de
-            pago si aplica.
-          </p>
-          <form className="form" onSubmit={e => void onCreate(e)} style={{ marginTop: 14 }}>
-            <div className="formGrid">
-              <label className="fieldLabel">
-                Tipo
-                <select
-                  className="input"
-                  value={form.kind}
-                  onChange={e => {
-                    const kind = e.target.value as LedgerKind
+      {summary?.notices
+        .filter(item => item.tone === 'warning')
+        .map(item => (
+          <div key={item.title} className="alert warning">
+            <strong>{item.title}.</strong> {item.text}
+          </div>
+        ))}
+
+      {summary?.upcoming.length || summary?.plan.nextChargeOn ? (
+        <section className="card cashUpcoming">
+          <h3>Próximos 14 días</h3>
+          {summary.upcoming.length ? (
+            <ul className="cashList">
+              {summary.upcoming.map(item => (
+                <li key={item.id}>
+                  <span className="cashList-date">{formatDay(item.dueOn)}</span>
+                  <span className="cashList-title">{item.title}</span>
+                  <span className={`cashAmount ${item.kind === 'INCOME' ? 'is-income' : ''}`}>
+                    {item.kind === 'INCOME' ? '+' : '−'}
+                    {formatClp(item.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Nada vence en los próximos 14 días.</p>
+          )}
+          {summary.plan.nextChargeOn ? (
+            <p className="muted cashUpcoming-plan">
+              Plan {summary.plan.name}: próximo cobro estimado el{' '}
+              {formatDay(summary.plan.nextChargeOn)}.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="stack">
+        <div className="cashMovesHead">
+          <h3>Movimientos</h3>
+          <div className="segmented" role="group" aria-label="Filtrar movimientos">
+            {kindFilters.map(item => (
+              <button
+                key={item.id || 'all'}
+                type="button"
+                className={kindFilter === item.id ? 'is-active' : undefined}
+                aria-pressed={kindFilter === item.id}
+                onClick={() => {
+                  setKindFilter(item.id)
+                  void load(scope, month, item.id)
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {!entries.length ? (
+          <EmptyState
+            icon={<IconWallet />}
+            title="Caja vacía este mes"
+            description="Anota la primera mensualidad o el arriendo. El saldo y los avisos salen de esos movimientos."
+            action={
+              <button className="button" type="button" onClick={() => openForm('INCOME')}>
+                + Movimiento
+              </button>
+            }
+          />
+        ) : (
+          <ul className="cashMoves">
+            {entries.map(item => (
+              <li key={item.id} className={`cashMove ${item.status === 'CANCELLED' ? 'is-cancelled' : ''}`}>
+                <div className="cashMove-main">
+                  <span className="cashMove-title">{item.title}</span>
+                  <span className="muted cashMove-meta">
+                    {formatDay(item.occurredOn)} · {item.categoryLabel}
+                    {scope === 'organization' ? ` · ${item.dojo.name}` : ''}
+                    {item.dueOn && item.status === 'PENDING' ? ` · vence ${formatDay(item.dueOn)}` : ''}
+                  </span>
+                </div>
+                <div className="cashMove-side">
+                  <span className={`cashAmount ${item.kind === 'INCOME' ? 'is-income' : ''}`}>
+                    {item.kind === 'INCOME' ? '+' : '−'}
+                    {formatClp(item.amountCents)}
+                  </span>
+                  {item.status === 'PAID' ? (
+                    <span className="pill pill-ready">Pagado</span>
+                  ) : item.status === 'CANCELLED' ? (
+                    <span className="pill">Anulado</span>
+                  ) : item.overdue ? (
+                    <span className="pill pill-inactive">Vencido</span>
+                  ) : (
+                    <span className="pill">Pendiente</span>
+                  )}
+                </div>
+                <div className="cashMove-actions">
+                  {item.status === 'PENDING' ? (
+                    <button className="button secondary small" type="button" onClick={() => void markPaid(item)}>
+                      {item.kind === 'INCOME' ? 'Marcar cobrado' : 'Marcar pagado'}
+                    </button>
+                  ) : null}
+                  <button className="cashDelete" type="button" onClick={() => void remove(item)}>
+                    Borrar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {formOpen ? (
+        <Sheet title="Nuevo movimiento" onClose={closeForm}>
+          <form className="stack" onSubmit={e => void onCreate(e)}>
+            <div className="segmented" role="group" aria-label="Tipo">
+              {(['INCOME', 'EXPENSE'] as LedgerKind[]).map(kind => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={form.kind === kind ? 'is-active' : undefined}
+                  aria-pressed={form.kind === kind}
+                  onClick={() => {
                     const nextCats = kind === 'INCOME' ? incomeCats : expenseCats
                     setForm(prev => ({
                       ...prev,
@@ -277,47 +402,49 @@ export default function DojoFinance() {
                     }))
                   }}
                 >
-                  <option value="INCOME">Ingreso</option>
-                  <option value="EXPENSE">Gasto</option>
-                </select>
-              </label>
-              <label className="fieldLabel">
-                Categoría
-                <select
-                  className="input"
-                  value={form.category}
-                  onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
-                >
-                  {categories.map(item => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fieldLabel">
-                Título
-                <input
-                  className="input"
-                  value={form.title}
-                  onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
-                  required
-                  maxLength={120}
-                  placeholder="Ej. Mensualidad septiembre · Ana"
-                />
-              </label>
-              <label className="fieldLabel">
-                Monto (CLP)
-                <input
-                  className="input"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={form.amount}
-                  onChange={e => setForm(prev => ({ ...prev, amount: e.target.value }))}
-                  required
-                />
-              </label>
+                  {kind === 'INCOME' ? 'Entra (ingreso)' : 'Sale (gasto)'}
+                </button>
+              ))}
+            </div>
+            <label className="fieldLabel">
+              Monto (CLP)
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={form.amount}
+                onChange={e => setForm(prev => ({ ...prev, amount: e.target.value }))}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Detalle
+              <input
+                className="input"
+                value={form.title}
+                onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
+                required
+                maxLength={120}
+                placeholder={form.kind === 'INCOME' ? 'Ej. Mensualidad octubre · Ana' : 'Ej. Arriendo del gimnasio'}
+              />
+            </label>
+            <label className="fieldLabel">
+              Categoría
+              <select
+                className="input"
+                value={form.category}
+                onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
+              >
+                {categories.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="formGrid">
               <label className="fieldLabel">
                 Fecha
                 <input
@@ -329,7 +456,7 @@ export default function DojoFinance() {
                 />
               </label>
               <label className="fieldLabel">
-                Vence
+                Vence (opcional)
                 <input
                   className="input"
                   type="date"
@@ -338,148 +465,21 @@ export default function DojoFinance() {
                 />
               </label>
             </div>
-            <label className="fieldLabel" style={{ marginTop: 12 }}>
+            <label className="fieldLabel consentGuardian">
               <input
                 type="checkbox"
                 checked={form.paid}
                 onChange={e => setForm(prev => ({ ...prev, paid: e.target.checked }))}
-              />{' '}
-              Ya está pagado / cobrado
+              />
+              <span>{form.kind === 'INCOME' ? 'Ya lo cobré' : 'Ya lo pagué'}</span>
             </label>
-            <button className="button" type="submit" disabled={saving} style={{ marginTop: 14 }}>
-              {saving ? 'Guardando…' : 'Guardar'}
+            {error ? <div className="alert error">{error}</div> : null}
+            <button className="button" type="submit" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar movimiento'}
             </button>
           </form>
-        </div>
-
-        <div className="card">
-          <h3>Próximos vencimientos</h3>
-          {!summary?.upcoming.length ? (
-            <p className="muted" style={{ marginTop: 10 }}>
-              No hay fechas de pago en los próximos 14 días.
-            </p>
-          ) : (
-            <ul className="content-list" style={{ marginTop: 10 }}>
-              {summary.upcoming.map(item => (
-                <li key={item.id}>
-                  <span>
-                    {item.title}
-                    <span className="content-listItemMeta" style={{ marginLeft: 8 }}>
-                      {formatDay(item.dueOn)} · {formatClp(item.amountCents)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {summary?.plan.nextChargeOn ? (
-            <p className="muted" style={{ marginTop: 14 }}>
-              Plan {summary.plan.name}: próximo cobro estimado el {formatDay(summary.plan.nextChargeOn)}.
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="dojo-cardHeader">
-          <div>
-            <h3>Movimientos del mes</h3>
-            <p className="muted">Por cobrar y por pagar siguen pendientes hasta que los marques.</p>
-          </div>
-          <div className="actionBar">
-            <button
-              className={`button ${kindFilter === '' ? '' : 'ghost'}`}
-              type="button"
-              onClick={() => {
-                setKindFilter('')
-                void load(scope, month, '')
-              }}
-            >
-              Todos
-            </button>
-            <button
-              className={`button ${kindFilter === 'INCOME' ? '' : 'ghost'}`}
-              type="button"
-              onClick={() => {
-                setKindFilter('INCOME')
-                void load(scope, month, 'INCOME')
-              }}
-            >
-              Ingresos
-            </button>
-            <button
-              className={`button ${kindFilter === 'EXPENSE' ? '' : 'ghost'}`}
-              type="button"
-              onClick={() => {
-                setKindFilter('EXPENSE')
-                void load(scope, month, 'EXPENSE')
-              }}
-            >
-              Gastos
-            </button>
-          </div>
-        </div>
-
-        {!entries.length ? (
-          <EmptyState
-            icon={<IconDojo />}
-            title="Caja vacía este mes"
-            description="Registra la primera mensualidad o el arriendo. El saldo y los avisos se arman con esos movimientos."
-          />
-        ) : (
-          <div className="tableWrap" style={{ marginTop: 12 }}>
-            <table className="dataTable">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  {scope === 'organization' ? <th>Sede</th> : null}
-                  <th>Movimiento</th>
-                  <th>Monto</th>
-                  <th>Estado</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map(item => (
-                  <tr key={item.id}>
-                    <td>{formatDay(item.occurredOn)}</td>
-                    {scope === 'organization' ? <td>{item.dojo.name}</td> : null}
-                    <td>
-                      {item.title}
-                      <div className="muted">
-                        {item.kind === 'INCOME' ? 'Ingreso' : 'Gasto'} · {item.categoryLabel}
-                        {item.dueOn ? ` · vence ${formatDay(item.dueOn)}` : ''}
-                      </div>
-                    </td>
-                    <td>{formatClp(item.amountCents)}</td>
-                    <td>
-                      {item.status === 'PAID' ? (
-                        <span className="pill pill-ready">Pagado</span>
-                      ) : item.overdue ? (
-                        <span className="pill pill-inactive">Vencido</span>
-                      ) : item.status === 'CANCELLED' ? (
-                        <span className="muted">Anulado</span>
-                      ) : (
-                        <span className="pill">Pendiente</span>
-                      )}
-                    </td>
-                    <td>
-                      {item.status === 'PENDING' ? (
-                        <button className="button ghost" type="button" onClick={() => void markPaid(item)}>
-                          Marcar pagado
-                        </button>
-                      ) : null}
-                      <button className="button ghost" type="button" onClick={() => void remove(item)}>
-                        Borrar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </Sheet>
+      ) : null}
     </div>
   )
 }

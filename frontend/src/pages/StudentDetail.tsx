@@ -31,7 +31,7 @@ export default function StudentDetail() {
   const navigate = useNavigate();
 
   const goBack = () => {
-    if (dojoId) navigate(professorDojoPath(dojoId));
+    if (dojoId) navigate(`${professorDojoPath(dojoId)}/alumnos`);
     else navigate('/professor');
   };
 
@@ -250,7 +250,7 @@ export default function StudentDetail() {
       <div className="stack">
         <div className="alert error">{loadError ?? 'Alumno no encontrado'}</div>
         <button className="button secondary" type="button" onClick={goBack}>
-          ← Volver
+          ← Alumnos
         </button>
       </div>
     );
@@ -267,10 +267,8 @@ export default function StudentDetail() {
             ? `${visible.dojoName} · ${currentGradeLabel}`
             : `${student.email} · Sin grado asignado en esta escuela`
         }
-        action={
-          <button className="button secondary" type="button" onClick={goBack}>
-            ← Volver
-          </button>
+        back={
+          dojoId ? { to: `${professorDojoPath(dojoId)}/alumnos`, label: 'Alumnos' } : undefined
         }
       />
 

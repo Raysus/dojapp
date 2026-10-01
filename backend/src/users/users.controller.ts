@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdateAvatarDto, UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from './users.service';
 
 /** Keep in sync with frontend LEGAL.processorAgreementVersion */
@@ -21,6 +21,22 @@ export class UsersController {
   @Patch('me')
   updateMe(@Req() req, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMe(req.user.sub, dto);
+  }
+
+  @Get('me/avatar')
+  getAvatar(@Req() req) {
+    return this.usersService.getAvatar(req.user.sub);
+  }
+
+  @Put('me/avatar')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  setAvatar(@Req() req, @Body() dto: UpdateAvatarDto) {
+    return this.usersService.setAvatar(req.user.sub, dto.dataUrl);
+  }
+
+  @Delete('me/avatar')
+  removeAvatar(@Req() req) {
+    return this.usersService.removeAvatar(req.user.sub);
   }
 
   @Post('me/password')

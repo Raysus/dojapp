@@ -167,7 +167,7 @@ const PILLARS = [
   },
   {
     icon: <IconSettings />,
-    title: 'Contabilidad',
+    title: 'Caja',
     text: 'Ingresos, gastos, vencimientos y avisos. Lo anotas tú; no cobra al alumno.',
   },
 ]
@@ -264,7 +264,7 @@ const FAQS = [
     a: 'El profesor o el instructor llama al alumno desde su ficha. El alumno ve “estás llamado a examen” en su panel. Después se registra aprobado, reprobado o aplazado. El aprobado escribe el historial y cambia el grado.',
   },
   {
-    q: '¿Hay contabilidad?',
+    q: '¿Puedo llevar la caja?',
     a: 'Sí. Una caja de la escuela (o de la organización, en Red): ingresos, gastos, fechas de pago, avisos y un resumen del mes. Lo anotas a mano. No cobra mensualidades ni conecta un medio de pago.',
   },
   {
@@ -311,7 +311,7 @@ const SHARED_FEATURES = [
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
   'Eventos: próximos encuentros de la escuela',
-  'Contabilidad: ingresos, gastos y vencimientos',
+  'Caja: ingresos, gastos y vencimientos',
 ]
 
 const FALLBACK_PLANS: PublicBillingPlan[] = [
@@ -544,7 +544,7 @@ export default function LandingPage() {
                   {heroPanel === 'caja' ? (
                     <>
                       <div className="landingPreview-top">
-                        <p className="landingPreview-kicker">Contabilidad</p>
+                        <p className="landingPreview-kicker">Caja</p>
                         <p className="landingPreview-meta">Marzo · sede</p>
                       </div>
                       <ul>

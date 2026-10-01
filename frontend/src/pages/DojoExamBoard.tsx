@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import {
   getExamBoard,
   resolveExamResult,
@@ -99,11 +99,7 @@ export default function DojoExamBoard() {
       <PageHeader
         title="Examen"
         subtitle="Pon nota por parte y registra el resultado. El aprobado sube de grado y recibe su diploma."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

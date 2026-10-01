@@ -90,7 +90,22 @@ describe('mobileTabBar.utils', () => {
   });
 
   it('falls back to the school home when there is no history', () => {
-    expect(parentPathFor('PROFESSOR', '/dojos/abc/horario')).toBe('/professor/dojos/abc');
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/horario')).toBe(
+      '/professor/dojos/abc/herramientas',
+    );
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/finance')).toBe(
+      '/professor/dojos/abc/herramientas',
+    );
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/students/s1')).toBe(
+      '/professor/dojos/abc/alumnos',
+    );
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/contents/c1')).toBe(
+      '/professor/dojos/abc/material',
+    );
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/attendance')).toBe('/professor/dojos/abc');
+    expect(parentPathFor('PROFESSOR', '/professor/dojos/abc/herramientas')).toBe(
+      '/professor/dojos/abc',
+    );
     expect(parentPathFor('PROFESSOR', '/dojos/abc/torneos/t1')).toBe('/dojos/abc/torneos');
     expect(parentPathFor('STUDENT', '/student/autorizaciones')).toBe('/student');
   });

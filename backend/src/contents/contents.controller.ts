@@ -61,3 +61,16 @@ export class ContentsController {
     return this.contentsService.getByGrade(dojoId, gradeId);
   }
 }
+
+@Controller('dojos/:dojoId/content-options')
+@UseGuards(JwtAuthGuard, DojoRoleGuard)
+export class ContentOptionsController {
+  constructor(private readonly contentsService: ContentsService) {}
+
+  /** Where this professor may publish: own school always, organization if they represent it. */
+  @Get()
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  options(@Param('dojoId') dojoId: string, @Req() req) {
+    return this.contentsService.publishOptions(dojoId, req.user.sub);
+  }
+}

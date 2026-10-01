@@ -11,6 +11,72 @@ import { AuthService } from '../auth/auth.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
+const AVATAR_MAX_BYTES = 80_000;
+const AVATAR_SIGNATURES: Record<string, (b: Buffer) => boolean> = {
+  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': b => b.subarray(0, 4).toString('hex') === '89504e47',
+  'image/webp': b =>
+    b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP',
+};
+
+type PersonalRow = {
+  phone: string | null;
+  birthDate: Date | null;
+  commune: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
+};
+
+function profileOf(row: PersonalRow) {
+  return {
+    phone: row.phone,
+    birthDate: row.birthDate ? row.birthDate.toISOString().slice(0, 10) : null,
+    commune: row.commune,
+    emergencyName: row.emergencyName,
+    emergencyPhone: row.emergencyPhone,
+  };
+}
+
+function personalDataFrom(dto: UpdateProfileDto): Partial<PersonalRow> {
+  const out: Partial<PersonalRow> = {};
+  const text = (value: string | undefined) => {
+    if (value === undefined) return undefined;
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  };
+  for (const key of ['phone', 'commune', 'emergencyName', 'emergencyPhone'] as const) {
+    const value = text(dto[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  const birth = text(dto.birthDate);
+  if (birth !== undefined) {
+    if (birth === null) {
+      out.birthDate = null;
+    } else {
+      const date = new Date(`${birth}T00:00:00Z`);
+      const year = date.getUTCFullYear();
+      if (Number.isNaN(date.getTime()) || year < 1900 || date > new Date()) {
+        throw new BadRequestException('Fecha de nacimiento inválida');
+      }
+      out.birthDate = date;
+    }
+  }
+  return out;
+}
+
+function parseAvatar(dataUrl: string) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) throw new BadRequestException('La foto debe ser JPG, PNG o WebP');
+  const data = Buffer.from(match[2], 'base64');
+  if (!data.length || data.length > AVATAR_MAX_BYTES) {
+    throw new BadRequestException('La foto es muy pesada');
+  }
+  if (!AVATAR_SIGNATURES[match[1]](data)) {
+    throw new BadRequestException('El archivo no es una imagen válida');
+  }
+  return { mimeType: match[1], data };
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -60,6 +126,12 @@ export class UsersService {
         processorAgreementAcceptedAt: true,
         processorAgreementVersion: true,
         mustChangePassword: true,
+        phone: true,
+        birthDate: true,
+        commune: true,
+        emergencyName: true,
+        emergencyPhone: true,
+        avatar: { select: { updatedAt: true } },
         dojoMemberships: {
           select: {
             role: true,
@@ -92,6 +164,8 @@ export class UsersService {
       processorAgreementAcceptedAt: user.processorAgreementAcceptedAt,
       processorAgreementVersion: user.processorAgreementVersion,
       mustChangePassword: user.mustChangePassword,
+      profile: profileOf(user),
+      avatarUpdatedAt: user.avatar?.updatedAt ?? null,
       dojos: user.dojoMemberships.map(m => ({
         id: m.dojo.id,
         name: m.dojo.name,
@@ -132,8 +206,9 @@ export class UsersService {
   async updateMe(userId: string, dto: UpdateProfileDto) {
     const name = dto.name?.trim();
     const email = dto.email?.trim().toLowerCase();
+    const personal = personalDataFrom(dto);
 
-    if (name === undefined && email === undefined) {
+    if (name === undefined && email === undefined && !Object.keys(personal).length) {
       throw new BadRequestException('No hay campos para actualizar');
     }
 
@@ -154,6 +229,7 @@ export class UsersService {
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(email ? { email } : {}),
+        ...personal,
       },
       select: {
         id: true,
@@ -161,11 +237,46 @@ export class UsersService {
         name: true,
         role: true,
         createdAt: true,
+        phone: true,
+        birthDate: true,
+        commune: true,
+        emergencyName: true,
+        emergencyPhone: true,
       },
     });
 
+    const { phone, birthDate, commune, emergencyName, emergencyPhone, ...user } = updated;
+    const profile = profileOf({ phone, birthDate, commune, emergencyName, emergencyPhone });
     const tokens = await this.authService.issueTokensForUser(userId);
-    return { user: updated, ...tokens };
+    return { user: { ...user, profile }, ...tokens };
+  }
+
+  async getAvatar(userId: string) {
+    const avatar = await this.prisma.userAvatar.findUnique({
+      where: { userId },
+      select: { mimeType: true, data: true, updatedAt: true },
+    });
+    if (!avatar) return { dataUrl: null, updatedAt: null };
+    return {
+      dataUrl: `data:${avatar.mimeType};base64,${Buffer.from(avatar.data).toString('base64')}`,
+      updatedAt: avatar.updatedAt,
+    };
+  }
+
+  async setAvatar(userId: string, dataUrl: string) {
+    const image = parseAvatar(dataUrl);
+    const saved = await this.prisma.userAvatar.upsert({
+      where: { userId },
+      update: { mimeType: image.mimeType, data: image.data },
+      create: { userId, mimeType: image.mimeType, data: image.data },
+      select: { updatedAt: true },
+    });
+    return { ok: true as const, updatedAt: saved.updatedAt };
+  }
+
+  async removeAvatar(userId: string) {
+    await this.prisma.userAvatar.deleteMany({ where: { userId } });
+    return { ok: true as const };
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
@@ -212,6 +323,12 @@ export class UsersService {
         name: true,
         role: true,
         createdAt: true,
+        phone: true,
+        birthDate: true,
+        commune: true,
+        emergencyName: true,
+        emergencyPhone: true,
+        avatar: { select: { updatedAt: true } },
         dojoMemberships: {
           select: {
             role: true,
@@ -325,6 +442,8 @@ export class UsersService {
         name: user.name,
         role: user.role,
         createdAt: user.createdAt,
+        ...profileOf(user),
+        profilePhoto: user.avatar ? { updatedAt: user.avatar.updatedAt } : null,
       },
       memberships: user.dojoMemberships,
       grades: user.studentGrades,

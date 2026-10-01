@@ -6,7 +6,7 @@ import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import { IconUser } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { weekdayLabel } from '../platform/schedule';
 import { followUpMessage, whatsappLink } from '../platform/whatsapp';
 import {
@@ -155,11 +155,7 @@ export default function DojoFollowUps() {
       <PageHeader
         title="Seguimiento"
         subtitle="Un mensaje a tiempo retiene más alumnos que cualquier promoción. Los primeros 90 días son los que más cuentan."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

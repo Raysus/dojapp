@@ -5,7 +5,7 @@ import { StudentMetrics } from './dto/student-metrics.dto';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { BillingService } from '../billing/billing.service';
 import { daysSince, INACTIVE_AFTER_DAYS, isReadyForExam } from '../common/readiness';
-import { isContentOpenToGrade } from '../contents/content-visibility';
+import { dojoContentWhere, isContentOpenToGrade } from '../contents/content-visibility';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { GradeRulesService } from '../grade-rules/grade-rules.service';
 
@@ -23,7 +23,7 @@ export class MetricsService {
 
         const dojo = await this.prisma.dojo.findUnique({
             where: { id: dojoId },
-            select: { id: true, styleId: true },
+            select: { id: true, styleId: true, organizationId: true },
         });
         if (!dojo) throw new NotFoundException();
 
@@ -57,7 +57,7 @@ export class MetricsService {
                 include: { grade: { select: { id: true, name: true, order: true } } },
             }),
             this.prisma.content.findMany({
-                where: { styleId: dojo.styleId },
+                where: { AND: [dojoContentWhere(dojo), { staffOnly: false }] },
                 select: {
                     id: true,
                     gradeId: true,

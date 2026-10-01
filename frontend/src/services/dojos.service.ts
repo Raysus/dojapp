@@ -19,12 +19,19 @@ export type CreateDojoContentInput = {
   url?: string;
   body?: string;
   gradeId?: string;
+  scope?: 'DOJO' | 'ORGANIZATION';
+  staffOnly?: boolean;
 };
 
 export const createDojoContent = async (dojoId: string, data: CreateDojoContentInput) => {
   const res = await api.post(`/dojos/${dojoId}/contents`, data);
   return res.data;
 };
+
+export type ContentPublishOptions = { organization: { id: string; name: string } | null };
+
+export const getContentPublishOptions = async (dojoId: string) =>
+  (await api.get<ContentPublishOptions>(`/dojos/${dojoId}/content-options`)).data;
 
 export type DojoEvent = {
   id: string;

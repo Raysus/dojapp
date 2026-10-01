@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { IconChevron } from './icons';
 
 export type SectionTab = {
@@ -113,15 +114,19 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useBackToClose(onClose);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('sheet-open');
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      document.body.classList.remove('sheet-open');
     };
   }, [onClose]);
 

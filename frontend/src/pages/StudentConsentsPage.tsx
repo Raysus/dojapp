@@ -112,11 +112,7 @@ export default function StudentConsentsPage() {
       <PageHeader
         title="Autorizaciones"
         subtitle="Uso de imagen, avisos y otras autorizaciones para tu escuela. Todas son voluntarias y puedes cambiarlas cuando quieras."
-        action={
-          <Link className="button secondary" to="/student">
-            ← Volver
-          </Link>
-        }
+        back={{ to: '/student', label: 'Inicio' }}
       />
 
       {error ? <div className="alert error">{error}</div> : null}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   getAttendanceByClass,
   getAttendanceMetrics,
@@ -8,7 +8,7 @@ import {
   type AttendanceMetrics,
   type DojoProgressMetric,
 } from '../services/professor.service';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { slotTimeLabel, weekdayLabel } from '../platform/schedule';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
@@ -65,7 +65,7 @@ export default function DojoStats() {
   if (loading) {
     return (
       <div className="stack">
-        <PageHeader title="Estadísticas de la escuela" subtitle="Resumen de progreso y asistencia." />
+        <PageHeader title="Estadísticas" subtitle="Resumen de progreso y asistencia." />
         <LoadingCard message="Cargando métricas…" />
       </div>
     );
@@ -75,12 +75,8 @@ export default function DojoStats() {
     return (
       <div className="stack">
         <PageHeader
-          title="Estadísticas de la escuela"
-          action={
-            <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-              ← Volver
-            </Link>
-          }
+          title="Estadísticas"
+          back={schoolBack(dojoId)}
         />
         <div className="alert error">{error}</div>
       </div>
@@ -90,13 +86,9 @@ export default function DojoStats() {
   return (
     <div className="stack">
       <PageHeader
-        title="Estadísticas de la escuela"
+        title="Estadísticas"
         subtitle="Progreso de contenidos y asistencia por alumno."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       <div className="stat-grid">

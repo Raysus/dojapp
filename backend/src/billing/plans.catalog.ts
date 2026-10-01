@@ -31,7 +31,7 @@ export const SHARED_PLAN_FEATURES = [
   'Examen e historial de grados',
   'Contenido del estilo: global y por grado',
   'Eventos: próximos encuentros de la escuela',
-  'Contabilidad: ingresos, gastos y vencimientos',
+  'Caja: ingresos, gastos y vencimientos',
 ]
 
 export const BILLING_PLANS = [

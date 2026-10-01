@@ -8,6 +8,14 @@ export type ProfileDojo = {
   grade: { id: string; name: string; order: number } | null;
 };
 
+export type PersonalData = {
+  phone: string | null;
+  birthDate: string | null;
+  commune: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
+};
+
 export type UserProfile = {
   id: string;
   email: string;
@@ -19,6 +27,8 @@ export type UserProfile = {
   mustChangePassword?: boolean;
   dojos: ProfileDojo[];
   children?: number;
+  profile?: PersonalData;
+  avatarUpdatedAt?: string | null;
 };
 
 export type UpdateProfileResult = AuthTokens & {
@@ -28,6 +38,7 @@ export type UpdateProfileResult = AuthTokens & {
     name: string;
     role: string;
     createdAt: string;
+    profile?: PersonalData;
   };
 };
 
@@ -36,10 +47,9 @@ export const getMyProfile = async (): Promise<UserProfile> => {
   return res.data;
 };
 
-export const updateMyProfile = async (body: {
-  name?: string;
-  email?: string;
-}): Promise<UpdateProfileResult> => {
+export const updateMyProfile = async (
+  body: { name?: string; email?: string } & Partial<Record<keyof PersonalData, string>>,
+): Promise<UpdateProfileResult> => {
   const res = await api.patch<UpdateProfileResult>('/users/me', body);
   return res.data;
 };
@@ -74,4 +84,14 @@ export const acceptProcessorAgreement = async (): Promise<{
     processorAgreementVersion: string;
   }>('/users/me/processor-agreement');
   return res.data;
+};
+
+export const getMyAvatar = async () =>
+  (await api.get<{ dataUrl: string | null; updatedAt: string | null }>('/users/me/avatar')).data;
+
+export const saveMyAvatar = async (dataUrl: string) =>
+  (await api.put<{ ok: true; updatedAt: string }>('/users/me/avatar', { dataUrl })).data;
+
+export const removeMyAvatar = async () => {
+  await api.delete('/users/me/avatar');
 };

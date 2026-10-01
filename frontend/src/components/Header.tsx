@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useMyAvatar } from '../hooks/useMyAvatar';
 import { APP_NAME, APP_TAGLINE } from '../brand';
 import { useCurrentDojo } from '../platform/currentDojo';
 import { ThemeToggle } from './Theme';
@@ -11,6 +12,7 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentDojo = useCurrentDojo();
+  const avatar = useMyAvatar();
 
   const handleLogout = () => {
     logout();
@@ -57,11 +59,14 @@ export default function Header() {
 
           {user ? (
             <>
-              <span className="userBadge" title={user.email}>
-                {user.role === 'PROFESSOR' && currentDojo?.name
-                  ? `${user.name || user.email} · ${currentDojo.name}`
-                  : user.name || user.email}
-              </span>
+              <Link className="userBadge" to="/account" title={user.email}>
+                {avatar ? <img src={avatar} alt="" /> : null}
+                <span>
+                  {user.role === 'PROFESSOR' && currentDojo?.name
+                    ? `${user.name || user.email} · ${currentDojo.name}`
+                    : user.name || user.email}
+                </span>
+              </Link>
               <button className="button secondary" type="button" onClick={handleLogout}>
                 Salir
               </button>

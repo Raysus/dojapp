@@ -238,6 +238,7 @@ export class AdminService {
       url?: string
       body?: string
       gradeId?: string
+      staffOnly?: boolean
     },
   ) {
     const dojo = await this.prisma.dojo.findUnique({
@@ -264,6 +265,7 @@ export class AdminService {
         body: body.body,
         styleId: dojo.styleId,
         gradeId: body.gradeId ?? null,
+        staffOnly: body.staffOnly ?? false,
         createdById: adminUserId,
       },
     })
@@ -397,9 +399,36 @@ export class AdminService {
         fullName: true,
         createdAt: true,
         _count: { select: { dojos: true } },
+        representatives: {
+          orderBy: { createdAt: 'asc' },
+          select: { user: { select: { id: true, name: true, email: true } } },
+        },
       },
       take: 200,
     })
+  }
+
+  async addOrganizationRepresentative(organizationId: string, userId: string) {
+    const [organization, user] = await Promise.all([
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }),
+    ])
+    if (!organization) throw new BadRequestException('La organización no existe')
+    if (!user) throw new BadRequestException('El usuario no existe')
+    if (user.role !== UserRole.PROFESSOR) {
+      throw new BadRequestException('El representante debe ser un profesor')
+    }
+    await this.prisma.organizationRepresentative.upsert({
+      where: { organizationId_userId: { organizationId, userId } },
+      update: {},
+      create: { organizationId, userId },
+    })
+    return { ok: true as const }
+  }
+
+  async removeOrganizationRepresentative(organizationId: string, userId: string) {
+    await this.prisma.organizationRepresentative.deleteMany({ where: { organizationId, userId } })
+    return { ok: true as const }
   }
 
   async createOrganization(body: { name: string; slug?: string; fullName?: string }) {
@@ -582,9 +611,12 @@ export class AdminService {
         type: true,
         gradeId: true,
         styleId: true,
+        staffOnly: true,
         createdAt: true,
         style: { select: { name: true } },
         grade: { select: { name: true, order: true } },
+        dojo: { select: { name: true } },
+        organization: { select: { name: true } },
       },
     })
   }

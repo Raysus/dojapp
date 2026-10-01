@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { DojoRole, UserRole } from '@prisma/client'
-import { isContentOpenToGrade } from './content-visibility'
+import { dojoContentWhere, isContentOpenToGrade } from './content-visibility'
 
 @Injectable()
 export class DojoContentsService {
@@ -10,12 +10,12 @@ export class DojoContentsService {
     async getContentForDojo(dojoId: string, contentId: string, userId: string, userRole: UserRole) {
         const dojo = await this.prisma.dojo.findUnique({
             where: { id: dojoId },
-            select: { id: true, styleId: true },
+            select: { id: true, styleId: true, organizationId: true },
         })
         if (!dojo) throw new NotFoundException('Dojo no existe')
 
         const content = await this.prisma.content.findFirst({
-            where: { id: contentId, styleId: dojo.styleId },
+            where: { AND: [{ id: contentId }, dojoContentWhere(dojo)] },
             include: { grade: true },
         })
         if (!content) throw new NotFoundException('Contenido no existe')
@@ -35,6 +35,8 @@ export class DojoContentsService {
         ) {
             return content
         }
+
+        if (content.staffOnly) throw new NotFoundException('Contenido no existe')
 
         const progress = await this.prisma.studentContent.findUnique({
             where: {

@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { APP_NAME } from '../brand';
 import { titleForPath } from '../hooks/useDocumentTitle';
+import { useMyAvatar } from '../hooks/useMyAvatar';
 import { useCurrentDojo } from '../platform/currentDojo';
 import { IconBack, IconBrand } from './icons';
 import { isRootPath, parentPathFor } from './mobileTabBar.utils';
@@ -12,6 +13,7 @@ export default function MobileTopBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const currentDojo = useCurrentDojo();
+  const avatar = useMyAvatar();
 
   if (!user) return null;
 
@@ -55,7 +57,7 @@ export default function MobileTopBar() {
             aria-label="Mi cuenta"
             title={user.email}
           >
-            {initialsOf(user.name || user.email)}
+            {avatar ? <img src={avatar} alt="" /> : initialsOf(user.name || user.email)}
           </Link>
         ) : null}
       </div>

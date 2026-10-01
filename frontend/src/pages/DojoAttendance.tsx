@@ -27,7 +27,7 @@ import {
 } from '../platform/attendanceMark';
 import { isNativeApp } from '../platform/native';
 import { readTatamiPin, saveTatamiPin, tatamiPinMatches } from '../platform/tatamiPin';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
@@ -496,11 +496,7 @@ export default function DojoAttendance() {
       <PageHeader
         title="Asistencia"
         subtitle="Toca para ciclar ausente → presente → tarde. En el tatami dejas el teléfono en la puerta, con botones grandes."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       <div className="card">

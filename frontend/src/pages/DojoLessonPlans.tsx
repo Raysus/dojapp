@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import LessonPlanEditor from '../components/lessonPlan/LessonPlanEditor';
 import PlanBar from '../components/lessonPlan/PlanBar';
 import EmptyState from '../components/ui/EmptyState';
@@ -8,7 +8,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { BLOCK_LABEL } from '../platform/lessonPlan';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import {
   archiveLessonPlan,
   createLessonPlan,
@@ -78,11 +78,7 @@ export default function DojoLessonPlans() {
       <PageHeader
         title="Planes de clase"
         subtitle="Arma la clase por bloques con sus minutos y reutilízala. En la asistencia eliges el plan del día y lo ves en el tatami, incluso sin señal."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

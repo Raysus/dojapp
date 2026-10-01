@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { getGradeRules, saveGradeRules, type GradeRule } from '../services/gradeRules.service';
 import { apiErrorMessage } from '../utils/apiError';
 
@@ -96,13 +96,9 @@ export default function DojoGradeRules() {
   return (
     <div className="stack">
       <PageHeader
-        title="Requisitos por grado"
-        subtitle="Tiempo, clases y edad mínima para poder rendir cada grado, y cuántas tiras tiene. Deja en blanco lo que no exiges."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        title="Grados"
+        subtitle="Requisitos para rendir cada grado: tiempo, clases y edad mínima para poder rendir cada grado, y cuántas tiras tiene. Deja en blanco lo que no exiges."
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

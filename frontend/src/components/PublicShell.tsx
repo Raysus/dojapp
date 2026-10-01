@@ -54,7 +54,6 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
             <small> · {APP_TAGLINE}</small>
           </span>
           <nav>
-            <Link to="/marcadores">Marcadores</Link>
             <Link to="/marca" aria-current={current === 'marca' ? 'page' : undefined}>
               Marca
             </Link>

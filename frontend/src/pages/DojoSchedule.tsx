@@ -6,7 +6,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { saveScheduleCache } from '../platform/attendanceDraft';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { WEEKDAYS, slotTimeLabel } from '../platform/schedule';
 import {
   archiveClassSlot,
@@ -128,13 +128,9 @@ export default function DojoSchedule() {
   return (
     <div className="stack">
       <PageHeader
-        title="Horario semanal"
+        title="Horario"
         subtitle="Las clases fijas de la semana. Al pasar lista se abre sola la clase que está por empezar y cada alumno se mide con las clases a las que va."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

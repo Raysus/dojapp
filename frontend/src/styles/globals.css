@@ -386,6 +386,19 @@ ul {
   flex-shrink: 0;
 }
 
+.pageBack {
+  display: inline-block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pageBack:hover {
+  color: var(--text);
+}
+
 .statCard {
   padding: 14px;
   border-radius: var(--radius-sm);

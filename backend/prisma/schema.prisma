@@ -127,6 +127,17 @@ model User {
   phone     String?
   birthDate DateTime? @db.Date
 
+  /**
+   * Datos que el titular deja en su cuenta. Sin RUT, dirección ni salud: la ficha médica la
+   * lleva la escuela en StudentProfile.
+   */
+  commune        String?
+  emergencyName  String?
+  emergencyPhone String?
+
+  avatar                    UserAvatar?
+  organizationsRepresented  OrganizationRepresentative[]
+
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
   contentsCreated Content[]        @relation("CreatedContent")
@@ -218,10 +229,42 @@ model Organization {
   fullName  String?
   createdAt DateTime @default(now())
 
-  dojos         Dojo[]
-  channels      Channel[]
-  products      Product[]
-  ledgerEntries LedgerEntry[]
+  dojos           Dojo[]
+  channels        Channel[]
+  products        Product[]
+  ledgerEntries   LedgerEntry[]
+  contents        Content[]
+  representatives OrganizationRepresentative[]
+}
+
+/**
+ * Person who speaks for an organization (e.g. the national association). Can publish material
+ * for every school in that organization.
+ */
+model OrganizationRepresentative {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+/**
+ * Profile photo, resized on the device before upload. Kept apart from User so plain user reads
+ * never load the image.
+ */
+model UserAvatar {
+  userId    String   @id
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Dojo {
@@ -259,6 +302,7 @@ model Dojo {
   guardianLinks            GuardianLink[]
   lessonPlans              LessonPlan[]
   classPlanDays            ClassPlanDay[]
+  contents                 Content[]
 }
 
 model DojoMembership {
@@ -386,16 +430,30 @@ model Content {
   styleId String
   gradeId String?
 
+  /**
+   * Scope: dojoId = one school; organizationId = every school of that organization; neither =
+   * the whole style (admin only).
+   */
+  dojoId         String?
+  organizationId String?
+
+  /** Only professors and instructors see it. */
+  staffOnly Boolean @default(false)
+
   createdAt DateTime @default(now())
 
-  createdById String
-  createdBy   User   @relation("CreatedContent", fields: [createdById], references: [id])
-  style       Style  @relation(fields: [styleId], references: [id])
-  grade       Grade? @relation(fields: [gradeId], references: [id])
+  createdById  String
+  createdBy    User          @relation("CreatedContent", fields: [createdById], references: [id])
+  style        Style         @relation(fields: [styleId], references: [id])
+  grade        Grade?        @relation(fields: [gradeId], references: [id])
+  dojo         Dojo?         @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   studentContents StudentContent[]
 
   @@index([styleId, gradeId])
+  @@index([dojoId])
+  @@index([organizationId])
 }
 
 model StudentContent {

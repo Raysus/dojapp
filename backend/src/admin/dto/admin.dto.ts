@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
@@ -72,6 +73,10 @@ export class CreateAdminContentDto {
   @IsOptional()
   @IsUUID()
   gradeId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  staffOnly?: boolean;
 }
 
 export class CreateStyleDto {
@@ -180,6 +185,11 @@ export class CreateOrganizationDto {
   @IsOptional()
   @IsString()
   fullName?: string;
+}
+
+export class OrganizationRepresentativeDto {
+  @IsUUID()
+  userId: string;
 }
 
 export class UpdateOrganizationDto {

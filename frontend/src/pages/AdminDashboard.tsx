@@ -26,6 +26,7 @@ import LoadingCard from '../components/ui/LoadingCard';
 import { SectionTabs } from '../components/AppUi';
 import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 import AdminBillingPanel from './AdminBillingPanel';
+import AdminRepresentatives from './AdminRepresentatives';
 import { apiErrorMessage } from '../utils/apiError';
 
 const ADMIN_TABS: Array<{ key: AdminSection; label: string }> = [
@@ -94,6 +95,7 @@ export default function AdminDashboard() {
     url: '',
     body: '',
     gradeId: '',
+    staffOnly: false,
   });
   const [contentLoading, setContentLoading] = useState(false);
   const [monitoringLoaded, setMonitoringLoaded] = useState(false);
@@ -409,9 +411,10 @@ export default function AdminDashboard() {
         url: contentForm.url.trim() || undefined,
         body: contentForm.body.trim() || undefined,
         gradeId: contentForm.gradeId || undefined,
+        staffOnly: contentForm.staffOnly,
       });
 
-      setContentForm({ title: '', type: 'TEXT', url: '', body: '', gradeId: '' });
+      setContentForm({ title: '', type: 'TEXT', url: '', body: '', gradeId: '', staffOnly: false });
       setSuccess('Contenido creado correctamente.');
     } catch (e2) {
       setError(apiErrorMessage(e2) ?? 'No se pudo crear contenido');
@@ -914,6 +917,8 @@ export default function AdminDashboard() {
               </div>
             </form>
           </div>
+
+          <AdminRepresentatives users={users} />
         </section>
       )}
 
@@ -941,7 +946,7 @@ export default function AdminDashboard() {
                 value={contentForm.gradeId}
                 onChange={e => setContentForm({ ...contentForm, gradeId: e.target.value })}
               >
-                <option value="">(sin grado / global)</option>
+                <option value="">Todos los grados</option>
                 {grades.map(g => (
                   <option key={g.id} value={g.id}>
                     {g.order}. {g.name}
@@ -1005,6 +1010,18 @@ export default function AdminDashboard() {
                 />
               </label>
             </div>
+
+            <label className="fieldLabel consentGuardian" style={{ marginTop: 12 }}>
+              <input
+                type="checkbox"
+                checked={contentForm.staffOnly}
+                onChange={e => setContentForm({ ...contentForm, staffOnly: e.target.checked })}
+              />
+              <span>Solo profesores e instructores (los alumnos no lo ven)</span>
+            </label>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Lo que publicas aquí lo ven todas las escuelas del estilo.
+            </p>
 
             <button
               className="button"

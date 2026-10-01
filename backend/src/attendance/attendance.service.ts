@@ -118,7 +118,7 @@ export class AttendanceService {
       this.prisma.dojoMembership.findMany({
         where: { dojoId, role: DojoRole.STUDENT },
         include: {
-          user: { select: { id: true, name: true } },
+          user: { select: { id: true, name: true, emergencyName: true, emergencyPhone: true } },
         },
         orderBy: { user: { name: 'asc' } },
       }),
@@ -164,8 +164,8 @@ export class AttendanceService {
         note: rec?.note ?? null,
         regular: regularIds.has(m.userId),
         medicalNotes: profile?.medicalNotes ?? null,
-        emergencyName: profile?.emergencyName ?? null,
-        emergencyPhone: profile?.emergencyPhone ?? null,
+        emergencyName: profile?.emergencyName ?? m.user.emergencyName ?? null,
+        emergencyPhone: profile?.emergencyPhone ?? m.user.emergencyPhone ?? null,
       }
     })
   }

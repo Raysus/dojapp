@@ -8,9 +8,13 @@ export type StudentProfile = {
   medicalNotes: string | null;
   privateNotes: string | null;
   updatedAt: string | null;
+  selfEmergencyName?: string | null;
+  selfEmergencyPhone?: string | null;
 };
 
-export type StudentProfileInput = Partial<Omit<StudentProfile, 'updatedAt'>>;
+export type StudentProfileInput = Partial<
+  Omit<StudentProfile, 'updatedAt' | 'selfEmergencyName' | 'selfEmergencyPhone'>
+>;
 
 export type FollowUpContact = { at: string; by: string; note: string | null };
 

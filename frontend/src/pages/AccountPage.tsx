@@ -1,16 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../themes/ThemeContext';
+import { setMyAvatarCache, useMyAvatar } from '../hooks/useMyAvatar';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import {
   changeMyPassword,
   exportMyData,
   getMyProfile,
   logoutOtherSessions,
+  removeMyAvatar,
+  saveMyAvatar,
   updateMyProfile,
+  type PersonalData,
   type UserProfile,
 } from '../services/users.service';
+import { resizeToAvatar } from '../utils/resizeImage';
 import PageHeader from '../components/ui/PageHeader';
 import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
@@ -61,6 +66,18 @@ function apiErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+type PersonalForm = Record<keyof PersonalData, string>;
+
+function personalForm(data?: PersonalData | null): PersonalForm {
+  return {
+    phone: data?.phone ?? '',
+    birthDate: data?.birthDate ?? '',
+    commune: data?.commune ?? '',
+    emergencyName: data?.emergencyName ?? '',
+    emergencyPhone: data?.emergencyPhone ?? '',
+  };
+}
+
 export default function AccountPage() {
   const { user, login, logout } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -75,6 +92,11 @@ export default function AccountPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [personal, setPersonal] = useState<PersonalForm>(personalForm());
+  const [savingPersonal, setSavingPersonal] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const avatar = useMyAvatar();
+  const avatarInput = useRef<HTMLInputElement>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -95,6 +117,7 @@ export default function AccountPage() {
         setProfile(me);
         setName(me.name);
         setEmail(me.email);
+        setPersonal(personalForm(me.profile));
       } catch (e) {
         if (!mounted) return;
         setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el perfil.');
@@ -138,6 +161,68 @@ export default function AccountPage() {
       setError(apiErrorMessage(err, 'No se pudo guardar el perfil.'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const onSavePersonal = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingPersonal(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await updateMyProfile({
+        phone: personal.phone.trim(),
+        birthDate: personal.birthDate,
+        commune: personal.commune.trim(),
+        emergencyName: personal.emergencyName.trim(),
+        emergencyPhone: personal.emergencyPhone.trim(),
+      });
+      login(result);
+      if (result.user.profile) setPersonal(personalForm(result.user.profile));
+      setProfile(prev => (prev ? { ...prev, profile: result.user.profile ?? prev.profile } : prev));
+      setSuccess('Datos personales guardados.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'No se pudieron guardar tus datos.'));
+    } finally {
+      setSavingPersonal(false);
+    }
+  };
+
+  const onPickAvatar = async (file: File | undefined) => {
+    if (!file || !user) return;
+    setSavingAvatar(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const dataUrl = await resizeToAvatar(file);
+      await saveMyAvatar(dataUrl);
+      setMyAvatarCache(user.sub, dataUrl);
+      setSuccess('Foto actualizada.');
+    } catch (err) {
+      setError(
+        err instanceof Error && !('isAxiosError' in err)
+          ? err.message
+          : apiErrorMessage(err, 'No se pudo guardar la foto.'),
+      );
+    } finally {
+      setSavingAvatar(false);
+      if (avatarInput.current) avatarInput.current.value = '';
+    }
+  };
+
+  const onRemoveAvatar = async () => {
+    if (!user) return;
+    setSavingAvatar(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await removeMyAvatar();
+      setMyAvatarCache(user.sub, null);
+      setSuccess('Quitaste tu foto.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'No se pudo quitar la foto.'));
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -208,6 +293,9 @@ export default function AccountPage() {
     }
   };
 
+  const setPersonalField = (key: keyof PersonalForm) => (e: { target: { value: string } }) =>
+    setPersonal(prev => ({ ...prev, [key]: e.target.value }));
+
   if (!user) return null;
   if (loading) return <LoadingCard message="Cargando cuenta…" />;
 
@@ -234,15 +322,44 @@ export default function AccountPage() {
   return (
     <div className="screen">
       <section className="heroCard profileHero" aria-label="Tu perfil">
-        <span className="avatar large" aria-hidden="true">
-          {initialsOf(profile.name || profile.email)}
-        </span>
+        <button
+          type="button"
+          className="avatarEdit"
+          onClick={() => avatarInput.current?.click()}
+          disabled={savingAvatar}
+          aria-label={avatar ? 'Cambiar foto' : 'Agregar foto'}
+        >
+          <span className="avatar large" aria-hidden="true">
+            {avatar ? <img src={avatar} alt="" /> : initialsOf(profile.name || profile.email)}
+          </span>
+          <span className="avatarEdit-badge" aria-hidden="true">
+            +
+          </span>
+        </button>
+        <input
+          ref={avatarInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={e => void onPickAvatar(e.target.files?.[0])}
+        />
         <div style={{ minWidth: 0 }}>
           <span className="heroKicker">{roleLabels[profile.role] ?? profile.role}</span>
           <h1 className="heroTitle">{profile.name || 'Mi cuenta'}</h1>
           <p style={{ margin: '2px 0 0', fontSize: 13, overflowWrap: 'anywhere' }}>
             {profile.email}
           </p>
+          {savingAvatar ? (
+            <p style={{ margin: '6px 0 0', fontSize: 13 }}>Guardando foto…</p>
+          ) : avatar ? (
+            <button
+              type="button"
+              className="heroLink"
+              onClick={() => void onRemoveAvatar()}
+            >
+              Quitar foto
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -373,6 +490,94 @@ export default function AccountPage() {
                 style={{ marginTop: 14 }}
               >
                 {savingProfile ? 'Guardando…' : 'Guardar perfil'}
+              </button>
+            </form>
+          </section>
+
+          <section className="card stack">
+            <div>
+              <h2 style={{ margin: 0 }}>Datos personales</h2>
+              <p className="muted" style={{ margin: '4px 0 0' }}>
+                Todo es opcional y lo puedes borrar cuando quieras. Tus profesores ven el teléfono
+                y el contacto de emergencia para ubicarte o avisar si pasa algo en clase. La fecha
+                de nacimiento sirve para la edad mínima de los grados y las categorías de torneo.
+              </p>
+            </div>
+            <form className="form" onSubmit={e => void onSavePersonal(e)}>
+              <div className="formGrid">
+                <label className="fieldLabel">
+                  Teléfono
+                  <input
+                    className="input"
+                    type="tel"
+                    inputMode="tel"
+                    value={personal.phone}
+                    onChange={setPersonalField('phone')}
+                    maxLength={20}
+                    placeholder="+56 9 1234 5678"
+                    autoComplete="tel"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Fecha de nacimiento
+                  <input
+                    className="input"
+                    type="date"
+                    value={personal.birthDate}
+                    onChange={setPersonalField('birthDate')}
+                    max={new Date().toISOString().slice(0, 10)}
+                    autoComplete="bday"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Comuna
+                  <input
+                    className="input"
+                    value={personal.commune}
+                    onChange={setPersonalField('commune')}
+                    maxLength={60}
+                    placeholder="Ej. Ñuñoa"
+                  />
+                </label>
+              </div>
+              <h3 className="tileGroupTitle" style={{ marginTop: 16 }}>
+                Contacto de emergencia
+              </h3>
+              <div className="formGrid">
+                <label className="fieldLabel">
+                  Nombre y relación
+                  <input
+                    className="input"
+                    value={personal.emergencyName}
+                    onChange={setPersonalField('emergencyName')}
+                    maxLength={80}
+                    placeholder="Ej. Mamá · Carolina"
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Teléfono
+                  <input
+                    className="input"
+                    type="tel"
+                    inputMode="tel"
+                    value={personal.emergencyPhone}
+                    onChange={setPersonalField('emergencyPhone')}
+                    maxLength={20}
+                    placeholder="+56 9 8765 4321"
+                  />
+                </label>
+              </div>
+              <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
+                No pedimos RUT ni datos de salud. Si tu escuela necesita saber de una lesión, lo
+                anota tu profesor en tu ficha.
+              </p>
+              <button
+                className="button"
+                type="submit"
+                disabled={savingPersonal}
+                style={{ marginTop: 14 }}
+              >
+                {savingPersonal ? 'Guardando…' : 'Guardar datos'}
               </button>
             </form>
           </section>

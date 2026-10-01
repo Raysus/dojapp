@@ -1,118 +1,121 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { DojoRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { CreateContentDto } from './dto/create-content.dto';
-import { isContentOpenToGrade, studentContentWhere } from './content-visibility';
+import {
+  dojoContentWhere,
+  isContentInDojoScope,
+  isContentOpenToGrade,
+  studentContentWhere,
+  type ContentScopeDojo,
+} from './content-visibility';
+
+const DOJO_SCOPE_SELECT = { id: true, styleId: true, organizationId: true } as const;
 
 @Injectable()
 export class ContentsService {
   constructor(
     private prisma: PrismaService,
     private authz: AuthorizationService,
-  ) { }
+  ) {}
 
-  async create(
-  dojoId: string,
-  userId: string,
-  data: CreateContentDto,
-) {
-  // 1️⃣ Validar que el usuario tenga rol en la escuela
-  await this.authz.assertDojoRole(
-    userId,
-    dojoId,
-    ['INSTRUCTOR', 'PROFESSOR'],
-  );
-
-  const dojo = await this.prisma.dojo.findUnique({
-    where: { id: dojoId },
-    select: { styleId: true },
-  });
-
-  if (!dojo) {
-    throw new ForbiddenException('La escuela no existe');
-  }
-
-  if (data.gradeId) {
-    const grade = await this.prisma.grade.findUnique({
-      where: { id: data.gradeId },
-      select: { styleId: true },
+  private async scopeDojo(dojoId: string): Promise<ContentScopeDojo> {
+    const dojo = await this.prisma.dojo.findUnique({
+      where: { id: dojoId },
+      select: DOJO_SCOPE_SELECT,
     });
-
-    if (!grade || grade.styleId !== dojo.styleId) {
-      throw new ForbiddenException('Grado no pertenece a la escuela');
-    }
+    if (!dojo) throw new NotFoundException('La escuela no existe');
+    return dojo;
   }
 
-  // 2️⃣ Crear contenido (NO existe dojoId en Content)
-  return this.prisma.content.create({
-    data: {
-      title: data.title,
-      type: data.type,
-      url: data.url,
-      body: data.body,
-      styleId: dojo.styleId,
-      gradeId: data.gradeId ?? null,
-      createdById: userId,
-    },
-  });
-}
+  /** Organization this user may publish to from this school, if they represent it. */
+  async representedOrganization(userId: string, dojo: ContentScopeDojo) {
+    if (!dojo.organizationId) return null;
+    const rep = await this.prisma.organizationRepresentative.findUnique({
+      where: { organizationId_userId: { organizationId: dojo.organizationId, userId } },
+      select: { organization: { select: { id: true, name: true } } },
+    });
+    return rep?.organization ?? null;
+  }
+
+  async publishOptions(dojoId: string, userId: string) {
+    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.INSTRUCTOR, DojoRole.PROFESSOR]);
+    const dojo = await this.scopeDojo(dojoId);
+    return { organization: await this.representedOrganization(userId, dojo) };
+  }
+
+  async create(dojoId: string, userId: string, data: CreateContentDto, gradeId = data.gradeId) {
+    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.INSTRUCTOR, DojoRole.PROFESSOR]);
+    const dojo = await this.scopeDojo(dojoId);
+
+    if (gradeId) {
+      const grade = await this.prisma.grade.findUnique({
+        where: { id: gradeId },
+        select: { styleId: true },
+      });
+      if (!grade || grade.styleId !== dojo.styleId) {
+        throw new ForbiddenException('Grado no pertenece a la escuela');
+      }
+    }
+
+    let scope: { dojoId: string | null; organizationId: string | null } = {
+      dojoId: dojo.id,
+      organizationId: null,
+    };
+    if (data.scope === 'ORGANIZATION') {
+      const organization = await this.representedOrganization(userId, dojo);
+      if (!organization) {
+        throw new ForbiddenException(
+          'Solo el representante de la organización publica material para todas sus escuelas',
+        );
+      }
+      scope = { dojoId: null, organizationId: organization.id };
+    }
+
+    return this.prisma.content.create({
+      data: {
+        title: data.title,
+        type: data.type,
+        url: data.url,
+        body: data.body,
+        styleId: dojo.styleId,
+        gradeId: gradeId ?? null,
+        staffOnly: data.staffOnly ?? false,
+        ...scope,
+        createdById: userId,
+      },
+    });
+  }
 
   async getByDojo(dojoId: string, userId: string) {
     const membership = await this.authz.assertUserInDojo(userId, dojoId);
+    const dojo = await this.scopeDojo(dojoId);
 
-    const dojo = await this.prisma.dojo.findUnique({
-      where: { id: dojoId },
-      select: { styleId: true },
-    });
-
-    if (!dojo) {
-      throw new ForbiddenException();
-    }
-
-    // Profesores / instructores → todo
-    if (membership.role !== 'STUDENT') {
+    if (membership.role !== DojoRole.STUDENT) {
       return this.prisma.content.findMany({
-        where: { styleId: dojo.styleId },
+        where: dojoContentWhere(dojo),
         orderBy: { title: 'asc' },
       });
     }
 
-    // Alumno → obtener su grado
-    const userStyle = await this.prisma.userStyle.findUnique({
-      where: {
-        userId_styleId: {
-          userId,
-          styleId: dojo.styleId,
-        },
-      },
-      select: {
-        grade: { select: { order: true } },
-      },
+    const studentGrade = await this.prisma.studentGrade.findUnique({
+      where: { userId_dojoId: { userId, dojoId } },
+      select: { grade: { select: { order: true } } },
     });
-
-    if (!userStyle) {
+    if (!studentGrade) {
       throw new ForbiddenException('El alumno no tiene grado asignado');
     }
 
     return this.prisma.content.findMany({
-      where: studentContentWhere(dojo.styleId, userStyle.grade.order),
-      orderBy: {
-        title: 'asc',
-      },
+      where: studentContentWhere(dojo, studentGrade.grade.order),
+      orderBy: { title: 'asc' },
     });
   }
 
   async findVisibleForStudent(dojoId: string, userId: string) {
-    const dojo = await this.prisma.dojo.findUnique({
-      where: { id: dojoId },
-      select: { styleId: true },
-    });
-
-    if (!dojo) {
-      throw new ForbiddenException('La escuela no existe');
-    }
-
     await this.authz.assertUserInDojo(userId, dojoId);
+    const dojo = await this.scopeDojo(dojoId);
 
     const studentGrade = await this.prisma.studentGrade.findUnique({
       where: { userId_dojoId: { userId, dojoId } },
@@ -123,53 +126,48 @@ export class ContentsService {
     }
 
     return this.prisma.content.findMany({
-      where: studentContentWhere(dojo.styleId, studentGrade.grade.order),
+      where: studentContentWhere(dojo, studentGrade.grade.order),
     });
   }
 
   async completeContent(contentId: string, userId: string) {
     const content = await this.prisma.content.findUnique({
       where: { id: contentId },
-      select: { id: true, styleId: true, gradeId: true, grade: { select: { order: true } } },
+      select: {
+        id: true,
+        styleId: true,
+        dojoId: true,
+        organizationId: true,
+        staffOnly: true,
+        grade: { select: { order: true } },
+      },
     });
-
-    if (!content) {
+    if (!content || content.staffOnly) {
       throw new ForbiddenException('Contenido no existe');
     }
 
-    const studentGrade = await this.prisma.studentGrade.findFirst({
+    const studentGrades = await this.prisma.studentGrade.findMany({
       where: { userId, dojo: { styleId: content.styleId } },
-      include: { grade: true },
+      include: { grade: true, dojo: { select: DOJO_SCOPE_SELECT } },
     });
-    if (!studentGrade?.grade) {
-      throw new ForbiddenException('El alumno no tiene grado asignado');
-    }
-    if (!isContentOpenToGrade(content.grade?.order ?? null, studentGrade.grade.order)) {
+    const allowed = studentGrades.some(
+      sg =>
+        isContentInDojoScope(content, sg.dojo) &&
+        isContentOpenToGrade(content.grade?.order ?? null, sg.grade.order),
+    );
+    if (!allowed) {
       throw new ForbiddenException('Contenido no disponible para tu grado');
     }
 
-    // 2. Crear o actualizar el progreso
     return this.prisma.studentContent.upsert({
-      where: {
-        userId_contentId: {
-          userId,
-          contentId,
-        },
-      },
-      update: {
-        completed: true,
-      },
-      create: {
-        userId,
-        contentId,
-        completed: true,
-      },
+      where: { userId_contentId: { userId, contentId } },
+      update: { completed: true },
+      create: { userId, contentId, completed: true },
     });
   }
 
   async listForStudent(dojoId: string, userId: string) {
     const membership = await this.authz.getMembership(userId, dojoId);
-
     if (!membership) {
       throw new ForbiddenException('No perteneces a esta escuela');
     }
@@ -183,21 +181,13 @@ export class ContentsService {
     }
 
     const contents = await this.prisma.content.findMany({
-      where: studentContentWhere(membership.dojo.styleId, studentGrade.grade.order),
+      where: studentContentWhere(membership.dojo, studentGrade.grade.order),
       include: {
-        studentContents: {
-          where: {
-            userId,
-          },
-          select: {
-            completed: true,
-          },
-        },
+        studentContents: { where: { userId }, select: { completed: true } },
       },
     });
 
-    // 3️⃣ mapear completed
-    return contents.map((content) => ({
+    return contents.map(content => ({
       id: content.id,
       title: content.title,
       type: content.type,
@@ -209,62 +199,15 @@ export class ContentsService {
     await this.authz.assertStudentInDojo(userId, dojoId);
   }
 
-  async createForGrade(
-    dojoId: string,
-    gradeId: string,
-    userId: string,
-    dto: CreateContentDto,
-  ) {
-    // 1. Validar permisos en la escuela
-    await this.authz.assertInstructorInDojo(userId, dojoId);
-
-    // 2. Validar que el grado pertenece al estilo de la escuela
-    const dojo = await this.prisma.dojo.findUnique({
-      where: { id: dojoId },
-    });
-
-    const grade = await this.prisma.grade.findUnique({
-      where: { id: gradeId },
-    });
-
-    if (!dojo || !grade || grade.styleId !== dojo.styleId) {
-      throw new ForbiddenException('Grado no pertenece a la escuela');
-    }
-
-    // 3. Crear contenido
-    return this.prisma.content.create({
-      data: {
-        title: dto.title,
-        type: dto.type,
-        url: dto.url,
-        body: dto.body,
-        gradeId,
-        styleId: dojo.styleId,
-        createdById: userId,
-      },
-    });
+  async createForGrade(dojoId: string, gradeId: string, userId: string, dto: CreateContentDto) {
+    return this.create(dojoId, userId, dto, gradeId);
   }
-
 
   async getByGrade(dojoId: string, gradeId: string) {
-    const dojo = await this.prisma.dojo.findUnique({
-      where: { id: dojoId },
-    });
-
-    if (!dojo) {
-      throw new ForbiddenException('Escuela no encontrada');
-    }
-
-
+    const dojo = await this.scopeDojo(dojoId);
     return this.prisma.content.findMany({
-      where: {
-        gradeId,
-        styleId: dojo.styleId,
-      },
-      orderBy: {
-        title: 'asc',
-      },
+      where: { AND: [dojoContentWhere(dojo), { gradeId }] },
+      orderBy: { title: 'asc' },
     });
   }
-
 }

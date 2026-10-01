@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { Sheet } from '../components/AppUi'
 import ConsentChoiceList from '../components/consents/ConsentChoiceList'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
-import StatCard from '../components/ui/StatCard'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
 import {
   CONSENT_BY_KIND,
   CONSENT_CATALOG,
   CONSENT_STATE_LABEL,
 } from '../legal/consents'
-import { professorDojoPath } from '../platform/routes'
+import { schoolBack } from '../platform/routes'
 import {
   getDojoConsents,
   getStudentConsents,
@@ -69,8 +69,8 @@ function matchesFilter(s: DojoConsentStudent, filter: Filter) {
 
 export default function DojoConsents() {
   const { dojoId } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const selectedId = searchParams.get('student')
+  const [searchParams] = useSearchParams()
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('student'))
 
   const [overview, setOverview] = useState<DojoConsentOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,7 +86,6 @@ export default function DojoConsents() {
   const [saving, setSaving] = useState(false)
   const [editorError, setEditorError] = useState<string | null>(null)
   const [editorSuccess, setEditorSuccess] = useState<string | null>(null)
-  const editorRef = useRef<HTMLDivElement>(null)
 
   const loadOverview = useCallback(async () => {
     if (!dojoId) return
@@ -120,10 +119,6 @@ export default function DojoConsents() {
         setSignerName('')
         setAsGuardian(true)
         setNote('')
-        window.setTimeout(
-          () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-          50,
-        )
       })
       .catch(err => {
         if (mounted) setEditorError(getNetworkErrorMessage(err) ?? 'No se pudo cargar el alumno.')
@@ -147,12 +142,8 @@ export default function DojoConsents() {
     [overview],
   )
 
-  const selectStudent = (userId: string | null) => {
-    const next = new URLSearchParams(searchParams)
-    if (userId) next.set('student', userId)
-    else next.delete('student')
-    setSearchParams(next, { replace: true })
-  }
+  const selectStudent = (userId: string) => setSelectedId(userId)
+  const closeStudent = useCallback(() => setSelectedId(null), [])
 
   const onRecord = async (e: FormEvent) => {
     e.preventDefault()
@@ -188,16 +179,29 @@ export default function DojoConsents() {
     }
   }
 
-  const back = (
-    <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-      ← Volver
-    </Link>
+  const header = (
+    <PageHeader
+      title="Autorizaciones"
+      subtitle="Fotos, avisos, torneos y riesgos. Se guarda el sí y también el no."
+      back={schoolBack(dojoId)}
+      action={
+        overview?.students.length ? (
+          <button
+            className="button secondary small"
+            type="button"
+            onClick={() => downloadCsv(overview)}
+          >
+            Exportar CSV
+          </button>
+        ) : null
+      }
+    />
   )
 
   if (loading) {
     return (
       <div className="stack">
-        <PageHeader title="Autorizaciones" subtitle="Uso de imagen y otras autorizaciones." />
+        {header}
         <LoadingCard message="Cargando autorizaciones…" />
       </div>
     )
@@ -206,84 +210,77 @@ export default function DojoConsents() {
   if (error || !overview) {
     return (
       <div className="stack">
-        <PageHeader title="Autorizaciones" action={back} />
+        {header}
         <div className="alert error">{error ?? 'Sin datos.'}</div>
       </div>
     )
   }
 
   const { kpis, byKind } = overview
+  const counts: Record<Filter, number> = {
+    all: overview.students.length,
+    pending: kpis.pendingStudents,
+    denied: kpis.studentsWithDenials,
+    noPublic: kpis.noPublicImage,
+  }
+  const filters: Array<{ id: Filter; label: string }> = [
+    { id: 'all', label: 'Todos' },
+    { id: 'pending', label: 'Pendientes' },
+    { id: 'denied', label: 'Con un no' },
+    { id: 'noPublic', label: 'Sin redes' },
+  ]
 
   return (
     <div className="stack">
-      <PageHeader
-        title="Autorizaciones"
-        subtitle="Uso de imagen, avisos, torneos y declaraciones de tus alumnos. Se guarda tanto el sí como el no."
-        action={
-          <div className="actionBar">
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() => downloadCsv(overview)}
-              disabled={!overview.students.length}
-            >
-              Exportar CSV
-            </button>
-            {back}
-          </div>
-        }
-      />
+      {header}
 
-      <div className="stat-grid">
-        <StatCard
-          label="Respuestas completas"
-          value={`${kpis.completionRate}%`}
-          hint={`${kpis.completeStudents} de ${kpis.totalStudents} alumnos`}
-          accent="success"
-        />
-        <StatCard
-          label="Alumnos con pendientes"
-          value={kpis.pendingStudents}
-          hint={`${kpis.answerRate}% de todas las respuestas`}
-          accent={kpis.pendingStudents ? 'warning' : 'default'}
-        />
-        <StatCard
-          label="No publicar en redes"
-          value={kpis.noPublicImage}
-          hint="Sin autorización vigente de imagen pública"
-          accent={kpis.noPublicImage ? 'warning' : 'default'}
-        />
-        <StatCard
-          label="Autorizan redes / web"
-          value={`${byKind.IMAGE_PUBLIC.grantedRate}%`}
-          hint={`${byKind.IMAGE_PUBLIC.granted} alumnos`}
-        />
-        <StatCard
-          label="Con alguna negativa"
-          value={kpis.studentsWithDenials}
-          hint="Respetar en fotos, avisos o salidas"
-        />
-        <StatCard
-          label="Última respuesta"
-          value={formatDecisionDate(kpis.lastActivityAt)}
-          hint={
-            kpis.staleDecisions
-              ? `${kpis.staleDecisions} desactualizadas por cambio de texto`
-              : 'Textos al día'
-          }
-        />
-      </div>
-
-      <div className="card stack">
-        <div className="dojo-cardHeader">
-          <div>
-            <h3 style={{ margin: 0 }}>Antes de publicar fotos o videos</h3>
-            <p className="muted" style={{ margin: '4px 0 0' }}>
-              Estos alumnos no deben aparecer en redes ni en el sitio web de la escuela.
-            </p>
-          </div>
+      <section className="card consentSummary" aria-label="Resumen">
+        <div className="consentSummary-main">
+          <span className="consentSummary-value">
+            {kpis.completeStudents}
+            <small> de {kpis.totalStudents}</small>
+          </span>
+          <span className="muted">alumnos respondieron todo</span>
         </div>
-        {noPublish.length ? (
+        <div
+          className="consentProgress"
+          role="progressbar"
+          aria-valuenow={kpis.completionRate}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <span style={{ width: `${kpis.completionRate}%` }} />
+        </div>
+        <div className="consentSummary-facts">
+          <button type="button" onClick={() => setFilter('pending')}>
+            <strong className={kpis.pendingStudents ? 'is-warning' : undefined}>
+              {kpis.pendingStudents}
+            </strong>
+            <span>con pendientes</span>
+          </button>
+          <button type="button" onClick={() => setFilter('noPublic')}>
+            <strong className={kpis.noPublicImage ? 'is-danger' : undefined}>
+              {kpis.noPublicImage}
+            </strong>
+            <span>sin redes</span>
+          </button>
+          <button type="button" onClick={() => setFilter('denied')}>
+            <strong>{kpis.studentsWithDenials}</strong>
+            <span>con un no</span>
+          </button>
+        </div>
+        <p className="muted consentSummary-note">
+          Última respuesta: {formatDecisionDate(kpis.lastActivityAt)}
+          {kpis.staleDecisions
+            ? ` · ${kpis.staleDecisions} por renovar (cambió el texto)`
+            : ''}
+        </p>
+      </section>
+
+      {noPublish.length ? (
+        <section className="card consentWarning">
+          <h3>Antes de publicar fotos o videos</h3>
+          <p className="muted">Estos alumnos no deben salir en redes ni en la web de la escuela.</p>
           <div className="student-pills">
             {noPublish.map(s => {
               const state = s.consents.IMAGE_PUBLIC.state
@@ -301,28 +298,86 @@ export default function DojoConsents() {
               )
             })}
           </div>
+        </section>
+      ) : null}
+
+      <section className="stack consentStudents">
+        <div className="consentStudents-tools">
+          <input
+            className="input"
+            type="search"
+            placeholder="Buscar alumno…"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            aria-label="Buscar alumno"
+          />
+          <div className="segmented" role="group" aria-label="Filtrar alumnos">
+            {filters.map(f => (
+              <button
+                key={f.id}
+                type="button"
+                className={filter === f.id ? 'is-active' : undefined}
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label} <span className="muted">{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visibleStudents.length ? (
+          <ul className="consentStudentList">
+            {visibleStudents.map(s => (
+              <li key={s.userId}>
+                <button
+                  type="button"
+                  className="consentStudent"
+                  onClick={() => selectStudent(s.userId)}
+                >
+                  <span className="consentStudent-who">
+                    <strong>{s.name}</strong>
+                    <span className="muted">
+                      {s.complete
+                        ? 'Todo respondido'
+                        : `${s.pendingCount} pendiente${s.pendingCount === 1 ? '' : 's'}`}
+                      {s.deniedCount ? ` · ${s.deniedCount} no` : ''}
+                    </span>
+                  </span>
+                  <span className="consentStudent-cells">
+                    {CONSENT_CATALOG.map(def => {
+                      const c = s.consents[def.kind]
+                      return (
+                        <span
+                          key={def.kind}
+                          className={`consentCell consentCell--${c.state}`}
+                          title={`${def.title}: ${CONSENT_STATE_LABEL[c.state]}`}
+                          aria-label={`${def.label}: ${CONSENT_STATE_LABEL[c.state]}`}
+                        >
+                          {CELL_SYMBOL[c.state]}
+                        </span>
+                      )
+                    })}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p className="alert success" style={{ margin: 0 }}>
-            {kpis.totalStudents
-              ? 'Todos los alumnos autorizan la publicación de su imagen.'
+          <p className="emptyHint">
+            {overview.students.length
+              ? 'Ningún alumno coincide con el filtro.'
               : 'Aún no hay alumnos en esta escuela.'}
           </p>
         )}
-      </div>
+        <p className="muted consentKey">
+          Orden: {CONSENT_CATALOG.map(def => def.label).join(' · ')}. ✓ acepta · ✕ no acepta · ?
+          sin respuesta · ↻ por renovar.
+        </p>
+      </section>
 
-      <div className="card stack">
-        <h3 style={{ margin: 0 }}>Por autorización</h3>
-        <div className="consentLegend muted">
-          <span>
-            <i className="consentDot consentDot--granted" /> Acepta
-          </span>
-          <span>
-            <i className="consentDot consentDot--denied" /> No acepta
-          </span>
-          <span>
-            <i className="consentDot consentDot--pending" /> Sin respuesta / desactualizada
-          </span>
-        </div>
+      <details className="card consentMore">
+        <summary>Resumen por autorización</summary>
         <ul className="consentBars">
           {CONSENT_CATALOG.map(def => {
             const k = byKind[def.kind]
@@ -354,21 +409,39 @@ export default function DojoConsents() {
             )
           })}
         </ul>
-      </div>
+      </details>
+
+      {overview.recent.length ? (
+        <details className="card consentMore">
+          <summary>Cambios recientes ({overview.recent.length})</summary>
+          <ul className="timeline compact">
+            {overview.recent.map(r => (
+              <li key={r.id}>
+                <span className="timeline-title">
+                  {r.name} · {CONSENT_BY_KIND[r.kind]?.label ?? r.kind}:{' '}
+                  {r.granted ? 'acepta' : 'no acepta'}
+                </span>
+                <span className="muted">
+                  {' '}
+                  · {new Date(r.createdAt).toLocaleString('es-CL')}
+                  {r.source === 'STAFF'
+                    ? ' · registrado por staff'
+                    : r.source === 'GUARDIAN'
+                      ? ' · desde la app del apoderado'
+                      : ' · desde la app'}
+                  {r.signerIsGuardian && r.signerName ? ` · tutor/a: ${r.signerName}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       {selectedId ? (
-        <div className="card stack" ref={editorRef}>
-          <div className="dojo-cardHeader">
-            <div>
-              <h3 style={{ margin: 0 }}>{history?.student.name ?? 'Alumno'}</h3>
-              <p className="muted" style={{ margin: '4px 0 0' }}>
-                Registra lo que entregó el alumno o su tutor/a (por ejemplo, un formulario en papel).
-              </p>
-            </div>
-            <button className="button ghost" type="button" onClick={() => selectStudent(null)}>
-              Cerrar
-            </button>
-          </div>
+        <Sheet title={history?.student.name ?? 'Alumno'} onClose={closeStudent}>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Registra lo que entregó el alumno o su tutor/a, por ejemplo un formulario en papel.
+          </p>
 
           {!history && !editorError ? <LoadingCard message="Cargando alumno…" /> : null}
 
@@ -393,35 +466,31 @@ export default function DojoConsents() {
                 />
                 <span>La entregó el padre, madre o tutor/a</span>
               </label>
-              <div className="formGrid">
-                <label className="fieldLabel">
-                  {asGuardian ? 'Nombre del tutor/a' : 'Nombre de quien firma (opcional)'}
-                  <input
-                    className="input"
-                    value={signerName}
-                    onChange={e => setSignerName(e.target.value)}
-                    maxLength={120}
-                    required={asGuardian}
-                  />
-                </label>
-                <label className="fieldLabel">
-                  Nota (opcional)
-                  <input
-                    className="input"
-                    value={note}
-                    onChange={e => setNote(e.target.value)}
-                    maxLength={500}
-                    placeholder="Ej.: formulario firmado el 28/09"
-                  />
-                </label>
-              </div>
+              <label className="fieldLabel">
+                {asGuardian ? 'Nombre del tutor/a' : 'Nombre de quien firma (opcional)'}
+                <input
+                  className="input"
+                  value={signerName}
+                  onChange={e => setSignerName(e.target.value)}
+                  maxLength={120}
+                  required={asGuardian}
+                />
+              </label>
+              <label className="fieldLabel">
+                Nota (opcional)
+                <input
+                  className="input"
+                  value={note}
+                  onChange={e => setNote(e.target.value)}
+                  maxLength={500}
+                  placeholder="Ej.: formulario firmado el 28/09"
+                />
+              </label>
               {editorError ? <div className="alert error">{editorError}</div> : null}
               {editorSuccess ? <div className="alert success">{editorSuccess}</div> : null}
-              <div>
-                <button className="button" type="submit" disabled={saving}>
-                  {saving ? 'Guardando…' : 'Registrar autorización'}
-                </button>
-              </div>
+              <button className="button" type="submit" disabled={saving}>
+                {saving ? 'Guardando…' : 'Registrar autorización'}
+              </button>
             </form>
           ) : editorError ? (
             <div className="alert error">{editorError}</div>
@@ -455,133 +524,7 @@ export default function DojoConsents() {
               </ul>
             </details>
           ) : null}
-        </div>
-      ) : null}
-
-      <div className="card stack">
-        <div className="dojo-cardHeader">
-          <h3 style={{ margin: 0 }}>Alumnos</h3>
-          <div className="actionBar">
-            <input
-              className="input"
-              type="search"
-              placeholder="Buscar alumno…"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              aria-label="Buscar alumno"
-              style={{ minWidth: 180 }}
-            />
-            <select
-              className="input"
-              value={filter}
-              onChange={e => setFilter(e.target.value as Filter)}
-              aria-label="Filtrar alumnos"
-            >
-              <option value="all">Todos</option>
-              <option value="pending">Con pendientes</option>
-              <option value="denied">Con alguna negativa</option>
-              <option value="noPublic">No publicar imagen</option>
-            </select>
-          </div>
-        </div>
-
-        {visibleStudents.length ? (
-          <div className="tableWrap">
-            <table className="dataTable consentTable">
-              <thead>
-                <tr>
-                  <th>Alumno</th>
-                  {CONSENT_CATALOG.map(def => (
-                    <th key={def.kind} title={def.title}>
-                      {def.label}
-                    </th>
-                  ))}
-                  <th>Última</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {visibleStudents.map(s => (
-                  <tr key={s.userId} className={s.userId === selectedId ? 'is-selected' : undefined}>
-                    <td data-label="Alumno">
-                      <div style={{ fontWeight: 700 }}>{s.name}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {s.email}
-                      </div>
-                    </td>
-                    {CONSENT_CATALOG.map(def => {
-                      const c = s.consents[def.kind]
-                      const detail = c.decidedAt
-                        ? ` · ${formatDecisionDate(c.decidedAt)}${
-                            c.source === 'STAFF' ? ' (registrado por staff)' : ''
-                          }`
-                        : ''
-                      return (
-                        <td key={def.kind} data-label={def.label}>
-                          <span
-                            className={`consentCell consentCell--${c.state}`}
-                            title={`${def.title}: ${CONSENT_STATE_LABEL[c.state]}${detail}`}
-                            aria-label={`${def.label}: ${CONSENT_STATE_LABEL[c.state]}`}
-                          >
-                            {CELL_SYMBOL[c.state]}
-                          </span>
-                        </td>
-                      )
-                    })}
-                    <td className="muted" data-label="Última">
-                      {formatDecisionDate(s.lastDecisionAt)}
-                    </td>
-                    <td data-label="">
-                      <button
-                        className="button ghost"
-                        type="button"
-                        onClick={() => selectStudent(s.userId)}
-                      >
-                        Registrar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted">
-            {overview.students.length
-              ? 'Ningún alumno coincide con el filtro.'
-              : 'Aún no hay alumnos en esta escuela.'}
-          </p>
-        )}
-        <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-          ✓ acepta · ✕ no acepta · ? sin respuesta · ↻ desactualizada (cambió el texto, debe
-          responder de nuevo).
-        </p>
-      </div>
-
-      {overview.recent.length ? (
-        <div className="card">
-          <h3>Cambios recientes</h3>
-          <ul className="timeline compact">
-            {overview.recent.map(r => (
-              <li key={r.id}>
-                <span className="timeline-title">
-                  {r.name} · {CONSENT_BY_KIND[r.kind]?.label ?? r.kind}:{' '}
-                  {r.granted ? 'acepta' : 'no acepta'}
-                </span>
-                <span className="muted">
-                  {' '}
-                  · {new Date(r.createdAt).toLocaleString('es-CL')}
-                  {r.source === 'STAFF'
-                    ? ' · registrado por staff'
-                    : r.source === 'GUARDIAN'
-                      ? ' · desde la app del apoderado'
-                      : ' · desde la app'}
-                  {r.signerIsGuardian && r.signerName ? ` · tutor/a: ${r.signerName}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        </Sheet>
       ) : null}
     </div>
   )

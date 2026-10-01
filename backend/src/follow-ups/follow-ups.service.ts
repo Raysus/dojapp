@@ -28,7 +28,7 @@ export class FollowUpsService {
           select: {
             userId: true,
             createdAt: true,
-            user: { select: { name: true, phone: true } },
+            user: { select: { name: true, phone: true, emergencyName: true, emergencyPhone: true } },
           },
         }),
         this.prisma.attendance.groupBy({
@@ -93,15 +93,16 @@ export class FollowUpsService {
       if (!rule.kind) return []
       const profile = profileBy.get(m.userId)
       const ownPhone = m.user.phone?.trim() || null
+      const emergencyPhone = profile?.emergencyPhone ?? m.user.emergencyPhone ?? null
       return [
         {
           userId: m.userId,
           name: m.user.name,
           kind: rule.kind,
           atRisk: rule.atRisk,
-          phone: ownPhone ?? profile?.emergencyPhone ?? null,
-          phoneIsEmergency: !ownPhone && Boolean(profile?.emergencyPhone),
-          emergencyName: profile?.emergencyName ?? null,
+          phone: ownPhone ?? emergencyPhone,
+          phoneIsEmergency: !ownPhone && Boolean(emergencyPhone),
+          emergencyName: profile?.emergencyName ?? m.user.emergencyName ?? null,
           joinedAt: joinedAt.toISOString(),
           daysSinceJoined: rule.daysSinceJoined,
           lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,

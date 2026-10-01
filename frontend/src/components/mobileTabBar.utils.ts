@@ -157,7 +157,6 @@ export function getTabsForRole(role: string, options: TabOptions = {}): TabItem[
         icon: 'grid',
         match: pathname =>
           pathname === '/professor' ||
-          pathname === '/marcadores' ||
           pathname === `${base}/herramientas` ||
           pathname === `${base}/material` ||
           pathname === `${base}/eventos` ||
@@ -212,8 +211,16 @@ export function defaultRouteFor(role?: string): string {
 export function parentPathFor(role: string, pathname: string): string {
   const dojoTool = /^\/dojos\/([^/]+)\/torneos\/[^/]+$/.exec(pathname);
   if (dojoTool) return `/dojos/${dojoTool[1]}/torneos`;
-  const dojoRoute = /^\/(?:professor\/)?dojos\/([^/]+)\//.exec(pathname);
-  if (dojoRoute && role === 'PROFESSOR') return `/professor/dojos/${dojoRoute[1]}`;
+  const dojoRoute = /^\/(?:professor\/)?dojos\/([^/]+)\/([^/]+)/.exec(pathname);
+  if (dojoRoute && role === 'PROFESSOR') {
+    const [, dojoId, section] = dojoRoute;
+    const base = `/professor/dojos/${dojoId}`;
+    if (section === 'students') return `${base}/alumnos`;
+    if (section === 'contents') return `${base}/material`;
+    if (section === 'attendance' || pathname.startsWith('/professor/')) return base;
+    return `${base}/herramientas`;
+  }
+  if (dojoRoute && role === 'STUDENT' && dojoRoute[2] === 'contents') return '/student/material';
   if (pathname.startsWith('/student/')) return '/student';
   return defaultRouteFor(role);
 }

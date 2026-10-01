@@ -5,7 +5,7 @@ import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { professorDojoPath } from '../platform/routes';
+import { schoolBack } from '../platform/routes';
 import { medalsText } from '../platform/tournament';
 import { createTournament, listTournaments, type TournamentSummary } from '../services/tournaments.service';
 import { apiErrorMessage } from '../utils/apiError';
@@ -57,11 +57,7 @@ export default function DojoTournaments() {
       <PageHeader
         title="Torneos"
         subtitle="Inscribe a tus alumnos, arma categorías y llaves, y deja las medallas en su historial."
-        action={
-          <Link className="link" to={dojoId ? professorDojoPath(dojoId) : '/professor'}>
-            ← Volver
-          </Link>
-        }
+        back={schoolBack(dojoId)}
       />
 
       {error ? (

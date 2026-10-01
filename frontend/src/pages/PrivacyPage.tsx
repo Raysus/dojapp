@@ -85,7 +85,7 @@ export default function PrivacyPage() {
           <li>Membresías a escuelas, grados, progreso de contenidos y llamados a examen.</li>
           <li>Asistencia registrada por el staff de la escuela.</li>
           <li>Eventos de la escuela publicados por el staff.</li>
-          <li>Contabilidad manual de la escuela (ingresos, gastos, vencimientos) ingresada por el profesor.</li>
+          <li>Caja de la escuela (ingresos, gastos, vencimientos) ingresada por el profesor.</li>
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
           <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   createDojoContent,
+  getContentPublishOptions,
+  type ContentPublishOptions,
   createDojoEvent,
   deleteDojoEvent,
   getMyDojos,
@@ -41,7 +43,6 @@ import {
   IconMedal,
   IconPlay,
   IconRefresh,
-  IconScore,
   IconSignature,
   IconSwap,
   IconUser,
@@ -55,7 +56,20 @@ import type { BillingUsage } from '../services/billing.service';
 import { apiErrorMessage } from '../utils/apiError';
 
 type Grade = { id: string; name: string; order: number };
-type Content = { id: string; title: string; type: string; gradeId: string | null };
+type Content = {
+  id: string;
+  title: string;
+  type: string;
+  gradeId: string | null;
+  dojoId?: string | null;
+  organizationId?: string | null;
+  staffOnly?: boolean;
+};
+
+function contentAudience(c: Content) {
+  const where = c.dojoId ? 'Esta escuela' : c.organizationId ? 'Organización' : 'Todo el estilo';
+  return c.staffOnly ? `${where} · Solo profesores` : where;
+}
 type Dojo = { id: string; name: string; billing?: BillingUsage | null };
 
 type Section = 'inicio' | 'alumnos' | 'material' | 'eventos' | 'herramientas';
@@ -97,6 +111,8 @@ const emptyContentForm = {
   url: '',
   body: '',
   gradeId: '',
+  scope: 'DOJO' as 'DOJO' | 'ORGANIZATION',
+  staffOnly: false,
 };
 
 const emptyEventForm = {
@@ -119,6 +135,7 @@ export default function ProfessorDashboard() {
   const [consentPending, setConsentPending] = useState(0);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
+  const [publishOrg, setPublishOrg] = useState<ContentPublishOptions['organization']>(null);
   const [events, setEvents] = useState<DojoEvent[]>([]);
   const [slots, setSlots] = useState<ClassSlot[]>([]);
   const [loadingDojos, setLoadingDojos] = useState(true);
@@ -204,6 +221,10 @@ export default function ProfessorDashboard() {
       .catch(() => undefined);
     getDojoSchedule(selectedDojo)
       .then(rows => mounted && setSlots(rows ?? []))
+      .catch(() => undefined);
+    setPublishOrg(null);
+    getContentPublishOptions(selectedDojo)
+      .then(options => mounted && setPublishOrg(options.organization))
       .catch(() => undefined);
 
     async function load() {
@@ -367,10 +388,12 @@ export default function ProfessorDashboard() {
         url: contentForm.url.trim() || undefined,
         body: contentForm.body.trim() || undefined,
         gradeId: contentForm.gradeId || undefined,
+        scope: publishOrg ? contentForm.scope : 'DOJO',
+        staffOnly: contentForm.staffOnly,
       });
       setContentForm(emptyContentForm);
       setShowAddContent(false);
-      setFormSuccess('Contenido creado correctamente.');
+      setFormSuccess('Material publicado.');
       await refreshDojo();
     } catch (err) {
       setFormError(
@@ -844,7 +867,9 @@ export default function ProfessorDashboard() {
         <span className="content-listItem">
           <span className="content-listItemMain">
             <span className="content-listItemTitle">{c.title}</span>
-            <span className="content-listItemMeta">{meta}</span>
+            <span className="content-listItemMeta">
+              {meta} · {contentAudience(c)}
+            </span>
           </span>
           <span className="content-typeBadge">{formatContentType(c.type)}</span>
         </span>
@@ -865,26 +890,27 @@ export default function ProfessorDashboard() {
             }}
             disabled={loadingDojoData}
           >
-            + Contenido
+            + Material
           </button>
         }
       >
         {contents.length} publicados
       </SectionTitle>
       <p className="muted" style={{ marginTop: -8, fontSize: 13 }}>
-        Global lo ve todo el estilo. Por grado lo ve quien ya tiene ese grado o uno superior.
+        Lo que publicas aquí lo ve solo esta escuela. Por grado lo ve quien ya tiene ese grado o
+        uno superior. Lo marcado “Solo profesores” no lo ven los alumnos.
       </p>
       {loadingDojoData ? (
         <LoadingCard message="Cargando contenidos…" />
       ) : (
         <>
           <section className="stack" style={{ gap: 10 }}>
-            <h3 className="tileGroupTitle">Para todo el estilo</h3>
+            <h3 className="tileGroupTitle">Para todos los grados</h3>
             {groupedContents.globals.length === 0 ? (
-              <div className="emptyHint">Aún no hay material global para este estilo.</div>
+              <div className="emptyHint">Aún no hay material para todos los grados.</div>
             ) : (
               <ul className="content-list">
-                {groupedContents.globals.map(c => contentRow(c, 'Global'))}
+                {groupedContents.globals.map(c => contentRow(c, 'Todos los grados'))}
               </ul>
             )}
           </section>
@@ -1025,7 +1051,7 @@ export default function ProfessorDashboard() {
         <Tile
           to={`${dojoBase}/libreta`}
           icon={<IconBook />}
-          label="Libreta"
+          label="Libreta de budo"
           hint="Seminarios y cursos"
         />
       </TileGroup>
@@ -1064,7 +1090,6 @@ export default function ProfessorDashboard() {
           hint="Asistencia y avance"
         />
         <Tile to={`${dojoBase}/torneos`} icon={<IconMedal />} label="Torneos" hint="Resultados" />
-        <Tile to="/marcadores" icon={<IconScore />} label="Marcadores" hint="Para competir" />
       </TileGroup>
       <TileGroup title="Escuela">
         {canSwitch ? (
@@ -1213,7 +1238,7 @@ export default function ProfessorDashboard() {
       ) : null}
 
       {showAddContent ? (
-        <Sheet title="Nuevo contenido" onClose={closeContentForm}>
+        <Sheet title="Nuevo material" onClose={closeContentForm}>
           <form className="form" onSubmit={e => void onAddContent(e)}>
             {formError ? (
               <div className="alert error" style={{ marginBottom: 12 }}>
@@ -1255,7 +1280,7 @@ export default function ProfessorDashboard() {
                   value={contentForm.gradeId}
                   onChange={e => setContentForm({ ...contentForm, gradeId: e.target.value })}
                 >
-                  <option value="">Global (todo el estilo)</option>
+                  <option value="">Todos los grados</option>
                   {grades.map(g => (
                     <option key={g.id} value={g.id}>
                       {g.order}. {g.name}
@@ -1281,13 +1306,62 @@ export default function ProfessorDashboard() {
                 />
               </label>
             </div>
+            <fieldset className="choiceRow">
+              <legend className="fieldLabel">¿Quién lo ve?</legend>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={contentForm.staffOnly ? undefined : 'is-active'}
+                  aria-pressed={!contentForm.staffOnly}
+                  onClick={() => setContentForm({ ...contentForm, staffOnly: false })}
+                >
+                  Alumnos y profesores
+                </button>
+                <button
+                  type="button"
+                  className={contentForm.staffOnly ? 'is-active' : undefined}
+                  aria-pressed={contentForm.staffOnly}
+                  onClick={() => setContentForm({ ...contentForm, staffOnly: true })}
+                >
+                  Solo profesores e instructores
+                </button>
+              </div>
+            </fieldset>
+            {publishOrg ? (
+              <label className="fieldLabel" style={{ marginTop: 12 }}>
+                Dónde se publica
+                <select
+                  className="input"
+                  value={contentForm.scope}
+                  onChange={e =>
+                    setContentForm({
+                      ...contentForm,
+                      scope: e.target.value as typeof contentForm.scope,
+                    })
+                  }
+                >
+                  <option value="DOJO">Solo en {selectedDojoName ?? 'esta escuela'}</option>
+                  <option value="ORGANIZATION">
+                    En todas las escuelas de {publishOrg.name}
+                  </option>
+                </select>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  Eres representante de {publishOrg.name}. El material del estilo completo lo
+                  publica Dojirapp.
+                </span>
+              </label>
+            ) : (
+              <p className="muted" style={{ marginTop: 12, fontSize: 13 }}>
+                Se publica solo en {selectedDojoName ?? 'esta escuela'}.
+              </p>
+            )}
             <button
               className="button block large"
               type="submit"
               disabled={savingContent}
               style={{ marginTop: 14 }}
             >
-              {savingContent ? 'Creando…' : 'Crear contenido'}
+              {savingContent ? 'Publicando…' : 'Publicar material'}
             </button>
           </form>
         </Sheet>

@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
+import { useBackToClose } from '../hooks/useBackToClose'
 import { InstallGuidePanel } from './InstallGuide'
 
 export default function InstallGuideDialog({ onClose }: { onClose: () => void }) {
+  useBackToClose(onClose)
+
   useEffect(() => {
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'

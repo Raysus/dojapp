@@ -118,8 +118,31 @@ export async function createContent(
     url?: string;
     body?: string;
     gradeId?: string;
+    staffOnly?: boolean;
   },
 ) {
   const res = await api.post(`/admin/dojos/${dojoId}/contents`, body);
   return res.data;
+}
+
+export type AdminOrganization = {
+  id: string;
+  slug: string;
+  name: string;
+  fullName: string | null;
+  _count: { dojos: number };
+  representatives: Array<{ user: { id: string; name: string; email: string } }>;
+};
+
+export async function listOrganizations() {
+  const res = await api.get<AdminOrganization[]>('/admin/organizations');
+  return res.data;
+}
+
+export async function addOrganizationRepresentative(organizationId: string, userId: string) {
+  await api.post(`/admin/organizations/${organizationId}/representatives`, { userId });
+}
+
+export async function removeOrganizationRepresentative(organizationId: string, userId: string) {
+  await api.delete(`/admin/organizations/${organizationId}/representatives/${userId}`);
 }
