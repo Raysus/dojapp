@@ -120,7 +120,7 @@ function ChildConsents({
             }}
             disabled={saving}
           />
-          <div className="familyConsents-save">
+          <div className="consentSaveBar">
             <span className="muted">
               {answered} de {CONSENT_CATALOG.length} respondidas
             </span>

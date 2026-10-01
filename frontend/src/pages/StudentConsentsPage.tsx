@@ -6,7 +6,7 @@ import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
 import { IconDojo } from '../components/icons'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
-import { CONSENTS_UPDATED } from '../legal/consents'
+import { CONSENT_CATALOG, CONSENTS_UPDATED } from '../legal/consents'
 import {
   getMyConsents,
   saveMyConsents,
@@ -138,6 +138,8 @@ export default function StudentConsentsPage() {
       {blocks.map(block => {
         const form = forms[block.dojoId]
         if (!form) return null
+        const answered = CONSENT_CATALOG.filter(def => form.selection[def.kind] !== undefined).length
+        const changes = changedDecisions(block.consents, form.selection).length
         return (
           <form
             key={block.dojoId}
@@ -194,8 +196,11 @@ export default function StudentConsentsPage() {
             {form.error ? <div className="alert error">{form.error}</div> : null}
             {form.success ? <div className="alert success">{form.success}</div> : null}
 
-            <div>
-              <button className="button" type="submit" disabled={form.saving}>
+            <div className="consentSaveBar">
+              <span className="muted">
+                {answered} de {CONSENT_CATALOG.length} respondidas
+              </span>
+              <button className="button" type="submit" disabled={form.saving || !changes}>
                 {form.saving ? 'Guardando…' : 'Guardar respuestas'}
               </button>
             </div>

@@ -1908,7 +1908,7 @@ button.pill {
   font-size: 14px;
 }
 
-.familyConsents-save {
+.consentSaveBar {
   position: sticky;
   bottom: 12px;
   z-index: 5;
@@ -1923,10 +1923,10 @@ button.pill {
   box-shadow: var(--shadow-lg);
 }
 
-.familyConsents-save .muted {
+.consentSaveBar .muted {
   font-size: 13px;
 }
 
-.mobileShell .familyConsents-save {
+.mobileShell .consentSaveBar {
   bottom: calc(var(--mobile-tab-height) + env(safe-area-inset-bottom, 0px) + 10px);
 }
