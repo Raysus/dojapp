@@ -73,9 +73,10 @@ describe('FamilyPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
-    expect(screen.getByText('Madre · 1 oro')).toBeInTheDocument();
+    expect(screen.getByText('Eres su madre · 1 oro')).toBeInTheDocument();
     expect(screen.getByText('9° kyu')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Ana está llamado/a a examen (8° kyu) · Sábado 10:00');
+    expect(screen.getByRole('status')).toHaveTextContent('Ana rinde examen a 8° kyu');
+    expect(screen.getByRole('status')).toHaveTextContent('Sábado 10:00');
     expect(screen.getByText(/8\/10 clases/)).toBeInTheDocument();
     expect(screen.getByText('1 por responder')).toBeInTheDocument();
   });

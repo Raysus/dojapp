@@ -17,6 +17,7 @@ import {
 import { initialsOf } from '../components/initials';
 import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { CONSENT_CATALOG } from '../legal/consents';
 import { medalsText } from '../platform/tournament';
 import type { MyConsentBlock } from '../services/consents.service';
 import {
@@ -67,6 +68,7 @@ function ChildConsents({
       if (updated) {
         onSaved(updated);
         setSelection(initialSelection(updated.consents));
+        if (!updated.pendingCount) setOpen(false);
       }
       setMessage({
         kind: 'success',
@@ -82,25 +84,32 @@ function ChildConsents({
     }
   };
 
+  const answered = CONSENT_CATALOG.filter(def => selection[def.kind] !== undefined).length;
+  const changes = changedDecisions(block.consents, selection).length;
+
   return (
     <div className="card familyConsents">
       <button
         type="button"
-        className="listAction familyConsents-toggle"
+        className="familyConsents-toggle"
+        aria-expanded={open}
+        aria-label={`Autorizaciones de ${firstName(childName)}`}
         onClick={() => setOpen(v => !v)}
       >
-        <span>
-          Autorizaciones de {firstName(childName)}
-          {showDojo ? <span className="muted"> · {block.dojoName}</span> : null}
+        <span>{showDojo ? block.dojoName : 'Autorizaciones'}</span>
+        <span className="familyConsents-status">
+          {block.pendingCount ? (
+            <span className="pill pill-consent-PENDING">{block.pendingCount} por responder</span>
+          ) : (
+            <span className="pill pill-consent-GRANTED">Al día</span>
+          )}
+          <span className="familyConsents-chevron" aria-hidden="true">
+            {open ? '▴' : '▾'}
+          </span>
         </span>
-        {block.pendingCount ? (
-          <span className="pill pill-consent-PENDING">{block.pendingCount} por responder</span>
-        ) : (
-          <span className="pill pill-consent-GRANTED">Al día</span>
-        )}
       </button>
       {open ? (
-        <div className="stack" style={{ marginTop: 10 }}>
+        <div className="stack" style={{ marginTop: 12 }}>
           <ConsentChoiceList
             idPrefix={`${studentId}-${block.dojoId}`}
             current={block.consents}
@@ -111,15 +120,24 @@ function ChildConsents({
             }}
             disabled={saving}
           />
-          {message ? <div className={`alert ${message.kind}`}>{message.text}</div> : null}
-          <button
-            className="button block"
-            type="button"
-            disabled={saving}
-            onClick={() => void save()}
-          >
-            {saving ? 'Guardando…' : 'Guardar como apoderado/a'}
-          </button>
+          <div className="familyConsents-save">
+            <span className="muted">
+              {answered} de {CONSENT_CATALOG.length} respondidas
+            </span>
+            <button
+              className="button"
+              type="button"
+              disabled={saving || !changes}
+              onClick={() => void save()}
+            >
+              {saving ? 'Guardando…' : 'Guardar como apoderado/a'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {message ? (
+        <div className={`alert ${message.kind}`} style={{ marginTop: 12 }}>
+          {message.text}
         </div>
       ) : null}
     </div>
@@ -147,7 +165,9 @@ function ChildSummary({ child }: { child: Child }) {
             <h2 className="heroTitle">{child.name}</h2>
             {child.relation || medals ? (
               <p style={{ margin: '2px 0 0', fontSize: 13 }}>
-                {[child.relation, medals].filter(Boolean).join(' · ')}
+                {[child.relation ? `Eres su ${child.relation.toLowerCase()}` : null, medals]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             ) : null}
           </div>
@@ -232,9 +252,10 @@ function ChildDojoDetail({
             <ActionRow
               icon={<IconMedal />}
               tone="gold"
-              title={`${name} está llamado/a a examen${
-                stats.examCall.targetGrade ? ` (${stats.examCall.targetGrade})` : ''
-              }${stats.examCall.notes ? ` · ${stats.examCall.notes}` : ''}`}
+              title={`${name} rinde examen${
+                stats.examCall.targetGrade ? ` a ${stats.examCall.targetGrade}` : ''
+              }`}
+              detail={stats.examCall.notes || 'El sensei te avisará el día y la hora.'}
             />
           </div>
         ) : stats.nextGrade ? (
