@@ -1,5 +1,6 @@
 :root {
-  --mobile-tab-height: 64px;
+  --mobile-tab-height: 66px;
+  --mobile-top-height: 58px;
 }
 
 .mobileShell {
@@ -12,14 +13,100 @@
 
 .mobileMain {
   flex: 1;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
   padding: 16px;
-  padding-top: calc(16px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(16px + var(--mobile-tab-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(24px + var(--mobile-tab-height) + env(safe-area-inset-bottom, 0px));
+}
+
+.mobileTopBar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--ink);
+  color: var(--gi);
+  border-bottom: 1px solid rgba(224, 180, 90, 0.22);
+}
+
+.mobileTopBar-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  height: var(--mobile-top-height);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+}
+
+.mobileTopBar-mark,
+.mobileTopBar-back,
+.mobileTopBar-avatar {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+
+.mobileTopBar-mark {
+  background: var(--gold-bright);
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.mobileTopBar-back {
+  border: 1px solid rgba(243, 239, 230, 0.18);
+  background: rgba(243, 239, 230, 0.06);
+  color: var(--gi);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.mobileTopBar-back:active {
+  background: rgba(243, 239, 230, 0.14);
+}
+
+.mobileTopBar-titles {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.mobileTopBar-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobileTopBar-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: var(--gi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobileTopBar-avatar {
+  border: 1.5px solid var(--gold-bright);
+  color: var(--gold-bright);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
 }
 
 .mobileTabBar {
@@ -30,44 +117,72 @@
   z-index: 20;
   display: flex;
   align-items: stretch;
+  justify-content: center;
   min-height: var(--mobile-tab-height);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--border);
+  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  background: var(--ink);
+  border-top: 1px solid rgba(224, 180, 90, 0.22);
+  box-shadow: 0 -8px 24px rgba(7, 8, 6, 0.18);
 }
 
 .mobileTab {
   flex: 1;
+  max-width: 120px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 8px 4px;
+  gap: 3px;
+  min-height: 56px;
+  padding: 6px 2px;
   text-decoration: none;
-  color: var(--muted);
+  color: rgba(243, 239, 230, 0.58);
   font-size: 11px;
   font-weight: 600;
-}
-
-.mobileTab.active {
-  color: var(--primary);
-  background: var(--primary-soft);
-  border-radius: 14px;
-  margin: 6px 4px;
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .mobileTabIcon {
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
   font-size: 22px;
   line-height: 1;
   display: grid;
   place-items: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mobileTab.active {
+  color: var(--gold-bright);
+}
+
+.mobileTab.active .mobileTabIcon {
+  background: rgba(224, 180, 90, 0.18);
 }
 
 .mobileTabLabel {
   line-height: 1.1;
+}
+
+.mobileShell .pageTitle {
+  font-size: 1.35rem;
+}
+
+.mobileShell .pageSubtitle {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.mobileShell .pageHeader {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mobileShell .card {
+  padding: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .mobile-list-item {
@@ -126,7 +241,7 @@
 }
 
 .mobileShell .networkBanner {
-  top: env(safe-area-inset-top, 0px);
+  top: calc(var(--mobile-top-height) + env(safe-area-inset-top, 0px));
 }
 
 .alert {
@@ -156,7 +271,7 @@
 #material,
 #examen,
 #eventos {
-  scroll-margin-top: 16px;
+  scroll-margin-top: calc(16px + var(--mobile-top-height));
 }
 
 .attendanceActions {
@@ -357,6 +472,7 @@
 }
 
 body.tatami-open .appHeader,
+body.tatami-open .mobileTopBar,
 body.tatami-open .mobileTabBar,
 body.tatami-open .appUpdateBar {
   display: none;
@@ -365,6 +481,10 @@ body.tatami-open .appUpdateBar {
 body.tatami-open .mobileMain,
 body.tatami-open .appMain {
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+body.tatami-open .mobileMain {
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
 }
 
 @media (min-width: 768px) {

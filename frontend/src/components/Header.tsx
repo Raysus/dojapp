@@ -1,26 +1,23 @@
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { APP_NAME, APP_TAGLINE } from '../brand';
+import { useCurrentDojo } from '../platform/currentDojo';
 import { ThemeToggle } from './Theme';
 import { IconBrand } from './icons';
-
-function getDefaultRoute(role?: string) {
-  if (role === 'PROFESSOR') return '/professor';
-  if (role === 'STUDENT') return '/student';
-  if (role === 'GUARDIAN') return '/familia';
-  if (role === 'ADMIN') return '/admin';
-  return '/';
-}
+import { getTabsForRole, isTabActive } from './mobileTabBar.utils';
 
 export default function Header() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const currentDojo = useCurrentDojo();
 
   const handleLogout = () => {
     logout();
     if (location.pathname !== '/') navigate('/');
   };
+
+  const tabs = user ? getTabsForRole(user.role, { dojoId: currentDojo?.id }) : [];
 
   return (
     <header className="appHeader">
@@ -36,14 +33,21 @@ export default function Header() {
             </span>
           </NavLink>
 
-          {user ? (
+          {tabs.length ? (
             <nav className="nav" aria-label="Principal">
-              <NavLink className="navLink" to={getDefaultRoute(user.role)}>
-                Inicio
-              </NavLink>
-              <NavLink className="navLink" to="/account">
-                Cuenta
-              </NavLink>
+              {tabs.map(tab => {
+                const active = isTabActive(tab, location.pathname, location.hash, location.search);
+                return (
+                  <Link
+                    key={tab.label}
+                    className={`navLink${active ? ' active' : ''}`}
+                    to={tab.to}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
             </nav>
           ) : null}
         </div>
@@ -54,7 +58,9 @@ export default function Header() {
           {user ? (
             <>
               <span className="userBadge" title={user.email}>
-                {user.name || user.email}
+                {user.role === 'PROFESSOR' && currentDojo?.name
+                  ? `${user.name || user.email} · ${currentDojo.name}`
+                  : user.name || user.email}
               </span>
               <button className="button secondary" type="button" onClick={handleLogout}>
                 Salir

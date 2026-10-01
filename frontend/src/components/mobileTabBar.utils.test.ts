@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { getTabsForRole, shouldHideTabBar } from '../components/mobileTabBar.utils';
+import {
+  adminSectionFrom,
+  getTabsForRole,
+  isRootPath,
+  parentPathFor,
+  shouldHideTabBar,
+} from '../components/mobileTabBar.utils';
 
 describe('mobileTabBar.utils', () => {
   it('returns student tabs', () => {
     expect(getTabsForRole('STUDENT').map(tab => tab.label)).toEqual([
       'Inicio',
       'Material',
-      'Examen',
-      'Firmas',
+      'Clases',
+      'Progreso',
       'Cuenta',
     ]);
   });
 
-  it('returns professor tabs including attendance', () => {
+  it('marks only the current student section', () => {
+    const tabs = getTabsForRole('STUDENT');
+    const active = tabs.filter(tab => tab.match?.('/student/material'));
+    expect(active.map(tab => tab.label)).toEqual(['Material']);
+    expect(tabs[0].match?.('/student')).toBe(true);
+  });
+
+  it('asks the professor to pick a school before showing school tabs', () => {
     expect(getTabsForRole('PROFESSOR').map(tab => tab.label)).toEqual([
       'Escuelas',
       'Asistencia',
@@ -20,8 +33,44 @@ describe('mobileTabBar.utils', () => {
     ]);
   });
 
-  it('gives guardians their family page', () => {
-    expect(getTabsForRole('GUARDIAN').map(tab => tab.to)).toEqual(['/familia', '/account']);
+  it('gives the professor per-school tabs once a school is open', () => {
+    const tabs = getTabsForRole('PROFESSOR', { dojoId: 'abc' });
+    expect(tabs.map(tab => tab.label)).toEqual(['Inicio', 'Alumnos', 'Asistencia', 'Escuela', 'Cuenta']);
+    expect(tabs.map(tab => tab.to)).toEqual([
+      '/professor/dojos/abc',
+      '/professor/dojos/abc/alumnos',
+      '/dojos/abc/attendance',
+      '/professor/dojos/abc/herramientas',
+      '/account',
+    ]);
+  });
+
+  it('keeps the school tools tab active inside each tool', () => {
+    const tools = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[3];
+    expect(tools.match?.('/dojos/abc/horario')).toBe(true);
+    expect(tools.match?.('/professor/dojos/abc/eventos')).toBe(true);
+    expect(tools.match?.('/dojos/abc/attendance')).toBe(false);
+  });
+
+  it('marks attendance route active for nested dojo attendance', () => {
+    const attendanceTab = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[2];
+    expect(attendanceTab.match?.('/dojos/abc/attendance')).toBe(true);
+  });
+
+  it('gives guardians family and signatures', () => {
+    const tabs = getTabsForRole('GUARDIAN');
+    expect(tabs.map(tab => tab.to)).toEqual(['/familia', '/familia?ver=firmas', '/account']);
+    expect(tabs[0].match?.('/familia', '', '')).toBe(true);
+    expect(tabs[1].match?.('/familia', '', '?ver=firmas')).toBe(true);
+    expect(tabs[0].match?.('/familia', '', '?ver=firmas')).toBe(false);
+  });
+
+  it('drives admin tabs from the query string', () => {
+    const tabs = getTabsForRole('ADMIN');
+    expect(tabs.map(tab => tab.label)).toEqual(['Catálogo', 'Usuarios', 'Planes', 'Monitoreo', 'Cuenta']);
+    expect(tabs[1].match?.('/admin', '', '?tab=users')).toBe(true);
+    expect(tabs[0].match?.('/admin', '', '?tab=content')).toBe(true);
+    expect(adminSectionFrom('?tab=nope')).toBe('catalog');
   });
 
   it('hides tab bar on content detail routes', () => {
@@ -33,23 +82,16 @@ describe('mobileTabBar.utils', () => {
     expect(shouldHideTabBar('/dojos/abc/attendance')).toBe(false);
   });
 
-  it('opens material and exam from the student hash', () => {
-    const [home, material, exam, firmas] = getTabsForRole('STUDENT');
-    expect(home.match?.('/student', '')).toBe(true);
-    expect(home.match?.('/student', '#material')).toBe(false);
-    expect(material.match?.('/student', '#material')).toBe(true);
-    expect(exam.match?.('/student', '#examen')).toBe(true);
-    expect(firmas.match?.('/student/autorizaciones')).toBe(true);
+  it('shows a back button only below the top-level screens', () => {
+    expect(isRootPath('STUDENT', '/student/clases')).toBe(true);
+    expect(isRootPath('STUDENT', '/student/autorizaciones')).toBe(false);
+    expect(isRootPath('PROFESSOR', '/dojos/abc/horario', { dojoId: 'abc' })).toBe(false);
+    expect(isRootPath('PROFESSOR', '/professor')).toBe(true);
   });
 
-  it('marks dojos tab active for selected dojo route', () => {
-    const dojosTab = getTabsForRole('PROFESSOR')[0];
-    expect(dojosTab.match?.('/professor/dojos/abc')).toBe(true);
-    expect(dojosTab.match?.('/professor')).toBe(true);
-  });
-
-  it('marks attendance route active for nested dojo attendance', () => {
-    const attendanceTab = getTabsForRole('PROFESSOR')[1];
-    expect(attendanceTab.match?.('/dojos/abc/attendance')).toBe(true);
+  it('falls back to the school home when there is no history', () => {
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/horario')).toBe('/professor/dojos/abc');
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/torneos/t1')).toBe('/dojos/abc/torneos');
+    expect(parentPathFor('STUDENT', '/student/autorizaciones')).toBe('/student');
   });
 });

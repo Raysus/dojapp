@@ -186,6 +186,19 @@ export default function App() {
         />
 
         <Route
+          path="/professor/dojos/:dojoId/:section"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <ProfessorDashboard />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
           path="/professor/attendance"
           element={
             <AuthGuard>
@@ -213,6 +226,19 @@ export default function App() {
 
         <Route
           path="/student"
+          element={
+            <AuthGuard>
+              <RoleGuard role="STUDENT">
+                <LazyPage>
+                  <StudentDashboard />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/student/:section"
           element={
             <AuthGuard>
               <RoleGuard role="STUDENT">

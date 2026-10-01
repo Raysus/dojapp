@@ -19,7 +19,9 @@ vi.mock('../services/schedule.service', () => ({
 }));
 
 vi.mock('../services/tournaments.service', () => ({
-  getMyTournaments: vi.fn().mockResolvedValue({ medals: { gold: 0, silver: 0, bronze: 0 }, results: [] }),
+  getMyTournaments: vi
+    .fn()
+    .mockResolvedValue({ medals: { gold: 0, silver: 0, bronze: 0 }, results: [] }),
 }));
 
 vi.mock('../services/budo.service', () => ({
@@ -90,13 +92,35 @@ describe('StudentDashboard', () => {
     renderWithProviders(<StudentDashboard />, { route: '/student' });
 
     expect(await screen.findByText('Dojo Central')).toBeInTheDocument();
+    expect(screen.getByText('Hola, Alumno')).toBeInTheDocument();
     expect(screen.getByText('Kihon Básico')).toBeInTheDocument();
-    expect(screen.getByText(/Asistencia: 4\/5 clases/)).toBeInTheDocument();
+    expect(screen.getByText('80%')).toBeInTheDocument();
     expect(screen.getByText('Video')).toBeInTheDocument();
     expect(screen.queryByText(/completados/i)).not.toBeInTheDocument();
     expect(screen.queryByText('33%')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByText('Kihon Básico'));
+  });
+
+  it('shows attendance detail in the progress section', async () => {
+    vi.mocked(getMyContents).mockResolvedValueOnce([
+      { dojoId: 'dojo-1', dojoName: 'Dojo Central', grade: 'Cinturón Blanco', contents: [] },
+    ]);
+    vi.mocked(getMyStats).mockResolvedValueOnce([
+      {
+        dojoId: 'dojo-1',
+        dojoName: 'Dojo Central',
+        grade: 'Cinturón Blanco',
+        progress: { completed: 0, total: 0, percentage: 0 },
+        attendance: { attendedClasses: 4, totalClasses: 5, percentage: 80 },
+        examCall: { called: false, calledAt: null, targetGrade: null, notes: null },
+      },
+    ]);
+
+    renderWithProviders(<StudentDashboard />, { route: '/student/progreso' });
+
+    expect(await screen.findByText(/4\/5 clases/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cinturón Blanco' })).toBeInTheDocument();
   });
 
   it('shows exam call notice when student is called', async () => {
@@ -127,10 +151,10 @@ describe('StudentDashboard', () => {
     renderWithProviders(<StudentDashboard />, { route: '/student' });
 
     expect(await screen.findByText(/Estás llamado a examen/)).toBeInTheDocument();
-    expect(screen.getByText(/Cinturón Amarillo/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Cinturón Amarillo/).length).toBeGreaterThan(0);
   });
 
-  it('shows upcoming dojo events above contents', async () => {
+  it('opens the classes section from the old events link', async () => {
     vi.mocked(getMyContents).mockResolvedValueOnce([
       {
         dojoId: 'dojo-1',
@@ -158,7 +182,7 @@ describe('StudentDashboard', () => {
       },
     ]);
 
-    renderWithProviders(<StudentDashboard />, { route: '/student' });
+    renderWithProviders(<StudentDashboard />, { route: '/student#eventos' });
 
     expect(await screen.findByText('Próximos eventos')).toBeInTheDocument();
     expect(screen.getByText('Examen de kyu')).toBeInTheDocument();

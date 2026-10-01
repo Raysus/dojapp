@@ -19,16 +19,28 @@ import {
   type AdminStyle,
   type AdminUser,
 } from '../services/admin.service';
+import { useLocation } from 'react-router-dom';
 import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import LoadingCard from '../components/ui/LoadingCard';
+import { SectionTabs } from '../components/AppUi';
+import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 import AdminBillingPanel from './AdminBillingPanel';
 import { apiErrorMessage } from '../utils/apiError';
 
-type Tab = 'catalog' | 'users' | 'content' | 'billing' | 'monitoring';
+const ADMIN_TABS: Array<{ key: AdminSection; label: string }> = [
+  { key: 'catalog', label: 'Catálogo' },
+  { key: 'users', label: 'Usuarios' },
+  { key: 'content', label: 'Contenido' },
+  { key: 'billing', label: 'Planes' },
+  { key: 'monitoring', label: 'Monitoreo' },
+];
+
+const adminPath = (key: AdminSection) => (key === 'catalog' ? '/admin' : `/admin?tab=${key}`);
 
 export default function AdminDashboard() {
-  const [tab, setTab] = useState<Tab>('catalog');
+  const location = useLocation();
+  const tab = adminSectionFrom(location.search);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -409,50 +421,31 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="stack">
-      <PageHeader
-        title="Panel de administración"
-        subtitle="Catálogo, usuarios, planes y monitoreo."
-        action={
-          <nav className="tabBar" aria-label="Secciones de admin">
-            <button
-              type="button"
-              className={`tabButton ${tab === 'catalog' ? 'active' : ''}`}
-              onClick={() => setTab('catalog')}
-            >
-              Catálogo
-            </button>
-            <button
-              type="button"
-              className={`tabButton ${tab === 'users' ? 'active' : ''}`}
-              onClick={() => setTab('users')}
-            >
-              Usuarios
-            </button>
-            <button
-              type="button"
-              className={`tabButton ${tab === 'content' ? 'active' : ''}`}
-              onClick={() => setTab('content')}
-            >
-              Contenido
-            </button>
-            <button
-              type="button"
-              className={`tabButton ${tab === 'billing' ? 'active' : ''}`}
-              onClick={() => setTab('billing')}
-            >
-              Planes
-            </button>
-            <button
-              type="button"
-              className={`tabButton ${tab === 'monitoring' ? 'active' : ''}`}
-              onClick={() => setTab('monitoring')}
-            >
-              Monitoreo
-            </button>
-          </nav>
-        }
-      />
+    <div className="screen">
+      <div className="desktopOnly">
+        <PageHeader title="Panel de administración" subtitle="Catálogo, usuarios, planes y monitoreo." />
+      </div>
+      <div className="desktopOnly">
+        <SectionTabs
+          label="Secciones de admin"
+          items={ADMIN_TABS.map(item => ({
+            to: adminPath(item.key),
+            label: item.label,
+            active: tab === item.key,
+          }))}
+        />
+      </div>
+      {tab === 'catalog' || tab === 'content' ? (
+        <div className="phoneOnly">
+          <SectionTabs
+            label="Catálogo"
+            items={[
+              { to: adminPath('catalog'), label: 'Estilos y escuelas', active: tab === 'catalog' },
+              { to: adminPath('content'), label: 'Contenido', active: tab === 'content' },
+            ]}
+          />
+        </div>
+      ) : null}
 
       {error && (
         <div className="alert error" role="alert">
@@ -468,6 +461,75 @@ export default function AdminDashboard() {
 
       {tab === 'catalog' && (
         <section className="stack">
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2>Estilos / artes marciales</h2>
+              <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
+                Refrescar
+              </button>
+            </div>
+            {styles.length === 0 ? (
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay estilos todavía.
+              </p>
+            ) : (
+              <div className="tableWrap" style={{ marginTop: 12 }}>
+                <table className="dataTable">
+                  <caption className="srOnly">Listado de estilos</caption>
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Descripción</th>
+                      <th>Escuelas</th>
+                      <th>Grados</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {styles.map(s => (
+                      <tr key={s.id}>
+                        <td data-label="Nombre">{s.name}</td>
+                        <td data-label="Descripción">{s.description || '—'}</td>
+                        <td data-label="Escuelas">{s._count?.dojos ?? 0}</td>
+                        <td data-label="Grados">{s._count?.grades ?? 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>Escuelas</h2>
+            {dojos.length === 0 ? (
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay escuelas todavía.
+              </p>
+            ) : (
+              <div className="tableWrap" style={{ marginTop: 12 }}>
+                <table className="dataTable">
+                  <caption className="srOnly">Listado de escuelas</caption>
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Estilo</th>
+                      <th>Miembros</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dojos.map(d => (
+                      <tr key={d.id}>
+                        <td data-label="Nombre">{d.name}</td>
+                        <td data-label="Estilo">{d.style?.name ?? '—'}</td>
+                        <td data-label="Miembros">{d._count?.memberships ?? 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           <div className="card">
             <h2>Crear arte marcial / estilo</h2>
             <p className="muted" style={{ marginTop: 6 }}>
@@ -634,80 +696,69 @@ export default function AdminDashboard() {
               </div>
             ) : null}
           </div>
-
-          <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h2>Estilos / artes marciales</h2>
-              <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
-                Refrescar
-              </button>
-            </div>
-            {styles.length === 0 ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No hay estilos todavía.
-              </p>
-            ) : (
-              <div className="tableWrap" style={{ marginTop: 12 }}>
-                <table className="dataTable">
-                  <caption className="srOnly">Listado de estilos</caption>
-                  <thead>
-                    <tr>
-                      <th>Nombre</th>
-                      <th>Descripción</th>
-                      <th>Escuelas</th>
-                      <th>Grados</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {styles.map(s => (
-                      <tr key={s.id}>
-                        <td data-label="Nombre">{s.name}</td>
-                        <td data-label="Descripción">{s.description || '—'}</td>
-                        <td data-label="Escuelas">{s._count?.dojos ?? 0}</td>
-                        <td data-label="Grados">{s._count?.grades ?? 0}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div className="card">
-            <h2>Escuelas</h2>
-            {dojos.length === 0 ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No hay escuelas todavía.
-              </p>
-            ) : (
-              <div className="tableWrap" style={{ marginTop: 12 }}>
-                <table className="dataTable">
-                  <caption className="srOnly">Listado de escuelas</caption>
-                  <thead>
-                    <tr>
-                      <th>Nombre</th>
-                      <th>Estilo</th>
-                      <th>Miembros</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dojos.map(d => (
-                      <tr key={d.id}>
-                        <td data-label="Nombre">{d.name}</td>
-                        <td data-label="Estilo">{d.style?.name ?? '—'}</td>
-                        <td data-label="Miembros">{d._count?.memberships ?? 0}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </section>
       )}
 
       {tab === 'users' && (
         <section className="stack">
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2>Usuarios</h2>
+              <button
+                className="button secondary"
+                onClick={() => void refreshUsers()}
+                disabled={usersLoading}
+              >
+                {usersLoading ? 'Actualizando…' : 'Refrescar'}
+              </button>
+            </div>
+
+            {usersLoading && users.length === 0 ? (
+              <LoadingCard message="Cargando usuarios…" />
+            ) : users.length === 0 ? (
+              <p className="muted" style={{ marginTop: 12 }}>
+                No hay usuarios todavía.
+              </p>
+            ) : (
+              <div className="tableWrap">
+                <table className="dataTable">
+                  <caption className="srOnly">Listado de usuarios del sistema</caption>
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Email</th>
+                      <th>Rol</th>
+                      <th>Escuelas</th>
+                      <th>Creado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map(u => (
+                      <tr key={u.id}>
+                        <td data-label="Nombre">{u.name}</td>
+                        <td data-label="Email">{u.email}</td>
+                        <td data-label="Rol">
+                          <span className="pill">{roleLabel(u.role)}</span>
+                        </td>
+                        <td data-label="Escuelas">
+                          {(u.dojoMemberships ?? []).length === 0 && <span className="muted">—</span>}
+                          {(u.dojoMemberships ?? []).map(m => (
+                            <div key={m.dojoId} className="muted">
+                              {m.dojo?.name ?? m.dojoId} — {roleLabel(m.role)}
+                            </div>
+                          ))}
+                        </td>
+                        <td data-label="Creado" className="muted">
+                          {new Date(u.createdAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           <div className="card">
             <h2>Crear usuario</h2>
             <form className="form" onSubmit={onCreateUser} style={{ marginTop: 14 }}>
@@ -862,64 +913,6 @@ export default function AdminDashboard() {
                 ) : null}
               </div>
             </form>
-          </div>
-
-          <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h2>Usuarios</h2>
-              <button
-                className="button secondary"
-                onClick={() => void refreshUsers()}
-                disabled={usersLoading}
-              >
-                {usersLoading ? 'Actualizando…' : 'Refrescar'}
-              </button>
-            </div>
-
-            {usersLoading && users.length === 0 ? (
-              <LoadingCard message="Cargando usuarios…" />
-            ) : users.length === 0 ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No hay usuarios todavía.
-              </p>
-            ) : (
-              <div className="tableWrap">
-                <table className="dataTable">
-                  <caption className="srOnly">Listado de usuarios del sistema</caption>
-                  <thead>
-                    <tr>
-                      <th>Nombre</th>
-                      <th>Email</th>
-                      <th>Rol</th>
-                      <th>Escuelas</th>
-                      <th>Creado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.map(u => (
-                      <tr key={u.id}>
-                        <td data-label="Nombre">{u.name}</td>
-                        <td data-label="Email">{u.email}</td>
-                        <td data-label="Rol">
-                          <span className="pill">{roleLabel(u.role)}</span>
-                        </td>
-                        <td data-label="Escuelas">
-                          {(u.dojoMemberships ?? []).length === 0 && <span className="muted">—</span>}
-                          {(u.dojoMemberships ?? []).map(m => (
-                            <div key={m.dojoId} className="muted">
-                              {m.dojo?.name ?? m.dojoId} — {roleLabel(m.role)}
-                            </div>
-                          ))}
-                        </td>
-                        <td data-label="Creado" className="muted">
-                          {new Date(u.createdAt).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         </section>
       )}

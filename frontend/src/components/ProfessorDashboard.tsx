@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   createDojoContent,
   createDojoEvent,
@@ -18,20 +18,70 @@ import {
 } from '../services/students.service';
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getDojoConsents } from '../services/consents.service';
+import { getDojoSchedule, type ClassSlot } from '../services/schedule.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
+import { getCurrentDojo, setCurrentDojo } from '../platform/currentDojo';
+import { slotTimeLabel, slotsForDate } from '../platform/schedule';
 import { formatEventWhen, isUpcomingEvent, todayInChile } from '../utils/eventFormat';
+import { formatContentType } from '../utils/contentType';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
-import { IconDojo, IconUser } from './icons';
+import {
+  IconBelt,
+  IconBook,
+  IconCalendar,
+  IconChart,
+  IconCheck,
+  IconClipboard,
+  IconClock,
+  IconDojo,
+  IconFlag,
+  IconMedal,
+  IconPlay,
+  IconRefresh,
+  IconScore,
+  IconSignature,
+  IconSwap,
+  IconUser,
+  IconUsers,
+  IconWallet,
+} from './icons';
 import StripeDots from './StripeDots';
+import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
+import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
 import { apiErrorMessage } from '../utils/apiError';
 
 type Grade = { id: string; name: string; order: number };
 type Content = { id: string; title: string; type: string; gradeId: string | null };
 type Dojo = { id: string; name: string; billing?: BillingUsage | null };
+
+type Section = 'inicio' | 'alumnos' | 'material' | 'eventos' | 'herramientas';
+
+const SECTIONS: Array<{ key: Section; label: string; slug: string }> = [
+  { key: 'inicio', label: 'Inicio', slug: '' },
+  { key: 'alumnos', label: 'Alumnos', slug: 'alumnos' },
+  { key: 'material', label: 'Material', slug: 'material' },
+  { key: 'eventos', label: 'Eventos', slug: 'eventos' },
+  { key: 'herramientas', label: 'Herramientas', slug: 'herramientas' },
+];
+
+function sectionPath(dojoId: string, key: Section) {
+  const slug = SECTIONS.find(s => s.key === key)?.slug;
+  return slug ? `${professorDojoPath(dojoId)}/${slug}` : professorDojoPath(dojoId);
+}
+
+type RosterFilter = 'todos' | 'listos' | 'convocados' | 'inactivos' | 'sinImagen';
+
+const ROSTER_FILTERS: Array<{ key: RosterFilter; label: string }> = [
+  { key: 'todos', label: 'Todos' },
+  { key: 'listos', label: 'Listos' },
+  { key: 'convocados', label: 'Convocados' },
+  { key: 'inactivos', label: 'Inactivos' },
+  { key: 'sinImagen', label: 'Sin imagen' },
+];
 
 const emptyStudentForm = {
   name: '',
@@ -58,7 +108,10 @@ const emptyEventForm = {
 };
 
 export default function ProfessorDashboard() {
-  const { dojoId: routeDojoId } = useParams<{ dojoId?: string }>();
+  const { dojoId: routeDojoId, section: routeSection } = useParams<{
+    dojoId?: string;
+    section?: string;
+  }>();
   const [dojos, setDojos] = useState<Dojo[]>([]);
   const [students, setStudents] = useState<DojoStudentListItem[]>([]);
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
@@ -67,6 +120,7 @@ export default function ProfessorDashboard() {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
   const [events, setEvents] = useState<DojoEvent[]>([]);
+  const [slots, setSlots] = useState<ClassSlot[]>([]);
   const [loadingDojos, setLoadingDojos] = useState(true);
   const [loadingDojoData, setLoadingDojoData] = useState(false);
   const [showAddStudent, setShowAddStudent] = useState(false);
@@ -81,18 +135,43 @@ export default function ProfessorDashboard() {
   const [savingEvent, setSavingEvent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [rosterFilter, setRosterFilter] = useState<RosterFilter>('todos');
   const navigate = useNavigate();
 
   const selectedDojo = routeDojoId ?? null;
-  const selectedDojoName = dojos.find(d => d.id === selectedDojo)?.name;
-  const selectedBilling = dojos.find(d => d.id === selectedDojo)?.billing ?? null;
+  const section = (SECTIONS.find(s => s.slug === (routeSection ?? ''))?.key ??
+    null) as Section | null;
+  const selectedDojoRow = dojos.find(d => d.id === selectedDojo) ?? null;
+  const selectedDojoName = selectedDojoRow?.name;
+  const selectedBilling = selectedDojoRow?.billing ?? null;
   const inactiveCount = roster.filter(m => m.inactive).length;
+  const readyCount = roster.filter(m => m.readyForExam && !m.examCalled).length;
+  const calledCount = roster.filter(m => m.examCalled).length;
+  const upcomingEvents = events.filter(e => isUpcomingEvent(e.date));
+  const pastEvents = events.filter(e => !isUpcomingEvent(e.date));
+  const todaySlots = slotsForDate(slots, todayInChile());
 
   useEffect(() => {
     getMyDojos()
-      .then(setDojos)
+      .then((rows: Dojo[]) => {
+        setDojos(rows);
+        const remembered = getCurrentDojo();
+        if (remembered && !rows.some(d => d.id === remembered.id)) setCurrentDojo(null);
+      })
       .finally(() => setLoadingDojos(false));
   }, []);
+
+  useEffect(() => {
+    if (selectedDojo && selectedDojoName) {
+      setCurrentDojo({ id: selectedDojo, name: selectedDojoName });
+    }
+  }, [selectedDojo, selectedDojoName]);
+
+  useEffect(() => {
+    setFormError(null);
+    setFormSuccess(null);
+  }, [section]);
 
   useEffect(() => {
     if (!selectedDojo) {
@@ -101,6 +180,7 @@ export default function ProfessorDashboard() {
       setGrades([]);
       setContents([]);
       setEvents([]);
+      setSlots([]);
       setShowAddStudent(false);
       setShowAddContent(false);
       setShowEventForm(false);
@@ -121,6 +201,9 @@ export default function ProfessorDashboard() {
         );
         setConsentPending(overview.kpis.pendingStudents);
       })
+      .catch(() => undefined);
+    getDojoSchedule(selectedDojo)
+      .then(rows => mounted && setSlots(rows ?? []))
       .catch(() => undefined);
 
     async function load() {
@@ -174,22 +257,36 @@ export default function ProfessorDashboard() {
     return { globals, byGrade };
   }, [contents, grades]);
 
-  const openDojo = (dojoId: string) => {
-    navigate(professorDojoPath(dojoId));
-  };
+  const metricsById = useMemo(() => new Map(roster.map(m => [m.userId, m])), [roster]);
+
+  const visibleStudents = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return students.filter(student => {
+      const m = metricsById.get(student.id);
+      if (rosterFilter === 'listos' && !(m?.readyForExam && !m.examCalled)) return false;
+      if (rosterFilter === 'convocados' && !m?.examCalled) return false;
+      if (rosterFilter === 'inactivos' && !m?.inactive) return false;
+      if (rosterFilter === 'sinImagen' && !noPublishIds.has(student.id)) return false;
+      if (!term) return true;
+      return [student.name, student.email, student.grade?.name]
+        .filter(Boolean)
+        .some(value => value!.toLowerCase().includes(term));
+    });
+  }, [students, metricsById, rosterFilter, noPublishIds, search]);
 
   const refreshDojo = async () => {
     if (!selectedDojo) return;
     setLoadingDojoData(true);
     try {
-      const [studentsRes, gradesRes, contentsRes, eventsRes, rosterRes, dojosRes] = await Promise.all([
-        getStudentsByDojo(selectedDojo),
-        getDojoGrades(selectedDojo),
-        getDojoContents(selectedDojo),
-        getDojoEvents(selectedDojo).catch(() => [] as DojoEvent[]),
-        getDojoProgressMetrics(selectedDojo).catch(() => [] as DojoProgressMetric[]),
-        getMyDojos(),
-      ]);
+      const [studentsRes, gradesRes, contentsRes, eventsRes, rosterRes, dojosRes] =
+        await Promise.all([
+          getStudentsByDojo(selectedDojo),
+          getDojoGrades(selectedDojo),
+          getDojoContents(selectedDojo),
+          getDojoEvents(selectedDojo).catch(() => [] as DojoEvent[]),
+          getDojoProgressMetrics(selectedDojo).catch(() => [] as DojoProgressMetric[]),
+          getMyDojos(),
+        ]);
       setStudents(studentsRes ?? []);
       setRoster(rosterRes ?? []);
       setGrades(gradesRes ?? []);
@@ -232,17 +329,15 @@ export default function ProfessorDashboard() {
         created.invitation === 'sent'
           ? `Alumno agregado. Le enviamos un correo a ${created.email} para que cree su contraseña.`
           : created.invitation === 'failed'
-            ? 'Alumno agregado, pero el correo de invitación no salió. Reenvíalo desde su ficha.'
-            : studentForm.password
-              ? 'Alumno agregado. Al entrar por primera vez deberá cambiar la contraseña temporal.'
-              : 'Alumno agregado.',
+          ? 'Alumno agregado, pero el correo de invitación no salió. Reenvíalo desde su ficha.'
+          : studentForm.password
+          ? 'Alumno agregado. Al entrar por primera vez deberá cambiar la contraseña temporal.'
+          : 'Alumno agregado.',
       );
       await refreshDojo();
     } catch (err) {
       setFormError(
-        getNetworkErrorMessage(err) ??
-          apiErrorMessage(err) ??
-          'No se pudo agregar el alumno.',
+        getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo agregar el alumno.',
       );
     } finally {
       setSavingStudent(false);
@@ -254,9 +349,7 @@ export default function ProfessorDashboard() {
     if (!selectedDojo) return;
 
     if (
-      (contentForm.type === 'LINK' ||
-        contentForm.type === 'PDF' ||
-        contentForm.type === 'VIDEO') &&
+      (contentForm.type === 'LINK' || contentForm.type === 'PDF' || contentForm.type === 'VIDEO') &&
       !contentForm.url.trim()
     ) {
       setFormError(`La URL es obligatoria para contenidos de tipo ${contentForm.type}.`);
@@ -281,9 +374,7 @@ export default function ProfessorDashboard() {
       await refreshDojo();
     } catch (err) {
       setFormError(
-        getNetworkErrorMessage(err) ??
-          apiErrorMessage(err) ??
-          'No se pudo crear el contenido.',
+        getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo crear el contenido.',
       );
     } finally {
       setSavingContent(false);
@@ -310,11 +401,14 @@ export default function ProfessorDashboard() {
     setShowEventForm(true);
   };
 
-  const closeEventForm = () => {
+  const closeEventForm = useCallback(() => {
     setShowEventForm(false);
     setEditingEventId(null);
     setEventForm(emptyEventForm);
-  };
+  }, []);
+
+  const closeStudentForm = useCallback(() => setShowAddStudent(false), []);
+  const closeContentForm = useCallback(() => setShowAddContent(false), []);
 
   const onSaveEvent = async (e: FormEvent) => {
     e.preventDefault();
@@ -347,9 +441,7 @@ export default function ProfessorDashboard() {
       await refreshDojo();
     } catch (err: unknown) {
       setFormError(
-        getNetworkErrorMessage(err) ??
-          apiErrorMessage(err) ??
-          'No se pudo guardar el evento.',
+        getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo guardar el evento.',
       );
     } finally {
       setSavingEvent(false);
@@ -373,703 +465,900 @@ export default function ProfessorDashboard() {
 
   if (loadingDojos) return <LoadingCard message="Cargando escuelas…" />;
 
-  return (
-    <div className="stack">
-      <PageHeader
-        title={selectedDojoName ? selectedDojoName : 'Panel del profesor'}
-        subtitle={
-          selectedDojo
-            ? 'Alumnos, asistencia, examen, contenido, eventos y caja de esta escuela.'
-            : 'Selecciona una escuela para gestionar alumnos, clases y caja.'
-        }
-        action={
-          selectedDojo ? (
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() => navigate('/professor')}
-            >
-              ← Mis escuelas
-            </button>
-          ) : undefined
-        }
-      />
-
-      {formError ? <div className="alert error">{formError}</div> : null}
-      {formSuccess ? <div className="alert success">{formSuccess}</div> : null}
-
-      {!selectedDojo ? (
-        dojos.length === 0 ? (
+  if (!selectedDojo) {
+    if (dojos.length === 1) return <Navigate to={professorDojoPath(dojos[0].id)} replace />;
+    const lastId = getCurrentDojo()?.id;
+    return (
+      <div className="screen">
+        <PageHeader
+          title="Mis escuelas"
+          subtitle="Elige la escuela con la que vas a trabajar. La recordamos para la próxima vez."
+        />
+        {dojos.length === 0 ? (
           <EmptyState
             icon={<IconDojo />}
             title="No tienes escuelas asignadas"
             description="Pide a un administrador que te asigne a una escuela como profesor o instructor."
           />
         ) : (
-          dojos.map(dojo => (
-            <div key={dojo.id} className="card dojo-card">
-              <div className="dojo-cardHeader">
-                <div className="dojo-cardTitle">
-                  <span className="dojo-cardIcon" aria-hidden="true">
-                    <IconDojo />
-                  </span>
-                  <h3>{dojo.name}</h3>
-                </div>
+          <div className="actionList">
+            {dojos.map(dojo => (
+              <ActionRow
+                key={dojo.id}
+                to={professorDojoPath(dojo.id)}
+                icon={<IconDojo />}
+                tone={dojo.id === lastId ? 'gold' : 'default'}
+                title={dojo.name}
+                detail={[
+                  dojo.id === lastId ? 'Última abierta' : null,
+                  dojo.billing
+                    ? `Plan ${dojo.billing.planName} · ${dojo.billing.used}${
+                        dojo.billing.cap != null ? `/${dojo.billing.cap}` : ''
+                      } alumnos`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!selectedDojoRow) {
+    return (
+      <div className="screen">
+        <EmptyState
+          icon={<IconDojo />}
+          title="No encontramos esta escuela"
+          description="Puede que ya no estés asignado a ella."
+        />
+        <Link className="button block" to="/professor">
+          Ver mis escuelas
+        </Link>
+      </div>
+    );
+  }
+
+  if (!section) return <Navigate to={professorDojoPath(selectedDojo)} replace />;
+
+  const dojoBase = `/dojos/${selectedDojo}`;
+  const canSwitch = dojos.length > 1;
+
+  const messages = (
+    <>
+      {formError ? <div className="alert error">{formError}</div> : null}
+      {formSuccess ? <div className="alert success">{formSuccess}</div> : null}
+    </>
+  );
+
+  const addStudentButton = (
+    <button
+      className="button small"
+      type="button"
+      onClick={() => {
+        setShowAddStudent(true);
+        setFormError(null);
+      }}
+      disabled={loadingDojoData || grades.length === 0 || !!selectedBilling?.atCap}
+    >
+      + Alumno
+    </button>
+  );
+
+  const studentPills = (student: DojoStudentListItem) => {
+    const m = metricsById.get(student.id);
+    const noPublish = noPublishIds.has(student.id);
+    if (!m && !noPublish) return null;
+    return (
+      <span className="student-pills">
+        {m?.examCalled ? (
+          <span className="pill pill-exam">Convocado</span>
+        ) : m?.readyForExam ? (
+          <span className="pill pill-ready">Listo</span>
+        ) : m?.requirementGaps?.length ? (
+          <span className="pill" title={m.requirementGaps.join(' · ')}>
+            {m.requirementGaps[0]}
+          </span>
+        ) : null}
+        {m?.inactive ? <span className="pill pill-inactive">Inactivo</span> : null}
+        {noPublish ? (
+          <span
+            className="pill pill-consent-DENIED"
+            title="Sin autorización vigente para publicar su imagen en redes o sitio web"
+          >
+            No publicar imagen
+          </span>
+        ) : null}
+      </span>
+    );
+  };
+
+  const homeSection = (
+    <>
+      <section className="heroCard" aria-label="Resumen de la escuela">
+        <div>
+          <span className="heroKicker">Tu escuela</span>
+          <h2 className="heroTitle">{selectedDojoName}</h2>
+        </div>
+        <div className="heroMeta">
+          {todaySlots.length ? (
+            <span className="heroChip gold">
+              <IconClock /> Hoy: {todaySlots.map(s => `${s.name} ${slotTimeLabel(s)}`).join(' · ')}
+            </span>
+          ) : (
+            <span className="heroChip">
+              <IconClock /> Hoy no hay clases en el horario
+            </span>
+          )}
+          {selectedBilling ? (
+            <span className="heroChip">
+              Plan {selectedBilling.planName} · {selectedBilling.used}
+              {selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''} alumnos
+            </span>
+          ) : null}
+        </div>
+        <div className="heroStats">
+          <Link to={sectionPath(selectedDojo, 'alumnos')} className="heroStat">
+            <span className="heroStatValue">{loadingDojoData ? '…' : students.length}</span>
+            <span className="heroStatLabel">Alumnos</span>
+          </Link>
+          <Link to={`${dojoBase}/exams`} className="heroStat">
+            <span className="heroStatValue">{loadingDojoData ? '…' : readyCount}</span>
+            <span className="heroStatLabel">Listos para examen</span>
+          </Link>
+          <Link to={`${dojoBase}/seguimiento`} className="heroStat">
+            <span className="heroStatValue">{loadingDojoData ? '…' : inactiveCount}</span>
+            <span className="heroStatLabel">Inactivos</span>
+          </Link>
+        </div>
+        <div className="heroActions">
+          <Link className="button gold large" to={`${dojoBase}/attendance`}>
+            <IconCheck /> Pasar lista
+          </Link>
+          <Link className="button onInk large" to={`${dojoBase}/attendance?tatami=1`}>
+            <IconPlay /> Modo tatami
+          </Link>
+        </div>
+      </section>
+
+      <section className="stack" style={{ gap: 10 }}>
+        <SectionTitle>Pendientes</SectionTitle>
+        <div className="actionList">
+          {selectedBilling?.atCap ? (
+            <ActionRow
+              to="/planes"
+              icon={<IconWallet />}
+              tone="strike"
+              title="Cupo de alumnos completo"
+              detail="Sube de plan para agregar más alumnos."
+            />
+          ) : null}
+          {consentPending ? (
+            <ActionRow
+              to={`${dojoBase}/consents`}
+              icon={<IconSignature />}
+              tone="strike"
+              title={`${consentPending} ${
+                consentPending === 1 ? 'alumno sin' : 'alumnos sin'
+              } autorizaciones firmadas`}
+              detail="Uso de imagen, avisos y torneos."
+            />
+          ) : null}
+          {calledCount ? (
+            <ActionRow
+              to={`${dojoBase}/exams`}
+              icon={<IconMedal />}
+              tone="gold"
+              title={`${calledCount} ${calledCount === 1 ? 'convocado' : 'convocados'} a examen`}
+              detail="Registra el resultado cuando rindan."
+            />
+          ) : null}
+          {readyCount ? (
+            <ActionRow
+              to={`${dojoBase}/exams`}
+              icon={<IconBelt />}
+              tone="tatami"
+              title={`${readyCount} ${
+                readyCount === 1 ? 'alumno listo' : 'alumnos listos'
+              } para rendir`}
+              detail="Cumplen los requisitos del siguiente grado."
+            />
+          ) : null}
+          {inactiveCount ? (
+            <ActionRow
+              to={`${dojoBase}/seguimiento`}
+              icon={<IconUsers />}
+              title={`${inactiveCount} ${
+                inactiveCount === 1 ? 'alumno no viene' : 'alumnos no vienen'
+              } hace tiempo`}
+              detail="Escríbeles antes de que se vayan."
+            />
+          ) : null}
+          {!loadingDojoData &&
+          !selectedBilling?.atCap &&
+          !consentPending &&
+          !calledCount &&
+          !readyCount &&
+          !inactiveCount ? (
+            <div className="emptyHint">Todo al día. Buen entrenamiento.</div>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="stack" style={{ gap: 10 }}>
+        <SectionTitle action={<Link to={sectionPath(selectedDojo, 'eventos')}>Ver todos</Link>}>
+          Próximos eventos
+        </SectionTitle>
+        {upcomingEvents.length ? (
+          <div className="actionList">
+            {upcomingEvents.slice(0, 2).map(event => (
+              <ActionRow
+                key={event.id}
+                to={sectionPath(selectedDojo, 'eventos')}
+                icon={<IconFlag />}
+                title={event.title}
+                detail={`${formatEventWhen(event.date, event.time)}${
+                  event.place ? ` · ${event.place}` : ''
+                }`}
+              />
+            ))}
+          </div>
+        ) : (
+          <button className="emptyHint" type="button" onClick={() => openEventForm()}>
+            Sin eventos próximos. Toca para publicar uno.
+          </button>
+        )}
+      </section>
+
+      <TileGroup title="Accesos rápidos">
+        <Tile
+          to={sectionPath(selectedDojo, 'alumnos')}
+          icon={<IconUsers />}
+          label="Alumnos"
+          hint={`${students.length} en la escuela`}
+        />
+        <Tile
+          to={sectionPath(selectedDojo, 'material')}
+          icon={<IconBook />}
+          label="Material"
+          hint={`${contents.length} publicados`}
+        />
+        <Tile
+          to={`${dojoBase}/horario`}
+          icon={<IconCalendar />}
+          label="Horario"
+          hint="Clases de la semana"
+        />
+        <Tile
+          to={sectionPath(selectedDojo, 'herramientas')}
+          icon={<IconDojo />}
+          label="Todo"
+          hint="Más herramientas"
+          tone="gold"
+        />
+      </TileGroup>
+    </>
+  );
+
+  const studentsSection = (
+    <>
+      <SectionTitle action={addStudentButton}>
+        {students.length} {students.length === 1 ? 'alumno' : 'alumnos'}
+      </SectionTitle>
+      {selectedBilling ? (
+        <p className="muted" style={{ marginTop: -10, fontSize: 13 }}>
+          Plan {selectedBilling.planName} · {selectedBilling.used}
+          {selectedBilling.cap != null ? ` / ${selectedBilling.cap}` : ''} alumnos activos
+        </p>
+      ) : null}
+      {selectedBilling?.atCap ? (
+        <p className="alert error">
+          Cupo completo. Sube de plan o revisa los{' '}
+          <Link className="link" to="/planes">
+            planes
+          </Link>
+          .
+        </p>
+      ) : null}
+
+      <div className="rosterSearch">
+        <input
+          className="input"
+          type="search"
+          placeholder="Buscar por nombre, correo o grado"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          aria-label="Buscar alumno"
+        />
+        <div className="rosterFilters" role="group" aria-label="Filtrar alumnos">
+          {ROSTER_FILTERS.map(f => (
+            <button
+              key={f.key}
+              type="button"
+              className={`filterChip${rosterFilter === f.key ? ' active' : ''}`}
+              aria-pressed={rosterFilter === f.key}
+              onClick={() => setRosterFilter(f.key)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loadingDojoData ? (
+        <LoadingCard message="Cargando alumnos…" />
+      ) : students.length === 0 ? (
+        <EmptyState
+          icon={<IconUser />}
+          title="Sin alumnos"
+          description="Agrega el primer alumno de esta escuela con el botón + Alumno."
+        />
+      ) : visibleStudents.length === 0 ? (
+        <div className="emptyHint">Ningún alumno coincide con el filtro.</div>
+      ) : (
+        <ul className="content-list">
+          {visibleStudents.map(student => {
+            const m = metricsById.get(student.id);
+            return (
+              <li key={student.id}>
                 <button
-                  className="button secondary"
                   type="button"
-                  onClick={() => openDojo(dojo.id)}
+                  className="rosterRow"
+                  onClick={() => navigate(`${dojoBase}/students/${student.id}`)}
                 >
-                  Abrir escuela
+                  <span className="avatar" aria-hidden="true">
+                    {initialsOf(student.name || student.email)}
+                  </span>
+                  <span className="rosterRowMain">
+                    <span className="rosterRowName" style={{ display: 'block' }}>
+                      {student.name ?? 'Alumno'}
+                    </span>
+                    <span className="rosterRowMeta">
+                      {student.grade?.name ?? 'Sin grado'}
+                      {m ? ` · ${m.attendancePercentage}% asistencia` : ''}
+                    </span>
+                    {m?.maxStripes ? (
+                      <StripeDots count={m.stripes ?? 0} max={m.maxStripes} />
+                    ) : null}
+                    {studentPills(student)}
+                  </span>
                 </button>
-              </div>
-            </div>
-          ))
-        )
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+
+  const contentRow = (c: Content, meta: string) => (
+    <li key={c.id}>
+      <button
+        type="button"
+        className="listAction"
+        onClick={() => navigate(`${dojoBase}/contents/${c.id}`)}
+      >
+        <span className="content-listItem">
+          <span className="content-listItemMain">
+            <span className="content-listItemTitle">{c.title}</span>
+            <span className="content-listItemMeta">{meta}</span>
+          </span>
+          <span className="content-typeBadge">{formatContentType(c.type)}</span>
+        </span>
+      </button>
+    </li>
+  );
+
+  const materialSection = (
+    <>
+      <SectionTitle
+        action={
+          <button
+            className="button small"
+            type="button"
+            onClick={() => {
+              setShowAddContent(true);
+              setFormError(null);
+            }}
+            disabled={loadingDojoData}
+          >
+            + Contenido
+          </button>
+        }
+      >
+        {contents.length} publicados
+      </SectionTitle>
+      <p className="muted" style={{ marginTop: -8, fontSize: 13 }}>
+        Global lo ve todo el estilo. Por grado lo ve quien ya tiene ese grado o uno superior.
+      </p>
+      {loadingDojoData ? (
+        <LoadingCard message="Cargando contenidos…" />
       ) : (
         <>
-          <div className="card">
-            <div className="dojo-cardHeader">
-              <div>
-                <h3>Acciones rápidas</h3>
-                <p className="muted">Herramientas de la escuela seleccionada</p>
-              </div>
-              <div className="actionBar">
-                <button
-                  className="button"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/stats`)}
-                  disabled={loadingDojoData}
-                >
-                  Estadísticas
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/exams`)}
-                  disabled={loadingDojoData}
-                >
-                  Examen
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/attendance`)}
-                  disabled={loadingDojoData}
-                >
-                  Asistencia
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/horario`)}
-                  disabled={loadingDojoData}
-                >
-                  Horario
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/seguimiento`)}
-                  disabled={loadingDojoData}
-                >
-                  Seguimiento
-                  {inactiveCount ? ` (${inactiveCount})` : ''}
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/grados`)}
-                  disabled={loadingDojoData}
-                >
-                  Grados
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/torneos`)}
-                  disabled={loadingDojoData}
-                >
-                  Torneos
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/libreta`)}
-                  disabled={loadingDojoData}
-                >
-                  Libreta
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/planes-de-clase`)}
-                  disabled={loadingDojoData}
-                >
-                  Planes de clase
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/finance`)}
-                  disabled={loadingDojoData}
-                >
-                  Contabilidad
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate(`/dojos/${selectedDojo}/consents`)}
-                  disabled={loadingDojoData}
-                >
-                  Autorizaciones
-                  {consentPending ? ` (${consentPending} pend.)` : ''}
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => navigate('/marcadores')}
-                >
-                  Marcadores de torneo
-                </button>
-                <button
-                  className="button ghost"
-                  type="button"
-                  onClick={() => void refreshDojo()}
-                  disabled={loadingDojoData}
-                >
-                  Actualizar
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid-2">
-            <div className="card">
-              <div className="dojo-cardHeader">
-                <div>
-                  <h3>Alumnos</h3>
-                  {selectedBilling ? (
-                    <p className="muted">
-                      Plan {selectedBilling.planName} · {selectedBilling.used}
-                      {selectedBilling.cap != null ? ` / ${selectedBilling.cap}` : ''} alumnos activos
-                    </p>
-                  ) : null}
-                </div>
-                <button
-                  className="button secondary"
-                  type="button"
-                  onClick={() => {
-                    setShowAddStudent(v => !v);
-                    setShowAddContent(false);
-                    setShowEventForm(false);
-                    setFormError(null);
-                  }}
-                  disabled={loadingDojoData || grades.length === 0 || !!selectedBilling?.atCap}
-                >
-                  {showAddStudent ? 'Cancelar' : '+ Alumno'}
-                </button>
-              </div>
-
-              {selectedBilling?.atCap ? (
-                <p className="alert error" style={{ marginTop: 12 }}>
-                  Cupo completo. Sube de plan o revisa los{' '}
-                  <button className="link" type="button" onClick={() => navigate('/planes')}>
-                    planes
-                  </button>
-                  .
-                </p>
-              ) : null}
-
-              {showAddStudent ? (
-                <form className="form" onSubmit={e => void onAddStudent(e)} style={{ marginTop: 12 }}>
-                  <div className="formGrid">
-                    <label className="fieldLabel">
-                      Nombre
-                      <input
-                        className="input"
-                        value={studentForm.name}
-                        onChange={e =>
-                          setStudentForm({ ...studentForm, name: e.target.value })
-                        }
-                        required
-                      />
-                    </label>
-                    <label className="fieldLabel">
-                      Email
-                      <input
-                        className="input"
-                        type="email"
-                        value={studentForm.email}
-                        onChange={e =>
-                          setStudentForm({ ...studentForm, email: e.target.value })
-                        }
-                        required
-                      />
-                    </label>
-                    <label className="fieldLabel">
-                      Contraseña temporal (opcional)
-                      <input
-                        className="input"
-                        type="password"
-                        minLength={6}
-                        autoComplete="new-password"
-                        value={studentForm.password}
-                        onChange={e =>
-                          setStudentForm({ ...studentForm, password: e.target.value })
-                        }
-                        placeholder="Vacía: le enviamos un correo para crearla"
-                      />
-                      <small className="muted">
-                        Si la defines, deberá cambiarla al entrar por primera vez.
-                      </small>
-                    </label>
-                    <label className="fieldLabel">
-                      Grado
-                      <select
-                        className="input"
-                        value={studentForm.gradeId}
-                        onChange={e =>
-                          setStudentForm({ ...studentForm, gradeId: e.target.value })
-                        }
-                        required
-                      >
-                        {grades.map(g => (
-                          <option key={g.id} value={g.id}>
-                            {g.order}. {g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <label
-                    className="fieldLabel"
-                    style={{
-                      display: 'flex',
-                      gap: 10,
-                      alignItems: 'flex-start',
-                      marginTop: 12,
-                      fontWeight: 500,
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={studentForm.tutorOk}
-                      onChange={e =>
-                        setStudentForm({ ...studentForm, tutorOk: e.target.checked })
-                      }
-                      style={{ marginTop: 3 }}
-                      required
-                    />
-                    <span>
-                      Confirmo que el alumno es mayor de edad o que su tutor/a autorizó
-                      el alta de esta cuenta. No registraré datos sensibles innecesarios
-                      en notas libres.
-                    </span>
-                  </label>
-                  <button
-                    className="button"
-                    type="submit"
-                    disabled={savingStudent}
-                    style={{ marginTop: 12 }}
-                  >
-                    {savingStudent ? 'Guardando…' : 'Agregar alumno'}
-                  </button>
-                </form>
-              ) : null}
-
-              {loadingDojoData ? (
-                <LoadingCard message="Cargando alumnos…" />
-              ) : students.length === 0 ? (
-                <EmptyState
-                  icon={<IconUser />}
-                  title="Sin alumnos"
-                  description="Agrega el primer alumno de esta escuela con el botón + Alumno."
-                />
-              ) : (
-                <ul className="content-list" style={{ marginTop: 12 }}>
-                  {students.map(student => (
-                    <li key={student.id}>
-                      <button
-                        type="button"
-                        className="listAction"
-                        onClick={() =>
-                          navigate(`/dojos/${selectedDojo}/students/${student.id}`)
-                        }
-                      >
-                        <span className="content-listItem">
-                          <span className="content-listItemMain">
-                            <span className="content-listItemTitle">
-                              <span aria-hidden="true">
-                                <IconUser />
-                              </span>{' '}
-                              {student?.name ?? 'Alumno'}
-                            </span>
-                            <span className="content-listItemMeta">
-                              {student?.email ?? 'Sin correo'}
-                              {student?.grade?.name
-                                ? ` · ${student.grade.name}`
-                                : ' · Sin grado'}
-                            </span>
-                            {(() => {
-                              const m = roster.find(r => r.userId === student.id);
-                              return m?.maxStripes ? <StripeDots count={m.stripes ?? 0} max={m.maxStripes} /> : null;
-                            })()}
-                            {(() => {
-                              const m = roster.find(r => r.userId === student.id);
-                              const noPublish = noPublishIds.has(student.id);
-                              if (!m && !noPublish) return null;
-                              return (
-                                <span className="student-pills">
-                                  {m?.examCalled ? (
-                                    <span className="pill pill-exam">Convocado</span>
-                                  ) : m?.readyForExam ? (
-                                    <span className="pill pill-ready">Listo</span>
-                                  ) : m?.requirementGaps?.length ? (
-                                    <span className="pill" title={m.requirementGaps.join(' · ')}>
-                                      {m.requirementGaps[0]}
-                                    </span>
-                                  ) : null}
-                                  {m?.inactive ? (
-                                    <span className="pill pill-inactive">Inactivo</span>
-                                  ) : null}
-                                  {noPublish ? (
-                                    <span
-                                      className="pill pill-consent-DENIED"
-                                      title="Sin autorización vigente para publicar su imagen en redes o sitio web"
-                                    >
-                                      No publicar imagen
-                                    </span>
-                                  ) : null}
-                                </span>
-                              );
-                            })()}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="card">
-              <div className="dojo-cardHeader">
-                <div>
-                  <h3>Contenidos</h3>
-                  <p className="muted">
-                    Pertenecen al arte marcial de esta escuela. Global = lo ve todo el estilo. Por
-                    grado = lo ve quien ya tiene ese grado o uno posterior. El alumno no ve títulos
-                    de más adelante hasta que lo publiques en un grado que ya tenga, o suba de
-                    grado.
-                  </p>
-                </div>
-                <button
-                  className="button secondary"
-                  type="button"
-                  onClick={() => {
-                    setShowAddContent(v => !v);
-                    setShowAddStudent(false);
-                    setShowEventForm(false);
-                    setFormError(null);
-                  }}
-                  disabled={loadingDojoData}
-                >
-                  {showAddContent ? 'Cancelar' : '+ Contenido'}
-                </button>
-              </div>
-
-              {showAddContent ? (
-                <form className="form" onSubmit={e => void onAddContent(e)} style={{ marginTop: 12 }}>
-                  <div className="formGrid">
-                    <label className="fieldLabel">
-                      Título
-                      <input
-                        className="input"
-                        value={contentForm.title}
-                        onChange={e =>
-                          setContentForm({ ...contentForm, title: e.target.value })
-                        }
-                        required
-                      />
-                    </label>
-                    <label className="fieldLabel">
-                      Tipo
-                      <select
-                        className="input"
-                        value={contentForm.type}
-                        onChange={e =>
-                          setContentForm({
-                            ...contentForm,
-                            type: e.target.value as typeof contentForm.type,
-                          })
-                        }
-                      >
-                        <option value="TEXT">Texto</option>
-                        <option value="LINK">Enlace</option>
-                        <option value="PDF">PDF</option>
-                        <option value="VIDEO">Video</option>
-                      </select>
-                    </label>
-                    <label className="fieldLabel">
-                      Grado (opcional)
-                      <select
-                        className="input"
-                        value={contentForm.gradeId}
-                        onChange={e =>
-                          setContentForm({ ...contentForm, gradeId: e.target.value })
-                        }
-                      >
-                        <option value="">Global (todo el estilo)</option>
-                        {grades.map(g => (
-                          <option key={g.id} value={g.id}>
-                            {g.order}. {g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="fieldLabel">
-                      URL{' '}
-                      {contentForm.type === 'TEXT' ? '(opcional)' : '(obligatoria)'}
-                      <input
-                        className="input"
-                        value={contentForm.url}
-                        onChange={e =>
-                          setContentForm({ ...contentForm, url: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="fieldLabel" style={{ gridColumn: '1 / -1' }}>
-                      Texto (opcional)
-                      <textarea
-                        className="input"
-                        value={contentForm.body}
-                        onChange={e =>
-                          setContentForm({ ...contentForm, body: e.target.value })
-                        }
-                        rows={3}
-                      />
-                    </label>
-                  </div>
-                  <button
-                    className="button"
-                    type="submit"
-                    disabled={savingContent}
-                    style={{ marginTop: 12 }}
-                  >
-                    {savingContent ? 'Creando…' : 'Crear contenido'}
-                  </button>
-                </form>
-              ) : null}
-
-              {loadingDojoData ? (
-                <LoadingCard message="Cargando contenidos…" />
-              ) : (
-                <>
-                  <div style={{ marginTop: 14 }}>
-                    <div className="pill" style={{ marginBottom: 10 }}>
-                      Globales del estilo
-                    </div>
-                    {groupedContents.globals.length === 0 ? (
-                      <p className="muted">Aún no hay material global para este estilo.</p>
-                    ) : (
-                      <ul className="content-list">
-                        {groupedContents.globals.map(c => (
-                          <li key={c.id}>
-                            <button
-                              type="button"
-                              className="listAction"
-                              onClick={() =>
-                                navigate(`/dojos/${selectedDojo}/contents/${c.id}`)
-                              }
-                            >
-                              <span className="content-listItem">
-                                <span className="content-listItemMain">
-                                  <span className="content-listItemTitle">{c.title}</span>
-                                  <span className="content-listItemMeta">
-                                    {c.type} • Global
-                                  </span>
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div style={{ marginTop: 18 }}>
-                    <div className="pill" style={{ marginBottom: 10 }}>
-                      Por grado
-                    </div>
-                    {groupedContents.byGrade.length === 0 ? (
-                      <p className="muted">No hay contenidos por grado.</p>
-                    ) : (
-                      groupedContents.byGrade.map(group => (
-                        <div key={group.grade.id} style={{ marginBottom: 14 }}>
-                          <h4 style={{ marginBottom: 8 }}>
-                            {group.grade.order}. {group.grade.name}
-                          </h4>
-                          <ul className="content-list">
-                            {group.items.map(c => (
-                              <li key={c.id}>
-                                <button
-                                  type="button"
-                                  className="listAction"
-                                  onClick={() =>
-                                    navigate(`/dojos/${selectedDojo}/contents/${c.id}`)
-                                  }
-                                >
-                                  <span className="content-listItem">
-                                    <span className="content-listItemMain">
-                                      <span className="content-listItemTitle">{c.title}</span>
-                                      <span className="content-listItemMeta">{c.type}</span>
-                                    </span>
-                                  </span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="dojo-cardHeader">
-              <div>
-                <h3>Eventos</h3>
-                <p className="muted">
-                  Encuentros, seminarios o fechas de examen. El alumno ve los próximos de esta escuela.
-                </p>
-              </div>
-              <button
-                className="button secondary"
-                type="button"
-                onClick={() => {
-                  if (showEventForm) closeEventForm();
-                  else openEventForm();
-                }}
-                disabled={loadingDojoData}
-              >
-                {showEventForm ? 'Cancelar' : '+ Evento'}
-              </button>
-            </div>
-
-            {showEventForm ? (
-              <form className="form" onSubmit={e => void onSaveEvent(e)} style={{ marginTop: 12 }}>
-                <div className="formGrid">
-                  <label className="fieldLabel">
-                    Título
-                    <input
-                      className="input"
-                      value={eventForm.title}
-                      onChange={e => setEventForm({ ...eventForm, title: e.target.value })}
-                      required
-                    />
-                  </label>
-                  <label className="fieldLabel">
-                    Fecha
-                    <input
-                      className="input"
-                      type="date"
-                      value={eventForm.date}
-                      onChange={e => setEventForm({ ...eventForm, date: e.target.value })}
-                      required
-                    />
-                  </label>
-                  <label className="fieldLabel">
-                    Hora (opcional)
-                    <input
-                      className="input"
-                      type="time"
-                      value={eventForm.time}
-                      onChange={e => setEventForm({ ...eventForm, time: e.target.value })}
-                    />
-                  </label>
-                  <label className="fieldLabel">
-                    Lugar (opcional)
-                    <input
-                      className="input"
-                      value={eventForm.place}
-                      onChange={e => setEventForm({ ...eventForm, place: e.target.value })}
-                    />
-                  </label>
-                </div>
-                <label className="fieldLabel" style={{ marginTop: 12, display: 'block' }}>
-                  Detalle (opcional)
-                  <textarea
-                    className="input"
-                    rows={3}
-                    value={eventForm.body}
-                    onChange={e => setEventForm({ ...eventForm, body: e.target.value })}
-                  />
-                </label>
-                <button
-                  className="button"
-                  type="submit"
-                  disabled={savingEvent}
-                  style={{ marginTop: 12 }}
-                >
-                  {savingEvent
-                    ? 'Guardando…'
-                    : editingEventId
-                      ? 'Guardar cambios'
-                      : 'Publicar evento'}
-                </button>
-              </form>
-            ) : null}
-
-            {loadingDojoData ? (
-              <LoadingCard message="Cargando eventos…" />
-            ) : events.length === 0 ? (
-              <EmptyState
-                icon={<IconDojo />}
-                title="Sin eventos"
-                description="Publica el próximo encuentro, seminario o fecha de examen."
-              />
+          <section className="stack" style={{ gap: 10 }}>
+            <h3 className="tileGroupTitle">Para todo el estilo</h3>
+            {groupedContents.globals.length === 0 ? (
+              <div className="emptyHint">Aún no hay material global para este estilo.</div>
             ) : (
-              <ul className="content-list" style={{ marginTop: 12 }}>
-                {events.map(event => (
-                  <li key={event.id}>
-                    <div className="content-listItem">
-                      <span className="content-listItemMain">
-                        <span className="content-listItemTitle">{event.title}</span>
-                        <span className="content-listItemMeta">
-                          {formatEventWhen(event.date, event.time)}
-                          {event.place ? ` · ${event.place}` : ''}
-                          {!isUpcomingEvent(event.date) ? ' · realizado' : ''}
-                        </span>
-                        {event.body ? <span className="muted">{event.body}</span> : null}
-                      </span>
-                      <span className="event-actions">
-                        <button
-                          className="button ghost"
-                          type="button"
-                          onClick={() => openEventForm(event)}
-                        >
-                          Editar
-                        </button>
-                        <button
-                          className="button ghost"
-                          type="button"
-                          onClick={() => void onDeleteEvent(event)}
-                        >
-                          Eliminar
-                        </button>
-                      </span>
-                    </div>
-                  </li>
-                ))}
+              <ul className="content-list">
+                {groupedContents.globals.map(c => contentRow(c, 'Global'))}
               </ul>
             )}
-          </div>
+          </section>
+          {groupedContents.byGrade.map(group => (
+            <section key={group.grade.id} className="stack" style={{ gap: 10 }}>
+              <h3 className="tileGroupTitle">
+                {group.grade.order}. {group.grade.name}
+              </h3>
+              <ul className="content-list">{group.items.map(c => contentRow(c, 'Por grado'))}</ul>
+            </section>
+          ))}
         </>
       )}
+    </>
+  );
+
+  const eventRow = (event: DojoEvent) => (
+    <li key={event.id} className="card" style={{ padding: 14 }}>
+      <div className="content-listItem" style={{ alignItems: 'flex-start' }}>
+        <span className="content-listItemMain">
+          <span className="content-listItemTitle">{event.title}</span>
+          <span className="content-listItemMeta">
+            {formatEventWhen(event.date, event.time)}
+            {event.place ? ` · ${event.place}` : ''}
+          </span>
+          {event.body ? (
+            <span className="muted" style={{ fontSize: 13 }}>
+              {event.body}
+            </span>
+          ) : null}
+        </span>
+        <span className="event-actions">
+          <button className="button ghost small" type="button" onClick={() => openEventForm(event)}>
+            Editar
+          </button>
+          <button
+            className="button ghost small"
+            type="button"
+            onClick={() => void onDeleteEvent(event)}
+          >
+            Eliminar
+          </button>
+        </span>
+      </div>
+    </li>
+  );
+
+  const eventsSection = (
+    <>
+      <SectionTitle
+        action={
+          <button
+            className="button small"
+            type="button"
+            onClick={() => openEventForm()}
+            disabled={loadingDojoData}
+          >
+            + Evento
+          </button>
+        }
+      >
+        Próximos
+      </SectionTitle>
+      <p className="muted" style={{ marginTop: -8, fontSize: 13 }}>
+        Encuentros, seminarios o fechas de examen. Tus alumnos los ven en su app.
+      </p>
+      {loadingDojoData ? (
+        <LoadingCard message="Cargando eventos…" />
+      ) : upcomingEvents.length === 0 ? (
+        <EmptyState
+          icon={<IconFlag />}
+          title="Sin eventos próximos"
+          description="Publica el próximo encuentro, seminario o fecha de examen."
+        />
+      ) : (
+        <ul className="content-list">{upcomingEvents.map(eventRow)}</ul>
+      )}
+      {pastEvents.length ? (
+        <section className="stack" style={{ gap: 10 }}>
+          <h3 className="tileGroupTitle">Realizados</h3>
+          <ul className="content-list">{pastEvents.map(eventRow)}</ul>
+        </section>
+      ) : null}
+    </>
+  );
+
+  const toolsSection = (
+    <>
+      <TileGroup title="Clases">
+        <Tile
+          to={`${dojoBase}/attendance`}
+          icon={<IconCheck />}
+          label="Asistencia"
+          hint="Pasar lista"
+          tone="gold"
+        />
+        <Tile
+          to={`${dojoBase}/attendance?tatami=1`}
+          icon={<IconPlay />}
+          label="Modo tatami"
+          hint="Pantalla grande"
+        />
+        <Tile
+          to={`${dojoBase}/horario`}
+          icon={<IconCalendar />}
+          label="Horario"
+          hint="Clases de la semana"
+        />
+        <Tile
+          to={`${dojoBase}/planes-de-clase`}
+          icon={<IconClipboard />}
+          label="Planes de clase"
+          hint="Qué enseñar"
+        />
+      </TileGroup>
+      <TileGroup title="Alumnos">
+        <Tile
+          to={sectionPath(selectedDojo, 'alumnos')}
+          icon={<IconUsers />}
+          label="Alumnos"
+          hint={`${students.length} en total`}
+        />
+        <Tile
+          to={`${dojoBase}/seguimiento`}
+          icon={<IconUser />}
+          label="Seguimiento"
+          hint="Quién no viene"
+          badge={inactiveCount || null}
+        />
+        <Tile to={`${dojoBase}/grados`} icon={<IconBelt />} label="Grados" hint="Requisitos" />
+        <Tile
+          to={`${dojoBase}/exams`}
+          icon={<IconMedal />}
+          label="Examen"
+          hint="Convocar y aprobar"
+          badge={readyCount || null}
+        />
+        <Tile
+          to={`${dojoBase}/libreta`}
+          icon={<IconBook />}
+          label="Libreta"
+          hint="Seminarios y cursos"
+        />
+      </TileGroup>
+      <TileGroup title="Comunicación">
+        <Tile
+          to={sectionPath(selectedDojo, 'eventos')}
+          icon={<IconFlag />}
+          label="Eventos"
+          hint={`${upcomingEvents.length} próximos`}
+        />
+        <Tile
+          to={sectionPath(selectedDojo, 'material')}
+          icon={<IconBook />}
+          label="Material"
+          hint={`${contents.length} publicados`}
+        />
+        <Tile
+          to={`${dojoBase}/consents`}
+          icon={<IconSignature />}
+          label="Autorizaciones"
+          hint="Firmas"
+          badge={consentPending || null}
+        />
+      </TileGroup>
+      <TileGroup title="Gestión">
+        <Tile
+          to={`${dojoBase}/finance`}
+          icon={<IconWallet />}
+          label="Caja"
+          hint="Cobros y gastos"
+        />
+        <Tile
+          to={`${dojoBase}/stats`}
+          icon={<IconChart />}
+          label="Estadísticas"
+          hint="Asistencia y avance"
+        />
+        <Tile to={`${dojoBase}/torneos`} icon={<IconMedal />} label="Torneos" hint="Resultados" />
+        <Tile to="/marcadores" icon={<IconScore />} label="Marcadores" hint="Para competir" />
+      </TileGroup>
+      <TileGroup title="Escuela">
+        {canSwitch ? (
+          <Tile
+            to="/professor"
+            icon={<IconSwap />}
+            label="Cambiar escuela"
+            hint={`${dojos.length} escuelas`}
+          />
+        ) : null}
+        <Tile
+          onClick={() => void refreshDojo()}
+          icon={<IconRefresh />}
+          label="Actualizar"
+          hint={loadingDojoData ? 'Cargando…' : 'Traer lo último'}
+        />
+      </TileGroup>
+    </>
+  );
+
+  return (
+    <div className="screen">
+      <div className="desktopOnly">
+        <PageHeader
+          title={selectedDojoName ?? 'Escuela'}
+          action={
+            canSwitch ? (
+              <Link className="button secondary" to="/professor">
+                Cambiar escuela
+              </Link>
+            ) : undefined
+          }
+        />
+      </div>
+      <div className="desktopOnly">
+        <SectionTabs
+          label="Secciones de la escuela"
+          items={SECTIONS.map(s => ({
+            to: sectionPath(selectedDojo, s.key),
+            label: s.label,
+            active: s.key === section,
+            badge: s.key === 'herramientas' ? consentPending || undefined : undefined,
+          }))}
+        />
+      </div>
+
+      {showAddStudent || showAddContent || showEventForm ? null : messages}
+
+      {section === 'inicio' ? homeSection : null}
+      {section === 'alumnos' ? studentsSection : null}
+      {section === 'material' ? materialSection : null}
+      {section === 'eventos' ? eventsSection : null}
+      {section === 'herramientas' ? toolsSection : null}
+
+      {showAddStudent ? (
+        <Sheet title="Nuevo alumno" onClose={closeStudentForm}>
+          <form className="form" onSubmit={e => void onAddStudent(e)}>
+            {formError ? (
+              <div className="alert error" style={{ marginBottom: 12 }}>
+                {formError}
+              </div>
+            ) : null}
+            <div className="formGrid">
+              <label className="fieldLabel">
+                Nombre
+                <input
+                  className="input"
+                  value={studentForm.name}
+                  onChange={e => setStudentForm({ ...studentForm, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Email
+                <input
+                  className="input"
+                  type="email"
+                  value={studentForm.email}
+                  onChange={e => setStudentForm({ ...studentForm, email: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Contraseña temporal (opcional)
+                <input
+                  className="input"
+                  type="password"
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={studentForm.password}
+                  onChange={e => setStudentForm({ ...studentForm, password: e.target.value })}
+                  placeholder="Vacía: le enviamos un correo para crearla"
+                />
+                <small className="muted">
+                  Si la defines, deberá cambiarla al entrar por primera vez.
+                </small>
+              </label>
+              <label className="fieldLabel">
+                Grado
+                <select
+                  className="input"
+                  value={studentForm.gradeId}
+                  onChange={e => setStudentForm({ ...studentForm, gradeId: e.target.value })}
+                  required
+                >
+                  {grades.map(g => (
+                    <option key={g.id} value={g.id}>
+                      {g.order}. {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label
+              className="fieldLabel"
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'flex-start',
+                marginTop: 12,
+                fontWeight: 500,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={studentForm.tutorOk}
+                onChange={e => setStudentForm({ ...studentForm, tutorOk: e.target.checked })}
+                style={{ marginTop: 3 }}
+                required
+              />
+              <span>
+                Confirmo que el alumno es mayor de edad o que su tutor/a autorizó el alta de esta
+                cuenta. No registraré datos sensibles innecesarios en notas libres.
+              </span>
+            </label>
+            <button
+              className="button block large"
+              type="submit"
+              disabled={savingStudent}
+              style={{ marginTop: 14 }}
+            >
+              {savingStudent ? 'Guardando…' : 'Agregar alumno'}
+            </button>
+          </form>
+        </Sheet>
+      ) : null}
+
+      {showAddContent ? (
+        <Sheet title="Nuevo contenido" onClose={closeContentForm}>
+          <form className="form" onSubmit={e => void onAddContent(e)}>
+            {formError ? (
+              <div className="alert error" style={{ marginBottom: 12 }}>
+                {formError}
+              </div>
+            ) : null}
+            <div className="formGrid">
+              <label className="fieldLabel">
+                Título
+                <input
+                  className="input"
+                  value={contentForm.title}
+                  onChange={e => setContentForm({ ...contentForm, title: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Tipo
+                <select
+                  className="input"
+                  value={contentForm.type}
+                  onChange={e =>
+                    setContentForm({
+                      ...contentForm,
+                      type: e.target.value as typeof contentForm.type,
+                    })
+                  }
+                >
+                  <option value="TEXT">Texto</option>
+                  <option value="LINK">Enlace</option>
+                  <option value="PDF">PDF</option>
+                  <option value="VIDEO">Video</option>
+                </select>
+              </label>
+              <label className="fieldLabel">
+                Grado (opcional)
+                <select
+                  className="input"
+                  value={contentForm.gradeId}
+                  onChange={e => setContentForm({ ...contentForm, gradeId: e.target.value })}
+                >
+                  <option value="">Global (todo el estilo)</option>
+                  {grades.map(g => (
+                    <option key={g.id} value={g.id}>
+                      {g.order}. {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="fieldLabel">
+                URL {contentForm.type === 'TEXT' ? '(opcional)' : '(obligatoria)'}
+                <input
+                  className="input"
+                  value={contentForm.url}
+                  onChange={e => setContentForm({ ...contentForm, url: e.target.value })}
+                />
+              </label>
+              <label className="fieldLabel" style={{ gridColumn: '1 / -1' }}>
+                Texto (opcional)
+                <textarea
+                  className="input"
+                  value={contentForm.body}
+                  onChange={e => setContentForm({ ...contentForm, body: e.target.value })}
+                  rows={3}
+                />
+              </label>
+            </div>
+            <button
+              className="button block large"
+              type="submit"
+              disabled={savingContent}
+              style={{ marginTop: 14 }}
+            >
+              {savingContent ? 'Creando…' : 'Crear contenido'}
+            </button>
+          </form>
+        </Sheet>
+      ) : null}
+
+      {showEventForm ? (
+        <Sheet title={editingEventId ? 'Editar evento' : 'Nuevo evento'} onClose={closeEventForm}>
+          <form className="form" onSubmit={e => void onSaveEvent(e)}>
+            {formError ? (
+              <div className="alert error" style={{ marginBottom: 12 }}>
+                {formError}
+              </div>
+            ) : null}
+            <div className="formGrid">
+              <label className="fieldLabel">
+                Título
+                <input
+                  className="input"
+                  value={eventForm.title}
+                  onChange={e => setEventForm({ ...eventForm, title: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Fecha
+                <input
+                  className="input"
+                  type="date"
+                  value={eventForm.date}
+                  onChange={e => setEventForm({ ...eventForm, date: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="fieldLabel">
+                Hora (opcional)
+                <input
+                  className="input"
+                  type="time"
+                  value={eventForm.time}
+                  onChange={e => setEventForm({ ...eventForm, time: e.target.value })}
+                />
+              </label>
+              <label className="fieldLabel">
+                Lugar (opcional)
+                <input
+                  className="input"
+                  value={eventForm.place}
+                  onChange={e => setEventForm({ ...eventForm, place: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="fieldLabel" style={{ marginTop: 12, display: 'block' }}>
+              Detalle (opcional)
+              <textarea
+                className="input"
+                rows={3}
+                value={eventForm.body}
+                onChange={e => setEventForm({ ...eventForm, body: e.target.value })}
+              />
+            </label>
+            <button
+              className="button block large"
+              type="submit"
+              disabled={savingEvent}
+              style={{ marginTop: 14 }}
+            >
+              {savingEvent ? 'Guardando…' : editingEventId ? 'Guardar cambios' : 'Publicar evento'}
+            </button>
+          </form>
+        </Sheet>
+      ) : null}
     </div>
   );
 }

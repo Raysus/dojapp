@@ -1,35 +1,56 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import ConsentChoiceList from '../components/consents/ConsentChoiceList';
 import StripeDots from '../components/StripeDots';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
-import { IconDojo } from '../components/icons';
+import { ActionRow, SectionTabs, SectionTitle } from '../components/AppUi';
+import {
+  IconBelt,
+  IconClock,
+  IconFamily,
+  IconFlag,
+  IconMedal,
+  IconSignature,
+} from '../components/icons';
+import { initialsOf } from '../components/initials';
 import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { medalsText } from '../platform/tournament';
 import type { MyConsentBlock } from '../services/consents.service';
-import { getMyChildren, signChildConsents, type Child, type ChildDojo } from '../services/guardians.service';
+import {
+  getMyChildren,
+  signChildConsents,
+  type Child,
+  type ChildDojo,
+} from '../services/guardians.service';
 import { apiErrorMessage } from '../utils/apiError';
 import { changedDecisions, initialSelection, type ConsentSelection } from '../utils/consents';
 import { formatEventWhen } from '../utils/eventFormat';
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+const pendingOf = (child: Child) =>
+  child.dojos.reduce((acc, d) => acc + (d.consents?.pendingCount ?? 0), 0);
+
 function ChildConsents({
   studentId,
   childName,
   block,
+  showDojo,
   onSaved,
 }: {
   studentId: string;
   childName: string;
   block: MyConsentBlock;
+  showDojo: boolean;
   onSaved: (block: MyConsentBlock) => void;
 }) {
   const [open, setOpen] = useState(block.pendingCount > 0);
-  const [selection, setSelection] = useState<ConsentSelection>(() => initialSelection(block.consents));
+  const [selection, setSelection] = useState<ConsentSelection>(() =>
+    initialSelection(block.consents),
+  );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
@@ -47,18 +68,31 @@ function ChildConsents({
         onSaved(updated);
         setSelection(initialSelection(updated.consents));
       }
-      setMessage({ kind: 'success', text: 'Respuestas guardadas a tu nombre. Puedes cambiarlas cuando quieras.' });
+      setMessage({
+        kind: 'success',
+        text: 'Respuestas guardadas a tu nombre. Puedes cambiarlas cuando quieras.',
+      });
     } catch (err) {
-      setMessage({ kind: 'error', text: apiErrorMessage(err) ?? 'No se pudieron guardar las respuestas.' });
+      setMessage({
+        kind: 'error',
+        text: apiErrorMessage(err) ?? 'No se pudieron guardar las respuestas.',
+      });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="familyConsents">
-      <button type="button" className="listAction familyConsents-toggle" onClick={() => setOpen(v => !v)}>
-        <span>Autorizaciones de {firstName(childName)}</span>
+    <div className="card familyConsents">
+      <button
+        type="button"
+        className="listAction familyConsents-toggle"
+        onClick={() => setOpen(v => !v)}
+      >
+        <span>
+          Autorizaciones de {firstName(childName)}
+          {showDojo ? <span className="muted"> · {block.dojoName}</span> : null}
+        </span>
         {block.pendingCount ? (
           <span className="pill pill-consent-PENDING">{block.pendingCount} por responder</span>
         ) : (
@@ -78,107 +112,192 @@ function ChildConsents({
             disabled={saving}
           />
           {message ? <div className={`alert ${message.kind}`}>{message.text}</div> : null}
-          <div>
-            <button className="button" type="button" disabled={saving} onClick={() => void save()}>
-              {saving ? 'Guardando…' : 'Guardar como apoderado/a'}
-            </button>
-          </div>
+          <button
+            className="button block"
+            type="button"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            {saving ? 'Guardando…' : 'Guardar como apoderado/a'}
+          </button>
         </div>
       ) : null}
     </div>
   );
 }
 
-function ChildDojoCard({
+function ChildSummary({ child }: { child: Child }) {
+  const name = firstName(child.name);
+  const totalMedals = child.medals.gold + child.medals.silver + child.medals.bronze;
+  const medals = totalMedals ? medalsText(child.medals) : null;
+  const main = child.dojos.find(d => d.stats) ?? child.dojos[0] ?? null;
+  const stats = main?.stats ?? null;
+  const pending = pendingOf(child);
+  const multiDojo = child.dojos.length > 1;
+
+  return (
+    <>
+      <section className="heroCard" aria-label={`Resumen de ${name}`}>
+        <div className="row" style={{ alignItems: 'center' }}>
+          <span className="avatar large" aria-hidden="true">
+            {initialsOf(child.name)}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            {main ? <span className="heroKicker">{main.dojoName}</span> : null}
+            <h2 className="heroTitle">{child.name}</h2>
+            {child.relation || medals ? (
+              <p style={{ margin: '2px 0 0', fontSize: 13 }}>
+                {[child.relation, medals].filter(Boolean).join(' · ')}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {stats ? (
+          <>
+            <div className="heroMeta">
+              <span className="heroChip">
+                <IconBelt /> {stats.grade}
+              </span>
+              {stats.stripes?.max ? (
+                <span className="heroChip">
+                  <StripeDots count={stats.stripes.count} max={stats.stripes.max} />
+                </span>
+              ) : null}
+            </div>
+            <div className="heroStats">
+              <div className="heroStat">
+                <span className="heroStatValue">{stats.attendance.percentage}%</span>
+                <span className="heroStatLabel">
+                  {stats.attendance.attendedClasses}/{stats.attendance.totalClasses} clases
+                </span>
+              </div>
+              <div className="heroStat">
+                <span className="heroStatValue">{stats.gradeHistory?.length ?? 0}</span>
+                <span className="heroStatLabel">Grados</span>
+              </div>
+              <div className="heroStat">
+                <span className="heroStatValue">{totalMedals}</span>
+                <span className="heroStatLabel">Medallas</span>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </section>
+
+      {pending ? (
+        <ActionRow
+          to="/familia?ver=firmas"
+          icon={<IconSignature />}
+          tone="strike"
+          title={`Autorizaciones de ${name}`}
+          detail="Uso de imagen, avisos y torneos."
+          trailing={<span className="pill pill-consent-PENDING">{pending} por responder</span>}
+        />
+      ) : null}
+
+      {child.dojos.map(dojo => (
+        <ChildDojoDetail key={dojo.dojoId} child={child} dojo={dojo} showDojo={multiDojo} />
+      ))}
+    </>
+  );
+}
+
+function ChildDojoDetail({
   child,
   dojo,
-  onConsents,
+  showDojo,
 }: {
   child: Child;
   dojo: ChildDojo;
-  onConsents: (block: MyConsentBlock) => void;
+  showDojo: boolean;
 }) {
   const stats = dojo.stats;
   const name = firstName(child.name);
   const next = dojo.schedule?.next
-    ? { slot: dojo.schedule.slots.find(s => s.id === dojo.schedule?.next?.slotId), date: dojo.schedule.next.date }
+    ? {
+        slot: dojo.schedule.slots.find(s => s.id === dojo.schedule?.next?.slotId),
+        date: dojo.schedule.next.date,
+      }
     : null;
   const lastPromotion = stats?.gradeHistory?.[0];
 
   return (
-    <div className="familyDojo">
-      <p className="muted familyDojo-name">{dojo.dojoName}</p>
-      {stats ? (
-        <>
-          <p className="familyGrade">
-            <strong>{stats.grade}</strong>
-            {stats.stripes?.max ? <StripeDots count={stats.stripes.count} max={stats.stripes.max} /> : null}
-          </p>
-          {stats.examCall?.called ? (
-            <p className="exam-callNotice" role="status">
-              {name} está llamado/a a examen{stats.examCall.targetGrade ? ` (${stats.examCall.targetGrade})` : ''}
-              {stats.examCall.notes ? ` · ${stats.examCall.notes}` : ''}
-            </p>
-          ) : stats.nextGrade ? (
-            <p className="muted">
-              {stats.nextGrade.requirementsMet
-                ? `Cumple los requisitos para rendir ${stats.nextGrade.name}.`
-                : `Para ${stats.nextGrade.name}: ${stats.nextGrade.gaps.join(' · ').toLowerCase()}.`}
-            </p>
-          ) : null}
-          <p className="muted">
-            Asistencia: {stats.attendance.attendedClasses}/{stats.attendance.totalClasses} clases (
-            {stats.attendance.percentage}%)
-          </p>
-          {lastPromotion ? (
-            <p className="muted">
-              Último grado: {lastPromotion.toGrade} ·{' '}
-              {new Date(lastPromotion.promotedAt).toLocaleDateString('es-CL')}
-              {lastPromotion.certificateCode ? (
-                <>
-                  {' · '}
-                  <Link className="link" to={`/diploma/${lastPromotion.certificateCode}`}>
-                    Diploma
-                  </Link>
-                </>
-              ) : null}
-            </p>
-          ) : null}
-        </>
-      ) : (
-        <p className="muted">El sensei aún no le asigna grado en esta escuela.</p>
-      )}
+    <section className="stack" style={{ gap: 10 }}>
+      <SectionTitle>{showDojo ? dojo.dojoName : 'En la escuela'}</SectionTitle>
+      <div className="actionList">
+        {!stats ? (
+          <div className="emptyHint">El sensei aún no le asigna grado en esta escuela.</div>
+        ) : stats.examCall?.called ? (
+          <div role="status">
+            <ActionRow
+              icon={<IconMedal />}
+              tone="gold"
+              title={`${name} está llamado/a a examen${
+                stats.examCall.targetGrade ? ` (${stats.examCall.targetGrade})` : ''
+              }${stats.examCall.notes ? ` · ${stats.examCall.notes}` : ''}`}
+            />
+          </div>
+        ) : stats.nextGrade ? (
+          <ActionRow
+            icon={<IconBelt />}
+            tone={stats.nextGrade.requirementsMet ? 'tatami' : 'default'}
+            title={`Siguiente grado: ${stats.nextGrade.name}`}
+            detail={
+              stats.nextGrade.requirementsMet
+                ? 'Cumple los requisitos para rendir.'
+                : `Le falta: ${stats.nextGrade.gaps.join(' · ').toLowerCase()}.`
+            }
+          />
+        ) : null}
 
-      {next?.slot ? (
-        <p>
-          Próxima clase: {formatEventWhen(next.date, next.slot.startTime)} · {next.slot.name}
-        </p>
-      ) : null}
+        {next?.slot ? (
+          <ActionRow
+            icon={<IconClock />}
+            title={`Próxima clase · ${formatEventWhen(next.date, next.slot.startTime)}`}
+            detail={next.slot.name}
+          />
+        ) : null}
 
-      {dojo.events.length ? (
-        <ul className="familyEvents">
-          {dojo.events.slice(0, 3).map(event => (
-            <li key={event.id}>
-              <strong>{event.title}</strong>{' '}
-              <span className="muted">
-                {formatEventWhen(event.date, event.time)}
-                {event.place ? ` · ${event.place}` : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+        {dojo.events.slice(0, 3).map(event => (
+          <ActionRow
+            key={event.id}
+            icon={<IconFlag />}
+            tone="tatami"
+            title={event.title}
+            detail={`${formatEventWhen(event.date, event.time)}${
+              event.place ? ` · ${event.place}` : ''
+            }`}
+          />
+        ))}
 
-      {dojo.consents ? (
-        <ChildConsents studentId={child.studentId} childName={child.name} block={dojo.consents} onSaved={onConsents} />
-      ) : null}
-    </div>
+        {lastPromotion ? (
+          <ActionRow
+            icon={<IconMedal />}
+            title={`Último grado: ${lastPromotion.toGrade}`}
+            detail={new Date(lastPromotion.promotedAt).toLocaleDateString('es-CL')}
+            trailing={
+              lastPromotion.certificateCode ? (
+                <Link
+                  className="button secondary small"
+                  to={`/diploma/${lastPromotion.certificateCode}`}
+                >
+                  Diploma
+                </Link>
+              ) : undefined
+            }
+          />
+        ) : null}
+      </div>
+    </section>
   );
 }
 
 export default function FamilyPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const view = new URLSearchParams(location.search).get('ver') === 'firmas' ? 'firmas' : 'resumen';
   const [children, setChildren] = useState<Child[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -186,7 +305,11 @@ export default function FamilyPage() {
     let alive = true;
     getMyChildren()
       .then(rows => alive && setChildren(rows))
-      .catch(e => alive && setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la información de tu familia.'))
+      .catch(
+        e =>
+          alive &&
+          setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la información de tu familia.'),
+      )
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -200,30 +323,47 @@ export default function FamilyPage() {
           ? child
           : {
               ...child,
-              dojos: child.dojos.map(d => (d.dojoId === block.dojoId ? { ...d, consents: block } : d)),
+              dojos: child.dojos.map(d =>
+                d.dojoId === block.dojoId ? { ...d, consents: block } : d,
+              ),
             },
       ),
     );
 
   if (loading) return <LoadingCard message="Cargando tu familia…" />;
 
+  const selected = children.find(c => c.studentId === selectedId) ?? children[0] ?? null;
+  const totalPending = children.reduce((acc, c) => acc + pendingOf(c), 0);
+
   return (
-    <div className="stack">
-      <PageHeader
-        title="Mi familia"
-        subtitle="El avance, las clases y los avisos de examen de tus hijos. Desde aquí respondes sus autorizaciones."
-        action={
-          user?.role === 'STUDENT' ? (
-            <Link className="button secondary" to="/student">
-              Mi entrenamiento
-            </Link>
-          ) : (
-            <Link className="button secondary" to="/account">
-              Mis datos
-            </Link>
-          )
-        }
-      />
+    <div className="screen">
+      <div className="desktopOnly">
+        <PageHeader
+          title="Mi familia"
+          subtitle="El avance, las clases y los avisos de examen de tus hijos. Desde aquí respondes sus autorizaciones."
+          action={
+            user?.role === 'STUDENT' ? (
+              <Link className="button secondary" to="/student">
+                Mi entrenamiento
+              </Link>
+            ) : undefined
+          }
+        />
+      </div>
+      <div className={user?.role === 'STUDENT' ? undefined : 'desktopOnly'}>
+        <SectionTabs
+          label="Secciones de familia"
+          items={[
+            { to: '/familia', label: 'Resumen', active: view === 'resumen' },
+            {
+              to: '/familia?ver=firmas',
+              label: 'Firmas',
+              active: view === 'firmas',
+              badge: totalPending || undefined,
+            },
+          ]}
+        />
+      </div>
 
       {error ? (
         <div className="alert error" role="alert">
@@ -233,37 +373,68 @@ export default function FamilyPage() {
 
       {!error && children.length === 0 ? (
         <EmptyState
-          icon={<IconDojo />}
+          icon={<IconFamily />}
           title="Aún no hay alumnos vinculados"
           description="Pide al sensei que te agregue como apoderado/a desde la ficha de tu hijo o hija."
         />
       ) : null}
 
-      {children.map(child => {
-        const medals = child.medals.gold + child.medals.silver + child.medals.bronze ? medalsText(child.medals) : null;
-        return (
-          <section key={child.studentId} className="card familyChild">
-            <div className="dojo-cardHeader">
-              <div>
-                <h2 style={{ margin: 0 }}>{child.name}</h2>
-                {child.relation || medals ? (
-                  <p className="muted" style={{ margin: '4px 0 0' }}>
-                    {[child.relation, medals].filter(Boolean).join(' · ')}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-            {child.dojos.map(dojo => (
-              <ChildDojoCard
-                key={dojo.dojoId}
-                child={child}
-                dojo={dojo}
-                onConsents={block => replaceConsents(child.studentId, block)}
-              />
-            ))}
-          </section>
-        );
-      })}
+      {view === 'resumen' && children.length > 1 ? (
+        <div className="childSwitcher" role="tablist" aria-label="Elegir hijo o hija">
+          {children.map(child => {
+            const active = child.studentId === selected?.studentId;
+            const pending = pendingOf(child);
+            return (
+              <button
+                key={child.studentId}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`childChip${active ? ' active' : ''}`}
+                onClick={() => setSelectedId(child.studentId)}
+              >
+                <span className="avatar" aria-hidden="true">
+                  {initialsOf(child.name)}
+                </span>
+                {firstName(child.name)}
+                {pending ? <span className="sectionTabBadge">{pending}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {view === 'resumen' && selected ? <ChildSummary child={selected} /> : null}
+
+      {view === 'firmas' && children.length ? (
+        <>
+          <p className="muted" style={{ fontSize: 14 }}>
+            Respondes a tu nombre como apoderado/a. Puedes cambiar cada respuesta cuando quieras.
+          </p>
+          {children.map(child => {
+            const blocks = child.dojos.filter(d => d.consents);
+            if (!blocks.length) return null;
+            return (
+              <section key={child.studentId} className="stack" style={{ gap: 10 }}>
+                <SectionTitle>{child.name}</SectionTitle>
+                {blocks.map(dojo => (
+                  <ChildConsents
+                    key={dojo.dojoId}
+                    studentId={child.studentId}
+                    childName={child.name}
+                    block={dojo.consents!}
+                    showDojo={blocks.length > 1}
+                    onSaved={block => replaceConsents(child.studentId, block)}
+                  />
+                ))}
+              </section>
+            );
+          })}
+          {!children.some(c => c.dojos.some(d => d.consents)) ? (
+            <div className="emptyHint">No hay autorizaciones que responder.</div>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

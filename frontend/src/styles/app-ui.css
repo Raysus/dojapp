@@ -1,0 +1,750 @@
+/* Shared building blocks for the role dashboards (phone first, also used on desktop). */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.phoneOnly {
+  display: none;
+}
+
+.mobileShell .phoneOnly {
+  display: revert;
+}
+
+.mobileShell .desktopOnly {
+  display: none;
+}
+
+/* Hero: ink card with gold accents, the visual anchor of each home screen. */
+.heroCard {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(224, 180, 90, 0.22), transparent 46%),
+    linear-gradient(160deg, #15130e, var(--ink) 70%);
+  color: var(--gi);
+  border: 1px solid rgba(224, 180, 90, 0.28);
+  box-shadow: var(--shadow);
+}
+
+.heroCard h2,
+.heroCard h3 {
+  color: var(--gi);
+}
+
+.heroCard p,
+.heroCard .muted {
+  color: rgba(243, 239, 230, 0.72);
+}
+
+.heroKicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.heroTitle {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.05;
+  color: var(--gi);
+}
+
+.heroMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heroChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gi);
+  background: rgba(243, 239, 230, 0.08);
+  border: 1px solid rgba(243, 239, 230, 0.14);
+}
+
+.heroChip.gold {
+  color: var(--ink);
+  background: var(--gold-bright);
+  border-color: var(--gold-bright);
+}
+
+.heroChip svg {
+  font-size: 14px;
+}
+
+.heroStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.heroStat {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(243, 239, 230, 0.06);
+  border: 1px solid rgba(243, 239, 230, 0.1);
+}
+
+.heroStatValue {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--gi);
+  line-height: 1.1;
+}
+
+.heroStatLabel {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(243, 239, 230, 0.6);
+}
+
+.heroActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.heroActions > :only-child {
+  grid-column: 1 / -1;
+}
+
+.heroActions .button {
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+
+a.button {
+  text-decoration: none;
+}
+
+.button.gold {
+  background: var(--gold-bright);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.button.gold:hover:not(:disabled) {
+  background: #ebc46f;
+}
+
+.button.onInk {
+  background: rgba(243, 239, 230, 0.08);
+  color: var(--gi);
+  border: 1px solid rgba(243, 239, 230, 0.2);
+  box-shadow: none;
+}
+
+.button.onInk:hover:not(:disabled) {
+  background: rgba(243, 239, 230, 0.16);
+}
+
+.button.block {
+  width: 100%;
+}
+
+.button.large {
+  min-height: 52px;
+  font-size: 15px;
+}
+
+/* Stripes on the belt, inside the hero. */
+.heroBelt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.heroBeltBar {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(243, 239, 230, 0.9), rgba(243, 239, 230, 0.75));
+  position: relative;
+}
+
+.heroBeltTip {
+  display: flex;
+  gap: 3px;
+  padding: 0 6px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ink);
+  align-items: center;
+  border: 1px solid rgba(243, 239, 230, 0.4);
+}
+
+.heroBeltTip i {
+  display: block;
+  width: 3px;
+  height: 8px;
+  background: var(--gold-bright);
+}
+
+/* Section title with optional link on the right. */
+.sectionTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle h2 {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sectionTitle a {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+  text-decoration: none;
+}
+
+/* Segmented, scrollable section tabs. */
+.sectionTabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.sectionTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sectionTab {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sectionTab:hover {
+  color: var(--text);
+}
+
+.sectionTab.active {
+  background: var(--ink);
+  color: var(--gold-bright);
+}
+
+:root[data-theme='dark'] .sectionTab.active {
+  background: var(--gold-bright);
+  color: var(--ink);
+}
+
+.sectionTabBadge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--strike);
+  color: #fff;
+}
+
+.mobileShell .sectionTabs {
+  width: auto;
+  border-radius: 14px;
+}
+
+.mobileShell .sectionTab {
+  flex: 1;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+/* Tiles: big tap targets grouped by intent. */
+.tileGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tileGroupTitle {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.mobileShell .tileGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile:hover {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--border));
+  transform: translateY(-1px);
+}
+
+.tile:active {
+  transform: scale(0.98);
+}
+
+.mobileShell .tile {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 104px;
+  padding: 14px;
+}
+
+.tileIcon,
+.actionRowIcon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 21px;
+  background: var(--accent-soft);
+  color: var(--gold);
+}
+
+.tileIcon.tone-gold,
+.actionRowIcon.tone-gold {
+  background: var(--gold-bright);
+  color: var(--ink);
+}
+
+.tileIcon.tone-strike,
+.actionRowIcon.tone-strike {
+  background: rgba(196, 69, 45, 0.14);
+  color: var(--strike);
+}
+
+.tileIcon.tone-tatami,
+.actionRowIcon.tone-tatami {
+  background: rgba(47, 93, 56, 0.14);
+  color: var(--tatami);
+}
+
+:root[data-theme='dark'] .tileIcon.tone-tatami,
+:root[data-theme='dark'] .actionRowIcon.tone-tatami {
+  color: #7fc48d;
+}
+
+.tileText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tileLabel {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.tileHint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.tileBadge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--strike);
+  color: #fff;
+}
+
+/* Action rows: pending items, alerts and lists of links. */
+.actionList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a.actionRow:hover {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--border));
+}
+
+.actionRow.tone-strike {
+  border-color: rgba(196, 69, 45, 0.35);
+  background: color-mix(in srgb, var(--strike) 6%, var(--card));
+}
+
+.actionRow.tone-gold {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--border));
+  background: color-mix(in srgb, var(--gold) 9%, var(--card));
+}
+
+.actionRowText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.actionRowTitle {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.actionRowDetail {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.actionRowChevron {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+/* Avatar with initials. */
+.avatar {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  background: var(--ink);
+  color: var(--gold-bright);
+  border: 1.5px solid var(--gold-bright);
+}
+
+.avatar.large {
+  width: 60px;
+  height: 60px;
+  font-size: 20px;
+}
+
+.logoutButton {
+  color: var(--strike);
+  border-color: color-mix(in srgb, var(--strike) 40%, var(--border));
+}
+
+.logoutButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--strike) 8%, transparent);
+  border-color: var(--strike);
+}
+
+a.heroStat {
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+a.heroStat:hover {
+  border-color: rgba(224, 180, 90, 0.5);
+}
+
+/* Profile header on the account screen. */
+.profileHero {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.profileHero .heroTitle {
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+/* Child switcher for guardians. */
+.childSwitcher {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.childSwitcher::-webkit-scrollbar {
+  display: none;
+}
+
+.childChip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 14px 5px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.childChip .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+
+.childChip.active {
+  background: var(--ink);
+  color: var(--gi);
+  border-color: var(--gold-bright);
+}
+
+/* Compact list of students for the professor. */
+.rosterSearch {
+  position: sticky;
+  top: calc(var(--mobile-top-height) + env(safe-area-inset-top, 0px));
+  z-index: 5;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+.appShell .rosterSearch {
+  top: var(--header-height);
+}
+
+.rosterFilters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 8px;
+}
+
+.rosterFilters::-webkit-scrollbar {
+  display: none;
+}
+
+.filterChip {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filterChip.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--gold-bright);
+}
+
+:root[data-theme='dark'] .filterChip.active {
+  background: var(--gold-bright);
+  border-color: var(--gold-bright);
+  color: var(--ink);
+}
+
+.rosterRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rosterRow:hover {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--border));
+}
+
+.rosterRow .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+}
+
+.rosterRowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rosterRowName {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rosterRowMeta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Bottom sheet used for forms on the phone. */
+.sheetBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(7, 8, 6, 0.55);
+}
+
+.sheet {
+  width: min(640px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.sheetHandle {
+  width: 42px;
+  height: 4px;
+  margin: -8px auto 14px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 769px) {
+  .sheetBackdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: 22px;
+  }
+}
+
+.emptyHint {
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+button.emptyHint {
+  width: 100%;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button.emptyHint:hover {
+  border-color: var(--gold);
+  color: var(--text);
+}

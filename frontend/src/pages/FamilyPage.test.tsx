@@ -57,9 +57,9 @@ const child: guardians.Child = {
   ],
 };
 
-function renderPage() {
+function renderPage(route = '/familia') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <FamilyPage />
     </MemoryRouter>,
   );
@@ -87,7 +87,7 @@ describe('FamilyPage', () => {
       pendingCount: 0,
       consents: [{ ...pending('IMAGE_INTERNAL'), state: 'GRANTED', granted: true, signerIsGuardian: true }],
     });
-    renderPage();
+    renderPage('/familia?ver=firmas');
 
     const yes = await screen.findAllByRole('radio', { name: /Acepto/ });
     await userEvent.click(yes[0]);
@@ -97,6 +97,18 @@ describe('FamilyPage', () => {
       { kind: 'IMAGE_INTERNAL', granted: true },
     ]);
     expect(await screen.findByText('Al día')).toBeInTheDocument();
+  });
+
+  it('switches between children', async () => {
+    vi.mocked(guardians.getMyChildren).mockResolvedValue([
+      child,
+      { ...child, studentId: 'leo', name: 'Leo Pérez', relation: 'Padre' },
+    ]);
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /Leo/ }));
+    expect(screen.getByRole('heading', { name: 'Leo Pérez' })).toBeInTheDocument();
   });
 
   it('explains how to get linked when there are no children yet', async () => {

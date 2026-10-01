@@ -1,7 +1,7 @@
-import { Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import MobileLayout from './MobileLayout';
-import MobileTabBar from './MobileTabBar';
 import NetworkBanner from './NetworkBanner';
 import ProcessorAgreementGate from './ProcessorAgreementGate';
 import PasswordChangeGate from './PasswordChangeGate';
@@ -11,22 +11,38 @@ import { isPhoneShell } from '../platform/native';
 import BiometricGate from './BiometricGate';
 import NativePushBridge from './NativePushBridge';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useCompactViewport } from '../hooks/useCompactViewport';
+import { useAuth } from '../auth/AuthContext';
+import { dojoIdFromPath, rememberDojoId } from '../platform/currentDojo';
+
+function useTrackCurrentDojo() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (user?.role !== 'PROFESSOR') return;
+    const dojoId = dojoIdFromPath(pathname);
+    if (dojoId) rememberDojoId(dojoId);
+  }, [pathname, user?.role]);
+}
 
 export default function Layout() {
   useDocumentTitle();
+  useTrackCurrentDojo();
+  const compact = useCompactViewport();
 
-  const shell = isPhoneShell() ? (
-    <MobileLayout />
-  ) : (
-    <div className="appShell appShell--web">
-      <NetworkBanner />
-      <Header />
-      <main className="appMain">
-        <Outlet />
-      </main>
-      <MobileTabBar />
-    </div>
-  );
+  const shell =
+    isPhoneShell() || compact ? (
+      <MobileLayout />
+    ) : (
+      <div className="appShell appShell--web">
+        <NetworkBanner />
+        <Header />
+        <main className="appMain">
+          <Outlet />
+        </main>
+      </div>
+    );
 
   return (
     <BiometricGate>

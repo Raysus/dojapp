@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
-import { IconDojo } from '../components/icons';
+import { ActionRow } from '../components/AppUi';
+import { IconCheck, IconDojo } from '../components/icons';
 import { getMyDojos } from '../services/dojos.service';
+import { getCurrentDojo } from '../platform/currentDojo';
 
 type Dojo = { id: string; name: string };
 
 export default function ProfessorAttendanceHub() {
   const [dojos, setDojos] = useState<Dojo[]>([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
     getMyDojos()
@@ -20,13 +21,13 @@ export default function ProfessorAttendanceHub() {
   }, []);
 
   if (loading) return <LoadingCard message="Cargando escuelas…" />;
+  if (dojos.length === 1) return <Navigate to={`/dojos/${dojos[0].id}/attendance`} replace />;
+
+  const lastId = getCurrentDojo()?.id;
 
   return (
-    <div className="stack">
-      <PageHeader
-        title="Asistencia"
-        subtitle="Elige una escuela para pasar lista."
-      />
+    <div className="screen">
+      <PageHeader title="Asistencia" subtitle="Elige la escuela donde vas a pasar lista." />
 
       {dojos.length === 0 ? (
         <EmptyState
@@ -35,19 +36,18 @@ export default function ProfessorAttendanceHub() {
           description="Pide a un administrador que te asigne a una escuela."
         />
       ) : (
-        dojos.map(dojo => (
-          <button
-            key={dojo.id}
-            type="button"
-            className="card mobile-list-item listActionCard"
-            onClick={() => navigate(`/dojos/${dojo.id}/attendance`)}
-          >
-            <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <IconDojo aria-hidden /> {dojo.name}
-            </span>
-            <span className="muted">Pasar lista →</span>
-          </button>
-        ))
+        <div className="actionList">
+          {dojos.map(dojo => (
+            <ActionRow
+              key={dojo.id}
+              to={`/dojos/${dojo.id}/attendance`}
+              icon={<IconCheck />}
+              tone={dojo.id === lastId ? 'gold' : 'default'}
+              title={dojo.name}
+              detail={dojo.id === lastId ? 'Última abierta · Pasar lista' : 'Pasar lista'}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

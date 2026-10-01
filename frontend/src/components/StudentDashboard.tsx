@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import {
   getMyContents,
@@ -19,72 +20,93 @@ import { formatEventWhen } from '../utils/eventFormat';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import LoadingCard from './ui/LoadingCard';
-import { IconDojo } from './icons';
+import {
+  IconBook,
+  IconCalendar,
+  IconCheck,
+  IconClock,
+  IconDojo,
+  IconFamily,
+  IconFlag,
+  IconMedal,
+  IconSignature,
+  IconUser,
+} from './icons';
 import StripeDots from './StripeDots';
 import MyBudoCard from './MyBudoCard';
+import { ActionRow, SectionTabs, SectionTitle, Tile, TileGroup } from './AppUi';
 
-function StudentShortcuts() {
-  return (
-    <nav className="studentShortcuts" aria-label="Atajos">
-      <Link className="button ghost" to="/student#material">
-        Material
-      </Link>
-      <Link className="button ghost" to="/student#examen">
-        Examen
-      </Link>
-      <Link className="button ghost" to="/student/autorizaciones">
-        Autorizaciones
-      </Link>
-    </nav>
+type Section = 'inicio' | 'material' | 'clases' | 'progreso';
+
+const SECTION_PATH: Record<Section, string> = {
+  inicio: '/student',
+  material: '/student/material',
+  clases: '/student/clases',
+  progreso: '/student/progreso',
+};
+
+const SECTION_LABEL: Record<Section, string> = {
+  inicio: 'Inicio',
+  material: 'Material',
+  clases: 'Clases',
+  progreso: 'Progreso',
+};
+
+/** Old links (push notices, bookmarks) used hashes on /student. */
+const LEGACY_HASH: Record<string, Section> = {
+  '#material': 'material',
+  '#examen': 'progreso',
+  '#libreta': 'progreso',
+  '#eventos': 'clases',
+};
+
+function sectionFromPath(pathname: string): Section | null {
+  const found = (Object.keys(SECTION_PATH) as Section[]).find(
+    key => SECTION_PATH[key] === pathname,
   );
+  return found ?? null;
 }
 
-function FamilyBanner({ count }: { count: number }) {
-  if (!count) return null;
-  return (
-    <div className="card consentBanner">
-      <span>
-        Eres apoderado/a de {count === 1 ? 'un alumno' : `${count} alumnos`}: revisa su avance y sus
-        autorizaciones.
-      </span>
-      <Link className="button secondary" to="/familia">
-        Mi familia
-      </Link>
-    </div>
-  );
+type DashboardData = {
+  items: StudentContentsByDojo[];
+  eventBlocks: StudentEventsByDojo[];
+  stats: StudentStatsByDojo[];
+  schedule: MyScheduleBlock[];
+  hasMembership: boolean;
+  consentPending: number;
+  childCount: number;
+  firstName: string;
+  statsWarning: string | null;
+};
+
+function firstNameOf(name?: string | null) {
+  return (name ?? '').trim().split(/\s+/)[0] ?? '';
 }
 
-function ConsentsBanner({ pending }: { pending: number }) {
-  if (!pending) return null;
-  return (
-    <div className="card consentBanner" role="status">
-      <span>
-        Tienes <strong>{pending}</strong> {pending === 1 ? 'autorización' : 'autorizaciones'} por
-        responder (uso de imagen, avisos, torneos…).
-      </span>
-      <Link className="button" to="/student/autorizaciones">
-        Responder
-      </Link>
-    </div>
-  );
+function nextClassOf(block: MyScheduleBlock | undefined) {
+  if (!block?.next) return null;
+  const slot = block.slots.find(s => s.id === block.next?.slotId);
+  return slot ? { when: formatEventWhen(block.next.date, slot.startTime), name: slot.name } : null;
 }
 
-function ScheduleCard({ block }: { block: MyScheduleBlock | undefined }) {
-  if (!block?.slots.length) return null;
-  const nextSlot = block.next ? block.slots.find(s => s.id === block.next?.slotId) : null;
+function ScheduleCard({ block, showDojo }: { block: MyScheduleBlock; showDojo: boolean }) {
+  const next = nextClassOf(block);
   const days = WEEKDAYS.map(day => ({
     ...day,
     slots: block.slots.filter(s => s.weekday === day.value),
   })).filter(day => day.slots.length);
   return (
-    <div className="card">
-      <h3>Horario</h3>
-      {nextSlot && block.next ? (
-        <p className="exam-callNotice" role="status" style={{ marginTop: 10 }}>
-          Próxima clase: {formatEventWhen(block.next.date, nextSlot.startTime)} · {nextSlot.name}
-        </p>
+    <div className="card stack">
+      <h3>{showDojo ? `Horario · ${block.dojoName}` : 'Horario semanal'}</h3>
+      {next ? (
+        <ActionRow
+          icon={<IconClock />}
+          tone="gold"
+          title={`Próxima clase: ${next.when}`}
+          detail={next.name}
+        />
       ) : null}
-      <ul className="scheduleNext" style={{ marginTop: 12, listStyle: 'none', padding: 0 }}>
+      <ul className="scheduleNext" style={{ listStyle: 'none', padding: 0 }}>
         {days.map(day => (
           <li key={day.value}>
             <span>{day.label}</span>
@@ -98,17 +120,11 @@ function ScheduleCard({ block }: { block: MyScheduleBlock | undefined }) {
   );
 }
 
-function UpcomingEventsCard({
-  events,
-  id,
-}: {
-  events: StudentUpcomingEvent[];
-  id?: string;
-}) {
+function UpcomingEventsCard({ events, title }: { events: StudentUpcomingEvent[]; title: string }) {
   if (!events.length) return null;
   return (
-    <div className="card" id={id}>
-      <h3>Próximos eventos</h3>
+    <div className="card">
+      <h3>{title}</h3>
       <ul className="content-list" style={{ marginTop: 14 }}>
         {events.map(event => (
           <li key={event.id}>
@@ -129,25 +145,382 @@ function UpcomingEventsCard({
   );
 }
 
-export default function StudentDashboard() {
-  const [items, setItems] = useState<StudentContentsByDojo[]>([]);
-  const [eventBlocks, setEventBlocks] = useState<StudentEventsByDojo[]>([]);
-  const [stats, setStats] = useState<StudentStatsByDojo[]>([]);
-  const [hasMembership, setHasMembership] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [statsWarning, setStatsWarning] = useState<string | null>(null);
-  const [consentPending, setConsentPending] = useState(0);
-  const [schedule, setSchedule] = useState<MyScheduleBlock[]>([]);
-  const [childCount, setChildCount] = useState(0);
+function ContentList({ block }: { block: StudentContentsByDojo }) {
   const navigate = useNavigate();
-  const location = useLocation();
+  return (
+    <ul className="content-list">
+      {block.contents.map(c => (
+        <li key={c.id}>
+          <button
+            type="button"
+            className={`listAction content-item unlocked${c.completed ? ' completed' : ''}`}
+            onClick={() => navigate(`/dojos/${block.dojoId}/contents/${c.id}`)}
+          >
+            <span className="content-listItem">
+              <span className="content-listItemMain">
+                <span className="content-listItemTitle">{c.title}</span>
+                <span className="content-listItemMeta">
+                  {c.gradeId ? 'De tu grado' : 'Para toda la escuela'}
+                  {c.completed ? ' · Visto' : ''}
+                </span>
+              </span>
+              <span className="content-typeBadge">{formatContentType(c.type)}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  useEffect(() => {
-    const id = location.hash.replace('#', '');
-    if (!id || loading) return;
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [location.hash, loading, items, eventBlocks]);
+function HomeSection({ data }: { data: DashboardData }) {
+  const { items, stats, eventBlocks, schedule } = data;
+  const main = stats[0] ?? null;
+  const mainBlock = items.find(b => b.dojoId === main?.dojoId) ?? items[0] ?? null;
+  const dojoName = main?.dojoName ?? mainBlock?.dojoName ?? eventBlocks[0]?.dojoName ?? '';
+  const grade = main?.grade ?? mainBlock?.grade ?? null;
+  const contentsCount = items.reduce((acc, b) => acc + b.contents.length, 0);
+  const next = nextClassOf(
+    schedule.find(s => s.dojoId === (main?.dojoId ?? mainBlock?.dojoId)) ?? schedule[0],
+  );
+  const nextEvent = eventBlocks.flatMap(b => b.events)[0] ?? null;
+  const latest = mainBlock ? { ...mainBlock, contents: mainBlock.contents.slice(0, 3) } : null;
+  const examCall = stats.find(s => s.examCall?.called) ?? null;
+
+  return (
+    <>
+      <section className="heroCard" aria-label="Tu resumen">
+        <div>
+          {dojoName ? <span className="heroKicker">{dojoName}</span> : null}
+          <h2 className="heroTitle">{data.firstName ? `Hola, ${data.firstName}` : 'Hola'}</h2>
+        </div>
+        <div className="heroMeta">
+          {grade ? (
+            <span className="heroChip">
+              <IconMedal /> {grade}
+            </span>
+          ) : null}
+          {main?.stripes?.max ? (
+            <span className="heroChip">
+              <StripeDots count={main.stripes.count} max={main.stripes.max} />
+            </span>
+          ) : null}
+          {examCall ? (
+            <span className="heroChip gold">
+              Llamado a examen
+              {examCall.examCall.targetGrade ? ` · ${examCall.examCall.targetGrade}` : ''}
+            </span>
+          ) : null}
+        </div>
+        <div className="heroStats">
+          <div className="heroStat">
+            <span className="heroStatValue">{main ? `${main.attendance.percentage}%` : '—'}</span>
+            <span className="heroStatLabel">Asistencia</span>
+          </div>
+          <div className="heroStat">
+            <span className="heroStatValue">{main ? main.attendance.attendedClasses : '—'}</span>
+            <span className="heroStatLabel">Clases</span>
+          </div>
+          <div className="heroStat">
+            <span className="heroStatValue">{contentsCount}</span>
+            <span className="heroStatLabel">Material</span>
+          </div>
+        </div>
+        <div className="heroActions">
+          <Link className="button gold" to={SECTION_PATH.material}>
+            Ver material
+          </Link>
+          <Link className="button onInk" to={SECTION_PATH.progreso}>
+            Mi progreso
+          </Link>
+        </div>
+      </section>
+
+      {data.consentPending || examCall || data.childCount || data.statsWarning ? (
+        <section className="stack" style={{ gap: 10 }}>
+          <SectionTitle>Para ti</SectionTitle>
+          <div className="actionList">
+            {data.consentPending ? (
+              <ActionRow
+                to="/student/autorizaciones"
+                icon={<IconSignature />}
+                tone="strike"
+                title={`Tienes ${data.consentPending} ${
+                  data.consentPending === 1 ? 'autorización' : 'autorizaciones'
+                } por responder`}
+                detail="Uso de imagen, avisos y torneos."
+              />
+            ) : null}
+            {examCall ? (
+              <ActionRow
+                to={SECTION_PATH.progreso}
+                icon={<IconMedal />}
+                tone="gold"
+                title="Estás llamado a examen"
+                detail={
+                  examCall.examCall.targetGrade
+                    ? `Rindes ${examCall.examCall.targetGrade}.`
+                    : 'Revisa los detalles.'
+                }
+              />
+            ) : null}
+            {data.childCount ? (
+              <ActionRow
+                to="/familia"
+                icon={<IconFamily />}
+                title="Mi familia"
+                detail={`Eres apoderado/a de ${
+                  data.childCount === 1 ? 'un alumno' : `${data.childCount} alumnos`
+                }.`}
+              />
+            ) : null}
+            {data.statsWarning ? (
+              <div className="alert error" role="status">
+                {data.statsWarning}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {next || nextEvent ? (
+        <section className="stack" style={{ gap: 10 }}>
+          <SectionTitle action={<Link to={SECTION_PATH.clases}>Ver horario</Link>}>
+            Lo que viene
+          </SectionTitle>
+          <div className="actionList">
+            {next ? (
+              <ActionRow
+                to={SECTION_PATH.clases}
+                icon={<IconClock />}
+                title={`Próxima clase · ${next.when}`}
+                detail={next.name}
+              />
+            ) : null}
+            {nextEvent ? (
+              <ActionRow
+                to={SECTION_PATH.clases}
+                icon={<IconFlag />}
+                tone="tatami"
+                title={nextEvent.title}
+                detail={`${formatEventWhen(nextEvent.date, nextEvent.time)}${
+                  nextEvent.place ? ` · ${nextEvent.place}` : ''
+                }`}
+              />
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {latest?.contents.length ? (
+        <section className="stack" style={{ gap: 10 }}>
+          <SectionTitle action={<Link to={SECTION_PATH.material}>Ver todo</Link>}>
+            Lo último en material
+          </SectionTitle>
+          <ContentList block={latest} />
+        </section>
+      ) : null}
+
+      <TileGroup title="Atajos">
+        <Tile
+          to="/student/autorizaciones"
+          icon={<IconSignature />}
+          label="Firmas"
+          hint="Autorizaciones"
+          badge={data.consentPending || null}
+        />
+        <Tile
+          to={SECTION_PATH.clases}
+          icon={<IconCalendar />}
+          label="Clases"
+          hint="Horario y eventos"
+        />
+        <Tile
+          to={SECTION_PATH.progreso}
+          icon={<IconMedal />}
+          label="Libreta"
+          hint="Grados y torneos"
+        />
+        {data.childCount ? (
+          <Tile to="/familia" icon={<IconFamily />} label="Mi familia" hint="Tus hijos" />
+        ) : (
+          <Tile to="/account" icon={<IconUser />} label="Mis datos" hint="Perfil y contacto" />
+        )}
+      </TileGroup>
+    </>
+  );
+}
+
+function MaterialSection({ data }: { data: DashboardData }) {
+  const blocks = data.items;
+  if (!blocks.length) {
+    return (
+      <EmptyState
+        icon={<IconBook />}
+        title="Sin material todavía"
+        description="Cuando tu profesor publique material para tu grado, aparecerá aquí."
+      />
+    );
+  }
+  return (
+    <>
+      <p className="muted" style={{ fontSize: 14 }}>
+        El material de tu grado. Lo de más adelante aparece cuando tu profesor lo habilite o
+        apruebes el examen.
+      </p>
+      {blocks.map(block => (
+        <section key={block.dojoId} className="stack" style={{ gap: 10 }}>
+          <SectionTitle>
+            {blocks.length > 1 ? `${block.dojoName} · ${block.grade}` : block.grade}
+          </SectionTitle>
+          {block.contents.length ? (
+            <ContentList block={block} />
+          ) : (
+            <div className="emptyHint">Tu profesor aún no publica material para tu grado.</div>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+function ClassesSection({ data }: { data: DashboardData }) {
+  const withSlots = data.schedule.filter(block => block.slots.length);
+  const multi = new Set([...data.schedule, ...data.eventBlocks].map(b => b.dojoId)).size > 1;
+  const events = data.eventBlocks.filter(block => block.events.length);
+  if (!withSlots.length && !events.length) {
+    return (
+      <EmptyState
+        icon={<IconCalendar />}
+        title="Sin horario publicado"
+        description="Cuando tu escuela publique el horario o un evento, lo verás aquí."
+      />
+    );
+  }
+  return (
+    <>
+      {withSlots.length ? (
+        withSlots.map(block => <ScheduleCard key={block.dojoId} block={block} showDojo={multi} />)
+      ) : (
+        <p className="emptyHint">Tu escuela aún no publica el horario semanal.</p>
+      )}
+      {events.map(block => (
+        <UpcomingEventsCard
+          key={block.dojoId}
+          events={block.events}
+          title={multi ? `Próximos eventos · ${block.dojoName}` : 'Próximos eventos'}
+        />
+      ))}
+    </>
+  );
+}
+
+function ProgressSection({ data }: { data: DashboardData }) {
+  const multi = data.stats.length > 1;
+  return (
+    <>
+      {data.statsWarning ? (
+        <div className="alert error" role="status">
+          {data.statsWarning}
+        </div>
+      ) : null}
+      {data.stats.map(s => (
+        <div key={s.dojoId} className="card stack">
+          <div className="dojo-cardTitle">
+            <span className="dojo-cardIcon" aria-hidden="true">
+              <IconMedal />
+            </span>
+            <div>
+              <h2>{s.grade}</h2>
+              {multi ? <p className="muted">{s.dojoName}</p> : null}
+              {s.stripes?.max ? <StripeDots count={s.stripes.count} max={s.stripes.max} /> : null}
+            </div>
+          </div>
+
+          {s.examCall?.called ? (
+            <ActionRow
+              icon={<IconMedal />}
+              tone="gold"
+              title={`Estás llamado a examen${
+                s.examCall.targetGrade ? ` (${s.examCall.targetGrade})` : ''
+              }`}
+              detail={s.examCall.notes ?? 'Tu profesor te avisará fecha y hora.'}
+            />
+          ) : s.nextGrade ? (
+            <ActionRow
+              icon={<IconCheck />}
+              tone={s.nextGrade.requirementsMet ? 'tatami' : 'default'}
+              title={`Siguiente grado: ${s.nextGrade.name}`}
+              detail={
+                s.nextGrade.requirementsMet
+                  ? 'Cumples los requisitos para rendir.'
+                  : `Te falta: ${s.nextGrade.gaps.join(' · ').toLowerCase()}.`
+              }
+            />
+          ) : null}
+
+          <div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <strong>Asistencia · {s.attendance.percentage}%</strong>
+              <span className="muted">
+                {s.attendance.attendedClasses}/{s.attendance.totalClasses} clases
+              </span>
+            </div>
+            <div className="progress" style={{ marginTop: 8 }}>
+              <div className="progress-bar" style={{ width: `${s.attendance.percentage}%` }} />
+            </div>
+          </div>
+
+          {s.gradeHistory?.length ? (
+            <div>
+              <strong>Historial de grados</strong>
+              <ul className="timeline compact">
+                {s.gradeHistory.slice(0, 6).map(row => (
+                  <li key={row.id}>
+                    <span className="timeline-title">
+                      {row.fromGrade ? `${row.fromGrade} → ${row.toGrade}` : row.toGrade}
+                    </span>
+                    <span className="muted">
+                      {' '}
+                      · {new Date(row.promotedAt).toLocaleDateString('es-CL')}
+                      {row.viaExam ? ' · examen' : ''}
+                    </span>
+                    {row.certificateCode ? (
+                      <>
+                        {' '}
+                        <Link className="link" to={`/diploma/${row.certificateCode}`}>
+                          Diploma
+                        </Link>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ))}
+      {!data.stats.length && !data.statsWarning ? (
+        <div className="emptyHint">
+          Cuando tengas grado y asistencia registrada, verás tu avance aquí.
+        </div>
+      ) : null}
+      <MyBudoCard />
+    </>
+  );
+}
+
+let cache: { userId: string; data: DashboardData } | null = null;
+
+export default function StudentDashboard() {
+  const location = useLocation();
+  const { user } = useAuth();
+  const userId = user?.sub ?? '';
+  const section = sectionFromPath(location.pathname) ?? 'inicio';
+  const cachedData = cache?.userId === userId ? cache.data : null;
+  const [data, setData] = useState<DashboardData | null>(cachedData);
+  const [loading, setLoading] = useState(!cachedData);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -155,14 +528,11 @@ export default function StudentDashboard() {
     async function load() {
       try {
         setError(null);
-        setStatsWarning(null);
-
+        let statsWarning: string | null = null;
         const [contents, s, profile, upcoming, consents, mySchedule] = await Promise.all([
           getMyContents(),
           getMyStats().catch(() => {
-            if (mounted) {
-              setStatsWarning('No se pudo cargar la asistencia.');
-            }
+            statsWarning = 'No se pudo cargar la asistencia.';
             return [] as StudentStatsByDojo[];
           }),
           getMyProfile().catch(() => null),
@@ -172,16 +542,20 @@ export default function StudentDashboard() {
         ]);
 
         if (!mounted) return;
-
-        setSchedule(mySchedule);
-        setChildCount(profile?.children ?? 0);
-        setItems(contents);
-        setStats(s);
-        setEventBlocks(upcoming);
-        setConsentPending(consents.reduce((acc, b) => acc + b.pendingCount, 0));
-        setHasMembership(
-          (profile?.dojos?.length ?? 0) > 0 || contents.length > 0 || upcoming.length > 0,
-        );
+        const next: DashboardData = {
+          items: contents,
+          eventBlocks: upcoming,
+          stats: s,
+          schedule: mySchedule,
+          consentPending: consents.reduce((acc, b) => acc + b.pendingCount, 0),
+          childCount: profile?.children ?? 0,
+          firstName: firstNameOf(profile?.name),
+          hasMembership:
+            (profile?.dojos?.length ?? 0) > 0 || contents.length > 0 || upcoming.length > 0,
+          statsWarning,
+        };
+        if (userId) cache = { userId, data: next };
+        setData(next);
       } catch (e) {
         if (!mounted) return;
         setError(getNetworkErrorMessage(e) ?? 'No se pudieron cargar tus contenidos.');
@@ -192,38 +566,23 @@ export default function StudentDashboard() {
 
     void load();
 
-    const onFocus = () => {
-      void getMyContents()
-        .then(contents => {
-          if (mounted) setItems(contents);
-        })
-        .catch(() => undefined);
-      void getMyStats()
-        .then(s => {
-          if (mounted) {
-            setStats(s);
-            setStatsWarning(null);
-          }
-        })
-        .catch(() => undefined);
-      void getMyUpcomingEvents()
-        .then(upcoming => {
-          if (mounted) setEventBlocks(upcoming);
-        })
-        .catch(() => undefined);
-    };
+    const onFocus = () => void load();
     window.addEventListener('focus', onFocus);
 
     return () => {
       mounted = false;
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [userId]);
 
-  const eventosDojoId = eventBlocks.find(block => block.events.length)?.dojoId ?? null;
+  const legacy = location.pathname === '/student' ? LEGACY_HASH[location.hash] : undefined;
+  if (legacy) return <Navigate to={SECTION_PATH[legacy]} replace />;
+  if (!sectionFromPath(location.pathname) && location.pathname.startsWith('/student/')) {
+    return <Navigate to={SECTION_PATH.inicio} replace />;
+  }
 
-  if (loading) return <LoadingCard message="Cargando tus contenidos…" />;
-  if (error) {
+  if (loading && !data) return <LoadingCard message="Cargando tu entrenamiento…" />;
+  if (error && !data) {
     return (
       <div className="stack">
         <div className="card alert error" role="alert">
@@ -235,203 +594,73 @@ export default function StudentDashboard() {
       </div>
     );
   }
+  if (!data) return null;
 
-  if (!items.length && !eventBlocks.length) {
+  const tabs = (
+    <div className="desktopOnly">
+      <SectionTabs
+        label="Secciones del alumno"
+        items={(Object.keys(SECTION_PATH) as Section[]).map(key => ({
+          to: SECTION_PATH[key],
+          label: SECTION_LABEL[key],
+          active: key === section,
+        }))}
+      />
+    </div>
+  );
+
+  if (!data.items.length && !data.eventBlocks.length && !data.stats.length) {
     return (
-      <div className="stack">
-        <PageHeader
-          title="Mi entrenamiento"
-          subtitle={
-            hasMembership
-              ? 'Tu escuela aún no tiene grado o contenidos disponibles.'
-              : 'Aún no tienes una escuela asignada.'
-          }
-        />
+      <div className="screen">
+        <div className="desktopOnly">
+          <PageHeader title="Mi entrenamiento" />
+        </div>
         <EmptyState
           icon={<IconDojo />}
-          title={hasMembership ? 'Sin contenidos disponibles' : 'Sin escuela asignada'}
+          title={data.hasMembership ? 'Sin contenidos disponibles' : 'Sin escuela asignada'}
           description={
-            hasMembership
+            data.hasMembership
               ? 'Pide a tu profesor que te asigne un grado o publique material para tu nivel.'
-              : 'Pide a tu profesor o a un administrador que te asigne a una escuela y un grado. Cuando lo hagan, verás aquí tus contenidos.'
+              : 'Pide a tu profesor o a un administrador que te asigne a una escuela y un grado. Cuando lo hagan, verás aquí tu material.'
           }
         />
-        <div id="eventos" />
-        <div id="examen" />
-        <div id="material" />
-        <StudentShortcuts />
-        <ConsentsBanner pending={consentPending} />
-        <FamilyBanner count={childCount} />
-        <div className="row">
-          <Link className="button secondary" to="/account">
-            Completar mis datos
-          </Link>
+        <div className="actionList">
+          {data.consentPending ? (
+            <ActionRow
+              to="/student/autorizaciones"
+              icon={<IconSignature />}
+              tone="strike"
+              title={`Tienes ${data.consentPending} ${
+                data.consentPending === 1 ? 'autorización' : 'autorizaciones'
+              } por responder`}
+            />
+          ) : null}
+          {data.childCount ? (
+            <ActionRow
+              to="/familia"
+              icon={<IconFamily />}
+              title="Mi familia"
+              detail="Revisa a tus hijos."
+            />
+          ) : null}
         </div>
+        <Link className="button secondary block" to="/account">
+          Completar mis datos
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className="stack">
-      <PageHeader
-        title="Mi entrenamiento"
-        subtitle="El material de tu grado y los próximos eventos de tu escuela. El de más adelante no aparece hasta que tu profesor lo habilite o apruebes el examen."
-        action={
-          <Link className="button secondary" to="/account">
-            Mis datos
-          </Link>
-        }
-      />
-
-      <StudentShortcuts />
-      {eventosDojoId ? null : <div id="eventos" />}
-
-      <ConsentsBanner pending={consentPending} />
-      <FamilyBanner count={childCount} />
-
-      {statsWarning ? (
-        <div className="alert error" role="status">
-          {statsWarning}
-        </div>
-      ) : null}
-
-      {items.map((block, index) => {
-        const dojoStats = stats.find(s => s.dojoId === block.dojoId);
-        const dojoEvents = eventBlocks.find(row => row.dojoId === block.dojoId)?.events ?? [];
-        const first = index === 0;
-
-        return (
-          <section key={block.dojoId} className="stack" id={first ? 'examen' : undefined}>
-            <div className="card">
-              <div className="dojo-cardHeader">
-                <div className="dojo-cardTitle">
-                  <span className="dojo-cardIcon" aria-hidden="true">
-                    <IconDojo />
-                  </span>
-                  <div>
-                    <h2>{block.dojoName}</h2>
-                    <p className="muted">Grado: {block.grade}</p>
-                    {dojoStats?.stripes?.max ? (
-                      <StripeDots count={dojoStats.stripes.count} max={dojoStats.stripes.max} />
-                    ) : null}
-                    {dojoStats?.nextGrade && !dojoStats.examCall?.called ? (
-                      <p className="muted">
-                        {dojoStats.nextGrade.requirementsMet
-                          ? `Cumples los requisitos para rendir ${dojoStats.nextGrade.name}.`
-                          : `Para rendir ${dojoStats.nextGrade.name}: ${dojoStats.nextGrade.gaps.join(' · ').toLowerCase()}.`}
-                      </p>
-                    ) : null}
-                    {dojoStats?.examCall?.called ? (
-                      <p className="exam-callNotice" role="status">
-                        Estás llamado a examen
-                        {dojoStats.examCall.targetGrade
-                          ? ` (${dojoStats.examCall.targetGrade})`
-                          : ''}
-                      </p>
-                    ) : null}
-                    {dojoStats ? (
-                      <p className="muted">
-                        Asistencia: {dojoStats.attendance.attendedClasses}/
-                        {dojoStats.attendance.totalClasses} clases (
-                        {dojoStats.attendance.percentage}%)
-                      </p>
-                    ) : null}
-                    {dojoStats?.gradeHistory?.length ? (
-                      <ul className="timeline compact">
-                        {dojoStats.gradeHistory.slice(0, 4).map(row => (
-                          <li key={row.id}>
-                            <span className="timeline-title">
-                              {row.fromGrade ? `${row.fromGrade} → ${row.toGrade}` : row.toGrade}
-                            </span>
-                            <span className="muted">
-                              {' '}
-                              · {new Date(row.promotedAt).toLocaleDateString('es-CL')}
-                              {row.viaExam ? ' · examen' : ''}
-                            </span>
-                            {row.certificateCode ? (
-                              <>
-                                {' '}
-                                <Link className="link" to={`/diploma/${row.certificateCode}`}>
-                                  Diploma
-                                </Link>
-                              </>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <ScheduleCard block={schedule.find(row => row.dojoId === block.dojoId)} />
-
-            <UpcomingEventsCard
-              events={dojoEvents}
-              id={block.dojoId === eventosDojoId ? 'eventos' : undefined}
-            />
-
-            <div className="card" id={first ? 'material' : undefined}>
-              <h3>Contenidos</h3>
-              {block.contents.length === 0 ? (
-                <EmptyState
-                  icon={<IconDojo />}
-                  title="Sin contenidos en esta escuela"
-                  description="Cuando tu profesor publique material para tu grado, aparecerá aquí."
-                />
-              ) : (
-                <ul className="content-list" style={{ marginTop: 14 }}>
-                  {block.contents.map(c => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        className="listAction content-item unlocked"
-                        onClick={() => navigate(`/dojos/${block.dojoId}/contents/${c.id}`)}
-                      >
-                        <span className="content-listItem">
-                          <span className="content-listItemMain">
-                            <span className="content-listItemTitle">{c.title}</span>
-                            <span className="content-listItemMeta">
-                              {c.gradeId ? 'Por grado' : 'Global'}
-                            </span>
-                          </span>
-                          <span className="content-typeBadge">{formatContentType(c.type)}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        );
-      })}
-
-      {eventBlocks
-        .filter(block => !items.some(item => item.dojoId === block.dojoId))
-        .map(block => (
-          <section key={block.dojoId} className="stack">
-            <div className="card">
-              <div className="dojo-cardHeader">
-                <div className="dojo-cardTitle">
-                  <span className="dojo-cardIcon" aria-hidden="true">
-                    <IconDojo />
-                  </span>
-                  <div>
-                    <h2>{block.dojoName}</h2>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <UpcomingEventsCard
-              events={block.events}
-              id={block.dojoId === eventosDojoId ? 'eventos' : undefined}
-            />
-          </section>
-        ))}
-
-      <MyBudoCard />
+    <div className="screen">
+      <div className="desktopOnly">
+        <PageHeader title={section === 'inicio' ? 'Mi entrenamiento' : SECTION_LABEL[section]} />
+      </div>
+      {tabs}
+      {section === 'inicio' ? <HomeSection data={data} /> : null}
+      {section === 'material' ? <MaterialSection data={data} /> : null}
+      {section === 'clases' ? <ClassesSection data={data} /> : null}
+      {section === 'progreso' ? <ProgressSection data={data} /> : null}
     </div>
   );
 }
