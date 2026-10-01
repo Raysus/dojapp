@@ -77,6 +77,13 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    name: 'Isshinryu',
+    description:
+      'Karate y kobudo de Okinawa (OIKKA). 10 kyu y 10 dan, según OIKKA Chile; los colores de los kyu los fija el dojo.',
+    sources: ['https://isshinryuworld.com/rules/', 'https://oikka.com/'],
+    grades: [...kyu(10), ...dan(1, 10)],
+  },
+  {
     name: 'Taekwondo WT',
     description:
       'Taekwondo olímpico (Kukkiwon). Colores gup según la Federación Chilena de Taekwondo WT; Kukkiwon no los fija. Los menores de 15 años reciben Poom (1º a 4º) en vez de Dan.',
