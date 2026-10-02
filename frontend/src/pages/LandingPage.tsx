@@ -94,7 +94,25 @@ const STUDENT_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Sabe si hay examen',
-    text: 'Si el profesor lo convoca, el aviso sale en su panel, con el grado al que apunta. También ve su asistencia.',
+    text: 'Si el profesor lo convoca, el aviso sale en su panel, con el grado al que apunta. También ve su asistencia, su horario y su libreta.',
+  },
+]
+
+const GUARDIAN_NEEDS = [
+  {
+    icon: <IconUser />,
+    title: 'Sigue a sus hijos',
+    text: 'Grado, asistencia, próxima clase y eventos de cada hijo, en una sola pantalla. Si tiene dos en distintas escuelas, los ve juntos.',
+  },
+  {
+    icon: <IconDojo />,
+    title: 'Recibe el aviso de examen',
+    text: 'Cuando el profesor convoca a su hijo, el aviso le llega también a él, con el grado y la fecha.',
+  },
+  {
+    icon: <IconCheck />,
+    title: 'Firma las autorizaciones',
+    text: 'Uso de imagen, torneos y avisos. Responde desde su cuenta y queda registrado quién firmó y cuándo. No ocupa cupo de alumno.',
   },
 ]
 
@@ -107,12 +125,12 @@ const SENSEI_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Pasa lista',
-    text: 'Presente, tarde o inactivo. Queda en la ficha de cada alumno.',
+    text: 'Por clase del horario: presente, ausente o tarde. Funciona sin señal y queda en la ficha de cada alumno.',
   },
   {
     icon: <IconSettings />,
     title: 'Llama a examen',
-    text: 'Desde la ficha. El alumno lo ve. Registras aprobado, reprobado o aplazado; el aprobado cambia el grado.',
+    text: 'Ve quién cumple los requisitos, lo convoca y evalúa con la pauta. El aprobado sube de grado y recibe su diploma con folio.',
   },
 ]
 
@@ -125,7 +143,7 @@ const INSTRUCTOR_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Pasa lista y examen',
-    text: 'Presente, tarde o inactivo. Llama a examen desde la ficha y registra el resultado.',
+    text: 'Presente, ausente o tarde. Llama a examen desde la ficha y registra el resultado.',
   },
   {
     icon: <IconCheck />,
@@ -138,22 +156,52 @@ const PILLARS = [
   {
     icon: <IconUser />,
     title: 'Alumnos',
-    text: 'Lista de la sede, ficha y grado. El instructor enseña y no ocupa cupo de alumno.',
+    text: 'Lista de la sede, ficha y grado. Contacto de emergencia y notas de salud a mano en el tatami.',
   },
   {
     icon: <IconCheck />,
-    title: 'Asistencia',
-    text: 'Presente, tarde o inactivo. Queda en la ficha. El alumno ve cuántas clases asistió.',
+    title: 'Horario y asistencia',
+    text: 'Pasas lista por clase del horario: presente, ausente o tarde. Sin señal, queda en el teléfono y se envía al volver.',
   },
   {
     icon: <IconDojo />,
-    title: 'Examen',
-    text: 'Convocas desde la ficha. Aprobado, reprobado o aplazado. El aprobado cambia el grado.',
+    title: 'Requisitos por grado',
+    text: 'Tiempo en el grado, clases y edad mínima. Ves quién los cumple y qué le falta al resto. Si usas tiras, también van.',
+  },
+  {
+    icon: <IconSettings />,
+    title: 'Examen y diploma',
+    text: 'Convocas, evalúas con una pauta por partes y registras el resultado. El aprobado sube de grado y recibe un diploma con folio verificable.',
+  },
+  {
+    icon: <IconUser />,
+    title: 'Seguimiento',
+    text: 'Quién dejó de venir y cómo van los nuevos. Le escribes por WhatsApp desde la misma lista.',
+  },
+  {
+    icon: <IconCheck />,
+    title: 'Familias',
+    text: 'El apoderado entra con su cuenta: ve el avance de sus hijos, recibe el aviso de examen y firma las autorizaciones.',
   },
   {
     icon: <IconSettings />,
     title: 'Contenido',
     text: 'Video, PDF, texto o enlace. Global al estilo o por grado. El de más adelante no aparece.',
+  },
+  {
+    icon: <IconDojo />,
+    title: 'Planes de clase',
+    text: 'Armas la clase por bloques con sus minutos y la reutilizas. La ves en el tatami, incluso sin señal.',
+  },
+  {
+    icon: <IconDojo />,
+    title: 'Torneos',
+    text: 'Inscripción, categorías, llaves y medallas. El resultado queda en la historia del alumno.',
+  },
+  {
+    icon: <IconSettings />,
+    title: 'Libreta de budo',
+    text: 'Seminarios, cursos y traslados en una libreta que sigue al alumno. Si se cambia a otra sede de la organización y del mismo estilo, conserva su grado.',
   },
   {
     icon: <IconDojo />,
@@ -180,8 +228,8 @@ const PRIVACY_FEATURES = [
   },
   {
     icon: <IconUser />,
-    title: 'Menores con su tutor',
-    text: 'El apoderado responde por el menor y queda anotado quién firmó. El profesor ve de inmediato a quién no puede fotografiar ni publicar.',
+    title: 'Menores con su apoderado',
+    text: 'El apoderado firma por el menor desde su propia cuenta y queda anotado quién firmó y cuándo. El profesor ve de inmediato a quién no puede fotografiar ni publicar.',
   },
   {
     icon: <IconSettings />,
@@ -201,7 +249,7 @@ const PRIVACY_FEATURES = [
   {
     icon: <IconSettings />,
     title: 'Solo lo necesario',
-    text: 'No pedimos ficha médica ni datos sensibles. Hay procedimiento de brechas y un registro de actividades de tratamiento.',
+    text: 'La ficha de salud y emergencia es opcional: lo que hay que saber en clase, como una lesión o un inhalador. La llena la escuela y solo la ve quien enseña. Hay procedimiento de brechas y un registro de actividades de tratamiento.',
   },
 ]
 
@@ -217,7 +265,7 @@ type HeroPanel = (typeof HERO_PANELS)[number]['id']
 const LIST_PREVIEW = [
   { name: 'Ana Soto', mark: 'Presente', tone: 'ok' },
   { name: 'Diego Rivas', mark: 'Tarde', tone: 'late' },
-  { name: 'Camila Núñez', mark: 'Inactivo', tone: 'off' },
+  { name: 'Camila Núñez', mark: 'Ausente', tone: 'off' },
 ]
 
 const EXAM_PREVIEW = [
@@ -253,15 +301,23 @@ const STEPS = [
 const FAQS = [
   {
     q: '¿Qué hace Dojirapp?',
-    a: 'La escuela: lista de alumnos, asistencia, examen, contenido del estilo, próximos eventos y una caja para anotar ingresos, gastos y vencimientos. El alumno entra a lo suyo. El profesor o el instructor corre la escuela.',
+    a: 'La escuela: lista de alumnos, horario y asistencia, requisitos por grado, examen con diploma, contenido del estilo, planes de clase, torneos, eventos y una caja para anotar ingresos, gastos y vencimientos. El alumno y su apoderado entran a lo suyo. El profesor o el instructor corre la escuela.',
   },
   {
     q: '¿La asistencia también está?',
-    a: 'Sí. Presente, tarde o inactivo. El alumno ve cuántas clases asistió. El profesor o el instructor la usan junto con el contenido para decidir a quién convocar.',
+    a: 'Sí. Armas el horario de la semana y pasas lista por clase: presente, ausente o tarde. Si no hay señal en el dojo, la lista queda en el teléfono y se envía al volver. El alumno ve cuántas clases asistió.',
   },
   {
     q: '¿Cómo funciona el examen?',
-    a: 'El profesor o el instructor llama al alumno desde su ficha. El alumno ve “estás llamado a examen” en su panel. Después se registra aprobado, reprobado o aplazado. El aprobado escribe el historial y cambia el grado.',
+    a: 'Defines los requisitos de cada grado (tiempo, clases, edad) y ves quién los cumple. Lo llamas desde su ficha y el alumno ve “estás llamado a examen” en su panel. Lo evalúas con una pauta por partes y registras aprobado, reprobado o aplazado. El aprobado sube de grado y recibe un diploma con folio, que cualquiera puede verificar en línea.',
+  },
+  {
+    q: '¿Los apoderados pueden entrar?',
+    a: 'Sí. La escuela invita al apoderado desde la ficha del alumno y le llega un enlace a su correo. Ve el grado, la asistencia, la próxima clase y los eventos de cada hijo, recibe el aviso de examen y firma las autorizaciones desde su cuenta. No ocupa cupo de alumno.',
+  },
+  {
+    q: '¿Sirve para torneos?',
+    a: 'Sí. Abres el torneo, inscribes alumnos, armas categorías y llaves y anotas las medallas. El resultado queda en la historia de cada alumno.',
   },
   {
     q: '¿Puedo llevar la caja?',
@@ -293,7 +349,7 @@ const FAQS = [
   },
   {
     q: '¿Qué cambia entre un plan y otro?',
-    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, eventos y caja están en todos. Hajime es para probar; Escuela y Honbu para una escuela en marcha; Red para varias sedes.',
+    a: 'El cupo de alumnos. Lista, asistencia, examen, contenido, familias, torneos, eventos y caja están en todos. Honbu suma las estadísticas de listo para examen y Red, varias sedes en una cuenta. Hajime es para probar; Escuela y Honbu para una escuela en marcha.',
   },
   {
     q: '¿Cumple con la nueva ley de datos personales?',
@@ -307,10 +363,11 @@ const FAQS = [
 
 const SHARED_FEATURES = [
   'Lista de alumnos y ficha de la escuela',
-  'Asistencia: presente, tarde e inactivo',
-  'Examen e historial de grados',
+  'Horario y asistencia por clase, también sin señal',
+  'Requisitos por grado, examen y diploma con folio',
   'Contenido del estilo: global y por grado',
-  'Eventos: próximos encuentros de la escuela',
+  'Cuenta de apoderado para las familias',
+  'Torneos, eventos y libreta de budo',
   'Caja: ingresos, gastos y vencimientos',
 ]
 
@@ -375,7 +432,7 @@ export default function LandingPage() {
   const [gradeOrder, setGradeOrder] = useState(2)
   const [peekChoice, setPeekChoice] = useState<{ key: string; title: string } | null>(null)
   const [releasedEarly, setReleasedEarly] = useState(false)
-  const [role, setRole] = useState<'alumno' | 'instructor' | 'sensei'>('alumno')
+  const [role, setRole] = useState<'alumno' | 'apoderado' | 'instructor' | 'sensei'>('alumno')
   const [heroPanel, setHeroPanel] = useState<HeroPanel>('alumno')
   const [scope, setScope] = useState(SCOPE[0].title)
   const [step, setStep] = useState(STEPS[0].n)
@@ -395,7 +452,13 @@ export default function LandingPage() {
   const peek = visibleLibrary.find(item => item.title === peekTitle) ?? visibleLibrary[0]
   const activeType = CONTENT_TYPES.find(item => item.title === typeTitle) ?? CONTENT_TYPES[0]
   const roleNeeds =
-    role === 'alumno' ? STUDENT_NEEDS : role === 'instructor' ? INSTRUCTOR_NEEDS : SENSEI_NEEDS
+    role === 'alumno'
+      ? STUDENT_NEEDS
+      : role === 'apoderado'
+        ? GUARDIAN_NEEDS
+        : role === 'instructor'
+          ? INSTRUCTOR_NEEDS
+          : SENSEI_NEEDS
   const activeScope = SCOPE.find(item => item.title === scope) ?? SCOPE[0]
   const activeStep = STEPS.find(item => item.n === step) ?? STEPS[0]
 
@@ -433,13 +496,16 @@ export default function LandingPage() {
                 </h1>
                 <p className="landingLead">
                   Pasas lista, convocas a examen, publicas el archivo y anotas la caja. El alumno
-                  entra a lo suyo: asistencia, aviso de examen y el material hasta su grado.
+                  entra a lo suyo: asistencia, aviso de examen y el material hasta su grado. El
+                  apoderado sigue a sus hijos y firma desde su cuenta.
                 </p>
                 <div className="landingPills" aria-label="Qué incluye">
                   <a href="#dojo">Alumnos</a>
                   <a href="#dojo">Asistencia</a>
                   <a href="#dojo">Examen</a>
                   <a href="#contenido">Contenido</a>
+                  <a href="#dojo">Torneos</a>
+                  <a href="#roles">Familias</a>
                   <a href="#dojo">Caja</a>
                 </div>
                 <div className="landingActions">
@@ -519,7 +585,7 @@ export default function LandingPage() {
                           </li>
                         ))}
                       </ul>
-                      <p className="landingPreview-foot">8 presentes · 1 tarde · 2 inactivos</p>
+                      <p className="landingPreview-foot">8 presentes · 1 tarde · 2 ausentes</p>
                     </>
                   ) : null}
                   {heroPanel === 'examen' ? (
@@ -571,8 +637,8 @@ export default function LandingPage() {
             <p className="kicker">Qué incluye</p>
             <h2 className="landingH2">Todo lo que corre el profesor</h2>
             <p className="landingIntro">
-              No es solo la técnica. Es la lista, la clase, el examen, el archivo, los eventos y la caja
-              de la sede. El alumno entra a lo suyo.
+              No es solo la técnica. Es la lista, el horario, el examen, el archivo, los torneos y la
+              caja de la sede. El alumno y su familia entran a lo suyo.
             </p>
             <div className="landingFeatures">
               {PILLARS.map(item => (
@@ -736,9 +802,13 @@ export default function LandingPage() {
 
         <section className="landingSection landingSection--ink" id="roles">
           <div className="landingInner">
-            <p className="kicker">Tres roles</p>
+            <p className="kicker">Cuatro roles</p>
             <h2 className="landingH2">Elige quién entra</h2>
-            <div className="landingRoleSwitch" role="tablist" aria-label="Ver como alumno, instructor o profesor">
+            <div
+              className="landingRoleSwitch"
+              role="tablist"
+              aria-label="Ver como alumno, apoderado, instructor o profesor"
+            >
               <button
                 type="button"
                 role="tab"
@@ -747,6 +817,15 @@ export default function LandingPage() {
                 onClick={() => setRole('alumno')}
               >
                 Alumno
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={role === 'apoderado'}
+                className={role === 'apoderado' ? 'is-on' : undefined}
+                onClick={() => setRole('apoderado')}
+              >
+                Apoderado
               </button>
               <button
                 type="button"
@@ -770,9 +849,11 @@ export default function LandingPage() {
             <p className="landingIntro">
               {role === 'alumno'
                 ? 'Entra y encuentra lo suyo: material hasta su grado, visor, asistencia y aviso de examen.'
-                : role === 'instructor'
-                  ? 'Quien entrena y también da clase entra como instructor: publica, pasa lista y llama a examen. No ocupa cupo de alumno.'
-                  : 'Lista, asistencia, examen, archivo y caja. El instructor usa este mismo panel de enseñanza.'}
+                : role === 'apoderado'
+                  ? 'La escuela lo invita desde la ficha del alumno y le llega un enlace a su correo. En Mi familia ve a todos sus hijos.'
+                  : role === 'instructor'
+                    ? 'Quien entrena y también da clase entra como instructor: publica, pasa lista y llama a examen. No ocupa cupo de alumno.'
+                    : 'Lista, horario, examen, archivo, torneos y caja. El instructor usa este mismo panel de enseñanza.'}
             </p>
             <div className="landingFeatures">
               {roleNeeds.map(item => (

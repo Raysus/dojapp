@@ -20,8 +20,9 @@ describe('plan seat caps', () => {
     expect(escuela?.highlighted).toBe(true)
   })
 
-  it('includes events in every published plan', () => {
-    expect(SHARED_PLAN_FEATURES).toContain('Eventos: próximos encuentros de la escuela')
+  it('includes events and guardians in every published plan', () => {
+    expect(SHARED_PLAN_FEATURES).toContain('Torneos, eventos y libreta de budo')
+    expect(SHARED_PLAN_FEATURES).toContain('Cuenta de apoderado para las familias')
   })
 
   it('names the mid-size plan Honbu', () => {

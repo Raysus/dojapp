@@ -27,10 +27,11 @@ export function planHasCapability(
 
 export const SHARED_PLAN_FEATURES = [
   'Lista de alumnos y ficha de la escuela',
-  'Asistencia: presente, tarde e inactivo',
-  'Examen e historial de grados',
+  'Horario y asistencia por clase, también sin señal',
+  'Requisitos por grado, examen y diploma con folio',
   'Contenido del estilo: global y por grado',
-  'Eventos: próximos encuentros de la escuela',
+  'Cuenta de apoderado para las familias',
+  'Torneos, eventos y libreta de budo',
   'Caja: ingresos, gastos y vencimientos',
 ]
 
