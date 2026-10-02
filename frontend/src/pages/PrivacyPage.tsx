@@ -94,6 +94,12 @@ export default function PrivacyPage() {
           <li>Caja de la escuela (ingresos, gastos, vencimientos) ingresada por el profesor.</li>
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
+          <li>
+            Solicitudes de clase de prueba (si la escuela publica su página): nombre, correo o
+            teléfono, edad, si la clase es para un hijo o hija, horario preferido y mensaje. Las ve
+            solo el profesor de esa escuela, para responder. No se publican ni se usan para
+            publicidad.
+          </li>
           <li>Tokens de sesión (access/refresh) y registros técnicos necesarios para seguridad.</li>
           <li>
             Registro de accesos al sitio: dirección IP, fecha y hora, página visitada, navegador y
@@ -131,8 +137,8 @@ export default function PrivacyPage() {
             login, lista, asistencia, material, examen, caja y cupos del plan.
           </li>
           <li>
-            <strong>Consentimiento</strong>: formularios de solicitud de plan y ejercicio de
-            derechos; cookies o analítica no esencial si se habilitan.
+            <strong>Consentimiento</strong>: formularios de solicitud de plan, clase de prueba y
+            ejercicio de derechos; cookies o analítica no esencial si se habilitan.
           </li>
           <li>
             <strong>Interés legítimo / seguridad</strong>: prevención de abuso, auditoría mínima y
@@ -178,6 +184,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Cuentas activas: mientras dure el servicio; tras baja, hasta {LEGAL.retentionAccountMonths} meses salvo obligación legal.</li>
           <li>Solicitudes de plan y derechos: hasta {LEGAL.retentionLeadMonths} meses.</li>
+          <li>Solicitudes de clase de prueba: 6 meses, con borrado automático. La escuela puede borrarlas antes.</li>
           <li>Registro de accesos al sitio (IP): {LEGAL.retentionAccessLogDays} días, con borrado automático.</li>
           <li>Otros registros técnicos de seguridad: hasta {LEGAL.retentionLogMonths} meses.</li>
           <li>

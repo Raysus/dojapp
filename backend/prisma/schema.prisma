@@ -141,8 +141,8 @@ model User {
    */
   rut String? @unique
 
-  avatar                    UserAvatar?
-  organizationsRepresented  OrganizationRepresentative[]
+  avatar                   UserAvatar?
+  organizationsRepresented OrganizationRepresentative[]
 
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
@@ -321,6 +321,20 @@ model Dojo {
   feeAutoDues Boolean @default(true)
   /// First month (YYYY-MM) created automatically; earlier months are created by hand.
   feeDuesFrom String?
+
+  /**
+   * Public page at /e/:slug: schedule, contact and a trial-class form. Off until the
+   * professor turns it on. Prices are never shown there.
+   */
+  pageEnabled   Boolean        @default(false)
+  pageAbout     String?
+  pageAddress   String?
+  pageCity      String?
+  pageWhatsapp  String?
+  pageEmail     String?
+  pageInstagram String?
+  trialOpen     Boolean        @default(true)
+  trialRequests TrialRequest[]
 }
 
 model DojoMembership {
@@ -455,7 +469,9 @@ model Content {
   dojoId         String?
   organizationId String?
 
-  /** Only professors and instructors see it. */
+  /**
+   * Only professors and instructors see it.
+   */
   staffOnly Boolean @default(false)
 
   createdAt DateTime @default(now())
@@ -1214,4 +1230,34 @@ model StudentFee {
   agreement FeeAgreement? @relation(fields: [agreementId], references: [id], onDelete: SetNull)
 
   @@id([userId, dojoId])
+}
+
+enum TrialStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+/**
+ * Trial-class request from the public school page. Only the school sees it; deleted after
+ * TRIAL_RETENTION_DAYS (see school-page.service.ts).
+ */
+model TrialRequest {
+  id        String      @id @default(uuid())
+  dojoId    String
+  name      String
+  email     String?
+  phone     String?
+  forChild  Boolean     @default(false)
+  age       Int?
+  slotLabel String?
+  message   String?
+  status    TrialStatus @default(NEW)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  @@index([dojoId, status, createdAt])
+  @@index([createdAt])
 }

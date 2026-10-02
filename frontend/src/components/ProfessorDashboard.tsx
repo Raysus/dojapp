@@ -21,6 +21,7 @@ import {
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getDojoConsents } from '../services/consents.service';
 import { getFeesStatus } from '../services/fees.service';
+import { getSchoolPage } from '../services/schoolPage.service';
 import { getDojoSchedule, type ClassSlot } from '../services/schedule.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
@@ -138,6 +139,7 @@ export default function ProfessorDashboard() {
   const [noPublishIds, setNoPublishIds] = useState<Set<string>>(new Set());
   const [consentPending, setConsentPending] = useState(0);
   const [feesMissing, setFeesMissing] = useState(false);
+  const [newTrials, setNewTrials] = useState(0);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
   const [publishOrg, setPublishOrg] = useState<ContentPublishOptions['organization']>(null);
@@ -216,8 +218,12 @@ export default function ProfessorDashboard() {
     setNoPublishIds(new Set());
     setConsentPending(0);
     setFeesMissing(false);
+    setNewTrials(0);
     getFeesStatus(selectedDojo)
       .then(status => mounted && setFeesMissing(!status.configured))
+      .catch(() => undefined);
+    getSchoolPage(selectedDojo)
+      .then(page => mounted && setNewTrials(page.newTrials))
       .catch(() => undefined);
     getDojoConsents(selectedDojo)
       .then(overview => {
@@ -686,6 +692,17 @@ export default function ProfessorDashboard() {
               detail="La general y, si tienes, otros planes, precios o convenios."
             />
           ) : null}
+          {newTrials ? (
+            <ActionRow
+              to={`${dojoBase}/pagina`}
+              icon={<IconUser />}
+              tone="gold"
+              title={`${newTrials} ${
+                newTrials === 1 ? 'solicitud' : 'solicitudes'
+              } de clase de prueba`}
+              detail={`${newTrials === 1 ? 'Escríbele' : 'Escríbeles'} para coordinar la primera clase.`}
+            />
+          ) : null}
           {consentPending ? (
             <ActionRow
               to={`${dojoBase}/consents`}
@@ -730,6 +747,7 @@ export default function ProfessorDashboard() {
           {!loadingDojoData &&
           !selectedBilling?.atCap &&
           !feesMissing &&
+          !newTrials &&
           !consentPending &&
           !calledCount &&
           !readyCount &&
@@ -1127,6 +1145,13 @@ export default function ProfessorDashboard() {
           hint="Asistencia y avance"
         />
         <Tile to={`${dojoBase}/torneos`} icon={<IconMedal />} label="Torneos" hint="Resultados" />
+        <Tile
+          to={`${dojoBase}/pagina`}
+          icon={<IconDojo />}
+          label="Página pública"
+          hint="Horario y clase de prueba"
+          badge={newTrials || null}
+        />
       </TileGroup>
       <TileGroup title="Escuela">
         {canSwitch ? (

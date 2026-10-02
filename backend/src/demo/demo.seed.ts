@@ -83,6 +83,10 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
     feeDueDay: 5,
     feeAutoDues: true,
     feeDuesFrom: period,
+    pageEnabled: true,
+    pageAbout:
+      'Escuela de ejemplo de Dojirapp. Así se ve la página pública de una escuela: quiénes son, el horario de la semana y el formulario para pedir una clase de prueba.',
+    trialOpen: true,
   }
   const dojo = await prisma.dojo.upsert({
     where: { slug: DEMO_DOJO_SLUG },

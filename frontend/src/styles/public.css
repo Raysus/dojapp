@@ -435,3 +435,116 @@
   }
 }
 
+
+.publicHero h1.schoolHero-title {
+  font-size: clamp(2.2rem, 7vw, 4rem);
+  overflow-wrap: anywhere;
+}
+
+.schoolHero .button {
+  margin-top: 18px;
+}
+
+.schoolPage {
+  display: grid;
+  gap: 16px;
+}
+
+.schoolInfo {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+}
+
+.schoolInfo:empty {
+  display: none;
+}
+
+#clase-de-prueba {
+  scroll-margin-top: 90px;
+}
+
+.publicShell .schoolPage .fieldLabel {
+  color: #c5ccc8;
+}
+
+.schoolAbout {
+  white-space: pre-line;
+}
+
+.schoolSchedule {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.schoolSchedule-day {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 8px;
+}
+
+.schoolSchedule dt {
+  font-weight: 600;
+  color: #f4f1ea;
+}
+
+.schoolSchedule dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  color: #c5ccc8;
+}
+
+.schoolContact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.schoolContact a,
+.schoolPowered a {
+  color: var(--gold-bright);
+}
+
+.schoolWho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schoolWho label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #2a2c2a;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.schoolWho label.is-selected {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.schoolWho input {
+  accent-color: var(--gold-bright);
+}
+
+.schoolHoneypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.schoolPowered {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 0.85rem;
+}

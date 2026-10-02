@@ -24,6 +24,8 @@ const AccountPage = lazy(() => import('./pages/AccountPage'));
 const ProfessorAttendanceHub = lazy(() => import('./pages/ProfessorAttendanceHub'));
 const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const DojoFees = lazy(() => import('./pages/DojoFees'));
+const DojoSchoolPage = lazy(() => import('./pages/DojoSchoolPage'));
+const SchoolPublicPage = lazy(() => import('./pages/SchoolPublicPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const CookiesPage = lazy(() => import('./pages/CookiesPage'));
@@ -83,6 +85,14 @@ export default function App() {
         }
       />
       <Route path="/marcadores" element={<Navigate to="/" replace />} />
+      <Route
+        path="/e/:slug"
+        element={
+          <LazyPage>
+            <SchoolPublicPage />
+          </LazyPage>
+        }
+      />
       <Route
         path="/diploma/:code"
         element={
@@ -459,6 +469,19 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoFees />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/pagina"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoSchoolPage />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

@@ -100,6 +100,43 @@ export function pageHtml(template, page) {
   return html
 }
 
+const SHARE_TAGS = [
+  /<title>[^<]*<\/title>/,
+  /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+  ...[
+    ['name', 'description'],
+    ['property', 'og:url'],
+    ['property', 'og:title'],
+    ['property', 'og:description'],
+    ['name', 'twitter:title'],
+    ['name', 'twitter:description'],
+  ].map(([attr, key]) => new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*/?>`)),
+]
+
+/**
+ * Shell for /e/:slug. nginx (ssi on) swaps the include for the school's own tags from the API,
+ * or prints the stub when the API is down.
+ */
+export function schoolHtml(template) {
+  let html = template
+  for (const pattern of SHARE_TAGS) {
+    if (!pattern.test(html)) throw new Error(`index.html no tiene ${pattern}`)
+    html = html.replace(pattern, '')
+  }
+  html = html.replace(/\n\s*\n/g, '\n')
+  const stub = [
+    '<title>Escuela · Dojirapp</title>',
+    '<meta name="robots" content="noindex" />',
+    '<meta property="og:title" content="Escuela · Dojirapp" />',
+  ].join('')
+  const ssi =
+    `<!--# block name="meta" -->${stub}<!--# endblock -->\n` +
+    '    <!--# include virtual="/__school-meta/$school_slug" stub="meta" -->'
+  const charset = /<meta charset="UTF-8"\s*\/?>/
+  if (!charset.test(html)) throw new Error('index.html no tiene <meta charset>')
+  return html.replace(charset, match => `${match}\n    ${ssi}`)
+}
+
 export function sitemapXml(pages, lastmod) {
   const urls = pages
     .filter(page => page.sitemap !== false)
@@ -116,6 +153,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const file = page.route === '/' ? 'index.html' : `${page.route.slice(1)}.html`
     fs.writeFileSync(path.join(dist, file), pageHtml(template, page))
   }
+  fs.writeFileSync(path.join(dist, 'e.html'), schoolHtml(template))
   const lastmod = new Date().toISOString().slice(0, 10)
   fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemapXml(PAGES, lastmod))
   console.log(`seo-pages: ${PAGES.length} páginas y sitemap.xml`)

@@ -915,3 +915,19 @@ button.emptyHint:hover {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.schoolPageLink {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.trialMessage {
+  font-style: italic;
+}
+
+.trialContact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+}

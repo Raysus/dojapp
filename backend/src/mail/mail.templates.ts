@@ -95,3 +95,32 @@ export function resetEmail(opts: { to: string; name: string; link: string; valid
     ].join('\n'),
   }
 }
+
+export function trialRequestEmail(opts: {
+  to: string
+  name: string
+  schoolName: string
+  link: string
+  request: { name: string; forChild: boolean; age: number | null; slotLabel: string | null }
+}): MailMessage {
+  const who = opts.request.forChild
+    ? `para su hijo o hija${opts.request.age ? ` de ${opts.request.age} años` : ''}`
+    : `para entrenar${opts.request.age ? ` (${opts.request.age} años)` : ''}`
+  const slot = opts.request.slotLabel ? ` Le acomoda: ${opts.request.slotLabel}.` : ''
+  const summary = `${opts.request.name} pidió una clase de prueba ${who}.${slot}`
+  return {
+    to: opts.to,
+    subject: `Nueva solicitud de clase de prueba en ${opts.schoolName}`,
+    html: layout({
+      title: `Hola, ${escapeHtml(opts.name)}`,
+      paragraphs: [
+        `${escapeHtml(summary)}`,
+        'Su correo o teléfono está en la página pública de tu escuela, en Dojirapp. Respóndele desde ahí.',
+      ],
+      cta: 'Ver la solicitud',
+      link: opts.link,
+      footer: `Recibes este correo porque eres profesor de ${escapeHtml(opts.schoolName)} y su página pública recibe solicitudes. Puedes cerrarlas en la misma página.`,
+    }),
+    text: [`Hola, ${opts.name}`, '', summary, '', `Ver la solicitud: ${opts.link}`].join('\n'),
+  }
+}
