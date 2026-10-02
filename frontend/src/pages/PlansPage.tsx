@@ -87,7 +87,7 @@ export default function PlansPage() {
         <p className="kicker">Planes</p>
         <h1>{APP_NAME}</h1>
           <p>
-          La escuela completa: lista, asistencia, examen, archivo y caja. Eliges el plan según
+          La escuela completa: lista, asistencia, examen, familias y mensualidades. Eliges el plan según
           cuántos alumnos tienes en pista. Hajime es para probar. Los valores son mensuales + IVA.
         </p>
       </section>

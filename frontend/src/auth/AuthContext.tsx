@@ -24,7 +24,7 @@ interface AuthContextValue {
   user: UserPayload | null;
   loading: boolean;
   login: (tokens: AuthTokens | string) => UserPayload | null;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -67,14 +67,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return decoded;
   };
 
-  const logout = () => {
-    void (async () => {
-      const refresh = await getRefreshToken();
-      await logoutRequest(refresh);
-      setCachedToken(null);
-      await clearAuthStorage();
-      setUser(null);
-    })();
+  const logout = async () => {
+    const refresh = await getRefreshToken();
+    await logoutRequest(refresh);
+    setCachedToken(null);
+    await clearAuthStorage();
+    setUser(null);
   };
 
   useEffect(() => {

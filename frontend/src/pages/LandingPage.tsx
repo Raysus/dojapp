@@ -6,6 +6,7 @@ import { listPublicPlans, type PublicBillingPlan } from '../services/billing.ser
 import PublicShell from '../components/PublicShell'
 import { LEGAL } from '../legal/constants'
 import { IconCheck, IconDojo, IconSettings, IconUser } from '../components/icons'
+import { DemoButton } from '../components/DemoAccess'
 import '../styles/landing.css'
 
 const RANK_SYSTEMS = [
@@ -512,9 +513,7 @@ export default function LandingPage() {
                   <a className="button landingBtn-strike" href="#planes">
                     Empezar
                   </a>
-                  <a className="button secondary" href="#dojo">
-                    Cómo funciona
-                  </a>
+                  <DemoButton />
                 </div>
                 <a className="landingLaw" href="#datos">
                   <IconCheck />
@@ -983,6 +982,7 @@ export default function LandingPage() {
               <Link className="button landingBtn-strike" to="/planes">
                 Pedir un plan
               </Link>
+              <DemoButton />
               <Link className="button secondary" to="/login">
                 Entrar
               </Link>

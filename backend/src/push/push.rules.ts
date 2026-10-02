@@ -98,6 +98,56 @@ export function feeNotice(input: {
   }
 }
 
+/** Days after the due date when a still-unpaid monthly fee gets one more reminder. */
+export const DUE_LATE_AFTER_DAYS = 3
+
+export type DueStage = 'tomorrow' | 'today' | 'late'
+
+export function dueStage(dueOn: string, today: string): DueStage | null {
+  if (dueOn === shiftDay(today, 1)) return 'tomorrow'
+  if (dueOn === today) return 'today'
+  if (dueOn === shiftDay(today, -DUE_LATE_AFTER_DAYS)) return 'late'
+  return null
+}
+
+const clp = new Intl.NumberFormat('es-CL', {
+  style: 'currency',
+  currency: 'CLP',
+  maximumFractionDigits: 0,
+})
+
+/** Monthly fee reminder for the student, or for a guardian when childName is set. */
+export function dueNotice(input: {
+  stage: DueStage
+  dojoName: string
+  period: string
+  amountCents: number
+  childName?: string
+}): PushMessage {
+  const whose = input.childName ? `la mensualidad de ${input.childName.trim().split(/\s+/)[0]}` : 'tu mensualidad'
+  const title =
+    input.stage === 'tomorrow'
+      ? `Mañana vence ${whose}`
+      : input.stage === 'today'
+        ? `Hoy vence ${whose}`
+        : `Quedó pendiente ${whose}`
+  return {
+    title: title.charAt(0).toUpperCase() + title.slice(1),
+    body: `${input.dojoName} · ${input.period} · ${clp.format(input.amountCents)}. Se paga directo a la escuela.`,
+    url: input.childName ? '/familia' : '/student',
+  }
+}
+
+/** One notice per school for the staff instead of one per student. */
+export function staffDuesNotice(input: { dueToday: boolean; count: number; dojoId: string }): PushMessage {
+  const what = input.count === 1 ? 'vence 1 mensualidad' : `vencen ${input.count} mensualidades`
+  return {
+    title: input.dueToday ? `Hoy ${what}` : `Mañana ${what}`,
+    body: 'Márcalas como pagadas en la Caja cuando lleguen.',
+    url: `/dojos/${input.dojoId}/finance`,
+  }
+}
+
 export function allowsNotice(
   pref: { classOn: boolean; examOn: boolean; feeOn: boolean } | null,
   kind: 'class' | 'exam' | 'fee',

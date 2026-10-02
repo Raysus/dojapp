@@ -5,15 +5,20 @@ import { categoryLabel } from '../finance/finance.catalog'
 import { dayKey, parseDay } from '../finance/finance.util'
 import { todayInChile } from '../events/events.util'
 import { PrismaService } from '../prisma/prisma.service'
+import { periodLabel } from '../fees/fees.util'
 import {
   allowsNotice,
   chileHour,
   classNotice,
   classSlot,
+  DUE_LATE_AFTER_DAYS,
+  dueNotice,
+  dueStage,
   examNotice,
   feeNotice,
   reminderDay,
   shiftDay,
+  staffDuesNotice,
   wantsFeeReminder,
   type PushMessage,
 } from './push.rules'
@@ -209,13 +214,25 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
 
   private async remindFees(today: string) {
     const tomorrow = shiftDay(today, 1)
+    const late = shiftDay(today, -DUE_LATE_AFTER_DAYS)
     const entries = await this.prisma.ledgerEntry.findMany({
       where: {
         kind: LedgerKind.INCOME,
         status: LedgerStatus.PENDING,
-        dueOn: { in: [parseDay(today), parseDay(tomorrow)] },
+        dueOn: { in: [parseDay(today), parseDay(tomorrow), parseDay(late)] },
       },
-      select: { id: true, dojoId: true, title: true, category: true, dueOn: true },
+      select: {
+        id: true,
+        dojoId: true,
+        title: true,
+        category: true,
+        dueOn: true,
+        studentId: true,
+        period: true,
+        amountCents: true,
+        dojo: { select: { name: true } },
+        student: { select: { name: true } },
+      },
     })
     if (!entries.length) return
 
@@ -226,13 +243,30 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       },
       select: { userId: true, dojoId: true },
     })
-    const audience = await this.audience(memberships.map(item => item.userId))
+    const dues = entries.filter(entry => entry.studentId && entry.period)
+    const links = dues.length
+      ? await this.prisma.guardianLink.findMany({
+          where: { OR: dues.map(entry => ({ studentId: entry.studentId!, dojoId: entry.dojoId })) },
+          select: { guardianId: true, studentId: true, dojoId: true },
+        })
+      : []
+    const audience = await this.audience([
+      ...memberships.map(item => item.userId),
+      ...dues.map(entry => entry.studentId!),
+      ...links.map(link => link.guardianId),
+    ])
+    const send = async (userId: string, key: string, message: PushMessage) => {
+      if (!allowsNotice(audience.prefs.get(userId) ?? null, 'fee')) return
+      await this.deliver(userId, key, message, audience.devices.get(userId) ?? [])
+    }
 
     for (const entry of entries) {
-      const dueToday = entry.dueOn ? dayKey(entry.dueOn) === today : false
+      if (entry.studentId && entry.period) continue
+      const due = entry.dueOn ? dayKey(entry.dueOn) : null
+      if (due !== today && due !== tomorrow) continue
+      const dueToday = due === today
       for (const member of memberships.filter(item => item.dojoId === entry.dojoId)) {
-        if (!allowsNotice(audience.prefs.get(member.userId) ?? null, 'fee')) continue
-        await this.deliver(
+        await send(
           member.userId,
           `fee:${entry.id}:${member.userId}:${dueToday ? 'today' : 'tomorrow'}`,
           feeNotice({
@@ -241,7 +275,46 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             categoryLabel: categoryLabel('INCOME', entry.category),
             dojoId: entry.dojoId,
           }),
-          audience.devices.get(member.userId) ?? [],
+        )
+      }
+    }
+
+    const staffCounts = new Map<string, { dojoId: string; dueToday: boolean; count: number }>()
+    for (const entry of dues) {
+      const stage = entry.dueOn ? dueStage(dayKey(entry.dueOn), today) : null
+      if (!stage) continue
+      if (stage !== 'late') {
+        const key = `${entry.dojoId}:${stage}`
+        const row = staffCounts.get(key) ?? { dojoId: entry.dojoId, dueToday: stage === 'today', count: 0 }
+        row.count += 1
+        staffCounts.set(key, row)
+      }
+      const base = {
+        stage,
+        dojoName: entry.dojo.name,
+        period: periodLabel(entry.period!),
+        amountCents: entry.amountCents,
+      }
+      const stamp = `due:${entry.id}:${stage}`
+      await send(entry.studentId!, `${stamp}:${entry.studentId}`, dueNotice(base))
+      for (const link of links) {
+        if (link.studentId !== entry.studentId || link.dojoId !== entry.dojoId) continue
+        if (link.guardianId === entry.studentId) continue
+        await send(
+          link.guardianId,
+          `${stamp}:${link.guardianId}`,
+          dueNotice({ ...base, childName: entry.student?.name ?? undefined }),
+        )
+      }
+    }
+
+    for (const row of staffCounts.values()) {
+      const stage = row.dueToday ? 'today' : 'tomorrow'
+      for (const member of memberships.filter(item => item.dojoId === row.dojoId)) {
+        await send(
+          member.userId,
+          `dues:${row.dojoId}:${today}:${stage}:${member.userId}`,
+          staffDuesNotice(row),
         )
       }
     }

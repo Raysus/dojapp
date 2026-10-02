@@ -9,6 +9,7 @@ import AppUpdateBar from '../mobile/AppUpdateBar';
 import MobileAppProvider from '../mobile/MobileAppProvider';
 import { isPhoneShell } from '../platform/native';
 import BiometricGate from './BiometricGate';
+import DemoBanner from './DemoBanner';
 import NativePushBridge from './NativePushBridge';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useCompactViewport } from '../hooks/useCompactViewport';
@@ -51,6 +52,7 @@ export default function Layout() {
           <MobileAppProvider>
             <AppUpdateBar />
             <NativePushBridge />
+            <DemoBanner />
             {shell}
           </MobileAppProvider>
         </ProcessorAgreementGate>

@@ -8,6 +8,7 @@ import {
   setToken,
 } from '../platform/storage';
 import { emitUnauthorized } from '../platform/authEvents';
+import { emitDemoBlocked, isDemoBlock } from '../platform/demo';
 import { refreshRequest } from '../services/auth.service';
 
 export const api = axios.create({
@@ -51,6 +52,8 @@ api.interceptors.response.use(
     const url = String(original?.url ?? '');
     const isAuthEndpoint =
       url.includes('/auth/login') || url.includes('/auth/refresh');
+
+    if (status === 403 && isDemoBlock(error.response?.data)) emitDemoBlocked();
 
     if (status !== 401 || isAuthEndpoint || !original || original._retry) {
       if (status === 401 && !isAuthEndpoint) {

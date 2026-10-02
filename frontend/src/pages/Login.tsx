@@ -13,15 +13,9 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { APP_NAME, APP_TAGLINE } from '../brand';
 import LoadingCard from '../components/ui/LoadingCard';
 import PublicShell from '../components/PublicShell';
+import { DemoButton } from '../components/DemoAccess';
+import { homeForRole } from '../platform/demo';
 import '../styles/login.css';
-
-function homeForRole(role: string) {
-  if (role === 'PROFESSOR') return '/professor';
-  if (role === 'STUDENT') return '/student';
-  if (role === 'GUARDIAN') return '/familia';
-  if (role === 'ADMIN') return '/admin';
-  return '/unauthorized';
-}
 
 export default function Login() {
   useDocumentTitle();
@@ -219,6 +213,11 @@ export default function Login() {
               En el teléfono, después de entrar te mostramos cómo dejar {APP_NAME} en el ícono.{' '}
               <Link to="/instalar">Ver el instructivo</Link>
             </p>
+
+            <div className="login-installHint">
+              ¿Todavía no tienes cuenta?{' '}
+              <DemoButton className="login-demoLink" label="Mira una escuela de ejemplo" />
+            </div>
 
             <div className="footer">
               <Link to="/">Conocer {APP_NAME}</Link>

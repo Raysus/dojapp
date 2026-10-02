@@ -1,0 +1,122 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SITE = 'https://dojirapp.cl'
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const dist = path.join(root, 'dist')
+
+/** Public routes: each one gets dist/<file>.html with its own title, description and canonical. */
+export const PAGES = [
+  {
+    route: '/',
+    title: 'Dojirapp · Tu escuela en una app',
+    description:
+      'Lista, asistencia, examen, familias y mensualidades para escuelas de artes marciales. Para el profesor, el alumno y el apoderado.',
+    priority: '1.0',
+  },
+  {
+    route: '/planes',
+    title: 'Planes y precios · Dojirapp',
+    description:
+      'Planes de Dojirapp para escuelas de artes marciales según cuántos alumnos tienes. Valores mensuales + IVA, con un plan para probar.',
+    priority: '0.9',
+  },
+  {
+    route: '/instalar',
+    title: 'Instalar la app · Dojirapp',
+    description: 'Cómo instalar Dojirapp en tu teléfono, Android o iPhone, paso a paso.',
+    priority: '0.6',
+  },
+  {
+    route: '/privacidad',
+    title: 'Política de privacidad · Dojirapp',
+    description:
+      'Qué datos guarda Dojirapp, para qué, quién los ve y cómo pedir verlos, corregirlos o borrarlos (Ley 19.628 y Ley 21.719).',
+    priority: '0.4',
+  },
+  {
+    route: '/privacy',
+    canonical: '/privacidad',
+    title: 'Política de privacidad · Dojirapp',
+    description:
+      'Qué datos guarda Dojirapp, para qué, quién los ve y cómo pedir verlos, corregirlos o borrarlos (Ley 19.628 y Ley 21.719).',
+    sitemap: false,
+  },
+  {
+    route: '/terminos',
+    title: 'Términos de uso · Dojirapp',
+    description: 'Condiciones para usar Dojirapp como escuela, profesor, alumno o apoderado.',
+    priority: '0.4',
+  },
+  {
+    route: '/cookies',
+    title: 'Cookies y almacenamiento local · Dojirapp',
+    description: 'Qué guarda Dojirapp en tu dispositivo al usar la app y para qué.',
+    priority: '0.3',
+  },
+  {
+    route: '/autorizaciones',
+    title: 'Autorizaciones y consentimientos · Dojirapp',
+    description:
+      'Textos de las autorizaciones que firman alumnos y apoderados en Dojirapp: imagen, grabación, avisos, torneos y declaración de riesgos.',
+    priority: '0.3',
+  },
+  {
+    route: '/acuerdo-dojo',
+    title: 'Acuerdo escuela y encargado · Dojirapp',
+    description:
+      'Roles entre cada escuela (responsable de los datos) y Dojirapp (encargado técnico), según la Ley 21.719.',
+    priority: '0.3',
+  },
+  {
+    route: '/marca',
+    title: 'Marca · Dojirapp',
+    description: 'Logo, colores y tipografías de Dojirapp.',
+    priority: '0.2',
+  },
+]
+
+const escape = value =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+function setMeta(html, attr, key, value) {
+  const pattern = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*/?>`)
+  if (!pattern.test(html)) throw new Error(`index.html no tiene <meta ${attr}="${key}">`)
+  return html.replace(pattern, `<meta ${attr}="${key}" content="${escape(value)}" />`)
+}
+
+export function pageHtml(template, page) {
+  const url = `${SITE}${page.canonical ?? page.route}`
+  let html = template
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escape(page.title)}</title>`)
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${url}" />`)
+  html = setMeta(html, 'name', 'description', page.description)
+  html = setMeta(html, 'property', 'og:url', url)
+  html = setMeta(html, 'property', 'og:title', page.title)
+  html = setMeta(html, 'property', 'og:description', page.description)
+  html = setMeta(html, 'name', 'twitter:title', page.title)
+  html = setMeta(html, 'name', 'twitter:description', page.description)
+  return html
+}
+
+export function sitemapXml(pages, lastmod) {
+  const urls = pages
+    .filter(page => page.sitemap !== false)
+    .map(
+      page =>
+        `  <url>\n    <loc>${SITE}${page.route}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <priority>${page.priority}</priority>\n  </url>`,
+    )
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+  for (const page of PAGES) {
+    const file = page.route === '/' ? 'index.html' : `${page.route.slice(1)}.html`
+    fs.writeFileSync(path.join(dist, file), pageHtml(template, page))
+  }
+  const lastmod = new Date().toISOString().slice(0, 10)
+  fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemapXml(PAGES, lastmod))
+  console.log(`seo-pages: ${PAGES.length} páginas y sitemap.xml`)
+}

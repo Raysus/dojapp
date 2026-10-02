@@ -173,4 +173,77 @@ describe('PushService', () => {
       data: { dedupeKey: `exam:call-4:${calledAt.toISOString()}:mom`, userId: 'mom' },
     })
   })
+
+  describe('monthly fee reminders', () => {
+    /** 09:00 in Santiago on 4 Oct 2026 (UTC-3). */
+    const nineAm = new Date('2026-10-04T12:00:00.000Z')
+    const due = (id: string, studentId: string, name: string, dueOn = '2026-10-05') => ({
+      id,
+      dojoId: 'dojo-1',
+      title: `Mensualidad octubre 2026 · ${name}`,
+      category: 'mensualidad',
+      dueOn: new Date(`${dueOn}T00:00:00.000Z`),
+      studentId,
+      period: '2026-10',
+      amountCents: 25000,
+      dojo: { name: 'Hombu' },
+      student: { name },
+    })
+
+    beforeEach(() => {
+      prisma.dojoMembership.findMany.mockResolvedValue([{ userId: 'sensei', dojoId: 'dojo-1' }])
+      prisma.guardianLink.findMany.mockResolvedValue([{ guardianId: 'mom', studentId: 'kid', dojoId: 'dojo-1' }])
+      prisma.pushDevice.findMany.mockResolvedValue([
+        { userId: 'kid', endpoint: 'https://push.example/kid', p256dh: 'k', auth: 'a' },
+        { userId: 'mom', endpoint: 'https://push.example/mom', p256dh: 'k', auth: 'a' },
+        { userId: 'adult', endpoint: 'https://push.example/adult', p256dh: 'k', auth: 'a' },
+        { userId: 'sensei', endpoint: 'https://push.example/sensei', p256dh: 'k', auth: 'a' },
+      ])
+    })
+
+    const payloads = () =>
+      (webpush.sendNotification as jest.Mock).mock.calls.map(([device, body]) => ({
+        to: (device as { endpoint: string }).endpoint.split('/').pop(),
+        ...JSON.parse(body as string),
+      }))
+
+    it('tells the student and the guardian, and the staff once per school', async () => {
+      prisma.ledgerEntry.findMany.mockResolvedValue([due('e1', 'kid', 'Martín Soto'), due('e2', 'adult', 'Camila Rojas')])
+
+      await service().runDueReminders(nineAm)
+
+      const sent = payloads()
+      expect(sent).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ to: 'kid', title: 'Mañana vence tu mensualidad', url: '/student' }),
+          expect.objectContaining({ to: 'adult', title: 'Mañana vence tu mensualidad' }),
+          expect.objectContaining({ to: 'mom', title: 'Mañana vence la mensualidad de Martín', url: '/familia' }),
+          expect.objectContaining({ to: 'sensei', title: 'Mañana vencen 2 mensualidades' }),
+        ]),
+      )
+      expect(sent).toHaveLength(4)
+      expect(sent.find(p => p.to === 'mom')?.body).toContain('$25.000')
+    })
+
+    it('sends one more reminder three days after the due date', async () => {
+      prisma.ledgerEntry.findMany.mockResolvedValue([due('e3', 'adult', 'Camila Rojas', '2026-10-01')])
+
+      await service().runDueReminders(nineAm)
+
+      expect(payloads()).toEqual([
+        expect.objectContaining({ to: 'adult', title: 'Quedó pendiente tu mensualidad' }),
+      ])
+    })
+
+    it('respects the fee switch', async () => {
+      prisma.pushPreference.findMany.mockResolvedValue([
+        { userId: 'adult', classOn: true, examOn: true, feeOn: false },
+      ])
+      prisma.ledgerEntry.findMany.mockResolvedValue([due('e4', 'adult', 'Camila Rojas')])
+
+      await service().runDueReminders(nineAm)
+
+      expect(payloads().map(p => p.to)).toEqual(['sensei'])
+    })
+  })
 })

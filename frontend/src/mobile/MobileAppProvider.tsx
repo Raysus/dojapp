@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { isDemoEmail } from '../platform/demo'
 import { isNativeApp } from '../platform/native'
 import {
   entryBundleFrom,
@@ -134,7 +135,7 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
   }, [])
 
   useEffect(() => {
-    if (!user || isNativeApp() || isStandalone()) return
+    if (!user || isDemoEmail(user.email) || isNativeApp() || isStandalone()) return
     if (localStorage.getItem(DISMISS_KEY) === '1') return
     setGuideOpen(true)
   }, [user])

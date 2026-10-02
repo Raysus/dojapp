@@ -33,7 +33,7 @@ export default function PushNoticesCard({ role }: { role: string }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const availability = currentPushAvailability()
-  const showFee = role === 'PROFESSOR' || role === 'ADMIN'
+  const staff = role === 'PROFESSOR' || role === 'ADMIN'
 
   useEffect(() => {
     let mounted = true
@@ -146,7 +146,7 @@ export default function PushNoticesCard({ role }: { role: string }) {
     <section className="card stack">
       <h2 style={{ margin: 0 }}>Avisos</h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        Clase, examen y cuota llegan al teléfono aunque la app esté cerrada.
+        Clase, examen y mensualidad llegan al teléfono aunque la app esté cerrada.
       </p>
       {loading ? <p className="muted">Cargando…</p> : null}
       <label className="pushToggle">
@@ -177,26 +177,28 @@ export default function PushNoticesCard({ role }: { role: string }) {
           <span className="muted">Cuando te llamen a examen.</span>
         </span>
       </label>
-      {showFee ? (
-        <label className="pushToggle">
-          <input
-            type="checkbox"
-            checked={state.feeOn}
-            disabled={loading || busy}
-            onChange={event =>
-              void saveFlags({
-                classOn: state.classOn,
-                examOn: state.examOn,
-                feeOn: event.target.checked,
-              })
-            }
-          />
-          <span>
-            <strong>Cuota</strong>
-            <span className="muted">Si un cobro vence hoy o mañana.</span>
+      <label className="pushToggle">
+        <input
+          type="checkbox"
+          checked={state.feeOn}
+          disabled={loading || busy}
+          onChange={event =>
+            void saveFlags({
+              classOn: state.classOn,
+              examOn: state.examOn,
+              feeOn: event.target.checked,
+            })
+          }
+        />
+        <span>
+          <strong>{staff ? 'Cobros' : 'Mensualidad'}</strong>
+          <span className="muted">
+            {staff
+              ? 'Si un cobro o las mensualidades vencen hoy o mañana.'
+              : 'El día antes, el día del pago y si queda pendiente.'}
           </span>
-        </label>
-      ) : null}
+        </span>
+      </label>
       {message ? <p>{message}</p> : null}
       {isNativeApp() && state.fcm === false ? (
         <p>

@@ -808,3 +808,110 @@ button.emptyHint:hover {
   border-color: var(--gold);
   color: var(--text);
 }
+
+.demoIntro {
+  margin: 0 0 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.demoChoices {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.demoChoice {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demoChoice strong {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.demoChoice span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.demoChoice:hover:not(:disabled),
+.demoChoice:focus-visible {
+  border-color: var(--gold);
+}
+
+.demoChoice:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.demoBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 16px;
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  background: var(--gold-bright);
+  color: #070806;
+  font-size: 13px;
+  line-height: 1.4;
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  transition: background-color 0.2s ease;
+}
+
+.demoBanner.is-blocked {
+  background: var(--strike);
+}
+
+.demoBanner.is-blocked,
+.demoBanner.is-blocked a,
+.demoBanner.is-blocked button {
+  color: #fff;
+}
+
+.demoBanner-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.demoBanner a,
+.demoBanner button {
+  color: #070806;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.login-demoLink {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #e0b45a;
+  text-decoration: underline;
+  cursor: pointer;
+}

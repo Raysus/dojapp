@@ -143,7 +143,7 @@ export function InstallGuidePanel({
 
       <p className="installGuide-note">
         Cuando publiquemos un cambio, la app lo toma sola. Si hay que reinstalar el archivo de
-        Android, te avisamos al abrirla. En Cuenta activas los avisos de clase, examen y cuota.
+        Android, te avisamos al abrirla. En Cuenta activas los avisos de clase, examen y mensualidad.
       </p>
 
       <div className="installGuide-actions">

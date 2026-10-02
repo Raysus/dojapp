@@ -28,13 +28,14 @@ describe('PushNoticesCard', () => {
     render(<PushNoticesCard role="PROFESSOR" />)
     expect(await screen.findByRole('checkbox', { name: /Clase/ })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /Examen/ })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /Cuota/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Cobros/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Activar avisos' })).toBeInTheDocument()
   })
 
-  it('keeps fee notices with the professor', async () => {
+  it('offers the monthly fee reminder to students and guardians', async () => {
     render(<PushNoticesCard role="STUDENT" />)
     expect(await screen.findByRole('checkbox', { name: /Clase/ })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /Cuota/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Mensualidad/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Cobros/ })).not.toBeInTheDocument()
   })
 })

@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
 import { MailService } from '../mail/mail.service'
 import { appPublicUrl, inviteEmail, resetEmail } from '../mail/mail.templates'
+import { isDemoEmail } from '../demo/demo.catalog'
 
 export type PasswordTokenPurpose = 'INVITE' | 'RESET'
 
@@ -84,7 +85,7 @@ export class PasswordTokensService {
       where: { email: email.trim().toLowerCase() },
       select: { id: true, email: true, name: true },
     })
-    if (user) await this.sendReset(user)
+    if (user && !isDemoEmail(user.email)) await this.sendReset(user)
     return { ok: true }
   }
 

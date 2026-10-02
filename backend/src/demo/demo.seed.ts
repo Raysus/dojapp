@@ -1,0 +1,540 @@
+import {
+  ContentType,
+  DojoRole,
+  ExamCallStatus,
+  FeeAgreementMode,
+  LedgerKind,
+  LedgerStatus,
+  UserRole,
+  type PrismaClient,
+} from '@prisma/client'
+import * as bcrypt from 'bcrypt'
+import { createHash, randomBytes } from 'crypto'
+import { addDays, startOfDay, subDays, subMonths } from 'date-fns'
+import { CONSENT_KINDS, CONSENT_SOURCE, CONSENT_VERSIONS } from '../consents/consents.catalog'
+import { newCertificateCode } from '../exam-calls/exam-rubric'
+import { chileMonth, dueDate, monthlyAmount, periodLabel, periodStart } from '../fees/fees.util'
+import { PROCESSOR_AGREEMENT_VERSION } from '../users/users.controller'
+import {
+  DEMO_DOJO_NAME,
+  DEMO_DOJO_SLUG,
+  DEMO_FEE_AGREEMENTS,
+  DEMO_FEE_PLANS,
+  DEMO_GUARDIAN,
+  DEMO_GUARDIAN_KIDS,
+  DEMO_PROFESSOR,
+  DEMO_SLOTS,
+  DEMO_STUDENTS,
+  DEMO_STYLE,
+  demoEmail,
+  type DemoRole,
+} from './demo.catalog'
+
+const ATTENDANCE_WEEKS = 8
+const BILLING_PLAN_ID = 'plan-escuela'
+
+/** Same input, same number in [0, 1): the demo looks the same after every reset. */
+function chance(...parts: Array<string | number>): number {
+  const hex = createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 8)
+  return parseInt(hex, 16) / 0x1_0000_0000
+}
+
+function previousMonth(period: string): string {
+  const [y, m] = period.split('-').map(Number)
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}
+
+/** 1 = lunes … 7 = domingo, like ClassSlot.weekday. */
+const isoWeekday = (date: Date) => ((date.getDay() + 6) % 7) + 1
+
+/** First `weekday` at least `minDays` after `from`. */
+function nextWeekday(from: Date, weekday: number, minDays: number) {
+  const start = addDays(from, minDays)
+  return addDays(start, (weekday - isoWeekday(start) + 7) % 7)
+}
+
+export type DemoSeedResult = {
+  dojoId: string
+  logins: Record<DemoRole, string>
+}
+
+/**
+ * Builds (or rebuilds) the example school. Accounts are upserted; everything that depends on
+ * dates is wiped and recreated around `now`, so the demo never looks stale.
+ */
+export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Promise<DemoSeedResult> {
+  const style = await prisma.style.findUnique({
+    where: { name: DEMO_STYLE },
+    include: {
+      grades: { orderBy: { order: 'asc' }, select: { id: true, name: true } },
+    },
+  })
+  if (!style || style.grades.length < 11) {
+    throw new Error(`Falta el estilo ${DEMO_STYLE} en el catálogo`)
+  }
+  const grades = style.grades
+  const period = chileMonth(now)
+  const today = startOfDay(now)
+
+  const dojoData = {
+    name: DEMO_DOJO_NAME,
+    styleId: style.id,
+    organizationId: null,
+    feeDueDay: 5,
+    feeAutoDues: true,
+    feeDuesFrom: period,
+  }
+  const dojo = await prisma.dojo.upsert({
+    where: { slug: DEMO_DOJO_SLUG },
+    update: dojoData,
+    create: { slug: DEMO_DOJO_SLUG, ...dojoData },
+  })
+  const dojoId = dojo.id
+
+  const unusablePassword = await bcrypt.hash(randomBytes(32).toString('hex'), 10)
+  const upsertUser = (handle: string, name: string, role: UserRole, birthDate: Date | null) =>
+    prisma.user.upsert({
+      where: { email: demoEmail(handle) },
+      update: {
+        name,
+        role,
+        birthDate,
+        mustChangePassword: false,
+        mfaEnabledAt: null,
+      },
+      create: {
+        email: demoEmail(handle),
+        password: unusablePassword,
+        name,
+        role,
+        birthDate,
+      },
+      select: { id: true },
+    })
+
+  const professor = await upsertUser(DEMO_PROFESSOR.handle, DEMO_PROFESSOR.name, UserRole.PROFESSOR, null)
+  await prisma.user.update({
+    where: { id: professor.id },
+    data: {
+      processorAgreementAcceptedAt: now,
+      processorAgreementVersion: PROCESSOR_AGREEMENT_VERSION,
+    },
+  })
+  const guardian = await upsertUser(DEMO_GUARDIAN.handle, DEMO_GUARDIAN.name, UserRole.GUARDIAN, null)
+  const students = await Promise.all(
+    DEMO_STUDENTS.map(async person => ({
+      ...person,
+      id: (
+        await upsertUser(
+          person.handle,
+          person.name,
+          UserRole.STUDENT,
+          new Date(Date.UTC(person.birthYear, (person.name.length * 5) % 12, 10)),
+        )
+      ).id,
+    })),
+  )
+  const userIds = [professor.id, guardian.id, ...students.map(s => s.id)]
+
+  await prisma.$transaction([
+    prisma.gradePromotion.deleteMany({ where: { dojoId } }),
+    prisma.examCall.deleteMany({ where: { dojoId } }),
+    prisma.attendance.deleteMany({ where: { dojoId } }),
+    prisma.ledgerEntry.deleteMany({ where: { dojoId } }),
+    prisma.dojoEvent.deleteMany({ where: { dojoId } }),
+    prisma.consentRecord.deleteMany({ where: { dojoId } }),
+    prisma.studentFee.deleteMany({ where: { dojoId } }),
+    prisma.feePlan.deleteMany({ where: { dojoId } }),
+    prisma.feeAgreement.deleteMany({ where: { dojoId } }),
+    prisma.classSlot.deleteMany({ where: { dojoId } }),
+    prisma.gradeRequirement.deleteMany({ where: { dojoId } }),
+    prisma.studentProfile.deleteMany({ where: { dojoId } }),
+    prisma.guardianLink.deleteMany({ where: { dojoId } }),
+    prisma.studentProgressSnapshot.deleteMany({ where: { dojoId } }),
+    prisma.stripeAward.deleteMany({ where: { dojoId } }),
+    prisma.studentFollowUp.deleteMany({ where: { dojoId } }),
+    prisma.budoRecord.deleteMany({ where: { dojoId } }),
+    prisma.studentContent.deleteMany({ where: { userId: { in: userIds } } }),
+    prisma.content.deleteMany({ where: { dojoId } }),
+    prisma.studentGrade.deleteMany({ where: { dojoId } }),
+    prisma.userStyle.deleteMany({ where: { userId: { in: userIds } } }),
+    prisma.dojoMembership.deleteMany({ where: { dojoId } }),
+  ])
+
+  await prisma.dojoSubscription.upsert({
+    where: { dojoId },
+    update: { planId: BILLING_PLAN_ID },
+    create: { dojoId, planId: BILLING_PLAN_ID },
+  })
+
+  await prisma.dojoMembership.create({
+    data: {
+      userId: professor.id,
+      dojoId,
+      role: DojoRole.PROFESSOR,
+      createdAt: subMonths(now, 72),
+    },
+  })
+  for (const s of students) {
+    const inGradeMonths = Math.min(s.months, 3 + (s.handle.length % 5))
+    await prisma.dojoMembership.create({
+      data: {
+        userId: s.id,
+        dojoId,
+        role: s.instructor ? DojoRole.INSTRUCTOR : DojoRole.STUDENT,
+        createdAt: subMonths(now, s.months),
+      },
+    })
+    await prisma.studentGrade.create({
+      data: {
+        userId: s.id,
+        dojoId,
+        gradeId: grades[s.grade].id,
+        createdAt: subMonths(now, inGradeMonths),
+      },
+    })
+    await prisma.userStyle.create({
+      data: { userId: s.id, styleId: style.id, gradeId: grades[s.grade].id },
+    })
+  }
+
+  for (let order = 0; order <= 8; order++) {
+    await prisma.gradeRequirement.create({
+      data: {
+        dojoId,
+        gradeId: grades[order].id,
+        minMonths: order < 3 ? 3 : 6,
+        minClasses: order < 3 ? 20 : 36,
+      },
+    })
+  }
+
+  const slots = await Promise.all(
+    DEMO_SLOTS.map(async slot => ({
+      ...slot,
+      id: (
+        await prisma.classSlot.create({
+          data: {
+            dojoId,
+            weekday: slot.weekday,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            name: slot.name,
+          },
+          select: { id: true },
+        })
+      ).id,
+    })),
+  )
+
+  const attendance: Array<{
+    dojoId: string
+    userId: string
+    takenById: string
+    date: Date
+    present: boolean
+    late: boolean
+    slotId: string
+  }> = []
+  for (let back = ATTENDANCE_WEEKS * 7; back >= 1; back--) {
+    const day = subDays(today, back)
+    for (const slot of slots.filter(sl => sl.weekday === isoWeekday(day))) {
+      for (const s of students) {
+        if (slot.kids !== null && slot.kids !== s.kids) continue
+        if (subMonths(now, s.months) > day) continue
+        const roll = chance(s.handle, slot.key, back)
+        attendance.push({
+          dojoId,
+          userId: s.id,
+          takenById: professor.id,
+          date: day,
+          present: roll < s.attendance,
+          late: roll < s.attendance && chance('late', s.handle, back) < 0.08,
+          slotId: slot.id,
+        })
+      }
+    }
+  }
+  await prisma.attendance.createMany({ data: attendance })
+
+  const contents = await Promise.all(
+    [
+      {
+        title: 'Etiqueta del dojo',
+        body: [
+          'Saluda al entrar y al salir del tatami.',
+          'Llega cinco minutos antes, con el gi limpio y las uñas cortas.',
+          'Sin joyas ni relojes durante la clase.',
+          'Si llegas tarde, espera en el borde hasta que el profesor te indique pasar.',
+        ].join('\n'),
+        staffOnly: false,
+      },
+      {
+        title: 'Cómo funcionan los exámenes',
+        body: [
+          'Hay dos exámenes de grado al año.',
+          'El profesor te avisa por la app cuando cumples la asistencia y el tiempo en tu grado.',
+          'Revisa los requisitos de tu próximo grado en tu perfil.',
+        ].join('\n'),
+        staffOnly: false,
+      },
+      {
+        title: 'Antes de cada clase',
+        body: ['Trae agua y una toalla.', 'Avisa al profesor si tienes alguna lesión o molestia.'].join('\n'),
+        staffOnly: false,
+      },
+      {
+        title: 'Notas para instructores',
+        body: ['Toma la lista en los primeros diez minutos.', 'Los niños nuevos parten con el grupo de Isidora.'].join(
+          '\n',
+        ),
+        staffOnly: true,
+      },
+    ].map(c =>
+      prisma.content.create({
+        data: {
+          ...c,
+          type: ContentType.TEXT,
+          styleId: style.id,
+          dojoId,
+          createdById: professor.id,
+        },
+        select: { id: true, staffOnly: true },
+      }),
+    ),
+  )
+  const studentContents = contents.filter(c => !c.staffOnly)
+  await prisma.studentContent.createMany({
+    data: students.flatMap(s =>
+      studentContents
+        .filter((_, i) => chance('content', s.handle, i) < s.attendance)
+        .map(c => ({ userId: s.id, contentId: c.id, completed: true })),
+    ),
+  })
+
+  const byHandle = new Map(students.map(s => [s.handle, s]))
+  const camila = byHandle.get('alumno')!
+  const benjamin = byHandle.get('benjamin.herrera')!
+  const passedOn = subMonths(now, 4)
+  const passed = await prisma.examCall.create({
+    data: {
+      dojoId,
+      userId: camila.id,
+      calledById: professor.id,
+      targetGradeId: grades[camila.grade].id,
+      status: ExamCallStatus.PASSED,
+      calledAt: subDays(passedOn, 21),
+      resolvedAt: passedOn,
+      resolvedById: professor.id,
+      certificateNumber: 1,
+      certificateCode: newCertificateCode(),
+    },
+  })
+  await prisma.gradePromotion.create({
+    data: {
+      userId: camila.id,
+      dojoId,
+      fromGradeId: grades[camila.grade - 1].id,
+      toGradeId: grades[camila.grade].id,
+      examCallId: passed.id,
+      promotedById: professor.id,
+      promotedAt: passedOn,
+    },
+  })
+  await prisma.studentGrade.update({
+    where: { userId_dojoId: { userId: camila.id, dojoId } },
+    data: { createdAt: passedOn },
+  })
+  await prisma.examCall.create({
+    data: {
+      dojoId,
+      userId: benjamin.id,
+      calledById: professor.id,
+      targetGradeId: grades[benjamin.grade + 1].id,
+      calledAt: subDays(now, 5),
+      notes: 'Repasar kata antes del examen',
+    },
+  })
+
+  await prisma.dojoEvent.createMany({
+    data: [
+      {
+        dojoId,
+        createdById: professor.id,
+        title: 'Examen de grado',
+        body: 'Examen para quienes recibieron el aviso. Trae el gi limpio y llega 20 minutos antes.',
+        date: nextWeekday(today, 6, 14),
+        time: '10:30',
+        place: 'Dojo Kaizen',
+      },
+      {
+        dojoId,
+        createdById: professor.id,
+        title: 'Clase abierta para familias',
+        body: 'Las familias pueden mirar la clase de niños desde el borde del tatami.',
+        date: nextWeekday(today, 4, 5),
+        time: '18:00',
+        place: 'Dojo Kaizen',
+      },
+    ],
+  })
+
+  for (const kid of DEMO_GUARDIAN_KIDS) {
+    await prisma.guardianLink.create({
+      data: {
+        guardianId: guardian.id,
+        studentId: byHandle.get(kid)!.id,
+        dojoId,
+        relation: 'Madre',
+        createdById: professor.id,
+      },
+    })
+  }
+
+  await prisma.studentProfile.createMany({
+    data: students.map(s => ({
+      userId: s.id,
+      dojoId,
+      emergencyName: DEMO_GUARDIAN_KIDS.includes(s.handle) ? DEMO_GUARDIAN.name : 'Contacto de ejemplo',
+      emergencyPhone: '+56 9 0000 0000',
+      medicalNotes: s.handle === 'martin.soto' ? 'Asma leve: trae su inhalador.' : null,
+    })),
+  })
+
+  await prisma.consentRecord.createMany({
+    data: students.flatMap(s =>
+      CONSENT_KINDS.map(kind => {
+        const minor = s.birthYear > now.getUTCFullYear() - 18
+        const byGuardian = DEMO_GUARDIAN_KIDS.includes(s.handle)
+        return {
+          userId: s.id,
+          dojoId,
+          kind,
+          granted: kind === 'IMAGE_PUBLIC' ? !minor : true,
+          version: CONSENT_VERSIONS[kind],
+          source: byGuardian ? CONSENT_SOURCE.GUARDIAN : minor ? CONSENT_SOURCE.STAFF : CONSENT_SOURCE.SELF,
+          recordedById: byGuardian ? guardian.id : minor ? professor.id : s.id,
+          signerName: byGuardian ? DEMO_GUARDIAN.name : null,
+          signerIsGuardian: byGuardian,
+          createdAt: subMonths(now, Math.min(s.months, 2)),
+        }
+      }),
+    ),
+  })
+
+  const plans = new Map<string, { id: string; amountCents: number; name: string }>()
+  for (const p of DEMO_FEE_PLANS) {
+    const row = await prisma.feePlan.create({
+      data: {
+        dojoId,
+        name: p.name,
+        description: p.description,
+        amountCents: p.amountCents,
+        isDefault: p.isDefault,
+      },
+    })
+    plans.set(p.key, row)
+  }
+  const agreements = new Map<string, { id: string; name: string; mode: FeeAgreementMode; value: number }>()
+  for (const a of DEMO_FEE_AGREEMENTS) {
+    const row = await prisma.feeAgreement.create({
+      data: {
+        dojoId,
+        name: a.name,
+        description: a.description,
+        mode: a.mode,
+        value: a.value,
+      },
+    })
+    agreements.set(a.key, row)
+  }
+
+  const ledger: Array<{
+    dojoId: string
+    createdById: string
+    kind: LedgerKind
+    status: LedgerStatus
+    category: string
+    title: string
+    note?: string | null
+    amountCents: number
+    occurredOn: Date
+    dueOn?: Date | null
+    paidOn?: Date | null
+    studentId?: string
+    period?: string
+  }> = []
+  const periods = [previousMonth(previousMonth(period)), previousMonth(period), period]
+  for (const s of students) {
+    const plan = plans.get(s.plan)!
+    const agreement = s.agreement ? agreements.get(s.agreement)! : null
+    await prisma.studentFee.create({
+      data: {
+        userId: s.id,
+        dojoId,
+        planId: s.plan === 'general' ? null : plan.id,
+        agreementId: agreement?.id ?? null,
+      },
+    })
+    const amount = monthlyAmount(plan.amountCents, agreement) ?? plan.amountCents
+    periods.forEach((p, i) => {
+      if (periodStart(p) < startOfDay(subMonths(now, s.months))) return
+      const current = i === periods.length - 1
+      const late = !current && i === periods.length - 2 && chance('debt', s.handle) < 0.2
+      const paid = !current ? !late : chance('paid', s.handle, p) < 0.4 && s.handle !== 'alumno'
+      const due = dueDate(p, 5)
+      ledger.push({
+        dojoId,
+        createdById: professor.id,
+        kind: LedgerKind.INCOME,
+        status: paid ? LedgerStatus.PAID : LedgerStatus.PENDING,
+        category: 'mensualidad',
+        title: `Mensualidad ${periodLabel(p)} · ${s.name}`,
+        note: agreement ? `${plan.name} · ${agreement.name}` : plan.name,
+        amountCents: amount,
+        occurredOn: periodStart(p),
+        dueOn: due,
+        paidOn: paid ? (due < today ? due : today) : null,
+        studentId: s.id,
+        period: p,
+      })
+    })
+  }
+  for (const p of periods) {
+    const start = periodStart(p)
+    const rentDue = dueDate(p, 1)
+    ledger.push({
+      dojoId,
+      createdById: professor.id,
+      kind: LedgerKind.EXPENSE,
+      status: rentDue <= today ? LedgerStatus.PAID : LedgerStatus.PENDING,
+      category: 'arriendo',
+      title: `Arriendo del local ${periodLabel(p)}`,
+      amountCents: 280_000,
+      occurredOn: start,
+      dueOn: rentDue,
+      paidOn: rentDue <= today ? rentDue : null,
+    })
+  }
+  ledger.push({
+    dojoId,
+    createdById: professor.id,
+    kind: LedgerKind.EXPENSE,
+    status: LedgerStatus.PAID,
+    category: 'equipamiento',
+    title: 'Guantes y protecciones para niños',
+    amountCents: 96_000,
+    occurredOn: subDays(today, 20),
+    paidOn: subDays(today, 20),
+  })
+  await prisma.ledgerEntry.createMany({ data: ledger })
+
+  return {
+    dojoId,
+    logins: {
+      profesor: professor.id,
+      alumno: camila.id,
+      apoderado: guardian.id,
+    },
+  }
+}

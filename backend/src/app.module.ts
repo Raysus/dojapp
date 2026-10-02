@@ -34,6 +34,8 @@ import { BudoModule } from './budo/budo.module'
 import { GuardiansModule } from './guardians/guardians.module'
 import { LessonPlansModule } from './lesson-plans/lesson-plans.module'
 import { FeesModule } from './fees/fees.module'
+import { DemoModule } from './demo/demo.module'
+import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
 
 @Module({
   imports: [
@@ -75,12 +77,14 @@ import { FeesModule } from './fees/fees.module'
     GuardiansModule,
     LessonPlansModule,
     FeesModule,
+    DemoModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: DemoReadOnlyGuard },
   ],
 })
 export class AppModule {}
