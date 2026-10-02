@@ -36,6 +36,7 @@ const DojoConsents = lazy(() => import('./pages/DojoConsents'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
+const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
 const DojoSchedule = lazy(() => import('./pages/DojoSchedule'));
 const DojoFollowUps = lazy(() => import('./pages/DojoFollowUps'));
 const DojoGradeRules = lazy(() => import('./pages/DojoGradeRules'));
@@ -84,7 +85,14 @@ export default function App() {
           </LazyPage>
         }
       />
-      <Route path="/marcadores" element={<Navigate to="/" replace />} />
+      <Route
+        path="/marcadores"
+        element={
+          <LazyPage>
+            <MarcadoresPage />
+          </LazyPage>
+        }
+      />
       <Route
         path="/e/:slug"
         element={
