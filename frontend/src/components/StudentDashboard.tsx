@@ -14,6 +14,8 @@ import {
 import { getMyProfile } from '../services/users.service';
 import { getMyConsents } from '../services/consents.service';
 import { getMySchedule, type MyScheduleBlock } from '../services/schedule.service';
+import { getMyFees, type MyFee } from '../services/fees.service';
+import { formatClp } from '../brand';
 import { WEEKDAYS, slotTimeLabel } from '../platform/schedule';
 import { formatContentType } from '../utils/contentType';
 import { formatEventWhen } from '../utils/eventFormat';
@@ -31,9 +33,12 @@ import {
   IconMedal,
   IconSignature,
   IconUser,
+  IconWallet,
 } from './icons';
 import StripeDots from './StripeDots';
 import MyBudoCard from './MyBudoCard';
+import MyFeeCard from './MyFeeCard';
+import { pendingDue } from '../platform/fees';
 import { ActionRow, SectionTabs, SectionTitle, Tile, TileGroup } from './AppUi';
 
 type Section = 'inicio' | 'material' | 'clases' | 'progreso';
@@ -72,6 +77,7 @@ type DashboardData = {
   eventBlocks: StudentEventsByDojo[];
   stats: StudentStatsByDojo[];
   schedule: MyScheduleBlock[];
+  fees: MyFee[];
   hasMembership: boolean;
   consentPending: number;
   childCount: number;
@@ -186,6 +192,7 @@ function HomeSection({ data }: { data: DashboardData }) {
   const nextEvent = eventBlocks.flatMap(b => b.events)[0] ?? null;
   const latest = mainBlock ? { ...mainBlock, contents: mainBlock.contents.slice(0, 3) } : null;
   const examCall = stats.find(s => s.examCall?.called) ?? null;
+  const feeDue = data.fees.map(fee => pendingDue(fee)).find(Boolean) ?? null;
 
   return (
     <>
@@ -236,7 +243,7 @@ function HomeSection({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {data.consentPending || examCall || data.childCount || data.statsWarning ? (
+      {data.consentPending || examCall || feeDue || data.childCount || data.statsWarning ? (
         <section className="stack" style={{ gap: 10 }}>
           <SectionTitle>Para ti</SectionTitle>
           <div className="actionList">
@@ -262,6 +269,15 @@ function HomeSection({ data }: { data: DashboardData }) {
                     ? `Rindes ${examCall.examCall.targetGrade}.`
                     : 'Revisa los detalles.'
                 }
+              />
+            ) : null}
+            {feeDue ? (
+              <ActionRow
+                to={SECTION_PATH.clases}
+                icon={<IconWallet />}
+                tone={feeDue.overdue ? 'strike' : undefined}
+                title={`Mensualidad de ${feeDue.label} ${feeDue.overdue ? 'vencida' : 'por pagar'}`}
+                detail={formatClp(feeDue.amountCents)}
               />
             ) : null}
             {data.childCount ? (
@@ -388,7 +404,14 @@ function ClassesSection({ data }: { data: DashboardData }) {
   const withSlots = data.schedule.filter(block => block.slots.length);
   const multi = new Set([...data.schedule, ...data.eventBlocks].map(b => b.dojoId)).size > 1;
   const events = data.eventBlocks.filter(block => block.events.length);
-  if (!withSlots.length && !events.length) {
+  const feeCards = data.fees.map(fee => (
+    <MyFeeCard
+      key={`fee-${fee.dojoId}`}
+      fee={fee}
+      title={data.fees.length > 1 ? `Mensualidad · ${fee.dojoName}` : 'Tu mensualidad'}
+    />
+  ));
+  if (!withSlots.length && !events.length && !feeCards.length) {
     return (
       <EmptyState
         icon={<IconCalendar />}
@@ -411,6 +434,7 @@ function ClassesSection({ data }: { data: DashboardData }) {
           title={multi ? `Próximos eventos · ${block.dojoName}` : 'Próximos eventos'}
         />
       ))}
+      {feeCards}
     </>
   );
 }
@@ -529,7 +553,7 @@ export default function StudentDashboard() {
       try {
         setError(null);
         let statsWarning: string | null = null;
-        const [contents, s, profile, upcoming, consents, mySchedule] = await Promise.all([
+        const [contents, s, profile, upcoming, consents, mySchedule, fees] = await Promise.all([
           getMyContents(),
           getMyStats().catch(() => {
             statsWarning = 'No se pudo cargar la asistencia.';
@@ -539,6 +563,7 @@ export default function StudentDashboard() {
           getMyUpcomingEvents().catch(() => [] as StudentEventsByDojo[]),
           getMyConsents().catch(() => []),
           getMySchedule().catch(() => [] as MyScheduleBlock[]),
+          getMyFees().catch(() => [] as MyFee[]),
         ]);
 
         if (!mounted) return;
@@ -547,6 +572,7 @@ export default function StudentDashboard() {
           eventBlocks: upcoming,
           stats: s,
           schedule: mySchedule,
+          fees,
           consentPending: consents.reduce((acc, b) => acc + b.pendingCount, 0),
           childCount: profile?.children ?? 0,
           firstName: firstNameOf(profile?.name),

@@ -20,6 +20,7 @@ import {
 } from '../services/students.service';
 import { getDojoProgressMetrics, type DojoProgressMetric } from '../services/professor.service';
 import { getDojoConsents } from '../services/consents.service';
+import { getFeesStatus } from '../services/fees.service';
 import { getDojoSchedule, type ClassSlot } from '../services/schedule.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
@@ -136,6 +137,7 @@ export default function ProfessorDashboard() {
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
   const [noPublishIds, setNoPublishIds] = useState<Set<string>>(new Set());
   const [consentPending, setConsentPending] = useState(0);
+  const [feesMissing, setFeesMissing] = useState(false);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
   const [publishOrg, setPublishOrg] = useState<ContentPublishOptions['organization']>(null);
@@ -213,6 +215,10 @@ export default function ProfessorDashboard() {
     let mounted = true;
     setNoPublishIds(new Set());
     setConsentPending(0);
+    setFeesMissing(false);
+    getFeesStatus(selectedDojo)
+      .then(status => mounted && setFeesMissing(!status.configured))
+      .catch(() => undefined);
     getDojoConsents(selectedDojo)
       .then(overview => {
         if (!mounted) return;
@@ -671,6 +677,15 @@ export default function ProfessorDashboard() {
               detail="Sube de plan para agregar más alumnos."
             />
           ) : null}
+          {feesMissing ? (
+            <ActionRow
+              to={`${dojoBase}/mensualidades`}
+              icon={<IconWallet />}
+              tone="strike"
+              title="Pon cuánto cuesta la mensualidad"
+              detail="La general y, si tienes, otros planes, precios o convenios."
+            />
+          ) : null}
           {consentPending ? (
             <ActionRow
               to={`${dojoBase}/consents`}
@@ -714,6 +729,7 @@ export default function ProfessorDashboard() {
           ) : null}
           {!loadingDojoData &&
           !selectedBilling?.atCap &&
+          !feesMissing &&
           !consentPending &&
           !calledCount &&
           !readyCount &&
@@ -1096,6 +1112,13 @@ export default function ProfessorDashboard() {
           icon={<IconWallet />}
           label="Caja"
           hint="Cobros y gastos"
+        />
+        <Tile
+          to={`${dojoBase}/mensualidades`}
+          icon={<IconWallet />}
+          label="Mensualidades"
+          hint="Planes y convenios"
+          badge={feesMissing ? '!' : null}
         />
         <Tile
           to={`${dojoBase}/stats`}

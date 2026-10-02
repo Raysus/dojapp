@@ -1,5 +1,6 @@
 import { api } from '../api/axios'
 import type { ConsentDecision, MyConsentBlock } from './consents.service'
+import type { MyFee } from './fees.service'
 import type { MyScheduleBlock } from './schedule.service'
 import type { StudentStatsByDojo, StudentUpcomingEvent } from './students.service'
 import type { Medals } from './tournaments.service'
@@ -20,6 +21,7 @@ export type ChildDojo = {
   schedule: MyScheduleBlock | null
   events: StudentUpcomingEvent[]
   consents: MyConsentBlock | null
+  fee: MyFee | null
 }
 
 export type Child = {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import ConsentChoiceList from '../components/consents/ConsentChoiceList';
 import StripeDots from '../components/StripeDots';
+import { pendingDue } from '../platform/fees';
+import { formatClp } from '../brand';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
@@ -13,6 +15,7 @@ import {
   IconFlag,
   IconMedal,
   IconSignature,
+  IconWallet,
 } from '../components/icons';
 import { initialsOf } from '../components/initials';
 import { useAuth } from '../auth/AuthContext';
@@ -240,6 +243,8 @@ function ChildDojoDetail({
       }
     : null;
   const lastPromotion = stats?.gradeHistory?.[0];
+  const fee = dojo.fee;
+  const due = fee ? pendingDue(fee) : null;
 
   return (
     <section className="stack" style={{ gap: 10 }}>
@@ -290,6 +295,27 @@ function ChildDojoDetail({
             }`}
           />
         ))}
+
+        {fee ? (
+          <ActionRow
+            icon={<IconWallet />}
+            tone={due?.overdue ? 'strike' : 'default'}
+            title={
+              due
+                ? `Mensualidad de ${due.label} ${due.overdue ? 'vencida' : 'por pagar'} · ${formatClp(due.amountCents)}`
+                : fee.amountCents
+                  ? `Mensualidad · ${formatClp(fee.amountCents)} al mes`
+                  : 'Mensualidad · sin cobro'
+            }
+            detail={[
+              fee.plan?.name,
+              fee.agreement ? `${fee.agreement.name} (${fee.agreement.label})` : null,
+              fee.amountCents ? `se paga hasta el día ${fee.dueDay}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+        ) : null}
 
         {lastPromotion ? (
           <ActionRow

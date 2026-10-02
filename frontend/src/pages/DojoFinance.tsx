@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { formatClp } from '../brand'
 import { Sheet } from '../components/AppUi'
 import EmptyState from '../components/ui/EmptyState'
@@ -230,6 +230,9 @@ export default function DojoFinance() {
             ))}
           </div>
         ) : null}
+        <Link className="button secondary" to={`/dojos/${dojoId}/mensualidades`}>
+          Mensualidades
+        </Link>
         <button className="button cashAdd" type="button" onClick={() => openForm('INCOME')}>
           + Movimiento
         </button>

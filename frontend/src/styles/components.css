@@ -817,6 +817,11 @@ button.pill {
   gap: 6px;
 }
 
+.feeSelects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
 .cashDelete {
   margin-left: auto;
   padding: 6px 2px;

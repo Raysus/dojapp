@@ -36,6 +36,7 @@ const child: guardians.Child = {
     {
       dojoId: 'd1',
       dojoName: 'Dojo Centro',
+      fee: null,
       stats: {
         dojoId: 'd1',
         dojoName: 'Dojo Centro',

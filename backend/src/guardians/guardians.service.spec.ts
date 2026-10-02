@@ -25,6 +25,7 @@ describe('GuardiansService', () => {
   const events = { listMine: jest.fn() }
   const consents = { listMine: jest.fn(), saveAsGuardian: jest.fn() }
   const tournaments = { myResults: jest.fn() }
+  const fees = { listMine: jest.fn() }
   let service: GuardiansService
 
   beforeEach(() => {
@@ -45,6 +46,7 @@ describe('GuardiansService', () => {
       events as never,
       consents as never,
       tournaments as never,
+      fees as never,
     )
   })
 
@@ -137,6 +139,7 @@ describe('GuardiansService', () => {
       events.listMine.mockResolvedValue([{ dojoId: 'd2', events: [{ id: 'e1' }] }])
       consents.listMine.mockResolvedValue([{ dojoId: 'd2', pendingCount: 2 }])
       tournaments.myResults.mockResolvedValue({ medals: { gold: 1, silver: 0, bronze: 0 }, results: [] })
+      fees.listMine.mockResolvedValue([])
 
       const [child] = await service.children('mom')
 

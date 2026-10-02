@@ -13,6 +13,7 @@ import { AuthorizationService } from '../authorization/authorization.service'
 import { ConsentsService } from '../consents/consents.service'
 import { emptyToNull } from '../events/events.util'
 import { EventsService } from '../events/events.service'
+import { FeesService } from '../fees/fees.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { ScheduleService } from '../schedule/schedule.service'
 import { StudentsService, type StudentStatsByDojo } from '../students/students.service'
@@ -39,6 +40,7 @@ export class GuardiansService {
     private readonly events: EventsService,
     private readonly consents: ConsentsService,
     private readonly tournaments: TournamentsService,
+    private readonly fees: FeesService,
   ) {}
 
   async listForStudent(dojoId: string, studentId: string, requesterId: string) {
@@ -167,12 +169,13 @@ export class GuardiansService {
 
     return Promise.all(
       [...byChild.values()].map(async child => {
-        const [stats, schedule, events, consents, tournaments] = await Promise.all([
+        const [stats, schedule, events, consents, tournaments, fees] = await Promise.all([
           this.students.getMyStats(child.studentId).catch((): StudentStatsByDojo[] => []),
           this.schedule.listMine(child.studentId),
           this.events.listMine(child.studentId),
           this.consents.listMine(child.studentId),
           this.tournaments.myResults(child.studentId),
+          this.fees.listMine(child.studentId),
         ])
         const dojoNames = new Map(
           links.filter(l => l.studentId === child.studentId).map(l => [l.dojoId, l.dojo.name]),
@@ -189,6 +192,7 @@ export class GuardiansService {
             schedule: schedule.find(s => s.dojoId === dojoId) ?? null,
             events: events.find(e => e.dojoId === dojoId)?.events ?? [],
             consents: consents.find(c => c.dojoId === dojoId) ?? null,
+            fee: fees.find(f => f.dojoId === dojoId) ?? null,
           })),
         }
       }),

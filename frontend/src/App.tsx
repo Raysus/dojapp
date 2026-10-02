@@ -23,6 +23,7 @@ const DojoExamBoard = lazy(() => import('./pages/DojoExamBoard'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const ProfessorAttendanceHub = lazy(() => import('./pages/ProfessorAttendanceHub'));
 const DojoFinance = lazy(() => import('./pages/DojoFinance'));
+const DojoFees = lazy(() => import('./pages/DojoFees'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const CookiesPage = lazy(() => import('./pages/CookiesPage'));
@@ -445,6 +446,19 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoFinance />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/mensualidades"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoFees />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

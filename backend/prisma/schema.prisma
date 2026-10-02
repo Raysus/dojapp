@@ -161,7 +161,9 @@ model User {
   refreshTokens            RefreshToken[]
   passwordTokens           PasswordToken[]
   orders                   Order[]
-  ledgerEntries            LedgerEntry[]
+  ledgerEntries            LedgerEntry[]             @relation("LedgerCreatedBy")
+  ledgerDues               LedgerEntry[]             @relation("LedgerStudent")
+  studentFees              StudentFee[]              @relation("StudentFeeStudent")
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
   consentRecords           ConsentRecord[]
   pushDevices              PushDevice[]
@@ -309,6 +311,16 @@ model Dojo {
   lessonPlans              LessonPlan[]
   classPlanDays            ClassPlanDay[]
   contents                 Content[]
+  feePlans                 FeePlan[]
+  feeAgreements            FeeAgreement[]
+  studentFees              StudentFee[]
+
+  /// Day of the month the monthly fee is due.
+  feeDueDay   Int     @default(5)
+  /// Create each student's pending monthly fee in the cash book at the start of the month.
+  feeAutoDues Boolean @default(true)
+  /// First month (YYYY-MM) created automatically; earlier months are created by hand.
+  feeDuesFrom String?
 }
 
 model DojoMembership {
@@ -776,11 +788,18 @@ model LedgerEntry {
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
   createdById String
-  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy   User   @relation("LedgerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  /// Monthly fee of one student: who owes it and for which month (YYYY-MM).
+  studentId String?
+  student   User?   @relation("LedgerStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  period    String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([dojoId, studentId, period])
+  @@index([studentId, period])
   @@index([dojoId, occurredOn])
   @@index([dojoId, status, dueOn])
   @@index([organizationId, occurredOn])
@@ -1138,4 +1157,61 @@ model ClassPlanDay {
 
   @@unique([dojoId, slotId, date])
   @@index([planId])
+}
+
+enum FeeAgreementMode {
+  PERCENT_OFF
+  AMOUNT_OFF
+  FIXED_PRICE
+}
+
+/// School price list: the general monthly fee (isDefault) and any other plans. Amounts in CLP.
+model FeePlan {
+  id          String   @id @default(uuid())
+  dojoId      String
+  name        String
+  description String?
+  amountCents Int
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dojo     Dojo         @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  students StudentFee[]
+
+  @@index([dojoId])
+}
+
+/// Discount or special price agreed with a group (siblings, a company, a scholarship).
+model FeeAgreement {
+  id          String           @id @default(uuid())
+  dojoId      String
+  name        String
+  description String?
+  mode        FeeAgreementMode
+  /// Percent for PERCENT_OFF, CLP for AMOUNT_OFF and FIXED_PRICE.
+  value       Int
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  dojo     Dojo         @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  students StudentFee[]
+
+  @@index([dojoId])
+}
+
+/// Plan and agreement of one student in one school. No plan means the school's general fee.
+model StudentFee {
+  userId      String
+  dojoId      String
+  planId      String?
+  agreementId String?
+  updatedAt   DateTime @updatedAt
+
+  user      User          @relation("StudentFeeStudent", fields: [userId], references: [id], onDelete: Cascade)
+  dojo      Dojo          @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  plan      FeePlan?      @relation(fields: [planId], references: [id], onDelete: SetNull)
+  agreement FeeAgreement? @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+
+  @@id([userId, dojoId])
 }

@@ -102,7 +102,7 @@ const GUARDIAN_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Sigue a sus hijos',
-    text: 'Grado, asistencia, próxima clase y eventos de cada hijo, en una sola pantalla. Si tiene dos en distintas escuelas, los ve juntos.',
+    text: 'Grado, asistencia, próxima clase, eventos y mensualidad de cada hijo, en una sola pantalla. Si tiene dos en distintas escuelas, los ve juntos.',
   },
   {
     icon: <IconDojo />,
@@ -216,7 +216,7 @@ const PILLARS = [
   {
     icon: <IconSettings />,
     title: 'Caja',
-    text: 'Ingresos, gastos, vencimientos y avisos. Lo anotas tú; no cobra al alumno.',
+    text: 'Mensualidad general, otros planes y convenios. Cada mes anota lo que debe cada alumno y tú marcas lo pagado. No cobra al alumno.',
   },
 ]
 
@@ -321,7 +321,7 @@ const FAQS = [
   },
   {
     q: '¿Puedo llevar la caja?',
-    a: 'Sí. Una caja de la escuela (o de la organización, en Red): ingresos, gastos, fechas de pago, avisos y un resumen del mes. Lo anotas a mano. No cobra mensualidades ni conecta un medio de pago.',
+    a: 'Sí. Pones la mensualidad general y, si tienes, otros planes (por ejemplo, dos veces por semana) y convenios (hermanos, becas, una empresa). Cada mes la caja anota lo que debe cada alumno; tú marcas lo pagado. También anotas gastos y vencimientos, de la escuela o de la organización en Red. Dojirapp no cobra ni conecta un medio de pago: el alumno le paga a la escuela.',
   },
   {
     q: '¿Qué tipo de contenido puedo publicar?',
@@ -368,7 +368,7 @@ const SHARED_FEATURES = [
   'Contenido del estilo: global y por grado',
   'Cuenta de apoderado para las familias',
   'Torneos, eventos y libreta de budo',
-  'Caja: ingresos, gastos y vencimientos',
+  'Caja y mensualidades con planes y convenios',
 ]
 
 const FALLBACK_PLANS: PublicBillingPlan[] = [

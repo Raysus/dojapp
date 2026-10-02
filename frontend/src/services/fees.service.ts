@@ -1,0 +1,123 @@
+import { api } from '../api/axios'
+import type { LedgerStatus } from './finance.service'
+
+export type FeeAgreementMode = 'PERCENT_OFF' | 'AMOUNT_OFF' | 'FIXED_PRICE'
+
+export type FeePlan = {
+  id: string
+  name: string
+  description: string | null
+  amountCents: number
+  isDefault: boolean
+}
+
+export type FeeAgreement = {
+  id: string
+  name: string
+  description: string | null
+  mode: FeeAgreementMode
+  value: number
+  label: string
+}
+
+export type FeeSettings = { dueDay: number; autoDues: boolean; duesFrom: string | null }
+
+export type StudentFeeRow = {
+  userId: string
+  name: string
+  planId: string | null
+  agreementId: string | null
+  amountCents: number | null
+  dueStatus: LedgerStatus | null
+}
+
+export type FeesOverview = {
+  settings: FeeSettings
+  configured: boolean
+  plans: FeePlan[]
+  agreements: FeeAgreement[]
+  period: string
+  periodLabel: string
+  students: StudentFeeRow[]
+}
+
+export type FeePlanInput = { name: string; description?: string; amountCents: number; isDefault?: boolean }
+export type FeeAgreementInput = { name: string; description?: string; mode: FeeAgreementMode; value: number }
+
+export type MyFee = {
+  dojoId: string
+  dojoName: string
+  plan: { name: string; amountCents: number } | null
+  agreement: { name: string; label: string } | null
+  amountCents: number | null
+  dueDay: number
+  dues: Array<{
+    id: string
+    period: string
+    label: string
+    amountCents: number
+    status: LedgerStatus
+    dueOn: string | null
+    overdue: boolean
+  }>
+}
+
+const base = (dojoId: string) => `/dojos/${dojoId}/fees`
+
+export async function getFees(dojoId: string) {
+  return (await api.get<FeesOverview>(base(dojoId))).data
+}
+
+export async function getFeesStatus(dojoId: string) {
+  return (await api.get<{ configured: boolean }>(`${base(dojoId)}/status`)).data
+}
+
+export async function updateFeeSettings(dojoId: string, body: Partial<Omit<FeeSettings, 'duesFrom'>>) {
+  return (await api.patch<FeeSettings>(`${base(dojoId)}/settings`, body)).data
+}
+
+export async function createFeePlan(dojoId: string, body: FeePlanInput) {
+  return (await api.post<FeePlan>(`${base(dojoId)}/plans`, body)).data
+}
+
+export async function updateFeePlan(dojoId: string, planId: string, body: FeePlanInput) {
+  return (await api.patch<FeePlan>(`${base(dojoId)}/plans/${planId}`, body)).data
+}
+
+export async function deleteFeePlan(dojoId: string, planId: string) {
+  await api.delete(`${base(dojoId)}/plans/${planId}`)
+}
+
+export async function createFeeAgreement(dojoId: string, body: FeeAgreementInput) {
+  return (await api.post<FeeAgreement>(`${base(dojoId)}/agreements`, body)).data
+}
+
+export async function updateFeeAgreement(dojoId: string, agreementId: string, body: FeeAgreementInput) {
+  return (await api.patch<FeeAgreement>(`${base(dojoId)}/agreements/${agreementId}`, body)).data
+}
+
+export async function deleteFeeAgreement(dojoId: string, agreementId: string) {
+  await api.delete(`${base(dojoId)}/agreements/${agreementId}`)
+}
+
+export async function assignStudentFee(
+  dojoId: string,
+  studentId: string,
+  body: { planId?: string | null; agreementId?: string | null },
+) {
+  return (
+    await api.put<{ planId: string | null; agreementId: string | null; amountCents: number | null }>(
+      `${base(dojoId)}/students/${studentId}`,
+      body,
+    )
+  ).data
+}
+
+export async function generateDues(dojoId: string, period?: string) {
+  return (await api.post<{ period: string; created: number }>(`${base(dojoId)}/dues`, period ? { period } : {}))
+    .data
+}
+
+export async function getMyFees() {
+  return (await api.get<MyFee[]>('/students/me/fees')).data
+}

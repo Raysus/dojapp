@@ -107,6 +107,10 @@ export default function PrivacyPage() {
             <Link to="/autorizaciones">autorizaciones</Link>.
           </li>
           <li>
+            Mensualidad (si la escuela la usa): plan, convenio, monto de cada mes y si está pagada.
+            Dojirapp no procesa pagos ni guarda datos de tarjetas.
+          </li>
+          <li>
             Ficha de salud y emergencia (opcional): contacto de emergencia y lo que la escuela
             necesita saber para entrenar con seguridad, como una lesión o un inhalador.
           </li>

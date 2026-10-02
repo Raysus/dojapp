@@ -417,6 +417,26 @@ export class UsersService {
             dojo: { select: { id: true, name: true } },
           },
         },
+        studentFees: {
+          select: {
+            dojo: { select: { id: true, name: true } },
+            plan: { select: { name: true, amountCents: true } },
+            agreement: { select: { name: true, mode: true, value: true } },
+          },
+        },
+        ledgerDues: {
+          take: 120,
+          orderBy: { occurredOn: 'desc' },
+          select: {
+            period: true,
+            title: true,
+            amountCents: true,
+            status: true,
+            dueOn: true,
+            paidOn: true,
+            dojo: { select: { id: true, name: true } },
+          },
+        },
       },
     });
 
@@ -458,6 +478,8 @@ export class UsersService {
       orders: user.orders,
       sessions: user.refreshTokens,
       consents: user.consentRecords,
+      fees: user.studentFees,
+      monthlyFees: user.ledgerDues,
       privacyRequests,
     };
   }

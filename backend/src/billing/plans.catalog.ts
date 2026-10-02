@@ -32,7 +32,7 @@ export const SHARED_PLAN_FEATURES = [
   'Contenido del estilo: global y por grado',
   'Cuenta de apoderado para las familias',
   'Torneos, eventos y libreta de budo',
-  'Caja: ingresos, gastos y vencimientos',
+  'Caja y mensualidades con planes y convenios',
 ]
 
 export const BILLING_PLANS = [
