@@ -79,9 +79,25 @@ export const CATALOG_STYLES: CatalogStyle[] = [
   {
     name: 'Isshinryu',
     description:
-      'Karate y kobudo de Okinawa (OIKKA). 10 kyu y 10 dan, según OIKKA Chile; los colores de los kyu los fija el dojo.',
-    sources: ['https://isshinryuworld.com/rules/', 'https://oikka.com/'],
-    grades: [...kyu(10), ...dan(1, 10)],
+      'Karate y kobudo de Okinawa (OIKKA). 10 kyu y 10 dan, según OIKKA Chile; los colores de los kyu los informó un dojo de Temuco.',
+    sources: [
+      'https://isshinryuworld.com/rules/',
+      'https://oikka.com/',
+      'Isshin Akira Kan, Temuco',
+    ],
+    grades: [
+      '10º kyu · Blanco',
+      '9º kyu · Celeste',
+      '8º kyu · Amarillo',
+      '7º kyu · Naranjo',
+      '6º kyu · Verde',
+      '5º kyu · Verde',
+      '4º kyu · Azul',
+      '3º kyu · Morado',
+      '2º kyu · Café',
+      '1º kyu · Café',
+      ...dan(1, 10),
+    ],
   },
   {
     name: 'Taekwondo WT',

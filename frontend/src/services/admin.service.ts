@@ -110,6 +110,11 @@ export async function createGrade(body: { styleId: string; name: string; order: 
   return res.data as AdminGrade;
 }
 
+export async function updateGrade(gradeId: string, body: { name: string }) {
+  const res = await api.patch(`/admin/grades/${gradeId}`, body);
+  return res.data as AdminGrade;
+}
+
 export async function createContent(
   dojoId: string,
   body: {

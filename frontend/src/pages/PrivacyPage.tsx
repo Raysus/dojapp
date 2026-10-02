@@ -106,10 +106,18 @@ export default function PrivacyPage() {
             respuesta, fecha, versión del texto y, si aplica, nombre del tutor/a. Ver{' '}
             <Link to="/autorizaciones">autorizaciones</Link>.
           </li>
+          <li>
+            Ficha de salud y emergencia (opcional): contacto de emergencia y lo que la escuela
+            necesita saber para entrenar con seguridad, como una lesión o un inhalador.
+          </li>
         </ul>
         <p>
-          No pedimos ficha médica ni datos sensibles por defecto. Si una escuela los carga en campos
-          de texto libre, la escuela es responsable de esa decisión y de su base legal.
+          La ficha de salud es un dato sensible. No es obligatoria y la escuela solo debe llenarla
+          con la autorización del alumno o de su apoderado, que se da en la{' '}
+          <Link to="/autorizaciones">declaración de riesgos</Link>. La ven solo el profesor y los
+          instructores de esa escuela, también en la lista del tatami (guardada en el teléfono para
+          funcionar sin señal). Si el alumno se traslada a otra escuela de su organización, la ficha
+          lo acompaña. Se puede pedir verla, corregirla o borrarla en cualquier momento.
         </p>
 
         <h3>3. Finalidades y bases de licitud</h3>

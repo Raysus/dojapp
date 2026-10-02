@@ -17,7 +17,7 @@ export const CONSENT_VERSIONS: Record<ConsentKind, string> = {
   VIDEO_TRAINING: '2026-09-28',
   COMMUNICATIONS: '2026-09-28',
   COMPETITIONS: '2026-09-28',
-  RISK_ACK: '2026-09-28',
+  RISK_ACK: '2026-10-02',
 }
 
 export const CONSENT_SOURCE = {

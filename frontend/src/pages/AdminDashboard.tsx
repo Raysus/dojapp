@@ -13,6 +13,7 @@ import {
   listGradesByStyle,
   listStyles,
   listUsers,
+  updateGrade,
   type AdminDojo,
   type AdminGrade,
   type AdminStats,
@@ -62,6 +63,8 @@ export default function AdminDashboard() {
   const [gradeForm, setGradeForm] = useState({ styleId: '', name: '', order: '1' });
   const [styleGrades, setStyleGrades] = useState<AdminGrade[]>([]);
   const [gradeLoading, setGradeLoading] = useState(false);
+  const [gradeEdit, setGradeEdit] = useState<{ id: string; name: string } | null>(null);
+  const [gradeSaving, setGradeSaving] = useState(false);
 
   // users
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -336,6 +339,26 @@ export default function AdminDashboard() {
       setError(apiErrorMessage(e2) ?? 'No se pudo crear el grado');
     } finally {
       setGradeLoading(false);
+    }
+  }
+
+  async function onRenameGrade(e: React.FormEvent) {
+    e.preventDefault();
+    if (!gradeEdit) return;
+    const name = gradeEdit.name.trim();
+    if (!name) return;
+    setError(null);
+    setSuccess(null);
+    setGradeSaving(true);
+    try {
+      const saved = await updateGrade(gradeEdit.id, { name });
+      setStyleGrades(prev => prev.map(g => (g.id === saved.id ? { ...g, name: saved.name } : g)));
+      setGradeEdit(null);
+      setSuccess('Grado actualizado. Los alumnos que lo tienen ya ven el nombre nuevo.');
+    } catch (e2) {
+      setError(apiErrorMessage(e2) ?? 'No se pudo actualizar el grado');
+    } finally {
+      setGradeSaving(false);
     }
   }
 
@@ -685,13 +708,46 @@ export default function AdminDashboard() {
                   <ul className="content-list" style={{ marginTop: 10 }}>
                     {styleGrades.map(g => (
                       <li key={g.id} className="content-item unlocked">
-                        <div className="content-listItem">
-                          <div className="content-listItemMain">
-                            <div className="content-listItemTitle">
-                              {g.order}. {g.name}
+                        {gradeEdit?.id === g.id ? (
+                          <form className="row" onSubmit={onRenameGrade}>
+                            <span className="muted">{g.order}.</span>
+                            <input
+                              className="input"
+                              value={gradeEdit.name}
+                              onChange={e => setGradeEdit({ id: g.id, name: e.target.value })}
+                              aria-label={`Nuevo nombre para ${g.name}`}
+                              autoFocus
+                              required
+                            />
+                            <button className="button" type="submit" disabled={gradeSaving}>
+                              {gradeSaving ? 'Guardando…' : 'Guardar'}
+                            </button>
+                            <button
+                              className="button secondary"
+                              type="button"
+                              onClick={() => setGradeEdit(null)}
+                              disabled={gradeSaving}
+                            >
+                              Cancelar
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="content-listItem">
+                            <div className="content-listItemMain">
+                              <div className="content-listItemTitle">
+                                {g.order}. {g.name}
+                              </div>
                             </div>
+                            <button
+                              className="button secondary"
+                              type="button"
+                              onClick={() => setGradeEdit({ id: g.id, name: g.name })}
+                              aria-label={`Editar ${g.name}`}
+                            >
+                              Editar
+                            </button>
                           </div>
-                        </div>
+                        )}
                       </li>
                     ))}
                   </ul>

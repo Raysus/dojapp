@@ -16,7 +16,7 @@ export type ConsentDefinition = {
   body: string[]
 }
 
-export const CONSENTS_UPDATED = '28 de septiembre de 2026'
+export const CONSENTS_UPDATED = '2 de octubre de 2026'
 
 export const CONSENT_CATALOG: ConsentDefinition[] = [
   {
@@ -83,10 +83,11 @@ export const CONSENT_CATALOG: ConsentDefinition[] = [
     title: 'Declaración de riesgos y aptitud física',
     label: 'Riesgos',
     summary:
-      'Conozco los riesgos propios de las artes marciales e informaré al profesor condiciones de salud relevantes.',
+      'Conozco los riesgos propios de las artes marciales, informaré al profesor condiciones de salud relevantes y autorizo que la escuela las anote en mi ficha.',
     body: [
       'Declaro conocer que la práctica de artes marciales implica contacto físico y riesgo de lesiones, y que seguiré las indicaciones de seguridad del profesor.',
-      'Me comprometo a informar directamente al profesor las condiciones de salud que puedan afectar la práctica. Dojirapp no almacena diagnósticos.',
+      'Me comprometo a informar al profesor las condiciones de salud que puedan afectar la práctica.',
+      'Autorizo a la escuela a anotar en la ficha del alumno en Dojirapp lo que le informe y sea necesario para entrenar con seguridad (por ejemplo, una lesión o un inhalador), junto a un contacto de emergencia. Solo lo ven el profesor y los instructores, también en la lista del tatami. Puedo pedir verlo, corregirlo o borrarlo.',
       'Esta declaración no exime a la escuela de sus deberes de cuidado ni de la responsabilidad que establezca la ley.',
     ],
   },

@@ -579,8 +579,8 @@ export default function AccountPage() {
                 </label>
               </div>
               <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
-                No pedimos datos de salud. Si tu escuela necesita saber de una lesión, lo anota tu
-                profesor en tu ficha.
+                Si tu escuela necesita saber de tu salud para entrenar (una lesión, un inhalador),
+                tu profesor lo anota en tu ficha con tu autorización. Solo lo ven quienes enseñan.
               </p>
               <button
                 className="button"
