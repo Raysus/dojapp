@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -20,12 +21,21 @@ import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
 import { summarizeAttendance } from '../common/attendance-stats';
+import { normalizeRut } from '../common/rut';
 import { GradeRulesService } from '../grade-rules/grade-rules.service';
 import {
   PasswordTokensService,
   STAFF_RESET_TTL_HOURS,
   unusablePasswordHash,
 } from '../auth/password-tokens.service';
+
+const INVALID_RUT = 'El RUT no es válido. Revisa el número y el dígito verificador.';
+
+/** "raul@gmail.com" → "ra***@gmail.com": enough for the sensei to recognize it, not to read it. */
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, 2)}***@${domain}`;
+}
 
 type StudentDojoContents = {
   dojoId: string;
@@ -145,6 +155,7 @@ export class StudentsService {
         name: true,
         email: true,
         role: true,
+        rut: true,
         createdAt: true,
         studentContents: {
           select: { contentId: true, completed: true },
@@ -184,6 +195,7 @@ export class StudentsService {
       name: student.name,
       email: student.email,
       role: student.role,
+      rut: student.rut,
       createdAt: student.createdAt,
       grade: student.studentGrades[0]?.grade ?? null,
       studentContents: student.studentContents,
@@ -810,10 +822,27 @@ export class StudentsService {
       throw new BadRequestException('Grado no pertenece a la escuela');
     }
 
-    let user = await this.prisma.user.findUnique({
-      where: { email },
-      select: { id: true, email: true, name: true, role: true },
-    });
+    const rut = normalizeRut(dto.rut);
+    if (!rut) throw new BadRequestException(INVALID_RUT);
+
+    const [found, rutOwner] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true, role: true, rut: true },
+      }),
+      this.prisma.user.findUnique({ where: { rut }, select: { id: true, email: true } }),
+    ]);
+    if (rutOwner && rutOwner.id !== found?.id) {
+      throw new ConflictException(
+        `Ese RUT ya tiene cuenta con el correo ${maskEmail(rutOwner.email)}. Agrégalo con ese correo.`,
+      );
+    }
+    if (found?.rut && found.rut !== rut) {
+      throw new ConflictException('Ese correo ya está registrado con otro RUT. Revisa los datos.');
+    }
+    let user = found
+      ? { id: found.id, email: found.email, name: found.name, role: found.role }
+      : null;
 
     await this.billing.assertCanAddStudentSeat(dojoId, user?.id);
 
@@ -835,6 +864,7 @@ export class StudentsService {
           password: passwordHash,
           role: UserRole.STUDENT,
           mustChangePassword: Boolean(temporary),
+          rut,
         },
         select: { id: true, email: true, name: true, role: true },
       });
@@ -846,10 +876,15 @@ export class StudentsService {
         throw new BadRequestException('No se puede agregar un administrador como alumno');
       }
       const promote = user.role === UserRole.GUARDIAN;
-      if (user.name !== name || promote) {
+      const addRut = !found?.rut;
+      if (user.name !== name || promote || addRut) {
         user = await this.prisma.user.update({
           where: { id: user.id },
-          data: { name, ...(promote ? { role: UserRole.STUDENT } : {}) },
+          data: {
+            name,
+            ...(promote ? { role: UserRole.STUDENT } : {}),
+            ...(addRut ? { rut } : {}),
+          },
           select: { id: true, email: true, name: true, role: true },
         });
       }
@@ -889,7 +924,7 @@ export class StudentsService {
       select: {
         role: true,
         dojo: { select: { name: true } },
-        user: { select: { id: true, email: true, name: true, role: true } },
+        user: { select: { id: true, email: true, name: true, role: true, rut: true } },
       },
     });
     if (!membership || membership.role !== DojoRole.STUDENT) {
@@ -900,6 +935,11 @@ export class StudentsService {
     }
 
     const hasSignedIn = (await this.prisma.refreshToken.count({ where: { userId: studentId } })) > 0;
+    if (!hasSignedIn && !membership.user.rut) {
+      throw new BadRequestException(
+        'Falta el RUT del alumno. Agrégalo en su ficha antes de enviar la invitación.',
+      );
+    }
     const sent = hasSignedIn
       ? await this.passwordTokens.sendReset(membership.user, STAFF_RESET_TTL_HOURS * 60)
       : await this.passwordTokens.sendInvite(membership.user, membership.dojo.name);
@@ -909,4 +949,32 @@ export class StudentsService {
     return { ok: true, kind: hasSignedIn ? 'reset' : 'invite', email: membership.user.email };
   }
 
+  async setStudentRut(dojoId: string, actorUserId: string, studentId: string, input: string) {
+    await this.authz.assertDojoRole(actorUserId, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
+    const membership = await this.prisma.dojoMembership.findUnique({
+      where: { userId_dojoId: { userId: studentId, dojoId } },
+      select: { role: true },
+    });
+    if (!membership || membership.role !== DojoRole.STUDENT) {
+      throw new NotFoundException('Alumno no encontrado en esta escuela');
+    }
+
+    const rut = normalizeRut(input);
+    if (!rut) throw new BadRequestException(INVALID_RUT);
+    const owner = await this.prisma.user.findUnique({
+      where: { rut },
+      select: { id: true, email: true },
+    });
+    if (owner && owner.id !== studentId) {
+      throw new ConflictException(
+        `Ese RUT ya está en otra cuenta (${maskEmail(owner.email)}). Si es la misma persona, inscríbela con ese correo.`,
+      );
+    }
+
+    await this.prisma.user.update({ where: { id: studentId }, data: { rut } });
+    return { rut };
+  }
 }

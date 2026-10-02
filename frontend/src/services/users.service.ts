@@ -27,6 +27,7 @@ export type UserProfile = {
   mustChangePassword?: boolean;
   dojos: ProfileDojo[];
   children?: number;
+  rut?: string | null;
   profile?: PersonalData;
   avatarUpdatedAt?: string | null;
 };

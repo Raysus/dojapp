@@ -47,6 +47,7 @@ export interface Student {
   id: string;
   name: string;
   email: string;
+  rut?: string | null;
   grade?: Grade | null;
   studentContents: StudentContent[];
   examCall?: ExamCallInfo;

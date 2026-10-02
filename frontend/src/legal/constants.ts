@@ -25,7 +25,7 @@ export const LEGAL = {
   country: 'Chile',
   laws: 'Ley N° 21.719 sobre protección de datos personales y Ley N° 19.628',
   agency: 'Agencia de Protección de Datos Personales (cuando opere)',
-  updatedAt: '30 de septiembre de 2026',
+  updatedAt: '2 de octubre de 2026',
   retentionAccountMonths: 24,
   retentionLeadMonths: 24,
   retentionLogMonths: 12,

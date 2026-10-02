@@ -79,6 +79,12 @@ export default function PrivacyPage() {
         <ul>
           <li>Cuenta: nombre, correo, rol y contraseña (almacenada con hash irreversible).</li>
           <li>
+            RUT del alumno: lo registra la escuela al inscribirlo. Sirve para identificar a la
+            persona y no duplicar su cuenta entre escuelas, y para inscripciones a exámenes, torneos
+            o federación y cobros de la escuela. Lo ven el propio titular y el staff de las escuelas
+            donde está inscrito.
+          </li>
+          <li>
             Verificación en dos pasos, si la activas: la clave de tu app de autenticación (guardada
             cifrada) y tus códigos de recuperación (guardados solo como hash).
           </li>
@@ -102,7 +108,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          No pedimos RUT, ficha médica ni datos sensibles por defecto. Si una escuela los carga en campos
+          No pedimos ficha médica ni datos sensibles por defecto. Si una escuela los carga en campos
           de texto libre, la escuela es responsable de esa decisión y de su base legal.
         </p>
 

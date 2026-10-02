@@ -20,6 +20,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 |---|---|---|---|---|---|---|---|
 | 1 | Cuentas Dojirapp | Identificación, credenciales | Usuarios | Prestación del servicio | Contrato | Vida útil + 24 meses | Hosting VPS |
 | 2 | Asistencia / grados / examen | Identificación, progreso | Alumnos (posible menores) | Gestión del dojo | Contrato + autorización tutor | Mientras el dojo use el servicio + 24 meses | Hosting; staff del dojo |
+| 2b | RUT del alumno | Identificación (RUT, único por cuenta) | Alumnos (posible menores) | Identificar a la persona sin duplicar cuentas; inscripciones a examen, torneo o federación; cobros del dojo | Contrato + autorización tutor | Vida útil de la cuenta + 24 meses | Hosting; staff de los dojos donde está inscrito; titular |
 | 3 | Caja (ledger) | Datos económicos del dojo | Sensei / referencias en notas | Contabilidad interna | Contrato / interés legítimo | Según necesidad del dojo + 24 meses | Hosting; staff autorizado |
 | 4 | Leads de planes | Nombre, email, dojo | Prospectos | Contacto comercial | Consentimiento | 24 meses (purge `POST /privacy/retention/purge`) | Operador |
 | 5 | Solicitudes ARCO | Nombre, email, detalle | Titulares | Atender derechos | Obligación legal / consentimiento | Resueltas: 24 meses; abiertas: hasta resolver | Operador / Agencia si aplica |

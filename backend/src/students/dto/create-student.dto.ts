@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class CreateStudentDto {
   @IsEmail()
@@ -11,6 +11,16 @@ export class CreateStudentDto {
   @IsString()
   name: string;
 
+  @IsString()
+  @MaxLength(20)
+  rut: string;
+
   @IsUUID()
   gradeId: string;
+}
+
+export class SetStudentRutDto {
+  @IsString()
+  @MaxLength(20)
+  rut: string;
 }

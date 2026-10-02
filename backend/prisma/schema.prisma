@@ -128,12 +128,18 @@ model User {
   birthDate DateTime? @db.Date
 
   /**
-   * Datos que el titular deja en su cuenta. Sin RUT, dirección ni salud: la ficha médica la
+   * Datos que el titular deja en su cuenta. Sin dirección ni salud: la ficha médica la
    * lleva la escuela en StudentProfile.
    */
   commune        String?
   emergencyName  String?
   emergencyPhone String?
+
+  /**
+   * RUT normalizado ("12345678-K"). Lo ingresa la escuela al inscribir al alumno y es único:
+   * la misma persona tiene una sola cuenta aunque entrene, enseñe o sea apoderada.
+   */
+  rut String? @unique
 
   avatar                    UserAvatar?
   organizationsRepresented  OrganizationRepresentative[]

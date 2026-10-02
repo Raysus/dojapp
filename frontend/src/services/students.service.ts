@@ -131,8 +131,18 @@ export const assignStudentGrade = async (
 export type AddStudentInput = {
   name: string
   email: string
+  rut: string
   password?: string
   gradeId: string
+}
+
+export const setStudentRut = async (
+  dojoId: string,
+  studentId: string,
+  rut: string,
+): Promise<{ rut: string }> => {
+  const res = await api.patch(`/dojos/${dojoId}/students/${studentId}/rut`, { rut })
+  return res.data
 }
 
 export const addStudentToDojo = async (

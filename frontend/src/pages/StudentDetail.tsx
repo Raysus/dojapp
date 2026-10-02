@@ -19,6 +19,7 @@ import PageHeader from '../components/ui/PageHeader';
 import StatCard from '../components/ui/StatCard';
 import StudentProfileCard from '../components/StudentProfileCard';
 import GuardiansCard from '../components/GuardiansCard';
+import StudentRutField from '../components/StudentRutField';
 import StudentGradeCard from '../components/StudentGradeCard';
 import StudentBudoCard from '../components/StudentBudoCard';
 import ExamRubricForm from '../components/ExamRubricForm';
@@ -284,6 +285,17 @@ export default function StudentDetail() {
               {currentGradeLabel || 'Sin grado'}
             </div>
           </div>
+          {dojoId && studentId ? (
+            <StudentRutField
+              dojoId={dojoId}
+              studentId={studentId}
+              rut={student.rut}
+              onSaved={rut => {
+                setStudent(prev => (prev ? { ...prev, rut } : prev));
+                setLinkNotice(null);
+              }}
+            />
+          ) : null}
         </div>
         <div className="row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <button

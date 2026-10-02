@@ -16,6 +16,7 @@ import {
   type UserProfile,
 } from '../services/users.service';
 import { resizeToAvatar } from '../utils/resizeImage';
+import { formatRut } from '../utils/rut';
 import PageHeader from '../components/ui/PageHeader';
 import LoadingCard from '../components/ui/LoadingCard';
 import EmptyState from '../components/ui/EmptyState';
@@ -503,6 +504,16 @@ export default function AccountPage() {
                 de nacimiento sirve para la edad mínima de los grados y las categorías de torneo.
               </p>
             </div>
+            {profile?.rut ? (
+              <div>
+                <div className="muted">RUT</div>
+                <div style={{ fontWeight: 700, marginTop: 4 }}>{formatRut(profile.rut)}</div>
+                <small className="muted">
+                  Lo registra tu escuela al inscribirte. Si está mal, pídele a tu profesor que lo
+                  corrija.
+                </small>
+              </div>
+            ) : null}
             <form className="form" onSubmit={e => void onSavePersonal(e)}>
               <div className="formGrid">
                 <label className="fieldLabel">
@@ -568,8 +579,8 @@ export default function AccountPage() {
                 </label>
               </div>
               <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
-                No pedimos RUT ni datos de salud. Si tu escuela necesita saber de una lesión, lo
-                anota tu profesor en tu ficha.
+                No pedimos datos de salud. Si tu escuela necesita saber de una lesión, lo anota tu
+                profesor en tu ficha.
               </p>
               <button
                 className="button"

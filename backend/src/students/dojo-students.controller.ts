@@ -7,7 +7,7 @@ import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
 import { CallExamDto } from '../exam-calls/dto/call-exam.dto';
 import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { AssignGradeDto } from './dto/assign-grade.dto';
-import { CreateStudentDto } from './dto/create-student.dto';
+import { CreateStudentDto, SetStudentRutDto } from './dto/create-student.dto';
 import { StudentsService } from './students.service';
 
 /**
@@ -43,6 +43,17 @@ export class DojoStudentsController {
     @Req() req,
   ) {
     return this.studentsService.sendPasswordLink(dojoId, req.user.sub, studentId);
+  }
+
+  @Patch(':studentId/rut')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  setStudentRut(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Body() dto: SetStudentRutDto,
+    @Req() req,
+  ) {
+    return this.studentsService.setStudentRut(dojoId, req.user.sub, studentId, dto.rut);
   }
 
   /**

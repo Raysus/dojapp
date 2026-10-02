@@ -55,6 +55,7 @@ import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './
 import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
 import { apiErrorMessage } from '../utils/apiError';
+import { formatRut, normalizeRut } from '../utils/rut';
 
 type Grade = { id: string; name: string; order: number };
 type Content = {
@@ -101,6 +102,7 @@ const ROSTER_FILTERS: Array<{ key: RosterFilter; label: string }> = [
 const emptyStudentForm = {
   name: '',
   email: '',
+  rut: '',
   password: '',
   gradeId: '',
   tutorOk: false,
@@ -332,6 +334,13 @@ export default function ProfessorDashboard() {
       return;
     }
 
+    const rut = normalizeRut(studentForm.rut);
+    if (!rut) {
+      setFormError('El RUT no es válido. Revisa el número y el dígito verificador.');
+      setFormSuccess(null);
+      return;
+    }
+
     setSavingStudent(true);
     setFormError(null);
     setFormSuccess(null);
@@ -339,6 +348,7 @@ export default function ProfessorDashboard() {
       const created = await addStudentToDojo(selectedDojo, {
         name: studentForm.name.trim(),
         email: studentForm.email.trim(),
+        rut,
         password: studentForm.password || undefined,
         gradeId: studentForm.gradeId,
       });
@@ -1175,6 +1185,26 @@ export default function ProfessorDashboard() {
                   onChange={e => setStudentForm({ ...studentForm, email: e.target.value })}
                   required
                 />
+              </label>
+              <label className="fieldLabel">
+                RUT
+                <input
+                  className="input"
+                  inputMode="text"
+                  autoComplete="off"
+                  maxLength={12}
+                  placeholder="12.345.678-9"
+                  value={studentForm.rut}
+                  onChange={e => setStudentForm({ ...studentForm, rut: e.target.value })}
+                  onBlur={() => {
+                    const rut = normalizeRut(studentForm.rut);
+                    if (rut) setStudentForm({ ...studentForm, rut: formatRut(rut) });
+                  }}
+                  required
+                />
+                <small className="muted">
+                  Identifica al alumno: si ya tiene cuenta en otra escuela, se usa la misma.
+                </small>
               </label>
               <label className="fieldLabel">
                 Contraseña temporal (opcional)

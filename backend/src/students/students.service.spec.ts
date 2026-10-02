@@ -1,5 +1,6 @@
+import { BadRequestException, ConflictException } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
-import { UserRole } from '@prisma/client'
+import { DojoRole, UserRole } from '@prisma/client'
 import { StudentsService } from './students.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from '../authorization/authorization.service'
@@ -15,11 +16,20 @@ describe('StudentsService', () => {
     dojo: { findUnique: jest.fn() },
     grade: { findUnique: jest.fn() },
     user: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
-    dojoMembership: { upsert: jest.fn() },
+    dojoMembership: { upsert: jest.fn(), findUnique: jest.fn() },
+    refreshToken: { count: jest.fn() },
   }
+  const passwordTokens = { mailEnabled: false, sendInvite: jest.fn(), sendReset: jest.fn() }
+
+  /** Prisma lookups by email and by RUT. */
+  const users = (byEmail: unknown, byRut: unknown = null) =>
+    prisma.user.findUnique.mockImplementation(({ where }: { where: { email?: string; rut?: string } }) =>
+      Promise.resolve(where.rut ? byRut : byEmail),
+    )
 
   beforeEach(async () => {
     jest.clearAllMocks()
+    passwordTokens.mailEnabled = false
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         StudentsService,
@@ -45,11 +55,7 @@ describe('StudentsService', () => {
           assertCanAddStudentSeat: jest.fn(),
           getUsage: jest.fn(),
         } },
-        { provide: PasswordTokensService, useValue: {
-          mailEnabled: false,
-          sendInvite: jest.fn(),
-          sendReset: jest.fn(),
-        } },
+        { provide: PasswordTokensService, useValue: passwordTokens },
         { provide: GradeRulesService, useValue: { evaluate: jest.fn().mockResolvedValue(new Map()) } },
       ],
     }).compile()
@@ -68,12 +74,13 @@ describe('StudentsService', () => {
     })
 
     it('turns a guardian-only account into a student account so they keep one profile', async () => {
-      prisma.user.findUnique.mockResolvedValue({ id: 'mom', email: 'm@d.cl', name: 'Carla', role: UserRole.GUARDIAN })
+      users({ id: 'mom', email: 'm@d.cl', name: 'Carla', role: UserRole.GUARDIAN, rut: '11111111-1' })
       prisma.user.update.mockResolvedValue({ id: 'mom', email: 'm@d.cl', name: 'Carla', role: UserRole.STUDENT })
 
       const res = await service.addStudentToDojo('d1', 'sensei', {
         name: 'Carla',
         email: 'm@d.cl',
+        rut: '11.111.111-1',
         gradeId: 'g1',
       } as never)
 
@@ -85,14 +92,98 @@ describe('StudentsService', () => {
     })
 
     it('keeps the role of a professor who also trains', async () => {
-      prisma.user.findUnique.mockResolvedValue({ id: 'p', email: 'p@d.cl', name: 'Pablo', role: UserRole.PROFESSOR })
+      users({ id: 'p', email: 'p@d.cl', name: 'Pablo', role: UserRole.PROFESSOR, rut: '18194675-K' })
 
       await service.addStudentToDojo('d1', 'sensei', {
         name: 'Pablo',
         email: 'p@d.cl',
+        rut: '18194675k',
         gradeId: 'g1',
       } as never)
 
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+
+    it('saves the RUT on a new account, normalized', async () => {
+      users(null)
+      prisma.user.create.mockResolvedValue({ id: 'n', email: 'n@d.cl', name: 'Nico', role: UserRole.STUDENT })
+
+      await service.addStudentToDojo('d1', 'sensei', {
+        name: 'Nico',
+        email: 'n@d.cl',
+        rut: '18.194.675-k',
+        password: 'temporal1',
+        gradeId: 'g1',
+      } as never)
+
+      expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ rut: '18194675-K' })
+    })
+
+    it('refuses an invalid RUT', async () => {
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', { name: 'N', email: 'n@d.cl', rut: '18.194.675-1', gradeId: 'g1' } as never),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(prisma.user.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a RUT that already belongs to another account and hints its email', async () => {
+      users(null, { id: 'other', email: 'raul@gmail.com' })
+
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', { name: 'R', email: 'nuevo@d.cl', rut: '18194675-K', gradeId: 'g1' } as never),
+      ).rejects.toThrow(new ConflictException('Ese RUT ya tiene cuenta con el correo ra***@gmail.com. Agrégalo con ese correo.'))
+      expect(prisma.user.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses an email already registered with a different RUT', async () => {
+      users({ id: 'p', email: 'p@d.cl', name: 'P', role: UserRole.STUDENT, rut: '11111111-1' })
+
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', { name: 'P', email: 'p@d.cl', rut: '18194675-K', gradeId: 'g1' } as never),
+      ).rejects.toBeInstanceOf(ConflictException)
+    })
+
+    it('fills in the RUT of an existing account that had none', async () => {
+      users({ id: 'p', email: 'p@d.cl', name: 'P', role: UserRole.STUDENT, rut: null })
+      prisma.user.update.mockResolvedValue({ id: 'p', email: 'p@d.cl', name: 'P', role: UserRole.STUDENT })
+
+      await service.addStudentToDojo('d1', 'sensei', { name: 'P', email: 'p@d.cl', rut: '18194675-K', gradeId: 'g1' } as never)
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { name: 'P', rut: '18194675-K' } }),
+      )
+    })
+  })
+
+  describe('sendPasswordLink', () => {
+    it('does not send an invitation until the student has a RUT', async () => {
+      passwordTokens.mailEnabled = true
+      prisma.dojoMembership.findUnique.mockResolvedValue({
+        role: DojoRole.STUDENT,
+        dojo: { name: 'Centro' },
+        user: { id: 's', email: 's@d.cl', name: 'S', role: UserRole.STUDENT, rut: null },
+      })
+      prisma.refreshToken.count.mockResolvedValue(0)
+
+      await expect(service.sendPasswordLink('d1', 'sensei', 's')).rejects.toBeInstanceOf(BadRequestException)
+      expect(passwordTokens.sendInvite).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('setStudentRut', () => {
+    it('saves a valid RUT for a student of the school', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })
+      users(null, null)
+
+      await expect(service.setStudentRut('d1', 'sensei', 's', '18.194.675-K')).resolves.toEqual({ rut: '18194675-K' })
+      expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 's' }, data: { rut: '18194675-K' } })
+    })
+
+    it('refuses a RUT used by another account', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })
+      users(null, { id: 'other', email: 'otra@d.cl' })
+
+      await expect(service.setStudentRut('d1', 'sensei', 's', '18194675-K')).rejects.toBeInstanceOf(ConflictException)
       expect(prisma.user.update).not.toHaveBeenCalled()
     })
   })

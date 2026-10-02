@@ -131,6 +131,7 @@ export class UsersService {
         commune: true,
         emergencyName: true,
         emergencyPhone: true,
+        rut: true,
         avatar: { select: { updatedAt: true } },
         dojoMemberships: {
           select: {
@@ -164,6 +165,7 @@ export class UsersService {
       processorAgreementAcceptedAt: user.processorAgreementAcceptedAt,
       processorAgreementVersion: user.processorAgreementVersion,
       mustChangePassword: user.mustChangePassword,
+      rut: user.rut,
       profile: profileOf(user),
       avatarUpdatedAt: user.avatar?.updatedAt ?? null,
       dojos: user.dojoMemberships.map(m => ({
@@ -328,6 +330,7 @@ export class UsersService {
         commune: true,
         emergencyName: true,
         emergencyPhone: true,
+        rut: true,
         avatar: { select: { updatedAt: true } },
         dojoMemberships: {
           select: {
@@ -442,6 +445,7 @@ export class UsersService {
         name: user.name,
         role: user.role,
         createdAt: user.createdAt,
+        rut: user.rut,
         ...profileOf(user),
         profilePhoto: user.avatar ? { updatedAt: user.avatar.updatedAt } : null,
       },
