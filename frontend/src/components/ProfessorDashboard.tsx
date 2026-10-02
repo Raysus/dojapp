@@ -50,6 +50,7 @@ import {
   IconWallet,
 } from './icons';
 import StripeDots from './StripeDots';
+import FamilyShortcut from './FamilyShortcut';
 import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
 import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
@@ -526,6 +527,7 @@ export default function ProfessorDashboard() {
             ))}
           </div>
         )}
+        <FamilyShortcut />
       </div>
     );
   }
@@ -763,6 +765,8 @@ export default function ProfessorDashboard() {
           tone="gold"
         />
       </TileGroup>
+
+      <FamilyShortcut />
     </>
   );
 

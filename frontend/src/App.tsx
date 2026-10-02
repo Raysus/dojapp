@@ -264,7 +264,7 @@ export default function App() {
           path="/familia"
           element={
             <AuthGuard>
-              <RoleGuard role={['GUARDIAN', 'STUDENT']}>
+              <RoleGuard role={['GUARDIAN', 'STUDENT', 'PROFESSOR']}>
                 <LazyPage>
                   <FamilyPage />
                 </LazyPage>

@@ -200,6 +200,10 @@ export default function GuardiansCard({
               />
             </label>
           </div>
+          <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+            Si ya tiene cuenta en Dojirapp (alumno, profesor o instructor), usa ese mismo correo: verá «Mi
+            familia» en su cuenta, sin crear otra.
+          </p>
           <div className="actionBar" style={{ marginTop: 12 }}>
             <button className="button" type="submit" disabled={saving}>
               {saving ? 'Guardando…' : 'Vincular'}

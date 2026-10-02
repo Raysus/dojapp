@@ -322,7 +322,7 @@ export class AdminService {
     if (!dojoId || !dojoRole) throw new BadRequestException('Faltan campos requeridos')
 
     const [user, dojo] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }),
       this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { id: true, styleId: true } }),
     ])
     if (!user) throw new BadRequestException('Usuario no existe')
@@ -333,6 +333,13 @@ export class AdminService {
 
     if (roleEnum === DojoRole.STUDENT) {
       await this.billing.assertCanAddStudentSeat(dojoId, userId)
+    }
+
+    if (user.role === UserRole.GUARDIAN) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { role: roleEnum === DojoRole.STUDENT ? UserRole.STUDENT : UserRole.PROFESSOR },
+      })
     }
 
     await this.prisma.dojoMembership.upsert({

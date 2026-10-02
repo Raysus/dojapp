@@ -16,6 +16,7 @@ describe('AdminService users', () => {
       delete: jest.fn(),
       count: jest.fn(),
     },
+    dojo: { findUnique: jest.fn() },
     attendance: { count: jest.fn() },
     examCall: { count: jest.fn() },
     ledgerEntry: { count: jest.fn() },
@@ -120,5 +121,31 @@ describe('AdminService users', () => {
   it('unassign fails if there is no membership', async () => {
     prisma.dojoMembership.findUnique.mockResolvedValue(null)
     await expect(service.unassignUserFromDojo('u2', 'd1')).rejects.toBeInstanceOf(NotFoundException)
+  })
+
+  it('turns a guardian-only account into staff instead of keeping two profiles', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'mom', role: UserRole.GUARDIAN })
+    prisma.dojo.findUnique.mockResolvedValue({ id: 'd1', styleId: 's1' })
+    prisma.studentGrade.deleteMany.mockResolvedValue({ count: 0 })
+
+    await service.assignUserToDojo('mom', { dojoId: 'd1', dojoRole: 'INSTRUCTOR' })
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'mom' },
+      data: { role: UserRole.PROFESSOR },
+    })
+    expect(prisma.dojoMembership.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ create: { userId: 'mom', dojoId: 'd1', role: DojoRole.INSTRUCTOR } }),
+    )
+  })
+
+  it('keeps the role of accounts that already have one', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'sensei', role: UserRole.PROFESSOR })
+    prisma.dojo.findUnique.mockResolvedValue({ id: 'd1', styleId: 's1' })
+    prisma.studentGrade.deleteMany.mockResolvedValue({ count: 0 })
+
+    await service.assignUserToDojo('sensei', { dojoId: 'd1', dojoRole: 'PROFESSOR' })
+
+    expect(prisma.user.update).not.toHaveBeenCalled()
   })
 })

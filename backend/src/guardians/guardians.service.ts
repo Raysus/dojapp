@@ -86,8 +86,8 @@ export class GuardiansService {
       if (user.id === studentId) {
         throw new BadRequestException('El apoderado/a no puede ser el mismo alumno')
       }
-      if (user.role !== UserRole.GUARDIAN && user.role !== UserRole.STUDENT) {
-        throw new BadRequestException('Ese correo es de una cuenta de sensei o administrador')
+      if (user.role === UserRole.ADMIN) {
+        throw new BadRequestException('Ese correo es de una cuenta de administrador')
       }
     }
 
@@ -135,7 +135,9 @@ export class GuardiansService {
     })
     if (!link) throw new NotFoundException('Apoderado/a no encontrado')
     if (link.guardian.role !== UserRole.GUARDIAN) {
-      throw new BadRequestException('Esa persona también es alumno: usa su propia cuenta para entrar')
+      throw new BadRequestException(
+        'Esa persona ya tiene su cuenta en Dojirapp: entra con ella y verá «Mi familia»',
+      )
     }
 
     const signedIn = (await this.prisma.refreshToken.count({ where: { userId: link.guardian.id } })) > 0

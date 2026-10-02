@@ -845,10 +845,11 @@ export class StudentsService {
       if (user.role === UserRole.ADMIN) {
         throw new BadRequestException('No se puede agregar un administrador como alumno');
       }
-      if (user.name !== name) {
+      const promote = user.role === UserRole.GUARDIAN;
+      if (user.name !== name || promote) {
         user = await this.prisma.user.update({
           where: { id: user.id },
-          data: { name },
+          data: { name, ...(promote ? { role: UserRole.STUDENT } : {}) },
           select: { id: true, email: true, name: true, role: true },
         });
       }

@@ -355,6 +355,12 @@ export default function FamilyPage() {
 
   const selected = children.find(c => c.studentId === selectedId) ?? children[0] ?? null;
   const totalPending = children.reduce((acc, c) => acc + pendingOf(c), 0);
+  const ownHome =
+    user?.role === 'STUDENT'
+      ? { to: '/student', label: 'Mi entrenamiento' }
+      : user?.role === 'PROFESSOR'
+        ? { to: '/professor', label: 'Ir a mi escuela' }
+        : null;
 
   return (
     <div className="screen">
@@ -363,15 +369,15 @@ export default function FamilyPage() {
           title="Mi familia"
           subtitle="El avance, las clases y los avisos de examen de tus hijos. Desde aquí respondes sus autorizaciones."
           action={
-            user?.role === 'STUDENT' ? (
-              <Link className="button secondary" to="/student">
-                Mi entrenamiento
+            ownHome ? (
+              <Link className="button secondary" to={ownHome.to}>
+                {ownHome.label}
               </Link>
             ) : undefined
           }
         />
       </div>
-      <div className={user?.role === 'STUDENT' ? undefined : 'desktopOnly'}>
+      <div className={ownHome ? undefined : 'desktopOnly'}>
         <SectionTabs
           label="Secciones de familia"
           items={[

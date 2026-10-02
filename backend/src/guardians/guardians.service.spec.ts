@@ -96,9 +96,20 @@ describe('GuardiansService', () => {
       expect(prisma.guardianLink.create).toHaveBeenCalled()
     })
 
-    it('refuses staff accounts, the student themself and duplicates', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce({ id: 'p', email: 's@d.cl', name: 'S', role: UserRole.PROFESSOR })
-      await expect(service.add('d1', 'ana', 'sensei', { name: 'S', email: 's@d.cl' })).rejects.toBeInstanceOf(
+    it('links a parent who teaches with their own account', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'p', email: 's@d.cl', name: 'S', role: UserRole.PROFESSOR })
+      prisma.guardianLink.findUnique.mockResolvedValue(null)
+      await service.add('d1', 'ana', 'sensei', { name: 'S', email: 's@d.cl', relation: 'Padre' })
+      expect(prisma.user.create).not.toHaveBeenCalled()
+      expect(passwordTokens.sendInvite).not.toHaveBeenCalled()
+      expect(prisma.guardianLink.create).toHaveBeenCalledWith({
+        data: { guardianId: 'p', studentId: 'ana', dojoId: 'd1', relation: 'Padre', createdById: 'sensei' },
+      })
+    })
+
+    it('refuses admin accounts, the student themself and duplicates', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({ id: 'a', email: 'a@d.cl', name: 'A', role: UserRole.ADMIN })
+      await expect(service.add('d1', 'ana', 'sensei', { name: 'A', email: 'a@d.cl' })).rejects.toBeInstanceOf(
         BadRequestException,
       )
       prisma.user.findUnique.mockResolvedValueOnce({ id: 'ana', email: 'ana@d.cl', name: 'Ana', role: UserRole.STUDENT })

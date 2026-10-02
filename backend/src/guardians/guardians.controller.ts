@@ -58,13 +58,13 @@ export class MyChildrenController {
   constructor(private readonly guardians: GuardiansService) {}
 
   @Get()
-  @Roles(UserRole.GUARDIAN, UserRole.STUDENT)
+  @Roles(UserRole.GUARDIAN, UserRole.STUDENT, UserRole.PROFESSOR)
   list(@Req() req) {
     return this.guardians.children(req.user.sub)
   }
 
   @Post(':studentId/consents')
-  @Roles(UserRole.GUARDIAN, UserRole.STUDENT)
+  @Roles(UserRole.GUARDIAN, UserRole.STUDENT, UserRole.PROFESSOR)
   consents(@Param('studentId') studentId: string, @Body() dto: GuardianConsentsDto, @Req() req) {
     return this.guardians.signConsents(req.user.sub, studentId, dto)
   }
