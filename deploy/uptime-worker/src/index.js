@@ -5,8 +5,11 @@ const TARGETS = [
   { name: 'OIKKA Chile', url: 'https://oikkaisshinryuchile.com/api/news', expect: '[' },
 ]
 
-const TIMEOUT_MS = 10_000
+// Cron runs from whichever Cloudflare colo is idle (often far from Chile), so a single slow
+// cycle is common; only alert after consecutive failed cycles.
+const TIMEOUT_MS = 20_000
 const RETRY_DELAY_MS = 5_000
+const FAILS_TO_ALERT = 2
 const REMINDER_MS = 60 * 60 * 1000
 const STATE_KEY = 'state'
 
@@ -49,15 +52,22 @@ function fmt(iso) {
 async function run(env) {
   const now = new Date().toISOString()
   const prev = (await env.STATE.get(STATE_KEY, 'json')) ?? { down: {}, lastAlert: null }
+  const prevFails = prev.fails ?? {}
   const results = await Promise.all(TARGETS.map(async (t) => ({ t, error: await check(t) })))
 
   const down = {}
+  const fails = {}
   const newlyDown = []
   const recovered = []
   for (const { t, error } of results) {
     if (error) {
-      down[t.name] = { since: prev.down[t.name]?.since ?? now, error, url: t.url }
-      if (!prev.down[t.name]) newlyDown.push(t.name)
+      const since = prev.down[t.name]?.since ?? prevFails[t.name]?.since ?? now
+      const count = Math.min((prevFails[t.name]?.count ?? 0) + 1, FAILS_TO_ALERT)
+      fails[t.name] = { count, since }
+      if (prev.down[t.name] || count >= FAILS_TO_ALERT) {
+        down[t.name] = { since, error, url: t.url }
+        if (!prev.down[t.name]) newlyDown.push(t.name)
+      }
     } else if (prev.down[t.name]) {
       recovered.push(t.name)
     }
@@ -81,8 +91,11 @@ async function run(env) {
     await sendMail(env, `Restablecido: ${recovered.join(', ')}`, `Volvieron a responder: ${recovered.join(', ')} (${fmt(now)}).${rest}`)
   }
 
-  const changed = JSON.stringify(Object.keys(prev.down).sort()) !== JSON.stringify(stillDown.sort()) || lastAlert !== prev.lastAlert
-  if (changed) await env.STATE.put(STATE_KEY, JSON.stringify({ down, lastAlert }))
+  const changed =
+    JSON.stringify(Object.keys(prev.down).sort()) !== JSON.stringify(stillDown.sort()) ||
+    JSON.stringify(prevFails) !== JSON.stringify(fails) ||
+    lastAlert !== prev.lastAlert
+  if (changed) await env.STATE.put(STATE_KEY, JSON.stringify({ down, fails, lastAlert }))
 }
 
 export default {
