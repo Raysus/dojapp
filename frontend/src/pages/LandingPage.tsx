@@ -281,6 +281,35 @@ const CASH_PREVIEW = [
   { name: 'Vence 5 abr', mark: 'Aviso', tone: 'late' },
 ]
 
+const APP_SHOTS = {
+  profesor: [
+    { src: 'profesor-inicio', title: 'Inicio', text: 'La clase de hoy, los convocados a examen y los próximos eventos.' },
+    { src: 'profesor-tatami', title: 'Modo tatami', text: 'Botones grandes con el teléfono en la puerta. Funciona sin señal.' },
+    { src: 'profesor-examen', title: 'Examen', text: 'Aprobó, no aprobó o aplazó. El aprobado sube de grado.' },
+    { src: 'profesor-grados', title: 'Requisitos por grado', text: 'Meses, clases y edad mínima de cada grado.' },
+    { src: 'profesor-seguimiento', title: 'Seguimiento', text: 'Los nuevos y los que dejaron de venir, con WhatsApp a un toque.' },
+    { src: 'profesor-autorizaciones', title: 'Autorizaciones', text: 'Quién aceptó y a quién no se puede fotografiar.' },
+  ],
+  alumno: [
+    { src: 'alumno-inicio', title: 'Inicio', text: 'Su grado, su asistencia y lo que viene.' },
+    { src: 'alumno-progreso', title: 'Mi progreso', text: 'Cuánto le falta para el siguiente grado y su historial.' },
+    { src: 'alumno-clases', title: 'Clases y eventos', text: 'El horario semanal y los próximos encuentros.' },
+    { src: 'alumno-material', title: 'Material', text: 'Lo de su grado y lo que ya recorrió.' },
+  ],
+  apoderado: [
+    { src: 'apoderado-familia', title: 'Mi familia', text: 'El avance de cada hijo, la próxima clase y los avisos.' },
+    { src: 'apoderado-firmas', title: 'Firmas', text: 'Responde las autorizaciones a su nombre, con fecha.' },
+  ],
+} as const
+
+type ShotRole = keyof typeof APP_SHOTS
+
+const SHOT_ROLES: { id: ShotRole; label: string }[] = [
+  { id: 'profesor', label: 'Profesor' },
+  { id: 'alumno', label: 'Alumno' },
+  { id: 'apoderado', label: 'Apoderado' },
+]
+
 const STEPS = [
   {
     n: '01',
@@ -438,6 +467,7 @@ export default function LandingPage() {
   const [scope, setScope] = useState(SCOPE[0].title)
   const [step, setStep] = useState(STEPS[0].n)
   const [typeTitle, setTypeTitle] = useState(CONTENT_TYPES[0].title)
+  const [shotRole, setShotRole] = useState<ShotRole>('profesor')
 
   const rank = RANK_SYSTEMS.find(item => item.id === rankId) ?? RANK_SYSTEMS[0]
   const grade = rank.grades.find(item => item.order === gradeOrder) ?? rank.grades[1]
@@ -508,6 +538,7 @@ export default function LandingPage() {
                   <a href="#dojo">Torneos</a>
                   <a href="#roles">Familias</a>
                   <a href="#dojo">Caja</a>
+                  <a href="#app">Capturas</a>
                 </div>
                 <div className="landingActions">
                   <a className="button landingBtn-strike" href="#planes">
@@ -627,6 +658,55 @@ export default function LandingPage() {
                   ) : null}
                 </div>
               </aside>
+            </div>
+          </div>
+        </section>
+
+        <section className="landingSection landingSection--ink" id="app">
+          <div className="landingInner">
+            <p className="kicker">La app por dentro</p>
+            <h2 className="landingH2">Así se ve en el teléfono</h2>
+            <p className="landingIntro">
+              Capturas de Dojo Kaizen, la escuela de ejemplo. Entra y recórrela: ahí no se guarda nada.
+            </p>
+            <div
+              className="landingRoleSwitch"
+              role="tablist"
+              aria-label="Ver la app como profesor, alumno o apoderado"
+            >
+              {SHOT_ROLES.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={shotRole === item.id}
+                  className={shotRole === item.id ? 'is-on' : undefined}
+                  onClick={() => setShotRole(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <ul className="landingShots" aria-live="polite">
+              {APP_SHOTS[shotRole].map(shot => (
+                <li key={shot.src} className="landingShot">
+                  <div className="landingShot-frame">
+                    <img
+                      src={`/landing/app/${shot.src}.webp`}
+                      alt={`Pantalla ${shot.title} de Dojirapp`}
+                      width={600}
+                      height={1298}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <h3>{shot.title}</h3>
+                  <p>{shot.text}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="landingActions">
+              <DemoButton label="Recorrer la escuela de ejemplo" />
             </div>
           </div>
         </section>
