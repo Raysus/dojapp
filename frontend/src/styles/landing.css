@@ -824,26 +824,12 @@ span.landingPreview-row {
   height: 88px;
 }
 
-.landingScope {
-  display: grid;
-  grid-template-columns: minmax(12rem, 0.42fr) 1fr;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.landingScope-tabs,
 .landingRoleSwitch {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.landingScope-tabs {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.landingScope-tabs button,
 .landingRoleSwitch button,
 .landingPath button {
   border: 1px solid rgba(243, 239, 230, 0.16);
@@ -855,37 +841,12 @@ span.landingPreview-row {
   transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
 }
 
-.landingScope-tabs button {
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 12px;
-  margin-left: calc(var(--layer, 0) * 10px);
-}
-
-.landingScope-tabs button.is-on,
 .landingRoleSwitch button.is-on,
 .landingPath button.is-on {
   background: rgba(224, 180, 90, 0.14);
   border-color: var(--landing-gold);
 }
 
-.landingScope-panel {
-  padding: 28px 24px;
-  border: 1px solid rgba(224, 180, 90, 0.28);
-  border-radius: var(--radius);
-  background:
-    linear-gradient(180deg, rgba(224, 180, 90, 0.08), transparent 48%),
-    color-mix(in srgb, #161412 88%, transparent);
-  min-height: 10rem;
-}
-
-.landingScope-panel h3 {
-  color: var(--landing-gi);
-  font-size: 1.4rem;
-  margin-bottom: 10px;
-}
-
-.landingScope-panel p,
 .landingFaq-item p {
   color: #c5ccc8;
 }
@@ -1186,7 +1147,6 @@ span.landingPreview-row {
   .landingSplit,
   .landingTypes,
   .landingHero-grid,
-  .landingScope,
   .landingPath ol {
     grid-template-columns: 1fr;
   }
@@ -1197,14 +1157,6 @@ span.landingPreview-row {
 
   .landingHero-grid {
     gap: 24px;
-  }
-
-  .landingScope-tabs {
-    flex-direction: row;
-  }
-
-  .landingScope-tabs button {
-    margin-left: 0;
   }
 
   .landingHero h1 {

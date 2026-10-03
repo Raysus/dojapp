@@ -101,7 +101,7 @@ export default function Login() {
         <div className="login-hero">
           <p className="kicker">{APP_TAGLINE}</p>
           <h1>{APP_NAME}</h1>
-          <p>Lista, asistencia, examen y el material de la escuela, en una sola cuenta.</p>
+          <p>Tus clases, tu avance y tu escuela, en una sola cuenta.</p>
           <div className="login-badges">
             <span className="badge">Lista</span>
             <span className="badge">Asistencia</span>
@@ -155,7 +155,7 @@ export default function Login() {
           ) : (
           <>
           <h2 className="login-title">Entrar</h2>
-          <p className="login-subtitle">Correo y contraseña de tu escuela.</p>
+          <p className="login-subtitle">Usa el correo con el que te inscribió tu escuela.</p>
 
           <form className="form" onSubmit={handleSubmit} noValidate>
             {routeState.notice ? (

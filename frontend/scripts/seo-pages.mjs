@@ -12,14 +12,14 @@ export const PAGES = [
     route: '/',
     title: 'Dojirapp · Tu escuela en una app',
     description:
-      'Lista, asistencia, examen, familias y mensualidades para escuelas de artes marciales. Para el profesor, el alumno y el apoderado.',
+      'La app para llevar tu escuela de artes marciales: asistencia, exámenes, material y mensualidades. Con cuenta para el profesor, el alumno y el apoderado.',
     priority: '1.0',
   },
   {
     route: '/planes',
     title: 'Planes y precios · Dojirapp',
     description:
-      'Planes de Dojirapp para escuelas de artes marciales según cuántos alumnos tienes. Valores mensuales + IVA, con un plan para probar.',
+      'Planes de Dojirapp según cuántos alumnos tiene tu escuela. Todo incluido, valores mensuales + IVA y un plan gratis para probar.',
     priority: '0.9',
   },
   {

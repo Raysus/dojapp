@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LEGAL } from '../legal/constants'
 
 const STORAGE_KEY = 'dojirapp_privacy_notice_v1'
 
@@ -31,9 +30,8 @@ export default function PrivacyNotice() {
   return (
     <div className="privacyNotice" role="dialog" aria-label="Aviso de privacidad">
       <p>
-        Usamos datos y almacenamiento esenciales para operar {LEGAL.platformController === 'Operador de Dojirapp' ? 'Dojirapp' : 'el servicio'}.
-        Puedes ejercer tus derechos y leer el detalle en{' '}
-        <Link to="/privacy">Privacidad</Link> y <Link to="/cookies">Cookies</Link>.
+        Solo guardamos lo necesario para que Dojirapp funcione. No usamos cookies de publicidad. Más
+        detalle en <Link to="/privacy">Privacidad</Link> y <Link to="/cookies">Cookies</Link>.
       </p>
       <button type="button" className="button" onClick={dismiss}>
         Entendido

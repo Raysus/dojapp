@@ -12,7 +12,7 @@ const CHOICES: Array<{ role: DemoRole; title: string; text: string }> = [
   {
     role: 'profesor',
     title: 'Profesor',
-    text: 'Lista, asistencia, examen, mensualidades y caja de la escuela.',
+    text: 'La escuela completa: lista, exámenes, material y mensualidades.',
   },
   {
     role: 'alumno',

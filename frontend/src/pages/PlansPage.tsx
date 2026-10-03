@@ -57,7 +57,7 @@ export default function PlansPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!consent) {
-      setError('Debes aceptar la política de privacidad para enviar la solicitud.')
+      setError('Para enviar, acepta la política de privacidad.')
       return
     }
     setSending(true)
@@ -87,8 +87,8 @@ export default function PlansPage() {
         <p className="kicker">Planes</p>
         <h1>{APP_NAME}</h1>
           <p>
-          La escuela completa: lista, asistencia, examen, familias y mensualidades. Eliges el plan según
-          cuántos alumnos tienes en pista. Hajime es para probar. Los valores son mensuales + IVA.
+          Lista, asistencia, examen, familias y mensualidades vienen en todos los planes. Eliges según
+          cuántos alumnos tienes, y Hajime es gratis para probar. Valores mensuales + IVA.
         </p>
       </section>
 
@@ -139,13 +139,13 @@ export default function PlansPage() {
       <div className="card" id="plan-lead" style={{ marginTop: 24 }}>
         <h3>Cuéntanos de tu escuela</h3>
         <p className="muted" style={{ marginTop: 6 }}>
-          El plan Hajime se asigna al crear la escuela. Los planes de pago se habilitan cuando
-          confirmamos el cupo. También puedes escribir a{' '}
+          Te escribimos para crear tu escuela. Si eliges un plan pagado, lo activamos cuando confirmemos
+          los detalles contigo. También puedes escribir a{' '}
           <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.
         </p>
         {sent ? (
           <p className="pill pill-ready" style={{ marginTop: 14 }} role="status">
-            Recibimos tu solicitud. Te escribimos a la brevedad.
+            Recibimos tu mensaje. Te escribimos pronto.
           </p>
         ) : (
           <form className="form" onSubmit={e => void onSubmit(e)} style={{ marginTop: 14 }}>
@@ -187,7 +187,7 @@ export default function PlansPage() {
                 />
               </label>
               <label className="fieldLabel">
-                Plan de interés
+                Plan que te interesa
                 <select
                   className="input"
                   value={form.planSlug}
@@ -222,11 +222,11 @@ export default function PlansPage() {
                 <a href="/privacy" target="_blank" rel="noreferrer">
                   Política de privacidad
                 </a>{' '}
-                y el tratamiento de mis datos para gestionar esta solicitud.
+                y que usen mis datos para responder esta solicitud.
               </span>
             </label>
             <button className="button" type="submit" disabled={sending || !consent} style={{ marginTop: 12 }}>
-              {sending ? 'Enviando…' : 'Enviar solicitud'}
+              {sending ? 'Enviando…' : 'Enviar'}
             </button>
           </form>
         )}

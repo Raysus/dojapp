@@ -26,13 +26,13 @@ export function planHasCapability(
 }
 
 export const SHARED_PLAN_FEATURES = [
-  'Lista de alumnos y ficha de la escuela',
-  'Horario y asistencia por clase, también sin señal',
-  'Requisitos por grado, examen y diploma con folio',
-  'Contenido del estilo: global y por grado',
-  'Cuenta de apoderado para las familias',
+  'Lista de alumnos con su ficha',
+  'Asistencia por clase, también sin señal',
+  'Requisitos por grado, examen y diploma',
+  'Material por grado: videos, PDF y más',
+  'Cuenta para los apoderados',
   'Torneos, eventos y libreta de budo',
-  'Caja y mensualidades con planes y convenios',
+  'Mensualidades con planes y convenios',
 ]
 
 export const BILLING_PLANS = [
@@ -40,7 +40,7 @@ export const BILLING_PLANS = [
     id: 'plan-dojo',
     slug: 'dojo',
     name: 'Hajime',
-    description: 'Para abrir la lista y probar el flujo con un grupo chico.',
+    description: 'Para probar Dojirapp con un grupo chico, sin costo.',
     maxActiveStudents: 10,
     priceCents: 0,
     requiresQuote: false,
@@ -52,7 +52,7 @@ export const BILLING_PLANS = [
     id: 'plan-escuela',
     slug: 'escuela',
     name: 'Escuela',
-    description: 'Una escuela en operación: clases, archivo y caja al día.',
+    description: 'Para una escuela que ya está funcionando.',
     maxActiveStudents: 35,
     priceCents: INFRA_FLOOR_CLP,
     requiresQuote: false,
@@ -64,7 +64,7 @@ export const BILLING_PLANS = [
     id: 'plan-honbu',
     slug: 'honbu',
     name: 'Honbu',
-    description: 'Para escuelas con más alumnos, estadísticas de examen y el mismo control de la sede.',
+    description: 'Para escuelas grandes. Suma quién está listo para rendir examen.',
     maxActiveStudents: 100,
     priceCents: 34_900,
     requiresQuote: false,
@@ -72,14 +72,14 @@ export const BILLING_PLANS = [
     sortOrder: 3,
     features: [
       ...SHARED_PLAN_FEATURES,
-      'Estadísticas de listo para examen',
+      'Quién está listo para rendir examen',
     ],
   },
   {
     id: 'plan-organizacion',
     slug: 'organizacion',
     name: 'Red',
-    description: 'Asociaciones o varias sedes. Cupo y acompañamiento a medida.',
+    description: 'Para asociaciones o escuelas con varias sedes. Cupo y acompañamiento a la medida.',
     maxActiveStudents: null as number | null,
     priceCents: 0,
     requiresQuote: true,
@@ -87,9 +87,9 @@ export const BILLING_PLANS = [
     sortOrder: 4,
     features: [
       ...SHARED_PLAN_FEATURES,
-      'Estadísticas de listo para examen',
+      'Quién está listo para rendir examen',
       'Varias sedes en una misma cuenta',
-      'Acompañamiento de implementación',
+      'Te ayudamos a ponerla en marcha',
     ],
   },
 ] as const

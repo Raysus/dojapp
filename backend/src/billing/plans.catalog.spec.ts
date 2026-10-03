@@ -22,7 +22,7 @@ describe('plan seat caps', () => {
 
   it('includes events and guardians in every published plan', () => {
     expect(SHARED_PLAN_FEATURES).toContain('Torneos, eventos y libreta de budo')
-    expect(SHARED_PLAN_FEATURES).toContain('Cuenta de apoderado para las familias')
+    expect(SHARED_PLAN_FEATURES).toContain('Cuenta para los apoderados')
   })
 
   it('names the mid-size plan Honbu', () => {
