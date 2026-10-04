@@ -837,58 +837,6 @@ span.landingPreview-row {
   padding-bottom: 16px;
 }
 
-.landingShots {
-  list-style: none;
-  margin: 8px 0 24px;
-  padding: 4px 2px 18px;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 232px;
-  gap: 22px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(224, 180, 90, 0.5) transparent;
-}
-
-.landingShot {
-  scroll-snap-align: start;
-}
-
-.landingShot-frame {
-  padding: 6px;
-  border-radius: 30px;
-  border: 1px solid #3a372d;
-  background: #1a1915;
-  box-shadow: 0 18px 50px rgba(224, 180, 90, 0.1);
-  transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.landingShot:hover .landingShot-frame {
-  transform: translateY(-4px);
-  border-color: rgba(224, 180, 90, 0.55);
-}
-
-.landingShot-frame img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 24px;
-}
-
-.landingShot h3 {
-  color: var(--landing-gi);
-  font-size: 1.05rem;
-  margin: 14px 0 4px;
-}
-
-.landingShot p {
-  color: #b9b2a5;
-  font-size: 0.92rem;
-  margin: 0;
-}
-
-.landing #app,
 .landing #dojo,
 .landing #contenido,
 .landing #orden,
@@ -1117,11 +1065,6 @@ span.landingPreview-row {
     grid-template-columns: 12px repeat(2, 1fr);
   }
 
-  .landingShots {
-    grid-auto-columns: 64vw;
-    gap: 16px;
-  }
-
   .landingBelt-end {
     grid-row: span 2;
   }
@@ -1160,7 +1103,6 @@ span.landingPreview-row {
   .landingType,
   .landingFeature,
   .landingPlans .plan-card,
-  .landingShot-frame,
   .landingHero-spot {
     transition: none;
   }
@@ -1169,7 +1111,6 @@ span.landingPreview-row {
     display: none;
   }
 
-  .landingShot:hover .landingShot-frame,
   .landingSplit-card:hover,
   .landingType:hover,
   .landingType.is-on,

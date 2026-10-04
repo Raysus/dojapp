@@ -111,13 +111,12 @@ export function DemoButton({ className = 'button secondary', label = 'Ver demo' 
         ? createPortal(
             <Sheet title="Escuela de ejemplo" onClose={close}>
               <p className="demoIntro">
-                Dojo Kaizen es una escuela inventada, con alumnos y apoderados de ejemplo. Puedes
-                recorrer todo; los cambios no se guardan.
+                Dojo Kaizen es una escuela inventada para recorrer. Los cambios no se guardan.
               </p>
               <form onSubmit={e => void enter(e)}>
                 {editing ? (
                   <div className="demoVisitor">
-                    <p className="demoVisitor-lead">Cuéntanos quién eres para abrirte la demo.</p>
+                    <p className="demoVisitor-lead">Antes de entrar, cuéntanos quién eres.</p>
                     <label className="fieldLabel">
                       Nombre
                       <input

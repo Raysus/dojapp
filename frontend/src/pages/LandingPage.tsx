@@ -56,27 +56,27 @@ function libraryFor(
 }
 
 const CONTENT_TYPES: { title: string; kind: ContentKind; mark: string; text: string }[] = [
-  { title: 'Video', kind: 'video', mark: '01', text: 'Una técnica o una clase completa, desde YouTube o subiendo el archivo.' },
-  { title: 'PDF', kind: 'pdf', mark: '02', text: 'Reglamentos y apuntes que se leen en la app, sin andar reenviando archivos.' },
-  { title: 'Texto', kind: 'text', mark: '03', text: 'Una nota corta: los detalles de un movimiento o lo que se evalúa en el examen.' },
-  { title: 'Enlace', kind: 'link', mark: '04', text: 'La carpeta de Drive o la lista de videos que ya usas.' },
+  { title: 'Video', kind: 'video', mark: '01', text: 'Desde YouTube o subido directo.' },
+  { title: 'PDF', kind: 'pdf', mark: '02', text: 'Reglamentos y apuntes, sin reenviar archivos.' },
+  { title: 'Texto', kind: 'text', mark: '03', text: 'Detalles de una técnica o lo que se evalúa en el examen.' },
+  { title: 'Enlace', kind: 'link', mark: '04', text: 'Tu carpeta de Drive o tu lista de videos.' },
 ]
 
 const STUDENT_NEEDS = [
   {
     icon: <IconDojo />,
     title: 'Su material',
-    text: 'Los videos y apuntes de su grado y de los anteriores, directo en la app.',
+    text: 'Videos y apuntes de su grado y los anteriores.',
   },
   {
     icon: <IconCheck />,
     title: 'Su avance',
-    text: 'Cuántas clases lleva, qué le falta para el siguiente grado y su historial.',
+    text: 'Clases, historial y lo que le falta para el próximo grado.',
   },
   {
     icon: <IconUser />,
     title: 'El aviso de examen',
-    text: 'Cuando el profesor lo convoca, lo ve en su inicio junto al grado al que postula.',
+    text: 'Le llega apenas lo convocas, con el grado al que postula.',
   },
 ]
 
@@ -84,17 +84,17 @@ const GUARDIAN_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Sigue a sus hijos',
-    text: 'Grado, asistencia, próxima clase y mensualidad de cada hijo, en una sola pantalla.',
+    text: 'Grado, asistencia y mensualidad de cada uno.',
   },
   {
     icon: <IconDojo />,
     title: 'Se entera del examen',
-    text: 'Si el profesor convoca a su hijo, el aviso también le llega a él, con la fecha y el grado.',
+    text: 'Recibe el aviso cuando convocas a su hijo.',
   },
   {
     icon: <IconCheck />,
     title: 'Firma sin papeles',
-    text: 'Autoriza el uso de imagen, los torneos y los avisos desde su teléfono. Queda registrado quién firmó y cuándo.',
+    text: 'Imagen, torneos y avisos desde el teléfono, con registro de quién firmó y cuándo.',
   },
 ]
 
@@ -102,17 +102,17 @@ const SENSEI_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Pasa lista',
-    text: 'Elige la clase y marca presente, ausente o tarde. Funciona aunque no haya señal.',
+    text: 'Presente, ausente o tarde. También sin señal.',
   },
   {
     icon: <IconSettings />,
     title: 'Toma examen',
-    text: 'Ve quién cumple los requisitos, convócalo y evalúa con tu pauta. Quien aprueba recibe su diploma.',
+    text: 'Ve quién cumple, convoca y evalúa con tu pauta.',
   },
   {
     icon: <IconDojo />,
     title: 'Comparte material',
-    text: 'Sube un video o un apunte y elige para qué grado es. Cada alumno ve lo que le corresponde.',
+    text: 'Sube un video o un apunte y elige el grado.',
   },
 ]
 
@@ -120,17 +120,17 @@ const INSTRUCTOR_NEEDS = [
   {
     icon: <IconDojo />,
     title: 'Ve todo el material',
-    text: 'No solo hasta su grado: tiene acceso a todo para poder enseñarlo.',
+    text: 'De todos los grados, para poder enseñarlo.',
   },
   {
     icon: <IconUser />,
     title: 'Pasa lista y toma examen',
-    text: 'Igual que el profesor, desde su propio teléfono.',
+    text: 'Desde su propio teléfono.',
   },
   {
     icon: <IconCheck />,
     title: 'No ocupa cupo',
-    text: 'Los instructores no cuentan en el límite de alumnos del plan.',
+    text: 'No cuenta en el límite de alumnos del plan.',
   },
 ]
 
@@ -138,67 +138,67 @@ const PILLARS = [
   {
     icon: <IconUser />,
     title: 'Alumnos',
-    text: 'La ficha de cada alumno con su grado, su contacto de emergencia y lo que necesitas saber de su salud, a mano en clase.',
+    text: 'Grado, contacto de emergencia y datos de salud, a mano en clase.',
   },
   {
     icon: <IconCheck />,
     title: 'Asistencia',
-    text: 'Pasa lista en segundos. Si en el dojo no hay señal, se guarda en el teléfono y se envía sola después.',
+    text: 'Lista en segundos, también sin señal.',
   },
   {
     icon: <IconDojo />,
     title: 'Requisitos por grado',
-    text: 'Define cuánto tiempo, cuántas clases y qué edad pide cada grado. La app te muestra quién ya cumple y cuánto le falta al resto.',
+    text: 'Tiempo, clases y edad mínima. Ves quién cumple y cuánto le falta al resto.',
   },
   {
     icon: <IconSettings />,
     title: 'Examen y diploma',
-    text: 'Convoca, evalúa con tu pauta y registra el resultado. Quien aprueba sube de grado y recibe un diploma que cualquiera puede verificar.',
+    text: 'Convoca, evalúa con tu pauta y entrega un diploma verificable en línea.',
   },
   {
     icon: <IconUser />,
     title: 'Seguimiento',
-    text: 'Ve quién dejó de venir y cómo van los nuevos, y escríbeles por WhatsApp con un toque.',
+    text: 'Quién dejó de venir y cómo van los nuevos, con WhatsApp a un toque.',
   },
   {
     icon: <IconCheck />,
     title: 'Familias',
-    text: 'Los apoderados tienen su propia cuenta: ven cómo van sus hijos, reciben el aviso de examen y firman las autorizaciones.',
+    text: 'Cada apoderado con su cuenta: avance, avisos de examen y autorizaciones.',
   },
   {
     icon: <IconSettings />,
     title: 'Material',
-    text: 'Sube videos, PDF, textos o enlaces. Cada alumno ve solo lo que corresponde a su grado.',
+    text: 'Videos, PDF, textos y enlaces. Cada alumno ve lo de su grado.',
   },
   {
     icon: <IconDojo />,
     title: 'Planes de clase',
-    text: 'Arma tus clases por bloques, guárdalas y vuelve a usarlas. Se ven en el tatami aunque no haya señal.',
+    text: 'Arma clases por bloques y reutilízalas. Se ven sin señal.',
   },
   {
     icon: <IconDojo />,
     title: 'Torneos',
-    text: 'Inscripciones, categorías, llaves y medallas. Cada resultado queda en la historia del alumno.',
+    text: 'Inscripciones, categorías, llaves y medallas en el historial del alumno.',
   },
   {
     icon: <IconSettings />,
     title: 'Libreta de budo',
-    text: 'Los seminarios y cursos de cada alumno, en una libreta que lo acompaña si se cambia a otra escuela de su organización.',
+    text: 'Seminarios y cursos de cada alumno, aunque cambie de escuela dentro de su organización.',
   },
   {
     icon: <IconDojo />,
     title: 'Eventos',
-    text: 'Publica seminarios, encuentros o fechas de examen, y tus alumnos los ven en su inicio.',
+    text: 'Seminarios, encuentros y fechas de examen en el inicio de cada alumno.',
   },
   {
     icon: <IconDojo />,
     title: 'Estadísticas',
-    text: 'La asistencia y el avance de la escuela de un vistazo. En Honbu, además, quién está listo para rendir.',
+    text: 'Asistencia y avance de la escuela de un vistazo.',
   },
   {
     icon: <IconSettings />,
     title: 'Mensualidades',
-    text: 'Define la mensualidad, otros planes y convenios. Cada mes la app anota lo que debe cada alumno y le avisa antes del vencimiento. El pago sigue siendo directo a ti.',
+    text: 'Planes, convenios y aviso antes del vencimiento. El pago llega directo a ti.',
   },
 ]
 
@@ -206,69 +206,40 @@ const PRIVACY_FEATURES = [
   {
     icon: <IconCheck />,
     title: 'Autorizaciones',
-    text: 'Uso de imagen, videos, avisos y torneos. Cada alumno acepta o rechaza, y su respuesta queda guardada con fecha.',
+    text: 'Imagen, videos, avisos y torneos, con respuesta y fecha guardadas.',
   },
   {
     icon: <IconUser />,
     title: 'Menores de edad',
-    text: 'El apoderado firma por su hijo desde su cuenta. Tú ves de inmediato a quién no puedes fotografiar ni publicar.',
+    text: 'El apoderado firma por su hijo y sabes a quién no puedes fotografiar.',
   },
   {
     icon: <IconSettings />,
     title: 'Derechos sobre sus datos',
-    text: 'Cada persona puede descargar sus datos desde su cuenta y pedir que se corrijan o se borren.',
+    text: 'Cada persona descarga sus datos y puede pedir corregirlos o borrarlos.',
   },
   {
     icon: <IconDojo />,
     title: 'Reglas claras',
-    text: 'Tu escuela decide sobre los datos de sus alumnos y Dojirapp los cuida por encargo, con un acuerdo que aceptas al empezar.',
+    text: 'Los datos son de tu escuela. Dojirapp los cuida por encargo, con un acuerdo que aceptas al empezar.',
   },
   {
     icon: <IconCheck />,
     title: 'Seguridad',
-    text: 'Conexión cifrada, verificación en dos pasos, respaldos cifrados cada semana, y cada persona ve solo lo que le corresponde.',
+    text: 'Conexión cifrada, verificación en dos pasos y respaldos cifrados semanales.',
   },
   {
     icon: <IconSettings />,
     title: 'Solo lo necesario',
-    text: 'La ficha de salud es opcional y solo la ve quien enseña. Los datos que ya no hacen falta se borran solos.',
+    text: 'La ficha de salud es opcional y solo la ve quien enseña. Lo que ya no hace falta se borra solo.',
   },
-]
-
-const APP_SHOTS = {
-  profesor: [
-    { src: 'profesor-inicio', title: 'Inicio', text: 'La clase de hoy, los convocados a examen y los próximos eventos.' },
-    { src: 'profesor-tatami', title: 'Modo tatami', text: 'Botones grandes para pasar lista en la entrada del dojo, incluso sin señal.' },
-    { src: 'profesor-examen', title: 'Examen', text: 'Anotas el resultado y quien aprueba sube de grado.' },
-    { src: 'profesor-grados', title: 'Requisitos por grado', text: 'Cuánto tiempo, cuántas clases y qué edad pide cada grado.' },
-    { src: 'profesor-seguimiento', title: 'Seguimiento', text: 'Los nuevos y los que dejaron de venir, con WhatsApp a un toque.' },
-    { src: 'profesor-autorizaciones', title: 'Autorizaciones', text: 'Quién firmó y a quién no puedes fotografiar.' },
-  ],
-  alumno: [
-    { src: 'alumno-inicio', title: 'Inicio', text: 'Su grado, su asistencia y lo que se viene.' },
-    { src: 'alumno-progreso', title: 'Mi progreso', text: 'Cuánto le falta para el siguiente grado y su historial.' },
-    { src: 'alumno-clases', title: 'Clases y eventos', text: 'El horario semanal y los próximos encuentros.' },
-    { src: 'alumno-material', title: 'Material', text: 'Lo de su grado y de los anteriores.' },
-  ],
-  apoderado: [
-    { src: 'apoderado-familia', title: 'Mi familia', text: 'El avance de cada hijo, la próxima clase y los avisos.' },
-    { src: 'apoderado-firmas', title: 'Firmas', text: 'Las autorizaciones de sus hijos, firmadas desde el teléfono.' },
-  ],
-} as const
-
-type ShotRole = keyof typeof APP_SHOTS
-
-const SHOT_ROLES: { id: ShotRole; label: string }[] = [
-  { id: 'profesor', label: 'Profesor' },
-  { id: 'alumno', label: 'Alumno' },
-  { id: 'apoderado', label: 'Apoderado' },
 ]
 
 const STEPS = [
   {
     n: '01',
     title: 'Nos escribes',
-    text: 'Cuéntanos de tu escuela desde Planes o a contacto@dojirapp.cl, y te habilitamos la cuenta.',
+    text: 'Desde Planes o a contacto@dojirapp.cl, y te habilitamos la cuenta.',
   },
   {
     n: '02',
@@ -278,58 +249,58 @@ const STEPS = [
   {
     n: '03',
     title: 'Pasas la primera lista',
-    text: 'Empieza por la asistencia. El examen, el material y las mensualidades los vas sumando cuando quieras.',
+    text: 'Empieza por la asistencia y suma lo demás cuando quieras.',
   },
 ]
 
 const FAQS = [
   {
     q: '¿Qué es Dojirapp?',
-    a: 'Una app para llevar tu escuela de artes marciales: la lista de alumnos, la asistencia, los exámenes, el material de estudio y las mensualidades. Tus alumnos y sus apoderados también entran, cada uno con su propia cuenta.',
+    a: 'Una app para llevar tu escuela de artes marciales: alumnos, asistencia, exámenes, material y mensualidades. Alumnos y apoderados entran con su propia cuenta.',
   },
   {
     q: '¿Sirve para mi arte marcial?',
-    a: 'Sí. Funciona con judo, karate, taekwondo, jiu-jitsu, kung fu o cualquier otro. Si tu arte usa cintas, cargas las tuyas con su numeración (kyu, dan, gup). Si no, nombras los niveles como prefieras.',
+    a: 'Sí. Cargas tus cintas con su numeración (kyu, dan, gup) o nombras los niveles como prefieras.',
   },
   {
     q: '¿Funciona si en el dojo no hay señal?',
-    a: 'Sí. La lista se guarda en el teléfono y se envía sola cuando vuelve la conexión. Los planes de clase también se ven sin señal.',
+    a: 'Sí. La lista se guarda en el teléfono y se envía al volver la conexión. Los planes de clase también se ven sin señal.',
   },
   {
     q: '¿Cómo funcionan los exámenes?',
-    a: 'Defines qué pide cada grado (tiempo, clases, edad) y la app te muestra quién cumple. Lo convocas, el alumno recibe el aviso y el día del examen lo evalúas con tu pauta. Si aprueba, sube de grado y recibe un diploma con folio que cualquiera puede verificar en línea.',
+    a: 'Defines qué pide cada grado y la app te muestra quién cumple. Lo convocas, lo evalúas con tu pauta y, si aprueba, recibe un diploma con folio verificable en línea.',
   },
   {
     q: '¿Los apoderados pueden entrar?',
-    a: 'Sí. Los invitas desde la ficha del alumno y les llega un enlace al correo. Ven el avance, la asistencia y la mensualidad de cada hijo, reciben el aviso de examen y firman las autorizaciones. No ocupan cupo de alumno.',
+    a: 'Sí, los invitas desde la ficha del alumno. Ven el avance, la asistencia y la mensualidad de cada hijo, y firman las autorizaciones. No ocupan cupo.',
   },
   {
     q: '¿Dojirapp cobra las mensualidades?',
-    a: 'No: te ayuda a llevarlas, pero el cobro sigue siendo tuyo. Defines la mensualidad, otros planes y convenios (hermanos, becas, empresas), y cada mes la app anota lo que debe cada alumno y le recuerda la fecha. El alumno te paga a ti, como siempre, y tú marcas lo pagado.',
+    a: 'No. Te ayuda a llevarlas, con planes, convenios y recordatorios. El alumno te paga a ti y tú marcas lo pagado.',
   },
   {
     q: '¿El alumno ve todo el material?',
-    a: 'No. Ve el material general y el de su grado y los anteriores. Lo de grados más avanzados no aparece, ni siquiera el título, hasta que llegue a ese grado o tú se lo habilites.',
+    a: 'No. Ve el material general y el de su grado y los anteriores. Lo demás no aparece hasta que llegue a ese grado o se lo habilites.',
   },
   {
     q: '¿Y si un alumno también ayuda a enseñar?',
-    a: 'Lo dejas como instructor. Puede pasar lista, publicar material y tomar exámenes, ve todo el material y no ocupa cupo de alumno.',
+    a: 'Lo dejas como instructor: pasa lista, publica material y toma exámenes, sin ocupar cupo.',
   },
   {
     q: '¿Qué cambia entre un plan y otro?',
-    a: 'Sobre todo, cuántos alumnos puedes tener. Honbu suma estadísticas de quién está listo para rendir y Red permite varias sedes en una misma cuenta. Hajime es gratis, para probar con un grupo chico.',
+    a: 'Cuántos alumnos puedes tener. Honbu suma quién está listo para rendir y Red permite varias sedes. Hajime es gratis.',
   },
   {
     q: '¿Puedo probarla antes?',
-    a: 'Sí. Entra a la escuela de ejemplo y recórrela como profesor, alumno o apoderado, o pide el plan Hajime, que no tiene costo.',
+    a: 'Sí. Recorre la escuela de ejemplo o pide el plan Hajime, que es gratis.',
   },
   {
     q: '¿Cumple con la nueva ley de datos personales?',
-    a: 'Sí. Dojirapp está preparada para la Ley 21.719: autorizaciones con registro, derechos de cada persona sobre sus datos, un acuerdo de tratamiento con la escuela y cuidado especial con los menores de edad.',
+    a: 'Sí: autorizaciones con registro, derechos sobre los datos, acuerdo de tratamiento con la escuela y cuidado de los menores.',
   },
   {
     q: '¿Cómo empiezo?',
-    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu escuela y te habilitamos la cuenta.',
+    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu escuela.',
   },
 ]
 
@@ -407,8 +378,6 @@ export default function LandingPage() {
   const [role, setRole] = useState<'alumno' | 'apoderado' | 'instructor' | 'sensei'>('alumno')
   const [step, setStep] = useState(STEPS[0].n)
   const [typeTitle, setTypeTitle] = useState(CONTENT_TYPES[0].title)
-  const [shotRole, setShotRole] = useState<ShotRole>('profesor')
-
   const rank = RANK_SYSTEMS.find(item => item.id === rankId) ?? RANK_SYSTEMS[0]
   const grade = rank.grades.find(item => item.order === gradeOrder) ?? rank.grades[1]
   const library = libraryFor(rank.grades).map(item => ({
@@ -464,9 +433,8 @@ export default function LandingPage() {
                   <span>Más tatami.</span>
                 </h1>
                 <p className="landingLead">
-                  Pasa lista desde el teléfono, sabe quién está listo para rendir examen y lleva las
-                  mensualidades sin cuaderno. Tus alumnos ven su avance y los apoderados siguen a sus
-                  hijos desde su propia cuenta.
+                  Lista, exámenes y mensualidades desde el teléfono. Tus alumnos ven su avance y los
+                  apoderados siguen a sus hijos.
                 </p>
                 <div className="landingPills" aria-label="Qué incluye">
                   <a href="#dojo">Alumnos</a>
@@ -476,7 +444,6 @@ export default function LandingPage() {
                   <a href="#dojo">Torneos</a>
                   <a href="#roles">Familias</a>
                   <a href="#dojo">Mensualidades</a>
-                  <a href="#app">Pantallas</a>
                 </div>
                 <div className="landingActions">
                   <a className="button landingBtn-strike" href="#planes">
@@ -516,63 +483,12 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="landingSection landingSection--ink" id="app">
-          <div className="landingInner">
-            <p className="kicker">La app por dentro</p>
-            <h2 className="landingH2">Así se ve en el teléfono</h2>
-            <p className="landingIntro">
-              Son pantallas de Dojo Kaizen, una escuela de ejemplo. Puedes entrar y recorrerla: nada de lo
-              que hagas se guarda.
-            </p>
-            <div
-              className="landingRoleSwitch"
-              role="tablist"
-              aria-label="Ver la app como profesor, alumno o apoderado"
-            >
-              {SHOT_ROLES.map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={shotRole === item.id}
-                  className={shotRole === item.id ? 'is-on' : undefined}
-                  onClick={() => setShotRole(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <ul className="landingShots" aria-live="polite">
-              {APP_SHOTS[shotRole].map(shot => (
-                <li key={shot.src} className="landingShot">
-                  <div className="landingShot-frame">
-                    <img
-                      src={`/landing/app/${shot.src}.webp`}
-                      alt={`Pantalla ${shot.title} de Dojirapp`}
-                      width={600}
-                      height={1298}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-                  <h3>{shot.title}</h3>
-                  <p>{shot.text}</p>
-                </li>
-              ))}
-            </ul>
-            <div className="landingActions">
-              <DemoButton label="Recorrer la escuela de ejemplo" />
-            </div>
-          </div>
-        </section>
-
         <section className="landingSection" id="dojo">
           <div className="landingInner">
             <p className="kicker">Qué incluye</p>
             <h2 className="landingH2">Lo que hoy llevas en cuadernos y grupos</h2>
             <p className="landingIntro">
-              La técnica la enseñas tú. Dojirapp se encarga del resto: la lista, los exámenes, el material y
-              las mensualidades.
+              Tú enseñas. Dojirapp lleva el resto.
             </p>
             <div className="landingFeatures">
               {PILLARS.map(item => (
@@ -593,8 +509,8 @@ export default function LandingPage() {
             <p className="kicker">Material</p>
             <h2 className="landingH2">Cada alumno ve lo de su grado</h2>
             <p className="landingIntro">
-              Sube videos, PDF, textos o enlaces y elige a qué grado corresponden. El alumno ve lo suyo y lo
-              de grados anteriores; lo que viene después queda oculto hasta que llegue. Pruébalo abajo.
+              Cada material va asociado a un grado. Lo de grados superiores queda oculto hasta que el alumno
+              llegue.
             </p>
             <div className="landingTypes" role="tablist" aria-label="Tipos de contenido">
               {CONTENT_TYPES.map(item => (
@@ -671,8 +587,7 @@ export default function LandingPage() {
                 ))}
               </div>
               <p className="landingBelt-caption">
-                Un alumno en {gradeLabel(grade)} ve el material para todos y el de su grado. Lo siguiente
-                queda oculto.
+                Así lo ve un alumno en {gradeLabel(grade)}.
               </p>
               <label className="landingRelease">
                 <input
@@ -750,12 +665,12 @@ export default function LandingPage() {
             </div>
             <p className="landingIntro">
               {role === 'alumno'
-                ? 'Entra con su correo y encuentra su avance, sus clases y el material de su grado.'
+                ? 'Su avance, sus clases y su material.'
                 : role === 'apoderado'
-                  ? 'La escuela lo invita desde la ficha del alumno. Con una sola cuenta sigue a todos sus hijos, aunque estén en escuelas distintas.'
+                  ? 'Una cuenta para seguir a todos sus hijos, aunque estén en escuelas distintas.'
                   : role === 'instructor'
-                    ? 'Para quien entrena y además ayuda a enseñar. Tiene las herramientas de clase del profesor.'
-                    : 'Maneja toda la escuela desde el teléfono: lista, exámenes, material, torneos y mensualidades.'}
+                    ? 'Entrena y ayuda a enseñar, con las herramientas de clase del profesor.'
+                    : 'Toda la escuela desde el teléfono.'}
             </p>
             <div className="landingFeatures">
               {roleNeeds.map(item => (
@@ -800,8 +715,7 @@ export default function LandingPage() {
             <p className="kicker">Planes</p>
             <h2 className="landingH2">Elige según cuántos alumnos tienes</h2>
             <p className="landingIntro">
-              Lista, asistencia, examen, material, familias y mensualidades vienen en todos los planes. Lo
-              que cambia es cuántos alumnos puedes tener. Valores mensuales + IVA.
+              Lo que cambia es cuántos alumnos puedes tener. Valores mensuales + IVA.
             </p>
 
             <div className="plan-grid landingPlans">
@@ -853,9 +767,8 @@ export default function LandingPage() {
             <p className="kicker">Ley 21.719</p>
             <h2 className="landingH2">Al día con la nueva ley de datos</h2>
             <p className="landingIntro">
-              La lista de una escuela tiene nombres, fechas de nacimiento, fotos y, muchas veces, menores de
-              edad. Dojirapp ya trae lo que pide la nueva ley chilena de protección de datos personales,
-              para que tu escuela no tenga que armarlo aparte.
+              Dojirapp ya trae lo que pide la nueva ley de protección de datos personales, también para
+              los menores de edad.
             </p>
             <div className="landingFeatures">
               {PRIVACY_FEATURES.map(item => (
@@ -880,7 +793,7 @@ export default function LandingPage() {
         <section className="landingCta">
           <div className="landingInner">
             <h2 className="landingH2">¿Tu escuela todavía vive en el grupo de WhatsApp?</h2>
-            <p>Cuéntanos de ella y te ayudamos a dejarla funcionando en Dojirapp.</p>
+            <p>Te ayudamos a pasarla a Dojirapp.</p>
             <div className="landingActions">
               <Link className="button landingBtn-strike" to="/planes">
                 Pedir un plan
