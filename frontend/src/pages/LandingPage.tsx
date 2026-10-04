@@ -477,7 +477,7 @@ export default function LandingPage() {
                     decoding="async"
                   />
                 </div>
-                <figcaption>Dojo Kaizen, la escuela de ejemplo</figcaption>
+                <figcaption>Escuela de ejemplo</figcaption>
               </figure>
             </div>
           </div>

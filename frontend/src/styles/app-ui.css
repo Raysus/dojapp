@@ -877,6 +877,17 @@ button.emptyHint:hover {
   color: var(--muted);
 }
 
+.demoVisitor-hint {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.demoChoices.is-locked .demoChoice:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .demoVisitor-edit {
   padding: 0;
   border: 0;

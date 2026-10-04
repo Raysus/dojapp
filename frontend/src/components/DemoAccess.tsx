@@ -29,6 +29,8 @@ const CHOICES: Array<{ role: DemoRole; title: string; text: string }> = [
 /** Only on the visitor's own device, so they don't type it again next time. */
 const VISITOR_KEY = 'dojirapp.demoVisitor';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const EMPTY_VISITOR: DemoVisitor = { name: '', email: '', dojoName: '', privacyOk: false, contactOk: false };
 
 function loadVisitor(): DemoVisitor {
@@ -101,6 +103,8 @@ export function DemoButton({ className = 'button secondary', label = 'Ver demo' 
   };
 
   const set = (patch: Partial<DemoVisitor>) => setVisitor(prev => ({ ...prev, ...patch }));
+  const ready =
+    visitor.privacyOk && visitor.name.trim().length >= 2 && EMAIL_PATTERN.test(visitor.email.trim());
 
   return (
     <>
@@ -111,7 +115,7 @@ export function DemoButton({ className = 'button secondary', label = 'Ver demo' 
         ? createPortal(
             <Sheet title="Escuela de ejemplo" onClose={close}>
               <p className="demoIntro">
-                Dojo Kaizen es una escuela inventada para recorrer. Los cambios no se guardan.
+                Una escuela inventada para recorrer. Los cambios no se guardan.
               </p>
               <form onSubmit={e => void enter(e)}>
                 {editing ? (
@@ -183,13 +187,16 @@ export function DemoButton({ className = 'button secondary', label = 'Ver demo' 
                     </button>
                   </p>
                 )}
-                <div className="demoChoices">
+                {!ready ? (
+                  <p className="demoVisitor-hint">Completa tus datos y acepta la política para entrar.</p>
+                ) : null}
+                <div className={`demoChoices${ready ? '' : ' is-locked'}`}>
                   {CHOICES.map(choice => (
                     <button
                       key={choice.role}
                       type="submit"
                       className="demoChoice"
-                      disabled={busy !== null}
+                      disabled={busy !== null || !ready}
                       onClick={() => {
                         chosenRole.current = choice.role;
                       }}

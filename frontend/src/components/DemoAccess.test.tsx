@@ -21,13 +21,16 @@ describe('DemoButton', () => {
     renderWithProviders(<DemoButton />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver demo' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /entrar como profesor/i }));
-    expect(demoSessionRequest).not.toHaveBeenCalled();
+    const alumno = screen.getByRole('button', { name: /entrar como alumno/i });
+    expect(alumno).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: ' Ana Pérez ' } });
     fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@dojo.cl' } });
+    expect(alumno).toBeDisabled();
+
     fireEvent.click(screen.getByRole('checkbox', { name: /política de privacidad/i }));
-    fireEvent.click(screen.getByRole('button', { name: /entrar como alumno/i }));
+    expect(alumno).toBeEnabled();
+    fireEvent.click(alumno);
 
     await waitFor(() =>
       expect(demoSessionRequest).toHaveBeenCalledWith('alumno', {
