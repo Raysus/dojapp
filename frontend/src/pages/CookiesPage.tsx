@@ -20,6 +20,10 @@ export default function CookiesPage() {
         <ul>
           <li>Tokens de sesión (access/refresh) para mantenerte autenticado.</li>
           <li>Preferencias técnicas mínimas de la app (p. ej. borradores de asistencia offline).</li>
+          <li>
+            Si entras a la escuela de ejemplo, tu nombre, correo y escuela, para no pedírtelos de
+            nuevo. Quedan solo en tu dispositivo; se borran al limpiar los datos del sitio.
+          </li>
         </ul>
         <p>Sin ellas la app no puede funcionar de forma segura.</p>
 

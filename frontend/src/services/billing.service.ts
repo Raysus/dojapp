@@ -89,6 +89,23 @@ export async function listAdminBillingInquiries() {
   }>
 }
 
+export type AdminDemoLead = {
+  id: string
+  email: string
+  name: string
+  dojoName: string | null
+  contactOk: boolean
+  lastRole: string
+  visits: number
+  createdAt: string
+  lastVisitAt: string
+}
+
+export async function listAdminDemoLeads() {
+  const res = await api.get('/admin/demo/leads')
+  return res.data as AdminDemoLead[]
+}
+
 export async function assignDojoPlan(dojoId: string, planId: string) {
   const res = await api.patch(`/admin/billing/dojos/${dojoId}`, { planId })
   return res.data

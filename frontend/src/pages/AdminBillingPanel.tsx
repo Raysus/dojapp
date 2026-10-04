@@ -5,29 +5,37 @@ import {
   assignDojoPlan,
   listAdminBillingDojos,
   listAdminBillingInquiries,
+  listAdminDemoLeads,
   listAdminPlans,
+  type AdminDemoLead,
   type AdminDojoBilling,
   type PublicBillingPlan,
 } from '../services/billing.service'
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function AdminBillingPanel() {
   const [dojos, setDojos] = useState<AdminDojoBilling[]>([])
   const [plans, setPlans] = useState<PublicBillingPlan[]>([])
   const [inquiries, setInquiries] = useState<Awaited<ReturnType<typeof listAdminBillingInquiries>>>([])
+  const [demoLeads, setDemoLeads] = useState<AdminDemoLead[]>([])
   const [error, setError] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
 
   const load = async () => {
     setError(null)
     try {
-      const [d, p, i] = await Promise.all([
+      const [d, p, i, leads] = await Promise.all([
         listAdminBillingDojos(),
         listAdminPlans(),
         listAdminBillingInquiries(),
+        listAdminDemoLeads(),
       ])
       setDojos(d)
       setPlans(p)
       setInquiries(i)
+      setDemoLeads(leads)
     } catch (e) {
       setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar facturación.')
     }
@@ -154,6 +162,49 @@ export default function AdminBillingPanel() {
               </li>
             ))}
           </ul>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>Visitas a la demo</h2>
+        <p className="muted" style={{ marginTop: 6 }}>
+          Solo escribe a quien marcó que acepta correos. Se borran solas tras 12 meses sin volver.
+        </p>
+        {demoLeads.length === 0 ? (
+          <p className="muted" style={{ marginTop: 12 }}>
+            Nadie ha entrado a la demo todavía.
+          </p>
+        ) : (
+          <div className="tableWrap" style={{ marginTop: 14 }}>
+            <table className="dataTable">
+              <thead>
+                <tr>
+                  <th>Persona</th>
+                  <th>Escuela</th>
+                  <th>Visitas</th>
+                  <th>Última</th>
+                  <th>Acepta correos</th>
+                </tr>
+              </thead>
+              <tbody>
+                {demoLeads.map(lead => (
+                  <tr key={lead.id}>
+                    <td>
+                      {lead.name}
+                      <div className="muted">{lead.email}</div>
+                    </td>
+                    <td>{lead.dojoName ?? '—'}</td>
+                    <td>{lead.visits}</td>
+                    <td>
+                      {formatDate(lead.lastVisitAt)}
+                      <div className="muted">como {lead.lastRole}</div>
+                    </td>
+                    <td>{lead.contactOk ? 'Sí' : 'No'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>

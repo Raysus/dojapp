@@ -3,11 +3,13 @@ import { PrivacyService } from './privacy.service'
 describe('PrivacyService.purgeRetention', () => {
   it('deletes old leads, resolved ARCO, and expired tokens', async () => {
     const billingInquiry = { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) }
+    const demoLead = { deleteMany: jest.fn().mockResolvedValue({ count: 5 }) }
     const privacyRequest = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) }
     const refreshToken = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) }
     const passwordToken = { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) }
     const prisma = {
       billingInquiry,
+      demoLead,
       privacyRequest,
       refreshToken,
       passwordToken,
@@ -19,10 +21,12 @@ describe('PrivacyService.purgeRetention', () => {
 
     expect(prisma.$transaction).toHaveBeenCalled()
     expect(billingInquiry.deleteMany).toHaveBeenCalled()
+    expect(demoLead.deleteMany).toHaveBeenCalledWith({ where: { lastVisitAt: { lt: expect.any(Date) } } })
     expect(privacyRequest.deleteMany).toHaveBeenCalled()
     expect(refreshToken.deleteMany).toHaveBeenCalled()
     expect(result.deleted).toEqual({
       billingInquiries: 2,
+      demoLeads: 5,
       privacyRequestsResolved: 1,
       refreshTokens: 3,
       passwordTokens: 4,

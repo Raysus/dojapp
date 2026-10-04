@@ -4,6 +4,7 @@ import { CreatePrivacyRequestDto } from './dto/create-privacy-request.dto'
 
 /** Default retention windows (months) — align with LEGAL in frontend. */
 const LEAD_MONTHS = 24
+const DEMO_LEAD_MONTHS = 12
 const ARCO_RESOLVED_MONTHS = 24
 const DEFAULT_RETENTION_INTERVAL_HOURS = 24 * 7
 const FIRST_RUN_DELAY_MS = 5 * 60 * 1000
@@ -83,10 +84,14 @@ export class PrivacyService implements OnModuleInit, OnModuleDestroy {
     const arcoCutoff = new Date(now - arcoMonths * 30 * 24 * 60 * 60 * 1000)
 
     const passwordTokenCutoff = new Date(now - 7 * 24 * 60 * 60 * 1000)
+    const demoLeadCutoff = new Date(now - DEMO_LEAD_MONTHS * 30 * 24 * 60 * 60 * 1000)
 
-    const [leads, arco, tokens, passwordTokens] = await this.prisma.$transaction([
+    const [leads, demoLeads, arco, tokens, passwordTokens] = await this.prisma.$transaction([
       this.prisma.billingInquiry.deleteMany({
         where: { createdAt: { lt: leadCutoff } },
+      }),
+      this.prisma.demoLead.deleteMany({
+        where: { lastVisitAt: { lt: demoLeadCutoff } },
       }),
       this.prisma.privacyRequest.deleteMany({
         where: {
@@ -119,10 +124,12 @@ export class PrivacyService implements OnModuleInit, OnModuleDestroy {
       ranAt: new Date().toISOString(),
       cutoffs: {
         leadsBefore: leadCutoff.toISOString(),
+        demoLeadsBefore: demoLeadCutoff.toISOString(),
         arcoResolvedBefore: arcoCutoff.toISOString(),
       },
       deleted: {
         billingInquiries: leads.count,
+        demoLeads: demoLeads.count,
         privacyRequestsResolved: arco.count,
         refreshTokens: tokens.count,
         passwordTokens: passwordTokens.count,

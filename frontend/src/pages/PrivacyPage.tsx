@@ -54,8 +54,8 @@ export default function PrivacyPage() {
         <h3>1. Responsable del tratamiento</h3>
         <p>
           <strong>{LEGAL.platformController}</strong> es responsable del tratamiento de los datos de
-          cuentas de la plataforma, solicitudes de plan, pedidos asociados a la app y registros
-          técnicos de sesión.
+          cuentas de la plataforma, solicitudes de plan, visitas a la escuela de ejemplo, pedidos
+          asociados a la app y registros técnicos de sesión.
         </p>
         <p>
           La <strong>escuela u organización</strong> que usa {APP_NAME} es responsable del tratamiento
@@ -94,6 +94,11 @@ export default function PrivacyPage() {
           <li>Caja de la escuela (ingresos, gastos, vencimientos) ingresada por el profesor.</li>
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
+          <li>
+            Visitas a la escuela de ejemplo (demo): nombre, correo, escuela (opcional), con qué rol
+            entraste, cuántas veces y la fecha de la última visita. Solo te escribimos si marcaste
+            que aceptas recibir correos; puedes retirar ese permiso cuando quieras.
+          </li>
           <li>
             Solicitudes de clase de prueba (si la escuela publica su página): nombre, correo o
             teléfono, edad, si la clase es para un hijo o hija, horario preferido y mensaje. Las ve
@@ -137,8 +142,9 @@ export default function PrivacyPage() {
             login, lista, asistencia, material, examen, caja y cupos del plan.
           </li>
           <li>
-            <strong>Consentimiento</strong>: formularios de solicitud de plan, clase de prueba y
-            ejercicio de derechos; cookies o analítica no esencial si se habilitan.
+            <strong>Consentimiento</strong>: formularios de solicitud de plan, clase de prueba,
+            acceso a la escuela de ejemplo y ejercicio de derechos; correos comerciales solo a quien
+            los acepta aparte; cookies o analítica no esencial si se habilitan.
           </li>
           <li>
             <strong>Interés legítimo / seguridad</strong>: prevención de abuso, auditoría mínima y
@@ -184,6 +190,10 @@ export default function PrivacyPage() {
         <ul>
           <li>Cuentas activas: mientras dure el servicio; tras baja, hasta {LEGAL.retentionAccountMonths} meses salvo obligación legal.</li>
           <li>Solicitudes de plan y derechos: hasta {LEGAL.retentionLeadMonths} meses.</li>
+          <li>
+            Visitas a la escuela de ejemplo: {LEGAL.retentionDemoLeadMonths} meses desde la última
+            visita, con borrado automático.
+          </li>
           <li>Solicitudes de clase de prueba: 6 meses, con borrado automático. La escuela puede borrarlas antes.</li>
           <li>Registro de accesos al sitio (IP): {LEGAL.retentionAccessLogDays} días, con borrado automático.</li>
           <li>Otros registros técnicos de seguridad: hasta {LEGAL.retentionLogMonths} meses.</li>

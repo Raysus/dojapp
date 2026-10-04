@@ -36,10 +36,7 @@ describe('Home', () => {
 
     expect(await screen.findByRole('heading', { name: /menos planillas/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /lo que hoy llevas en cuadernos/i })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Lista' }))
-    expect(screen.getByText('Clase de hoy')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Caja' }))
-    expect(screen.getByText('El pago va directo a la escuela')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /inicio del profesor/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Empezar' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Cómo funciona' }).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('tab', { name: /Verde/ }))

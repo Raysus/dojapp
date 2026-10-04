@@ -1,7 +1,7 @@
 # Cumplimiento Ley 21.719 — Dozai / Dojirapp / sitios
 
 Documento operativo (Registro de Actividades de Tratamiento y checklist).
-No sustituye asesoría legal. Actualizado: 2026-09-26.
+No sustituye asesoría legal. Actualizado: 2026-10-04.
 
 ## Responsables
 
@@ -33,6 +33,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 | 11 | Autorizaciones del alumno (imagen, video, avisos, torneos, riesgos) | Decisión sí/no, fecha, versión, nombre del tutor/a | Alumnos (posible menores) y tutores | Acreditar consentimiento del dojo | Consentimiento (dojo responsable) | Mientras exista la membresía + 24 meses (prueba) | Staff del dojo; hosting |
 | 12 | Registro de accesos web (Caddy) | IP, fecha, URL (sin tokens ni Referer), navegador, país | Visitantes de los 3 sitios | Seguridad, detección de abusos, diagnóstico | Interés legítimo | 30 días (rotación automática) | Hosting; Cloudflare (proxy) |
 | 13 | Respaldo cifrado de la BD | Copia de todos los datos de Dojirapp (cifrada AES-256) | Todos los titulares de Dojirapp | Continuidad y recuperación ante incidentes | Interés legítimo / obligación de seguridad | Servidor: 60 días; correo del responsable: hasta 12 meses | Hosting; Google (Gmail, solo archivo cifrado); Resend (envío) |
+| 14 | Visitas a la demo (`DemoLead`) | Nombre, email, escuela (opcional), rol elegido, n.º de visitas, fecha | Prospectos | Saber quién visita la demo; contacto comercial solo con casilla aparte (`contactOk`) | Consentimiento (casilla obligatoria para entrar; correos comerciales: casilla opcional) | 12 meses desde la última visita (purge automático) | Operador |
 
 ## Canales ARCO
 
@@ -43,7 +44,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 
 ## Retención automatizable
 
-- Admin: `POST /privacy/retention/purge` (borra leads >24m, ARCO resueltas >24m, tokens vencidos/revocados).
+- Admin: `POST /privacy/retention/purge` (borra leads >24m, visitas a la demo sin volver >12m, ARCO resueltas >24m, tokens vencidos/revocados).
 - Automática: 5 min después de arrancar la API y luego cada 7 días (`PRIVACY_RETENTION_INTERVAL_HOURS`, 0 = apagada).
 - Cuentas activas y ARCO abiertas **no** se borran automáticamente (requieren ARCO o baja manual).
 
@@ -66,6 +67,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 - [x] Respaldo semanal cifrado de la BD.
 - [x] Límite de intentos de login (API Dojirapp y admin OIKKA/Isshin).
 - [x] Verificación en dos pasos (TOTP) opcional en Dojirapp: secreto cifrado AES-256-GCM, códigos de recuperación solo como hash.
+- [x] Demo con registro previo: consentimiento obligatorio para entrar y casilla aparte para correos comerciales.
 
 ### Pendiente humano / legal (no automatizable aquí)
 

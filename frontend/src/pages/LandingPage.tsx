@@ -235,33 +235,6 @@ const PRIVACY_FEATURES = [
   },
 ]
 
-const HERO_PANELS = [
-  { id: 'alumno', label: 'Alumno' },
-  { id: 'lista', label: 'Lista' },
-  { id: 'examen', label: 'Examen' },
-  { id: 'caja', label: 'Caja' },
-] as const
-
-type HeroPanel = (typeof HERO_PANELS)[number]['id']
-
-const LIST_PREVIEW = [
-  { name: 'Ana Soto', mark: 'Presente', tone: 'ok' },
-  { name: 'Diego Rivas', mark: 'Tarde', tone: 'late' },
-  { name: 'Camila Núñez', mark: 'Ausente', tone: 'off' },
-]
-
-const EXAM_PREVIEW = [
-  { name: 'Ana Soto', mark: 'Llamada · Verde', tone: 'exam' },
-  { name: 'Diego Rivas', mark: 'Aprobado', tone: 'ok' },
-  { name: 'Camila Núñez', mark: 'Aplazada', tone: 'late' },
-]
-
-const CASH_PREVIEW = [
-  { name: 'Mensualidades', mark: '+ $380.000', tone: 'ok' },
-  { name: 'Arriendo', mark: '− $220.000', tone: 'off' },
-  { name: 'Vence el 5', mark: '3 pendientes', tone: 'late' },
-]
-
 const APP_SHOTS = {
   profesor: [
     { src: 'profesor-inicio', title: 'Inicio', text: 'La clase de hoy, los convocados a examen y los próximos eventos.' },
@@ -432,14 +405,12 @@ export default function LandingPage() {
   const [peekChoice, setPeekChoice] = useState<{ key: string; title: string } | null>(null)
   const [releasedEarly, setReleasedEarly] = useState(false)
   const [role, setRole] = useState<'alumno' | 'apoderado' | 'instructor' | 'sensei'>('alumno')
-  const [heroPanel, setHeroPanel] = useState<HeroPanel>('alumno')
   const [step, setStep] = useState(STEPS[0].n)
   const [typeTitle, setTypeTitle] = useState(CONTENT_TYPES[0].title)
   const [shotRole, setShotRole] = useState<ShotRole>('profesor')
 
   const rank = RANK_SYSTEMS.find(item => item.id === rankId) ?? RANK_SYSTEMS[0]
   const grade = rank.grades.find(item => item.order === gradeOrder) ?? rank.grades[1]
-  const nextGrade = rank.grades.find(item => item.order === grade.order + 1)
   const library = libraryFor(rank.grades).map(item => ({
     ...item,
     open: item.minOrder <= grade.order || (releasedEarly && item.title === 'Criterio de examen'),
@@ -519,112 +490,28 @@ export default function LandingPage() {
                 </a>
               </div>
 
-              <aside className="landingDevice" aria-live="polite" aria-label="Vista de la app">
-                <div className="landingDevice-chrome" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
+              <figure className="landingHeroShots">
+                <div className="landingHeroShot landingHeroShot--back">
+                  <img
+                    src="/landing/app/profesor-tatami.webp"
+                    alt="Modo tatami de Dojirapp: la lista de la clase con botones Presente, Ausente y Tarde"
+                    width={600}
+                    height={1298}
+                    decoding="async"
+                  />
                 </div>
-                <div className="landingDevice-tabs" role="tablist" aria-label="Paneles de la app">
-                  {HERO_PANELS.map(item => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={heroPanel === item.id}
-                      className={heroPanel === item.id ? 'is-on' : undefined}
-                      onClick={() => setHeroPanel(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                <div className="landingHeroShot landingHeroShot--front">
+                  <img
+                    src="/landing/app/profesor-inicio.webp"
+                    alt="Inicio del profesor en Dojirapp: la clase de hoy, los alumnos, los convocados a examen y los próximos eventos"
+                    width={600}
+                    height={1298}
+                    fetchPriority="high"
+                    decoding="async"
+                  />
                 </div>
-                <div className="landingDevice-screen">
-                  {heroPanel === 'alumno' ? (
-                    <>
-                      <div className="landingPreview-top">
-                        <p className="landingPreview-kicker">Mi entrenamiento</p>
-                        <p className="landingPreview-meta">{gradeLabel(grade)}</p>
-                      </div>
-                      {nextGrade ? (
-                        <p className="landingPreview-exam">
-                          Estás llamado a examen ({gradeLabel(nextGrade)})
-                        </p>
-                      ) : (
-                        <p className="landingPreview-exam is-quiet">Último grado</p>
-                      )}
-                      <ul>
-                        {visibleLibrary.map(item => (
-                          <li key={item.title}>
-                            <span className="landingPreview-row is-open">
-                              <span className="landingPreview-grade">{item.title}</span>
-                              <span className="landingPreview-status">{item.type}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="landingPreview-foot">Asistencia 12/16 clases</p>
-                    </>
-                  ) : null}
-                  {heroPanel === 'lista' ? (
-                    <>
-                      <div className="landingPreview-top">
-                        <p className="landingPreview-kicker">Asistencia</p>
-                        <p className="landingPreview-meta">Clase de hoy</p>
-                      </div>
-                      <ul>
-                        {LIST_PREVIEW.map(item => (
-                          <li key={item.name}>
-                            <span className={`landingPreview-row is-open tone-${item.tone}`}>
-                              <span className="landingPreview-grade">{item.name}</span>
-                              <span className="landingPreview-status">{item.mark}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="landingPreview-foot">8 presentes · 1 tarde · 2 ausentes</p>
-                    </>
-                  ) : null}
-                  {heroPanel === 'examen' ? (
-                    <>
-                      <div className="landingPreview-top">
-                        <p className="landingPreview-kicker">Convocados</p>
-                        <p className="landingPreview-meta">Examen de marzo</p>
-                      </div>
-                      <ul>
-                        {EXAM_PREVIEW.map(item => (
-                          <li key={item.name}>
-                            <span className={`landingPreview-row is-open tone-${item.tone}`}>
-                              <span className="landingPreview-grade">{item.name}</span>
-                              <span className="landingPreview-status">{item.mark}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="landingPreview-foot">Quien aprueba sube de grado</p>
-                    </>
-                  ) : null}
-                  {heroPanel === 'caja' ? (
-                    <>
-                      <div className="landingPreview-top">
-                        <p className="landingPreview-kicker">Caja</p>
-                        <p className="landingPreview-meta">Marzo</p>
-                      </div>
-                      <ul>
-                        {CASH_PREVIEW.map(item => (
-                          <li key={item.name}>
-                            <span className={`landingPreview-row is-open tone-${item.tone}`}>
-                              <span className="landingPreview-grade">{item.name}</span>
-                              <span className="landingPreview-status">{item.mark}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="landingPreview-foot">El pago va directo a la escuela</p>
-                    </>
-                  ) : null}
-                </div>
-              </aside>
+                <figcaption>Dojo Kaizen, la escuela de ejemplo</figcaption>
+              </figure>
             </div>
           </div>
         </section>

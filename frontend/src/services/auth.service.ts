@@ -37,8 +37,19 @@ export const loginMfaRequest = async (mfaToken: string, code: string): Promise<A
   return res.data;
 };
 
-export const demoSessionRequest = async (role: 'profesor' | 'alumno' | 'apoderado'): Promise<AuthTokens> => {
-  const res = await axios.post(`${getApiBaseUrl()}/demo/session`, { role });
+export type DemoVisitor = {
+  name: string;
+  email: string;
+  dojoName?: string;
+  privacyOk: boolean;
+  contactOk: boolean;
+};
+
+export const demoSessionRequest = async (
+  role: 'profesor' | 'alumno' | 'apoderado',
+  visitor: DemoVisitor,
+): Promise<AuthTokens> => {
+  const res = await axios.post(`${getApiBaseUrl()}/demo/session`, { role, ...visitor });
   return res.data;
 };
 

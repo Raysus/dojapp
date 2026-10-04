@@ -17,6 +17,8 @@ const FIRST_RESET_DELAY_MS = 60 * 1000
 /** Refresh tokens last 30 days; demo sessions older than two days are dropped on reset. */
 const KEEP_SESSIONS_DAYS = 28
 
+export type DemoLeadInput = { name: string; email: string; dojoName?: string; contactOk: boolean }
+
 @Injectable()
 export class DemoService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DemoService.name)
@@ -69,7 +71,7 @@ export class DemoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async session(role: DemoRole) {
+  async session(role: DemoRole, lead: DemoLeadInput) {
     if (!this.enabled) throw new NotFoundException()
     let user = await this.findLogin(role)
     if (!user) {
@@ -77,7 +79,27 @@ export class DemoService implements OnModuleInit, OnModuleDestroy {
       user = await this.findLogin(role)
     }
     if (!user) throw new ServiceUnavailableException('La escuela de ejemplo no está disponible ahora.')
+    await this.recordLead(role, lead)
     return this.auth.issueTokensForUser(user.id)
+  }
+
+  listLeads() {
+    return this.prisma.demoLead.findMany({ orderBy: { lastVisitAt: 'desc' }, take: 200 })
+  }
+
+  private recordLead(role: DemoRole, lead: DemoLeadInput) {
+    const data = {
+      name: lead.name.trim(),
+      dojoName: lead.dojoName?.trim() || null,
+      contactOk: lead.contactOk,
+      lastRole: role,
+    }
+    const email = lead.email.trim().toLowerCase()
+    return this.prisma.demoLead.upsert({
+      where: { email },
+      create: { email, ...data },
+      update: { ...data, visits: { increment: 1 }, lastVisitAt: new Date() },
+    })
   }
 
   private async findLogin(role: DemoRole) {

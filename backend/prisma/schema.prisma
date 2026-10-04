@@ -896,6 +896,24 @@ model BillingInquiry {
 }
 
 /**
+ * Quien entra a la escuela de ejemplo deja nombre y correo. Una fila por correo.
+ * contactOk es el consentimiento aparte para recibir correos comerciales.
+ */
+model DemoLead {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String
+  dojoName    String?
+  contactOk   Boolean  @default(false)
+  lastRole    String
+  visits      Int      @default(1)
+  createdAt   DateTime @default(now())
+  lastVisitAt DateTime @default(now())
+
+  @@index([lastVisitAt])
+}
+
+/**
  * Solicitudes ARCO+ (Ley 21.719): acceso, rectificación, cancelación, oposición, etc.
  */
 model PrivacyRequest {

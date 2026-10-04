@@ -859,6 +859,52 @@ button.emptyHint:hover {
   cursor: wait;
 }
 
+.demoVisitor {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.demoVisitor-lead,
+.demoVisitor-saved {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.demoVisitor-saved {
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+
+.demoVisitor-edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.demoConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.demoConsent input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.demoConsent a {
+  color: var(--gold);
+}
+
 .demoBanner {
   display: flex;
   flex-wrap: wrap;
