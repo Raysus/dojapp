@@ -16,9 +16,11 @@ describe('StudentsService', () => {
     dojo: { findUnique: jest.fn() },
     grade: { findUnique: jest.fn() },
     user: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
-    dojoMembership: { upsert: jest.fn(), findUnique: jest.fn() },
+    dojoMembership: { upsert: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
+    guardianLink: { findMany: jest.fn() },
     refreshToken: { count: jest.fn() },
   }
+  let authz: { assertStudentInDojo: jest.Mock }
   const passwordTokens = { mailEnabled: false, sendInvite: jest.fn(), sendReset: jest.fn() }
 
   /** Prisma lookups by email and by RUT. */
@@ -30,17 +32,20 @@ describe('StudentsService', () => {
   beforeEach(async () => {
     jest.clearAllMocks()
     passwordTokens.mailEnabled = false
+    prisma.dojoMembership.findUnique.mockResolvedValue(null)
+    prisma.guardianLink.findMany.mockResolvedValue([])
+    authz = {
+      assertProfessorInDojo: jest.fn(),
+      assertDojoRole: jest.fn(),
+      assertInstructorInDojo: jest.fn(),
+      assertStudentInDojo: jest.fn(),
+      getMembership: jest.fn(),
+    } as never
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         StudentsService,
         { provide: PrismaService, useValue: prisma },
-        { provide: AuthorizationService, useValue: {
-          assertProfessorInDojo: jest.fn(),
-          assertDojoRole: jest.fn(),
-          assertInstructorInDojo: jest.fn(),
-          assertStudentInDojo: jest.fn(),
-          getMembership: jest.fn(),
-        } },
+        { provide: AuthorizationService, useValue: authz },
         { provide: ExamCallsService, useValue: {
           getForStudentInDojo: jest.fn(),
           getPendingByDojos: jest.fn(),
@@ -86,7 +91,7 @@ describe('StudentsService', () => {
 
       expect(prisma.user.create).not.toHaveBeenCalled()
       expect(prisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { name: 'Carla', role: UserRole.STUDENT } }),
+        expect.objectContaining({ data: { role: UserRole.STUDENT } }),
       )
       expect(res.role).toBe(UserRole.STUDENT)
     })
@@ -143,15 +148,78 @@ describe('StudentsService', () => {
       ).rejects.toBeInstanceOf(ConflictException)
     })
 
-    it('fills in the RUT of an existing account that had none', async () => {
+    it('fills in the RUT of a student of this school that had none', async () => {
       users({ id: 'p', email: 'p@d.cl', name: 'P', role: UserRole.STUDENT, rut: null })
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })
       prisma.user.update.mockResolvedValue({ id: 'p', email: 'p@d.cl', name: 'P', role: UserRole.STUDENT })
 
-      await service.addStudentToDojo('d1', 'sensei', { name: 'P', email: 'p@d.cl', rut: '18194675-K', gradeId: 'g1' } as never)
+      await service.addStudentToDojo('d1', 'sensei', { name: 'Otro', email: 'p@d.cl', rut: '18194675-K', gradeId: 'g1' } as never)
 
       expect(prisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { name: 'P', rut: '18194675-K' } }),
+        expect.objectContaining({ data: { rut: '18194675-K' } }),
       )
+      expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
+    })
+
+    it('lets a school enroll a guardian who only follows children there', async () => {
+      users({ id: 'mom', email: 'm@d.cl', name: 'Carla', role: UserRole.GUARDIAN, rut: null })
+      prisma.guardianLink.findMany.mockResolvedValue([{ dojoId: 'd1' }])
+      prisma.user.update.mockResolvedValue({ id: 'mom', email: 'm@d.cl', name: 'Carla', role: UserRole.STUDENT })
+
+      await service.addStudentToDojo('d1', 'sensei', { name: 'Carla', email: 'm@d.cl', rut: '18194675-K', gradeId: 'g1' } as never)
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { rut: '18194675-K', role: UserRole.STUDENT } }),
+      )
+      expect(prisma.dojoMembership.create).toHaveBeenCalledWith({
+        data: { userId: 'mom', dojoId: 'd1', role: DojoRole.STUDENT },
+      })
+    })
+
+    it.each([
+      ['a professor of another school', { role: UserRole.PROFESSOR }, []],
+      ['a guardian who also follows children elsewhere', { role: UserRole.GUARDIAN }, [{ dojoId: 'd1' }, { dojoId: 'd2' }]],
+    ])('refuses to attach %s whose account has no RUT', async (_label, account, links) => {
+      users({ id: 'x', email: 'x@d.cl', name: 'X', rut: null, ...account })
+      prisma.guardianLink.findMany.mockResolvedValue(links)
+
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', { name: 'X', email: 'x@d.cl', rut: '18194675-K', gradeId: 'g1' } as never),
+      ).rejects.toBeInstanceOf(ConflictException)
+      expect(prisma.user.update).not.toHaveBeenCalled()
+      expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
+    })
+
+    it('never demotes a professor or instructor of this school to student', async () => {
+      users({ id: 'p', email: 'p@d.cl', name: 'Pablo', role: UserRole.PROFESSOR, rut: '18194675-K' })
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.PROFESSOR })
+
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', { name: 'Pablo', email: 'p@d.cl', rut: '18194675-K', gradeId: 'g1' } as never),
+      ).rejects.toBeInstanceOf(ConflictException)
+      expect(prisma.dojoMembership.upsert).not.toHaveBeenCalled()
+      expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses the accounts of the example school', async () => {
+      await expect(
+        service.addStudentToDojo('d1', 'sensei', {
+          name: 'Camila',
+          email: 'alumno@demo.dojirapp.cl',
+          rut: '18194675-K',
+          gradeId: 'g1',
+        } as never),
+      ).rejects.toBeInstanceOf(BadRequestException)
+      expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('assignGradeToStudent', () => {
+    it('only changes the grade of a student of this school', async () => {
+      authz.assertStudentInDojo.mockRejectedValue(new ConflictException('no'))
+
+      await expect(service.assignGradeToStudent('sensei', 'd1', 'outsider', 'g1')).rejects.toThrow('no')
+      expect(prisma.dojo.findUnique).not.toHaveBeenCalled()
     })
   })
 

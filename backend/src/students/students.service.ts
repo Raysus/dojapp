@@ -22,6 +22,7 @@ import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { normalizeRut } from '../common/rut';
+import { isDemoEmail } from '../demo/demo.catalog';
 import { GradeRulesService } from '../grade-rules/grade-rules.service';
 import {
   PasswordTokensService,
@@ -126,11 +127,17 @@ export class StudentsService {
   getMyInfo(userId: string) {
     return this.prisma.user.findUnique({
       where: { id: userId },
-      include: {
-        studentContents: true,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+        studentContents: { select: { contentId: true, completed: true } },
         dojoMemberships: {
-          include: {
-            dojo: true,
+          select: {
+            role: true,
+            dojo: { select: { id: true, name: true, slug: true } },
           },
         },
       },
@@ -594,6 +601,7 @@ export class StudentsService {
     gradeId: string,
   ) {
     await this.authz.assertInstructorInDojo(professorId, dojoId);
+    await this.authz.assertStudentInDojo(studentId, dojoId);
 
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
@@ -807,6 +815,9 @@ export class StudentsService {
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('El nombre es obligatorio');
+    if (isDemoEmail(email)) {
+      throw new BadRequestException('Ese correo es de la escuela de ejemplo');
+    }
 
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
@@ -839,6 +850,23 @@ export class StudentsService {
     }
     if (found?.rut && found.rut !== rut) {
       throw new ConflictException('Ese correo ya está registrado con otro RUT. Revisa los datos.');
+    }
+    // An account without RUT can only be taken over by a school it already belongs to;
+    // otherwise any instructor could attach (and then read and edit) someone else's account.
+    const linkedHere = found && !found.rut ? await this.isLinkedToDojo(found.id, dojoId) : false;
+    if (found && !found.rut && !linkedHere) {
+      throw new ConflictException(
+        'Ese correo ya tiene una cuenta en Dojirapp. Escríbenos a contacto@dojirapp.cl para sumarla a tu escuela.',
+      );
+    }
+    const currentMembership = found
+      ? await this.prisma.dojoMembership.findUnique({
+          where: { userId_dojoId: { userId: found.id, dojoId } },
+          select: { role: true },
+        })
+      : null;
+    if (currentMembership && currentMembership.role !== DojoRole.STUDENT) {
+      throw new ConflictException('Esa persona ya es parte del equipo de esta escuela');
     }
     let user = found
       ? { id: found.id, email: found.email, name: found.name, role: found.role }
@@ -875,26 +903,25 @@ export class StudentsService {
       if (user.role === UserRole.ADMIN) {
         throw new BadRequestException('No se puede agregar un administrador como alumno');
       }
-      const promote = user.role === UserRole.GUARDIAN;
-      const addRut = !found?.rut;
-      if (user.name !== name || promote || addRut) {
+      // The account belongs to the person, not to this school: keep its name. Reaching this point
+      // means the RUT matched or the account is already linked here (see linkedHere above).
+      if (linkedHere || user.role === UserRole.GUARDIAN) {
         user = await this.prisma.user.update({
           where: { id: user.id },
           data: {
-            name,
-            ...(promote ? { role: UserRole.STUDENT } : {}),
-            ...(addRut ? { rut } : {}),
+            ...(linkedHere ? { rut } : {}),
+            ...(user.role === UserRole.GUARDIAN ? { role: UserRole.STUDENT } : {}),
           },
           select: { id: true, email: true, name: true, role: true },
         });
       }
     }
 
-    await this.prisma.dojoMembership.upsert({
-      where: { userId_dojoId: { userId: user.id, dojoId } },
-      update: { role: DojoRole.STUDENT },
-      create: { userId: user.id, dojoId, role: DojoRole.STUDENT },
-    });
+    if (!currentMembership) {
+      await this.prisma.dojoMembership.create({
+        data: { userId: user.id, dojoId, role: DojoRole.STUDENT },
+      });
+    }
 
     await this.grades.setCurrentGrade({
       userId: user.id,
@@ -947,6 +974,31 @@ export class StudentsService {
       throw new ServiceUnavailableException('No se pudo enviar el correo. Intenta de nuevo en unos minutos.');
     }
     return { ok: true, kind: hasSignedIn ? 'reset' : 'invite', email: membership.user.email };
+  }
+
+  /**
+   * Already a member of this school, or a guardian-only account that follows children here and
+   * nowhere else (any school can link a guardian, so links elsewhere mean someone else's account).
+   */
+  private async isLinkedToDojo(userId: string, dojoId: string) {
+    const [membership, user, linkDojos] = await Promise.all([
+      this.prisma.dojoMembership.findUnique({
+        where: { userId_dojoId: { userId, dojoId } },
+        select: { role: true },
+      }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+      this.prisma.guardianLink.findMany({
+        where: { guardianId: userId },
+        select: { dojoId: true },
+        distinct: ['dojoId'],
+      }),
+    ]);
+    if (membership) return true;
+    return (
+      user?.role === UserRole.GUARDIAN &&
+      linkDojos.length > 0 &&
+      linkDojos.every(link => link.dojoId === dojoId)
+    );
   }
 
   async setStudentRut(dojoId: string, actorUserId: string, studentId: string, input: string) {

@@ -1,7 +1,25 @@
 import { Prisma } from '@prisma/client'
 import webpush from 'web-push'
 import { sendFcm } from './push.fcm'
-import { PushService } from './push.service'
+import { isKnownPushService, PushService } from './push.service'
+
+describe('isKnownPushService', () => {
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://wns2-by3p.notify.windows.com/w/?token=abc',
+  ])('accepts %s', endpoint => expect(isKnownPushService(endpoint)).toBe(true))
+
+  it.each([
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://fcm.googleapis.com:8443/x',
+    'https://evilfcm.googleapis.com.attacker.cl/x',
+    'https://169.254.169.254/latest/meta-data',
+    'https://internal.dojirapp.cl/x',
+    'not a url',
+  ])('rejects %s', endpoint => expect(isKnownPushService(endpoint)).toBe(false))
+})
 
 jest.mock('web-push', () => ({
   __esModule: true,

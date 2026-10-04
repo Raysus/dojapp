@@ -42,6 +42,25 @@ type PrefRow = {
 const TICK_MS = 15 * 60 * 1000
 const FIRST_TICK_MS = 20_000
 
+/** Browser push services (Chrome/Edge/Opera, Firefox, Safari, Windows). Anything else would make the API call arbitrary URLs. */
+const PUSH_HOSTS = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'push.services.mozilla.com',
+  'push.apple.com',
+  'notify.windows.com',
+]
+
+export function isKnownPushService(endpoint: string) {
+  try {
+    const url = new URL(endpoint)
+    if (url.protocol !== 'https:' || url.port) return false
+    return PUSH_HOSTS.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))
+  } catch {
+    return false
+  }
+}
+
 @Injectable()
 export class PushService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PushService.name)
@@ -102,7 +121,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Falta el identificador del teléfono.')
     }
     const kind = input.kind === 'fcm' ? 'fcm' : 'web'
-    if (kind === 'web' && !input.endpoint.startsWith('https://')) {
+    if (kind === 'web' && !isKnownPushService(input.endpoint)) {
       throw new BadRequestException('El aviso del navegador necesita una dirección https.')
     }
     await this.ensureKeys()

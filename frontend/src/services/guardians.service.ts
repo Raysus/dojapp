@@ -7,7 +7,6 @@ import type { Medals } from './tournaments.service'
 
 export type Guardian = {
   id: string
-  guardianId: string
   name: string
   email: string
   relation: string | null

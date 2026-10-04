@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt'
 import { PasswordTokensService, STAFF_RESET_TTL_HOURS, unusablePasswordHash } from '../auth/password-tokens.service'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { ConsentsService } from '../consents/consents.service'
+import { isDemoEmail } from '../demo/demo.catalog'
 import { emptyToNull } from '../events/events.util'
 import { EventsService } from '../events/events.service'
 import { FeesService } from '../fees/fees.service'
@@ -22,7 +23,6 @@ import { AddGuardianDto, GuardianConsentsDto } from './dto/guardians.dto'
 
 export type GuardianView = {
   id: string
-  guardianId: string
   name: string
   email: string
   relation: string | null
@@ -56,6 +56,7 @@ export class GuardiansService {
     const email = dto.email.trim().toLowerCase()
     const name = dto.name.trim()
     if (!name) throw new BadRequestException('Escribe el nombre del apoderado/a')
+    if (isDemoEmail(email)) throw new BadRequestException('Ese correo es de la escuela de ejemplo')
 
     let user = await this.prisma.user.findUnique({
       where: { email },
@@ -253,7 +254,6 @@ export class GuardiansService {
     const signedIn = new Set(tokens.map(t => t.userId))
     return links.map(l => ({
       id: l.id,
-      guardianId: l.guardian.id,
       name: l.guardian.name,
       email: l.guardian.email,
       relation: l.relation,

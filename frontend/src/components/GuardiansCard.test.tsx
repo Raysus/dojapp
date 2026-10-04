@@ -13,7 +13,6 @@ vi.mock('../services/guardians.service', () => ({
 
 const carla = {
   id: 'l1',
-  guardianId: 'mom',
   name: 'Carla Pérez',
   email: 'carla@demo.cl',
   relation: 'Madre',
