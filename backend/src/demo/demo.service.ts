@@ -36,8 +36,9 @@ export class DemoService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || !this.enabled) return
-    const first = setTimeout(() => void this.reset(), FIRST_RESET_DELAY_MS)
-    const every = setInterval(() => void this.reset(), RESET_EVERY_MS)
+    const resetQuietly = () => void this.reset().catch(() => undefined)
+    const first = setTimeout(resetQuietly, FIRST_RESET_DELAY_MS)
+    const every = setInterval(resetQuietly, RESET_EVERY_MS)
     first.unref()
     every.unref()
     this.timers.push(first, every)
