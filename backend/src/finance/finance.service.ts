@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import {
   DojoRole,
   ExamCallStatus,
   LedgerKind,
   LedgerStatus,
+  PaymentStatus,
   UserRole,
 } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
@@ -201,11 +202,19 @@ export class FinanceService {
   }
 
   async update(dojoId: string, entryId: string, userId: string, dto: UpdateLedgerDto) {
-    await this.assertStaff(userId, dojoId)
+    const role = await this.assertStaff(userId, dojoId)
     const existing = await this.prisma.ledgerEntry.findFirst({
       where: { id: entryId, dojoId },
     })
     if (!existing) throw new NotFoundException('Movimiento no existe')
+    const touchesMoney =
+      (dto.status !== undefined && dto.status !== existing.status) ||
+      (dto.amountCents !== undefined && dto.amountCents !== existing.amountCents)
+    if (touchesMoney && role === DojoRole.INSTRUCTOR && (await this.paidOnline(entryId))) {
+      throw new ForbiddenException(
+        'Esta mensualidad se pagó en línea. Solo el profesor a cargo puede cambiar su estado o monto.',
+      )
+    }
 
     const status = dto.status ?? existing.status
     const occurredOn = dto.occurredOn ? parseDay(dto.occurredOn) : existing.occurredOn
@@ -235,23 +244,35 @@ export class FinanceService {
   }
 
   async remove(dojoId: string, entryId: string, userId: string) {
-    await this.assertStaff(userId, dojoId)
+    const role = await this.assertStaff(userId, dojoId)
     const existing = await this.prisma.ledgerEntry.findFirst({
       where: { id: entryId, dojoId },
       select: { id: true },
     })
     if (!existing) throw new NotFoundException('Movimiento no existe')
+    // Deleting the entry would also delete the record of the online payment and Dojirapp's share.
+    if (role !== UserRole.ADMIN && (await this.paidOnline(entryId))) {
+      throw new ForbiddenException(
+        'Esta mensualidad se pagó en línea y no se puede borrar. Si devuelves el pago desde Mercado Pago, se reabre sola.',
+      )
+    }
     await this.prisma.ledgerEntry.delete({ where: { id: entryId } })
     return { ok: true }
   }
 
-  private async assertStaff(userId: string, dojoId: string) {
+  private async paidOnline(entryId: string) {
+    const count = await this.prisma.feeCheckout.count({ where: { entryId, status: PaymentStatus.PAID } })
+    return count > 0
+  }
+
+  private async assertStaff(userId: string, dojoId: string): Promise<DojoRole | typeof UserRole.ADMIN> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { role: true },
     })
-    if (user?.role === UserRole.ADMIN) return
-    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR])
+    if (user?.role === UserRole.ADMIN) return UserRole.ADMIN
+    const membership = await this.authz.assertDojoRole(userId, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR])
+    return membership.role
   }
 
   private async resolveScope(

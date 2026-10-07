@@ -21,7 +21,7 @@ describe('StudentsService', () => {
     refreshToken: { count: jest.fn() },
   }
   let authz: { assertStudentInDojo: jest.Mock }
-  const passwordTokens = { mailEnabled: false, sendInvite: jest.fn(), sendReset: jest.fn() }
+  const passwordTokens = { mailEnabled: false, sendInvite: jest.fn(), sendReset: jest.fn(), assertSchoolCanInvite: jest.fn() }
 
   /** Prisma lookups by email and by RUT. */
   const users = (byEmail: unknown, byRut: unknown = null) =>

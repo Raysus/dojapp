@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common'
-import { SkipThrottle, Throttle } from '@nestjs/throttler'
+import { Throttle } from '@nestjs/throttler'
 import { DojoRole } from '@prisma/client'
 import type { Response } from 'express'
 import { Public } from '../auth/decorators/public.decorator'
@@ -34,8 +34,8 @@ export class DojoPaymentsController {
 
   @Delete('account')
   @DojoRoles(DojoRole.PROFESSOR)
-  disconnect(@Param('dojoId') dojoId: string) {
-    return this.payments.disconnect(dojoId)
+  disconnect(@Param('dojoId') dojoId: string, @Req() req) {
+    return this.payments.disconnect(dojoId, req.user.sub)
   }
 }
 
@@ -55,7 +55,7 @@ export class FeePaymentsController {
 
   /** Notifications for monthly fees; `pago` is our checkout id, set in the preference's notification_url. */
   @Public()
-  @SkipThrottle()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @HttpCode(200)
   @Post('mercadopago/notifications')
   notification(@Query() query: Record<string, string | undefined>, @Body() body: MercadoPagoNotification) {

@@ -76,6 +76,11 @@ export const checkPasswordToken = async (token: string): Promise<PasswordTokenIn
   return res.data;
 };
 
+export const verifyEmailRequest = async (token: string): Promise<{ ok: true; email: string }> => {
+  const res = await axios.post(`${getApiBaseUrl()}/auth/email/verify`, { token });
+  return res.data;
+};
+
 export const resetPasswordRequest = async (
   token: string,
   password: string,

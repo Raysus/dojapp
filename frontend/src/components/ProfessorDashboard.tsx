@@ -54,6 +54,7 @@ import {
 import StripeDots from './StripeDots';
 import FamilyShortcut from './FamilyShortcut';
 import SetupChecklist from './SetupChecklist';
+import EmailVerifyNotice from './EmailVerifyNotice';
 import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
 import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
@@ -686,6 +687,7 @@ export default function ProfessorDashboard() {
         </div>
       </section>
 
+      {leadsSchool ? <EmailVerifyNotice /> : null}
       {leadsSchool ? <SetupChecklist dojoId={selectedDojo} /> : null}
 
       <section className="stack" style={{ gap: 10 }}>

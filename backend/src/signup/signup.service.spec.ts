@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { Test } from '@nestjs/testing'
 import { DojoRole, UserRole } from '@prisma/client'
 import { AuthService } from '../auth/auth.service'
+import { PasswordTokensService } from '../auth/password-tokens.service'
 import { BillingService } from '../billing/billing.service'
 import { MailService } from '../mail/mail.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -29,6 +30,10 @@ describe('SignupService', () => {
   const auth = { issueTokensForUser: jest.fn() }
   const billing = { ensureDefaultSubscription: jest.fn() }
   const mail = { send: jest.fn() }
+  const passwordTokens = {
+    issueVerify: jest.fn(),
+    verifyLinkFor: (raw: string) => `https://dojirapp.cl/verificar-correo?token=${raw}`,
+  }
 
   const dto = {
     name: 'Paola Riquelme',
@@ -50,6 +55,7 @@ describe('SignupService', () => {
     tx.dojo.create.mockResolvedValue({ id: 'dojo-1' })
     auth.issueTokensForUser.mockResolvedValue({ access_token: 'a', refresh_token: 'r' })
     mail.send.mockResolvedValue(true)
+    passwordTokens.issueVerify.mockResolvedValue('raw-verify')
     delete process.env.MP_CLIENT_ID
     delete process.env.MP_CLIENT_SECRET
     const module = await Test.createTestingModule({
@@ -59,6 +65,7 @@ describe('SignupService', () => {
         { provide: AuthService, useValue: auth },
         { provide: BillingService, useValue: billing },
         { provide: MailService, useValue: mail },
+        { provide: PasswordTokensService, useValue: passwordTokens },
       ],
     }).compile()
     service = module.get(SignupService)
@@ -84,7 +91,13 @@ describe('SignupService', () => {
       data: { userId: 'user-1', dojoId: 'dojo-1', role: DojoRole.PROFESSOR },
     })
     expect(billing.ensureDefaultSubscription).toHaveBeenCalledWith('dojo-1')
-    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ to: 'paola@correo.cl' }))
+    expect(passwordTokens.issueVerify).toHaveBeenCalledWith('user-1')
+    expect(mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'paola@correo.cl',
+        text: expect.stringContaining('/verificar-correo?token=raw-verify'),
+      }),
+    )
     expect(result).toMatchObject({ access_token: 'a', dojoId: 'dojo-1', next: 'setup' })
   })
 

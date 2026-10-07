@@ -7,6 +7,7 @@ import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
 import { IconWallet } from '../components/icons'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { apiErrorMessage } from '../utils/apiError'
 import { schoolBack } from '../platform/routes'
 import {
   createFinanceEntry,
@@ -146,7 +147,7 @@ export default function DojoFinance() {
       await deleteFinanceEntry(dojoId, entry.id)
       await load()
     } catch (err) {
-      setError(getNetworkErrorMessage(err) ?? 'No se pudo borrar.')
+      setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo borrar.')
     }
   }
 

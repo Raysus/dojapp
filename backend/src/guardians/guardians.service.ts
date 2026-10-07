@@ -71,6 +71,7 @@ export class GuardiansService {
           'El envío de correos no está activo: define una contraseña temporal (mín. 6 caracteres).',
         )
       }
+      if (!temporary) await this.passwordTokens.assertSchoolCanInvite(dojoId)
       user = await this.prisma.user.create({
         data: {
           email,
@@ -128,6 +129,7 @@ export class GuardiansService {
     if (!this.passwordTokens.mailEnabled) {
       throw new ServiceUnavailableException('El envío de correos no está activo todavía.')
     }
+    await this.passwordTokens.assertSchoolCanInvite(dojoId)
     const link = await this.prisma.guardianLink.findFirst({
       where: { id: linkId, dojoId, studentId },
       select: {

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing'
 import { DojoRole, LedgerStatus, PaymentStatus } from '@prisma/client'
 import { encryptSecret } from '../auth/mfa.service'
 import { MercadoPagoClient } from '../billing/mercadopago.client'
+import { MailService } from '../mail/mail.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { FeePaymentsService, marketplaceFee } from './fee-payments.service'
 import { createOAuthState, readOAuthState } from './oauth-state'
@@ -12,11 +13,19 @@ describe('FeePaymentsService', () => {
   const prisma = {
     ledgerEntry: { findUnique: jest.fn(), update: jest.fn() },
     guardianLink: { findUnique: jest.fn() },
-    dojoMembership: { findUnique: jest.fn() },
+    dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
+    dojo: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     dojoPaymentAccount: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
-    feeCheckout: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() },
+    feeCheckout: {
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
   }
+  const mail = { send: jest.fn() }
   const mp = {
     exchangeOAuthCode: jest.fn(),
     refreshOAuthToken: jest.fn(),
@@ -67,11 +76,15 @@ describe('FeePaymentsService', () => {
     process.env.MP_CLIENT_SECRET = 'secret'
     process.env.APP_PUBLIC_URL = 'https://dojirapp.cl'
     delete process.env.MP_MARKETPLACE_FEE_PERCENT
+    mail.send.mockResolvedValue(true)
+    prisma.feeCheckout.findMany.mockResolvedValue([])
+    prisma.feeCheckout.updateMany.mockResolvedValue({ count: 1 })
     const module = await Test.createTestingModule({
       providers: [
         FeePaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: MercadoPagoClient, useValue: mp },
+        { provide: MailService, useValue: mail },
       ],
     }).compile()
     service = module.get(FeePaymentsService)
@@ -91,7 +104,7 @@ describe('FeePaymentsService', () => {
   describe('oauth state', () => {
     it('round-trips and rejects tampering or expiry', () => {
       const state = createOAuthState({ dojoId: 'dojo-1', userId: 'sensei' })
-      expect(readOAuthState(state)).toEqual({ dojoId: 'dojo-1', userId: 'sensei' })
+      expect(readOAuthState(state)).toMatchObject({ dojoId: 'dojo-1', userId: 'sensei' })
       expect(readOAuthState(`${state}x`)).toBeNull()
       expect(readOAuthState(state, Date.now() + 16 * 60 * 1000)).toBeNull()
       expect(readOAuthState(undefined)).toBeNull()
@@ -105,7 +118,7 @@ describe('FeePaymentsService', () => {
       expect(parsed.origin + parsed.pathname).toBe('https://auth.mercadopago.cl/authorization')
       expect(parsed.searchParams.get('client_id')).toBe('1234567890')
       expect(parsed.searchParams.get('redirect_uri')).toBe('https://dojirapp.cl/api/payments/mercadopago/oauth')
-      expect(readOAuthState(parsed.searchParams.get('state')!)).toEqual({ dojoId: 'dojo-1', userId: 'sensei' })
+      expect(readOAuthState(parsed.searchParams.get('state')!)).toMatchObject({ dojoId: 'dojo-1', userId: 'sensei' })
     })
 
     it('stores the encrypted tokens when the sensei accepts', async () => {
@@ -125,6 +138,44 @@ describe('FeePaymentsService', () => {
       const saved = prisma.dojoPaymentAccount.upsert.mock.calls[0][0] as { create: Record<string, unknown> }
       expect(saved.create).toMatchObject({ dojoId: 'dojo-1', externalUserId: '123', nickname: 'SENSEIJUAN' })
       expect(saved.create.accessToken).not.toContain('APP_USR')
+      expect(mail.send).not.toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining('[Dojirapp]') }))
+    })
+
+    it('tells every professor and Dojirapp when the receiving account changes', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.PROFESSOR })
+      prisma.dojoPaymentAccount.findUnique.mockResolvedValue({
+        externalUserId: '999',
+        updatedAt: new Date(Date.now() - 60 * 60 * 1000),
+      })
+      prisma.dojo.findUnique.mockResolvedValue({ name: 'Isshin Akira Kan' })
+      prisma.user.findUnique.mockResolvedValue({ name: 'Juan', email: 'juan@correo.cl' })
+      prisma.dojoMembership.findMany.mockResolvedValue([
+        { user: { email: 'juan@correo.cl', name: 'Juan' } },
+        { user: { email: 'ana@correo.cl', name: 'Ana' } },
+      ])
+      mp.exchangeOAuthCode.mockResolvedValue({ access_token: 'APP_USR-x', expires_in: 100, user_id: 123 })
+      mp.getAccount.mockResolvedValue({ id: 123, nickname: 'OTRA' })
+
+      await service.finishConnect('code-1', createOAuthState({ dojoId: 'dojo-1', userId: 'sensei' }))
+      const recipients = mail.send.mock.calls.map(([message]) => (message as { to: string }).to)
+      expect(recipients).toEqual(['juan@correo.cl', 'ana@correo.cl', 'contacto@dojirapp.cl'])
+      expect(mail.send.mock.calls[0][0].subject).toContain('cambió la cuenta')
+    })
+
+    it('accepts each consent link only once', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.PROFESSOR })
+      const state = createOAuthState({ dojoId: 'dojo-1', userId: 'sensei' }, Date.now() - 60_000)
+      prisma.dojoPaymentAccount.findUnique.mockResolvedValue({ externalUserId: '123', updatedAt: new Date() })
+      await expect(service.finishConnect('code-2', state)).resolves.toContain('mp=error')
+      expect(mp.exchangeOAuthCode).not.toHaveBeenCalled()
+    })
+
+    it('tells the professors when Mercado Pago is disconnected', async () => {
+      prisma.dojoPaymentAccount.findUnique.mockResolvedValueOnce({ nickname: 'SENSEIJUAN' }).mockResolvedValue(null)
+      prisma.dojoMembership.findMany.mockResolvedValue([{ user: { email: 'juan@correo.cl', name: 'Juan' } }])
+      await service.disconnect('dojo-1', 'sensei')
+      expect(prisma.dojoPaymentAccount.deleteMany).toHaveBeenCalledWith({ where: { dojoId: 'dojo-1' } })
+      expect(mail.send.mock.calls[0][0].subject).toContain('desconectó')
     })
 
     it('refuses a state signed for someone who is no longer the sensei', async () => {
@@ -184,6 +235,22 @@ describe('FeePaymentsService', () => {
       expect(mp.createPreference.mock.calls[0][0]).toBe('APP_USR-new')
     })
 
+    it('does not open a second payment while the first one settles', async () => {
+      prisma.feeCheckout.findMany.mockResolvedValue([checkout])
+      prisma.ledgerEntry.findUnique.mockResolvedValueOnce(entry).mockResolvedValue({ status: LedgerStatus.PENDING, note: null })
+      mp.findPayments.mockResolvedValue([
+        { id: 7, status: 'in_process', external_reference: 'chk-1', transaction_amount: 30000 },
+      ])
+      await expect(service.startCheckout('entry-1', 'kid')).rejects.toThrow('Ya hay un pago en proceso')
+      expect(mp.createPreference).not.toHaveBeenCalled()
+    })
+
+    it('opens a new payment when the earlier attempt was abandoned', async () => {
+      prisma.feeCheckout.findMany.mockResolvedValue([checkout])
+      mp.findPayments.mockResolvedValue([])
+      await expect(service.startCheckout('entry-1', 'kid')).resolves.toHaveProperty('url')
+    })
+
     it('marks the attempt failed when Mercado Pago refuses', async () => {
       mp.createPreference.mockRejectedValue(new Error('boom'))
       await expect(service.startCheckout('entry-1', 'kid')).rejects.toThrow('boom')
@@ -195,8 +262,19 @@ describe('FeePaymentsService', () => {
   })
 
   describe('applyPayment', () => {
-    beforeEach(() => {
-      prisma.feeCheckout.update.mockImplementation(({ data }) => Promise.resolve({ ...checkout, ...data }))
+    const approved = { id: 991, status: 'approved', external_reference: 'chk-1', transaction_amount: 30000 }
+
+    it('alerts Dojirapp when an already paid fee is paid again', async () => {
+      prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PAID, note: 'Efectivo' })
+      await service.applyPayment(checkout, approved)
+      expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ subject: '[Dojirapp] Mensualidad pagada dos veces' }))
+    })
+
+    it('stays quiet when the notification and the return page apply the same payment', async () => {
+      prisma.feeCheckout.updateMany.mockResolvedValue({ count: 0 })
+      prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PAID, note: null })
+      await service.applyPayment(checkout, approved)
+      expect(mail.send).not.toHaveBeenCalled()
     })
 
     it('marks the monthly fee paid on the Chilean day it was approved', async () => {
@@ -257,7 +335,6 @@ describe('FeePaymentsService', () => {
   it('reads notifications with the school token', async () => {
     prisma.feeCheckout.findUnique.mockResolvedValue(checkout)
     prisma.dojoPaymentAccount.findUnique.mockResolvedValue(connectedAccount())
-    prisma.feeCheckout.update.mockResolvedValue(checkout)
     prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PENDING, note: null })
     mp.getPayment.mockResolvedValue({
       id: 5,

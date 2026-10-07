@@ -5,6 +5,7 @@ function setup(overrides: { token?: Record<string, unknown> | null; user?: Recor
   const passwordToken = {
     updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     create: jest.fn().mockResolvedValue({}),
+    update: jest.fn().mockResolvedValue({}),
     findUnique: jest.fn().mockResolvedValue(overrides.token ?? null),
   }
   const prisma = {
@@ -12,7 +13,9 @@ function setup(overrides: { token?: Record<string, unknown> | null; user?: Recor
     user: {
       findUnique: jest.fn().mockResolvedValue(overrides.user ?? null),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    dojoMembership: { count: jest.fn() },
     refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
   }
@@ -33,9 +36,41 @@ describe('PasswordTokensService', () => {
     expect(stored.tokenHash).not.toBe(raw)
     expect(stored.purpose).toBe('RESET')
     expect(passwordToken.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', usedAt: null },
+      where: { userId: 'u1', usedAt: null, purpose: { not: 'VERIFY' } },
       data: { usedAt: expect.any(Date) },
     })
+  })
+
+  it('confirms the email with a verification link, which cannot set a password', async () => {
+    const token = {
+      id: 't1',
+      userId: 'u1',
+      purpose: 'VERIFY',
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: { id: 'u1', email: 'a@b.cl', name: 'Ana' },
+    }
+    const { service, prisma } = setup({ token })
+    await expect(service.consume('x'.repeat(40), 'nueva-clave')).rejects.toBeInstanceOf(BadRequestException)
+    await expect(service.verifyEmail('x'.repeat(40))).resolves.toEqual({ ok: true, email: 'a@b.cl' })
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', email: 'a@b.cl', emailVerifiedAt: null },
+      data: { emailVerifiedAt: expect.any(Date) },
+    })
+  })
+
+  it('a password link cannot be used to confirm the email', async () => {
+    const { service } = setup({
+      token: { purpose: 'RESET', usedAt: null, expiresAt: new Date(Date.now() + 60_000), user: {} },
+    })
+    await expect(service.verifyEmail('x'.repeat(40))).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('only schools with a confirmed professor send invitations', async () => {
+    const { service, prisma } = setup()
+    prisma.dojoMembership.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
+    await expect(service.assertSchoolCanInvite('dojo-1')).rejects.toThrow('Confirma tu correo')
+    await expect(service.assertSchoolCanInvite('dojo-1')).resolves.toBeUndefined()
   })
 
   it('answers the same for unknown emails without sending', async () => {
@@ -61,6 +96,7 @@ describe('PasswordTokensService', () => {
     const { service, prisma } = setup({
       token: {
         userId: 'u1',
+        purpose: 'INVITE',
         usedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'u1', email: 'a@b.cl', name: 'Ana' },
@@ -72,5 +108,9 @@ describe('PasswordTokensService', () => {
     })
     expect(prisma.user.update.mock.calls[0][0].data.mustChangePassword).toBe(false)
     expect(prisma.refreshToken.updateMany).toHaveBeenCalled()
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', emailVerifiedAt: null },
+      data: { emailVerifiedAt: expect.any(Date) },
+    })
   })
 })

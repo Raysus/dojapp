@@ -98,6 +98,7 @@ export class UsersService {
         name: data.name,
         role: UserRole.PROFESSOR,
         mustChangePassword: true,
+        emailVerifiedAt: new Date(),
       },
     });
   }
@@ -126,6 +127,7 @@ export class UsersService {
         processorAgreementAcceptedAt: true,
         processorAgreementVersion: true,
         mustChangePassword: true,
+        emailVerifiedAt: true,
         phone: true,
         birthDate: true,
         commune: true,
@@ -165,6 +167,7 @@ export class UsersService {
       processorAgreementAcceptedAt: user.processorAgreementAcceptedAt,
       processorAgreementVersion: user.processorAgreementVersion,
       mustChangePassword: user.mustChangePassword,
+      emailVerified: user.emailVerifiedAt !== null,
       rut: user.rut,
       profile: profileOf(user),
       avatarUpdatedAt: user.avatar?.updatedAt ?? null,
@@ -218,19 +221,24 @@ export class UsersService {
       throw new BadRequestException('El nombre debe tener al menos 2 caracteres');
     }
 
+    let emailChanged = false;
     if (email) {
-      const taken = await this.prisma.user.findFirst({
-        where: { email, NOT: { id: userId } },
-        select: { id: true },
-      });
+      const [taken, current] = await Promise.all([
+        this.prisma.user.findFirst({
+          where: { email, NOT: { id: userId } },
+          select: { id: true },
+        }),
+        this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+      ]);
       if (taken) throw new BadRequestException('Ese correo ya está en uso');
+      emailChanged = current?.email !== email;
     }
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         ...(name !== undefined ? { name } : {}),
-        ...(email ? { email } : {}),
+        ...(emailChanged ? { email, emailVerifiedAt: null } : {}),
         ...personal,
       },
       select: {
@@ -246,6 +254,13 @@ export class UsersService {
         emergencyPhone: true,
       },
     });
+    if (emailChanged) {
+      // Links already mailed to the old address must not confirm the new one.
+      await this.prisma.passwordToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+    }
 
     const { phone, birthDate, commune, emergencyName, emergencyPhone, ...user } = updated;
     const profile = profileOf({ phone, birthDate, commune, emergencyName, emergencyPhone });

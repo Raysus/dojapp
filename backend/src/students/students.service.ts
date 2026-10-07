@@ -882,6 +882,7 @@ export class StudentsService {
           'El envío de correos no está activo: define una contraseña temporal (mín. 6 caracteres).',
         );
       }
+      if (!temporary) await this.passwordTokens.assertSchoolCanInvite(dojoId);
       const passwordHash = temporary
         ? await bcrypt.hash(temporary, 10)
         : await unusablePasswordHash();
@@ -945,6 +946,7 @@ export class StudentsService {
     if (!this.passwordTokens.mailEnabled) {
       throw new ServiceUnavailableException('El envío de correos no está activo todavía.');
     }
+    await this.passwordTokens.assertSchoolCanInvite(dojoId);
 
     const membership = await this.prisma.dojoMembership.findUnique({
       where: { userId_dojoId: { userId: studentId, dojoId } },

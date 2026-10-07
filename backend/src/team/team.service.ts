@@ -44,6 +44,7 @@ export class TeamService {
     const name = dto.name.trim()
     const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } })
     if (!dojo) throw new NotFoundException('Escuela no encontrada')
+    await this.passwordTokens.assertSchoolCanInvite(dojoId)
 
     const found = await this.prisma.user.findUnique({
       where: { email },
@@ -92,6 +93,7 @@ export class TeamService {
 
   async resendInvite(dojoId: string, userId: string) {
     const membership = await this.instructorMembership(dojoId, userId)
+    await this.passwordTokens.assertSchoolCanInvite(dojoId)
     const signedIn = (await this.prisma.refreshToken.count({ where: { userId } })) > 0
     if (signedIn) throw new ConflictException('Ya entró a Dojirapp. Si olvidó su contraseña, puede pedir una nueva.')
     const sent = await this.passwordTokens.sendInstructorInvite(membership.user, membership.dojo.name)

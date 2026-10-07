@@ -19,7 +19,7 @@ describe('GuardiansService', () => {
     assertInstructorInDojo: jest.fn(),
     assertStudentInDojo: jest.fn(),
   }
-  const passwordTokens = { mailEnabled: true, sendInvite: jest.fn(), sendReset: jest.fn() }
+  const passwordTokens = { mailEnabled: true, sendInvite: jest.fn(), sendReset: jest.fn(), assertSchoolCanInvite: jest.fn() }
   const students = { getMyStats: jest.fn() }
   const schedule = { listMine: jest.fn() }
   const events = { listMine: jest.fn() }

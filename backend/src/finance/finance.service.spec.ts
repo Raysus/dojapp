@@ -22,6 +22,7 @@ describe('FinanceService', () => {
     attendance: { groupBy: jest.fn(), count: jest.fn() },
     dojoMembership: { findMany: jest.fn(), count: jest.fn() },
     dojoSubscription: { findUnique: jest.fn() },
+    feeCheckout: { count: jest.fn() },
   }
   const authz = { assertDojoRole: jest.fn() }
   const billing = { getUsage: jest.fn() }
@@ -29,6 +30,8 @@ describe('FinanceService', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })
+    authz.assertDojoRole.mockResolvedValue({ role: DojoRole.PROFESSOR })
+    prisma.feeCheckout.count.mockResolvedValue(0)
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FinanceService,
@@ -117,6 +120,49 @@ describe('FinanceService', () => {
     const row = await service.update('dojo-1', 'led-1', 'prof-1', { status: 'PAID' })
     expect(row.status).toBe('PAID')
     expect(prisma.ledgerEntry.update).toHaveBeenCalled()
+  })
+
+  describe('fees paid online', () => {
+    const paidOnline = {
+      id: 'led-2',
+      kind: LedgerKind.INCOME,
+      status: LedgerStatus.PAID,
+      category: 'mensualidad',
+      title: 'Octubre · Ana',
+      note: 'Pagada con Mercado Pago',
+      amountCents: 30_000,
+      occurredOn: new Date('2026-10-01T12:00:00.000Z'),
+      dueOn: null,
+      paidOn: new Date('2026-10-03T12:00:00.000Z'),
+    }
+
+    beforeEach(() => {
+      prisma.ledgerEntry.findFirst.mockResolvedValue(paidOnline)
+      prisma.feeCheckout.count.mockResolvedValue(1)
+    })
+
+    it('only the professor can reopen it or change the amount', async () => {
+      authz.assertDojoRole.mockResolvedValue({ role: DojoRole.INSTRUCTOR })
+      await expect(service.update('dojo-1', 'led-2', 'inst-1', { status: 'PENDING' })).rejects.toThrow(
+        'Solo el profesor a cargo',
+      )
+      await expect(service.update('dojo-1', 'led-2', 'inst-1', { amountCents: 1 })).rejects.toThrow(
+        'Solo el profesor a cargo',
+      )
+      expect(prisma.ledgerEntry.update).not.toHaveBeenCalled()
+    })
+
+    it('still lets the instructor fix the title or note', async () => {
+      authz.assertDojoRole.mockResolvedValue({ role: DojoRole.INSTRUCTOR })
+      prisma.ledgerEntry.update.mockResolvedValue({ ...paidOnline, currency: 'CLP', dojoId: 'dojo-1', dojo: null })
+      await service.update('dojo-1', 'led-2', 'inst-1', { note: 'Octubre' })
+      expect(prisma.ledgerEntry.update).toHaveBeenCalled()
+    })
+
+    it('cannot be deleted, not even by the professor', async () => {
+      await expect(service.remove('dojo-1', 'led-2', 'prof-1')).rejects.toThrow('no se puede borrar')
+      expect(prisma.ledgerEntry.delete).not.toHaveBeenCalled()
+    })
   })
 
   it('throws when updating a missing entry', async () => {

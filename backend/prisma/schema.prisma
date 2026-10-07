@@ -116,6 +116,11 @@ model User {
   termsVersion    String?
 
   /**
+   * Correo confirmado con un enlace (o cuenta creada por un administrador). Sin esto la escuela no envía invitaciones.
+   */
+  emailVerifiedAt DateTime?
+
+  /**
    * Contraseña definida por otra persona: se pide cambiarla al entrar.
    */
   mustChangePassword Boolean @default(false)

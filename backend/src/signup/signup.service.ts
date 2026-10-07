@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { DojoRole, Prisma, UserRole } from '@prisma/client'
 import * as bcrypt from 'bcrypt'
 import { AuthService } from '../auth/auth.service'
+import { PasswordTokensService } from '../auth/password-tokens.service'
 import { BillingService } from '../billing/billing.service'
 import { isMarketplaceEnabled } from '../billing/mercadopago.client'
 import { uniqueDojoSlug } from '../common/slug'
@@ -23,6 +24,7 @@ export class SignupService {
     private readonly auth: AuthService,
     private readonly billing: BillingService,
     private readonly mail: MailService,
+    private readonly passwordTokens: PasswordTokensService,
   ) {}
 
   /** Styles a new school can pick: only those with grades, so students can be added right away. */
@@ -77,7 +79,7 @@ export class SignupService {
       throw error
     }
 
-    const next = await this.afterCreate(created.dojoId, email, name, dojoName, dto.planSlug)
+    const next = await this.afterCreate(created.dojoId, { id: created.userId, email, name, verified: false }, dojoName, dto.planSlug)
     const tokens = await this.auth.issueTokensForUser(created.userId)
     return { ...tokens, ...next }
   }
@@ -91,6 +93,7 @@ export class SignupService {
         email: true,
         name: true,
         role: true,
+        emailVerifiedAt: true,
         dojoMemberships: { where: { role: DojoRole.PROFESSOR }, select: { dojoId: true }, take: 1 },
       },
     })
@@ -127,7 +130,12 @@ export class SignupService {
       throw error
     }
 
-    return this.afterCreate(dojoId, user.email, user.name ?? '', dojoName, dto.planSlug)
+    return this.afterCreate(
+      dojoId,
+      { id: userId, email: user.email, name: user.name ?? '', verified: !!user.emailVerifiedAt },
+      dojoName,
+      dto.planSlug,
+    )
   }
 
   private async checkSchool(dojoName: string, styleId: string) {
@@ -145,10 +153,18 @@ export class SignupService {
   }
 
   /** Free plan, welcome email, and where the sensei goes next. */
-  private async afterCreate(dojoId: string, email: string, name: string, schoolName: string, planSlug?: string) {
+  private async afterCreate(
+    dojoId: string,
+    user: { id: string; email: string; name: string; verified: boolean },
+    schoolName: string,
+    planSlug?: string,
+  ) {
     await this.billing.ensureDefaultSubscription(dojoId)
+    const link = user.verified
+      ? `${appPublicUrl()}/professor/dojos/${dojoId}`
+      : this.passwordTokens.verifyLinkFor(await this.passwordTokens.issueVerify(user.id))
     void this.mail
-      .send(welcomeSchoolEmail({ to: email, name, schoolName, link: `${appPublicUrl()}/professor/dojos/${dojoId}` }))
+      .send(welcomeSchoolEmail({ to: user.email, name: user.name, schoolName, link, confirm: !user.verified }))
       .catch(err => this.logger.warn(`Welcome email failed: ${(err as Error).message}`))
 
     const plan = planSlug

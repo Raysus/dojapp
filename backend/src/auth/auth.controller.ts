@@ -96,6 +96,21 @@ export class AuthController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
+  @Post('email/verify')
+  verifyEmail(@Body() body: PasswordTokenDto) {
+    return this.passwordTokens.verifyEmail(body.token);
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60 * 60 * 1000 } })
+  @HttpCode(200)
+  @Post('email/resend')
+  resendVerification(@Req() req: AuthedRequest) {
+    return this.passwordTokens.resendVerification(req.user.sub);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
   @Post('login')
   login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);

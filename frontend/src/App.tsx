@@ -41,6 +41,7 @@ const StudentConsentsPage = lazy(() => import('./pages/StudentConsentsPage'));
 const DojoConsents = lazy(() => import('./pages/DojoConsents'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
 const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
 const DojoSchedule = lazy(() => import('./pages/DojoSchedule'));
@@ -80,6 +81,14 @@ export default function App() {
         element={
           <LazyPage>
             <ResetPasswordPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/verificar-correo"
+        element={
+          <LazyPage>
+            <VerifyEmailPage />
           </LazyPage>
         }
       />

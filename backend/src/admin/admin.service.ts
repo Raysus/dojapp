@@ -299,6 +299,7 @@ export class AdminService {
         name,
         role,
         mustChangePassword: true,
+        emailVerifiedAt: new Date(),
       },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     })

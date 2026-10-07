@@ -105,6 +105,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
         birthDate,
         mustChangePassword: false,
         mfaEnabledAt: null,
+        emailVerifiedAt: now,
       },
       create: {
         email: demoEmail(handle),
@@ -112,6 +113,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
         name,
         role,
         birthDate,
+        emailVerifiedAt: now,
       },
       select: { id: true },
     })

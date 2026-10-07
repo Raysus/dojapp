@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common'
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { DojoRole, UserRole } from '@prisma/client'
 import { PasswordTokensService } from '../auth/password-tokens.service'
@@ -19,7 +19,7 @@ describe('TeamService', () => {
     refreshToken: { groupBy: jest.fn(), count: jest.fn() },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   }
-  const passwordTokens = { mailEnabled: true, sendInstructorInvite: jest.fn() }
+  const passwordTokens = { mailEnabled: true, sendInstructorInvite: jest.fn(), assertSchoolCanInvite: jest.fn() }
   const mail = { send: jest.fn() }
 
   beforeEach(async () => {
@@ -57,6 +57,16 @@ describe('TeamService', () => {
       'Kaizen',
     )
     expect(result).toEqual({ id: 'u-new', invitation: 'sent' })
+  })
+
+  it('does not invite anyone until the school has a confirmed email', async () => {
+    passwordTokens.assertSchoolCanInvite.mockRejectedValueOnce(new ForbiddenException('Confirma tu correo'))
+    await expect(service.addInstructor('d1', { name: 'Ana', email: 'ana@correo.cl' })).rejects.toThrow(
+      'Confirma tu correo',
+    )
+    expect(tx.user.create).not.toHaveBeenCalled()
+    expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
+    expect(passwordTokens.sendInstructorInvite).not.toHaveBeenCalled()
   })
 
   it('adds an existing professor account without touching its password', async () => {

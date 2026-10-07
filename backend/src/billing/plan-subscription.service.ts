@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { BillingCheckoutStatus, PaymentProvider, SubscriptionStatus } from '@prisma/client'
+import { MailService } from '../mail/mail.service'
+import { adminAlertEmail } from '../mail/mail.templates'
 import { PrismaService } from '../prisma/prisma.service'
 import { BillingService } from './billing.service'
 import {
@@ -30,6 +32,7 @@ export class PlanSubscriptionService {
     private readonly prisma: PrismaService,
     private readonly billing: BillingService,
     private readonly mp: MercadoPagoClient,
+    private readonly mail: MailService,
   ) {}
 
   async startCheckout(dojoId: string, userId: string, planSlug: string, payerEmail: string) {
@@ -285,6 +288,17 @@ export class PlanSubscriptionService {
         await this.mp.cancelPreapproval(replaced)
       } catch {
         this.logger.warn(`Could not cancel replaced subscription ${replaced}; cancel it from the Mercado Pago panel`)
+        await this.mail
+          .send(
+            adminAlertEmail({
+              subject: 'Suscripción anterior sin cancelar',
+              lines: [
+                `La escuela ${checkout.dojoId} cambió de plan y no se pudo cancelar su suscripción anterior.`,
+                `Cancela la suscripción ${replaced} desde el panel de Mercado Pago para no cobrarle dos veces.`,
+              ],
+            }),
+          )
+          .catch(() => undefined)
       }
     }
   }

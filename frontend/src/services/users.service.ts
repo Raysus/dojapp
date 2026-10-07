@@ -25,6 +25,7 @@ export type UserProfile = {
   processorAgreementAcceptedAt?: string | null;
   processorAgreementVersion?: string | null;
   mustChangePassword?: boolean;
+  emailVerified?: boolean;
   dojos: ProfileDojo[];
   children?: number;
   rut?: string | null;
@@ -45,6 +46,15 @@ export type UpdateProfileResult = AuthTokens & {
 
 export const getMyProfile = async (): Promise<UserProfile> => {
   const res = await api.get<UserProfile>('/users/me');
+  return res.data;
+};
+
+export const resendEmailVerification = async (): Promise<{
+  ok: true;
+  alreadyVerified: boolean;
+  email?: string;
+}> => {
+  const res = await api.post('/auth/email/resend');
   return res.data;
 };
 

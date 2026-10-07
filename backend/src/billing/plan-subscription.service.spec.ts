@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { BillingCheckoutStatus, PaymentProvider, SubscriptionStatus } from '@prisma/client'
+import { MailService } from '../mail/mail.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { BillingService } from './billing.service'
 import { MercadoPagoClient } from './mercadopago.client'
@@ -22,6 +23,7 @@ describe('PlanSubscriptionService', () => {
     cancelPreapproval: jest.fn(),
     getAuthorizedPayment: jest.fn(),
   }
+  const mail = { send: jest.fn() }
 
   const escuela = {
     id: 'plan-escuela',
@@ -44,6 +46,7 @@ describe('PlanSubscriptionService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: BillingService, useValue: billing },
         { provide: MercadoPagoClient, useValue: mp },
+        { provide: MailService, useValue: mail },
       ],
     }).compile()
     service = module.get(PlanSubscriptionService)
@@ -154,6 +157,19 @@ describe('PlanSubscriptionService', () => {
         }),
       )
       expect(mp.cancelPreapproval).toHaveBeenCalledWith('pre-old')
+      expect(mail.send).not.toHaveBeenCalled()
+    })
+
+    it('alerts Dojirapp when the replaced subscription cannot be cancelled', async () => {
+      prisma.billingCheckout.findFirst.mockResolvedValue(checkout)
+      prisma.dojoSubscription.findUnique.mockResolvedValue({ provider: PaymentProvider.MERCADOPAGO, externalId: 'pre-old' })
+      mp.cancelPreapproval.mockRejectedValue(new Error('down'))
+      mail.send.mockResolvedValue(true)
+
+      await service.applyPreapproval({ id: 'pre-2', status: 'authorized', external_reference: 'chk-1' })
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: '[Dojirapp] Suscripción anterior sin cancelar' }),
+      )
     })
 
     it('keeps the paid plan until the paid month ends when the subscription is cancelled', async () => {

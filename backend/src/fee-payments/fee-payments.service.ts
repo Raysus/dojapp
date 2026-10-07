@@ -4,6 +4,8 @@ import { decryptSecret, encryptSecret } from '../auth/mfa.service'
 import { isMarketplaceEnabled, MercadoPagoClient, type MpPayment } from '../billing/mercadopago.client'
 import { parseDay } from '../finance/finance.util'
 import { periodLabel } from '../fees/fees.util'
+import { MailService } from '../mail/mail.service'
+import { adminAlertEmail, paymentAccountEmail } from '../mail/mail.templates'
 import { PrismaService } from '../prisma/prisma.service'
 import { createOAuthState, readOAuthState } from './oauth-state'
 
@@ -11,6 +13,11 @@ const AUTH_URL = 'https://auth.mercadopago.cl/authorization'
 const DEFAULT_FEE_PERCENT = 1.5
 const REFRESH_BEFORE_MS = 7 * 24 * 60 * 60 * 1000
 const PAID_NOTE = 'Pagada con Mercado Pago'
+/** Cash and transfer payments can stay pending for days before Mercado Pago settles them. */
+const IN_PROGRESS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
+const IN_PROGRESS_STATUSES = new Set(['pending', 'in_process', 'authorized', 'in_mediation'])
+
+type AccountChange = 'connected' | 'changed' | 'disconnected'
 
 function appUrl() {
   return (process.env.APP_PUBLIC_URL?.trim() || 'https://dojirapp.cl').replace(/\/+$/, '')
@@ -55,6 +62,7 @@ export class FeePaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mp: MercadoPagoClient,
+    private readonly mail: MailService,
   ) {}
 
   async account(dojoId: string) {
@@ -91,11 +99,19 @@ export class FeePaymentsService {
     const back = `${appUrl()}/dojos/${data.dojoId}/mensualidades`
     if (!code) return `${back}?mp=cancelado`
 
-    const member = await this.prisma.dojoMembership.findUnique({
-      where: { userId_dojoId: { userId: data.userId, dojoId: data.dojoId } },
-      select: { role: true },
-    })
+    const [member, current] = await Promise.all([
+      this.prisma.dojoMembership.findUnique({
+        where: { userId_dojoId: { userId: data.userId, dojoId: data.dojoId } },
+        select: { role: true },
+      }),
+      this.prisma.dojoPaymentAccount.findUnique({
+        where: { dojoId: data.dojoId },
+        select: { externalUserId: true, updatedAt: true },
+      }),
+    ])
     if (member?.role !== DojoRole.PROFESSOR) return `${back}?mp=error`
+    // A state works once: any change to the account after it was issued voids it.
+    if (current && current.updatedAt.getTime() >= data.issuedAt) return `${back}?mp=error`
 
     try {
       const token = await this.mp.exchangeOAuthCode(code, oauthRedirectUri())
@@ -113,6 +129,8 @@ export class FeePaymentsService {
         update: fields,
         create: { dojoId: data.dojoId, ...fields },
       })
+      const change = !current ? 'connected' : current.externalUserId !== fields.externalUserId ? 'changed' : null
+      if (change) await this.notifyAccountChange(data.dojoId, data.userId, change, fields.nickname)
       return `${back}?mp=conectado`
     } catch (error) {
       this.logger.warn(`Mercado Pago connect failed for ${data.dojoId}: ${(error as Error).message}`)
@@ -120,9 +138,51 @@ export class FeePaymentsService {
     }
   }
 
-  async disconnect(dojoId: string) {
-    await this.prisma.dojoPaymentAccount.deleteMany({ where: { dojoId } })
+  async disconnect(dojoId: string, userId: string) {
+    const current = await this.prisma.dojoPaymentAccount.findUnique({
+      where: { dojoId },
+      select: { nickname: true },
+    })
+    if (current) {
+      await this.prisma.dojoPaymentAccount.deleteMany({ where: { dojoId } })
+      await this.notifyAccountChange(dojoId, userId, 'disconnected', current.nickname)
+    }
     return this.account(dojoId)
+  }
+
+  /** Every professor hears about changes to where the money goes; Dojirapp too, unless it is a first connection. */
+  private async notifyAccountChange(dojoId: string, byUserId: string, action: AccountChange, nickname: string | null) {
+    try {
+      const [dojo, by, professors] = await Promise.all([
+        this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } }),
+        this.prisma.user.findUnique({ where: { id: byUserId }, select: { name: true, email: true } }),
+        this.prisma.dojoMembership.findMany({
+          where: { dojoId, role: DojoRole.PROFESSOR },
+          select: { user: { select: { email: true, name: true } } },
+        }),
+      ])
+      const schoolName = dojo?.name ?? 'tu escuela'
+      const byName = by?.name || by?.email || 'Un profesor'
+      const link = `${appUrl()}/dojos/${dojoId}/mensualidades`
+      const messages = professors.map(({ user }) =>
+        paymentAccountEmail({ to: user.email, name: user.name, schoolName, byName, nickname, action, link }),
+      )
+      if (action !== 'connected') {
+        messages.push(
+          adminAlertEmail({
+            subject: `Cuenta de cobro ${action === 'changed' ? 'cambiada' : 'desconectada'} en ${schoolName}`,
+            lines: [
+              `Escuela: ${schoolName} (${dojoId})`,
+              `Por: ${byName} <${by?.email ?? '?'}>`,
+              `Cuenta Mercado Pago: ${nickname ?? 'sin nombre'}`,
+            ],
+          }),
+        )
+      }
+      await Promise.all(messages.map(message => this.mail.send(message)))
+    } catch (error) {
+      this.logger.warn(`Payment account notice failed for ${dojoId}: ${(error as Error).message}`)
+    }
   }
 
   /** Starts the payment of one pending monthly fee, by the student or one of their guardians. */
@@ -147,6 +207,7 @@ export class FeePaymentsService {
     if (entry.amountCents <= 0) throw new BadRequestException('Esta mensualidad no tiene monto')
 
     const token = await this.sellerToken(entry.dojoId)
+    await this.assertNoPaymentInProgress(entry.id, token)
     const payer = await this.prisma.user.findUnique({ where: { id: payerId }, select: { email: true } })
     const feeCents = marketplaceFee(entry.amountCents)
     const checkout = await this.prisma.feeCheckout.create({
@@ -180,6 +241,31 @@ export class FeePaymentsService {
     } catch (error) {
       await this.prisma.feeCheckout.update({ where: { id: checkout.id }, data: { status: PaymentStatus.FAILED } })
       throw error
+    }
+  }
+
+  /** A second checkout while the first payment settles would charge the family twice. */
+  private async assertNoPaymentInProgress(entryId: string, token: string) {
+    const recent = await this.prisma.feeCheckout.findMany({
+      where: {
+        entryId,
+        status: PaymentStatus.PENDING,
+        preferenceId: { not: null },
+        createdAt: { gte: new Date(Date.now() - IN_PROGRESS_WINDOW_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    })
+    for (const checkout of recent) {
+      const payments = await this.mp.findPayments(token, checkout.id)
+      const payment =
+        payments.find(p => p.status === 'approved') ?? payments.find(p => IN_PROGRESS_STATUSES.has(p.status))
+      if (!payment) continue
+      await this.applyPayment(checkout, payment)
+      if (payment.status === 'approved') throw new BadRequestException('Esta mensualidad ya está pagada')
+      throw new BadRequestException(
+        'Ya hay un pago en proceso para esta mensualidad. Espera la confirmación de Mercado Pago antes de pagar de nuevo.',
+      )
     }
   }
 
@@ -235,15 +321,34 @@ export class FeePaymentsService {
       return null
     }
 
-    const updated = await this.prisma.feeCheckout.update({
-      where: { id: checkout.id },
+    // Conditional on the previous status so that, when the notification and the return page race,
+    // only one of them sees the checkout turn PAID.
+    const transition = await this.prisma.feeCheckout.updateMany({
+      where: { id: checkout.id, ...(status === PaymentStatus.PAID ? { status: { not: PaymentStatus.PAID } } : {}) },
       data: { status, paymentStatus: payment.status, paymentId },
     })
+    const becamePaid = status === PaymentStatus.PAID && transition.count === 1
+    const updated: FeeCheckout = { ...checkout, status, paymentStatus: payment.status, paymentId }
     const entry = await this.prisma.ledgerEntry.findUnique({
       where: { id: checkout.entryId },
       select: { status: true, note: true },
     })
     if (!entry) return updated
+
+    if (becamePaid && entry.status === LedgerStatus.PAID) {
+      void this.mail
+        .send(
+          adminAlertEmail({
+            subject: 'Mensualidad pagada dos veces',
+            lines: [
+              `La mensualidad ${checkout.entryId} ya estaba pagada y llegó otro pago aprobado.`,
+              `Escuela: ${checkout.dojoId} · Pago Mercado Pago: ${paymentId} · Monto: ${checkout.amountCents}`,
+              'Coordina la devolución con la escuela.',
+            ],
+          }),
+        )
+        .catch(err => this.logger.warn(`Duplicate payment alert failed: ${(err as Error).message}`))
+    }
 
     if (status === PaymentStatus.PAID && entry.status === LedgerStatus.PENDING) {
       await this.prisma.ledgerEntry.update({
