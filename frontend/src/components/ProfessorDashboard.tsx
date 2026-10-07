@@ -1192,6 +1192,9 @@ export default function ProfessorDashboard() {
             hint={selectedBilling ? `${selectedBilling.planName} · ${selectedBilling.used}${selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''}` : 'Cupo y pago'}
           />
         ) : null}
+        {leadsSchool ? (
+          <Tile to={`${dojoBase}/equipo`} icon={<IconUsers />} label="Equipo" hint="Instructores" />
+        ) : null}
         {canSwitch ? (
           <Tile
             to="/professor"

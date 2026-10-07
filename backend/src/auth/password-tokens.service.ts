@@ -70,6 +70,20 @@ export class PasswordTokensService {
     )
   }
 
+  async sendInstructorInvite(user: { id: string; email: string; name: string }, schoolName: string) {
+    const raw = await this.issue(user.id, 'INVITE', INVITE_TTL_DAYS * 24 * 60 * 60 * 1000)
+    return this.mail.send(
+      inviteEmail({
+        to: user.email,
+        name: user.name,
+        schoolName,
+        link: this.linkFor(raw),
+        days: INVITE_TTL_DAYS,
+        instructor: true,
+      }),
+    )
+  }
+
   async sendReset(user: { id: string; email: string; name: string }, ttlMinutes = RESET_TTL_MINUTES) {
     const raw = await this.issue(user.id, 'RESET', ttlMinutes * 60 * 1000)
     const validFor =

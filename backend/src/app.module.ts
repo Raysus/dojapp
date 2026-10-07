@@ -36,6 +36,7 @@ import { LessonPlansModule } from './lesson-plans/lesson-plans.module'
 import { FeesModule } from './fees/fees.module'
 import { FeePaymentsModule } from './fee-payments/fee-payments.module'
 import { SignupModule } from './signup/signup.module'
+import { TeamModule } from './team/team.module'
 import { DemoModule } from './demo/demo.module'
 import { SchoolPageModule } from './school-page/school-page.module'
 import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
@@ -82,6 +83,7 @@ import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
     FeesModule,
     FeePaymentsModule,
     SignupModule,
+    TeamModule,
     DemoModule,
     SchoolPageModule,
   ],

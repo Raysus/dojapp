@@ -170,6 +170,40 @@
     ]
   },
   {
+    "slug": "equipo",
+    "audience": "sensei",
+    "title": "Sumar instructores",
+    "summary": "Invita a quienes te ayudan a dar clases para que pasen lista y agreguen alumnos.",
+    "sections": [
+      {
+        "title": "Paso a paso",
+        "steps": [
+          "En la pestaña Escuela, toca «Equipo».",
+          "Toca «+ Instructor», escribe su nombre y correo, y toca «Agregar al equipo».",
+          "Le llega un correo para crear su contraseña, válido por 7 días. Si ya da clases en otra escuela con Dojirapp, usa ese mismo correo: verá las dos escuelas en su panel."
+        ]
+      },
+      {
+        "title": "Qué puede hacer un instructor",
+        "notes": [
+          "Pasar lista, armar el horario y los planes de clase.",
+          "Agregar alumnos y apoderados, llamar a examen y registrar el resultado.",
+          "Publicar material y eventos, y registrar autorizaciones.",
+          "No puede cambiar los precios de la mensualidad, el plan de la escuela, el cobro con Mercado Pago ni la página pública.",
+          "Los instructores no ocupan cupo del plan."
+        ]
+      },
+      {
+        "title": "Reenviar o quitar",
+        "text": "Si todavía no entra, toca «Reenviar invitación». Para sacarlo de la escuela, toca «Quitar»: deja de ver la escuela, y la asistencia o lo que haya registrado se conserva."
+      },
+      {
+        "title": "Bueno saber",
+        "text": "Una cuenta de alumno o apoderado no puede ser instructor con el mismo correo. Usa otro correo para su cuenta de instructor."
+      }
+    ]
+  },
+  {
     "slug": "pasar-lista",
     "audience": "sensei",
     "title": "Pasar lista",
