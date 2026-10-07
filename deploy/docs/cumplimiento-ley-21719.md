@@ -18,7 +18,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 
 | # | Actividad | Categorías | Titulares | Finalidad | Base | Conservación | Destinatarios |
 |---|---|---|---|---|---|---|---|
-| 1 | Cuentas Dojirapp | Identificación, credenciales | Usuarios | Prestación del servicio | Contrato | Vida útil + 24 meses | Hosting VPS |
+| 1 | Cuentas Dojirapp | Identificación, credenciales; si el sensei creó su escuela en `/crear-escuela`: fecha y versión de los términos aceptados (`termsAcceptedAt`, `termsVersion`) y del acuerdo con la escuela | Usuarios | Prestación del servicio; acreditar la aceptación de términos y del acuerdo de encargo | Contrato | Vida útil + 24 meses | Hosting VPS; Resend (correo de bienvenida) |
 | 2 | Asistencia / grados / examen | Identificación, progreso | Alumnos (posible menores) | Gestión del dojo | Contrato + autorización tutor | Mientras el dojo use el servicio + 24 meses | Hosting; staff del dojo |
 | 2b | RUT del alumno | Identificación (RUT, único por cuenta) | Alumnos (posible menores) | Identificar a la persona sin duplicar cuentas; inscripciones a examen, torneo o federación; cobros del dojo | Contrato + autorización tutor | Vida útil de la cuenta + 24 meses | Hosting; staff de los dojos donde está inscrito; titular |
 | 3 | Caja (ledger) | Datos económicos del dojo | Sensei / referencias en notas | Contabilidad interna | Contrato / interés legítimo | Según necesidad del dojo + 24 meses | Hosting; staff autorizado |

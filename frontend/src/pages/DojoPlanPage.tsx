@@ -33,6 +33,7 @@ export default function DojoPlanPage() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const returning = params.get('pago') === 'listo'
+  const picked = params.get('elegir')
 
   const [usage, setUsage] = useState<BillingUsage | null>(null)
   const [plans, setPlans] = useState<PublicBillingPlan[]>([])
@@ -40,7 +41,7 @@ export default function DojoPlanPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [choosing, setChoosing] = useState<string | null>(null)
+  const [choosing, setChoosing] = useState<string | null>(picked)
   const [payerEmail, setPayerEmail] = useState(user?.email ?? '')
   const [busy, setBusy] = useState(false)
   const polls = useRef(0)
@@ -153,6 +154,7 @@ export default function DojoPlanPage() {
   }
 
   const free = plans.find(p => p.priceCents === 0 && !p.requiresQuote)
+  const pickedPlan = picked ? plans.find(p => p.slug === picked && p.priceCents > 0 && !p.requiresQuote) : undefined
 
   return (
     <div className="stack">
@@ -160,6 +162,12 @@ export default function DojoPlanPage() {
       {error ? <div className="alert error">{error}</div> : null}
       {notice ? <div className="alert success">{notice}</div> : null}
       {returning && !paidOnline ? <div className="alert">Confirmando el pago con Mercado Pago…</div> : null}
+      {pickedPlan && !paidOnline && usage.onlinePayments ? (
+        <div className="alert success">
+          Tu escuela ya está creada. Para activar el plan {pickedPlan.name}, paga con Mercado Pago aquí abajo.
+          {free ? ` Mientras tanto queda en el plan ${free.name}, y puedes pagar cuando quieras.` : ''}
+        </div>
+      ) : null}
 
       <section className="card stack">
         <div className="cashMovesHead">

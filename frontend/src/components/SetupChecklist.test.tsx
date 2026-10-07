@@ -1,0 +1,71 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import SetupChecklist from './SetupChecklist';
+import * as setupService from '../services/dojoSetup.service';
+
+vi.mock('../services/dojoSetup.service', () => ({
+  getDojoSetup: vi.fn(),
+}));
+
+function renderChecklist() {
+  return render(
+    <MemoryRouter>
+      <SetupChecklist dojoId="d1" />
+    </MemoryRouter>,
+  );
+}
+
+describe('SetupChecklist', () => {
+  it('lists what a new school still has to set up', async () => {
+    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
+      schedule: true,
+      fees: false,
+      students: false,
+      page: false,
+      onlinePayments: false,
+    });
+    renderChecklist();
+
+    expect(await screen.findByText('Pon en marcha tu escuela')).toBeInTheDocument();
+    expect(screen.getByText('1 de 5')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Arma el horario/ })).toHaveTextContent('Listo');
+    expect(screen.getByRole('link', { name: /Agrega a tu primer alumno/ })).toHaveAttribute(
+      'href',
+      '/professor/dojos/d1/alumnos',
+    );
+    expect(screen.getByRole('link', { name: /Publica la página/ })).toHaveAttribute(
+      'href',
+      '/dojos/d1/pagina',
+    );
+  });
+
+  it('leaves out online payments when they are off', async () => {
+    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
+      schedule: false,
+      fees: false,
+      students: false,
+      page: false,
+      onlinePayments: null,
+    });
+    renderChecklist();
+
+    expect(await screen.findByText('0 de 4')).toBeInTheDocument();
+    expect(screen.queryByText(/Mercado Pago/)).not.toBeInTheDocument();
+  });
+
+  it('disappears once the required steps are done, even without online payments', async () => {
+    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
+      schedule: true,
+      fees: true,
+      students: true,
+      page: true,
+      onlinePayments: false,
+    });
+    const { container } = renderChecklist();
+
+    await vi.waitFor(() => expect(setupService.getDojoSetup).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(container).toBeEmptyDOMElement();
+  });
+});

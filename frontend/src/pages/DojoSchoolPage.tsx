@@ -208,9 +208,9 @@ export default function DojoSchoolPage() {
           ) : null}
         </section>
       ) : (
-        <div className="alert warning">
-          Tu escuela todavía no tiene dirección corta. Escríbenos y te la dejamos lista para publicar.
-        </div>
+        <p className="muted">
+          Al publicar la página le damos a tu escuela su dirección corta, a partir del nombre.
+        </p>
       )}
 
       <form className="card stack" onSubmit={onSave}>
@@ -295,7 +295,6 @@ export default function DojoSchoolPage() {
             type="checkbox"
             checked={form.enabled}
             onChange={e => set('enabled', e.target.checked)}
-            disabled={!settings.slug}
           />
           <span>Publicar la página</span>
         </label>

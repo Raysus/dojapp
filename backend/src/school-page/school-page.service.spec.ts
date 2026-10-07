@@ -105,13 +105,16 @@ describe('SchoolPageService', () => {
     expect(prisma.trialRequest.create).not.toHaveBeenCalled()
   })
 
-  it('does not publish a school without a short address', async () => {
-    prisma.dojo.findUnique.mockResolvedValue({ slug: null })
+  it('gives a school its short address the first time it publishes', async () => {
+    prisma.dojo.findUnique
+      .mockResolvedValueOnce({ slug: null, name: 'Kaizen Ñuñoa' })
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('stop after saving'))
 
-    await expect(service.updateSettings('d1', { enabled: true, trialOpen: true })).rejects.toBeInstanceOf(
-      BadRequestException,
+    await expect(service.updateSettings('d1', { enabled: true, trialOpen: true })).rejects.toThrow('stop')
+    expect(prisma.dojo.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ slug: 'kaizen-nunoa', pageEnabled: true }) }),
     )
-    expect(prisma.dojo.update).not.toHaveBeenCalled()
   })
 
   it('only touches trial requests of the same school', async () => {

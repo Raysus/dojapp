@@ -23,6 +23,13 @@ export const PAGES = [
     priority: '0.9',
   },
   {
+    route: '/crear-escuela',
+    title: 'Crea tu escuela · Dojirapp',
+    description:
+      'Crea la cuenta de tu escuela de artes marciales en Dojirapp en un minuto. Empieza gratis o elige un plan y págalo con Mercado Pago.',
+    priority: '0.8',
+  },
+  {
     route: '/instalar',
     title: 'Instalar la app · Dojirapp',
     description: 'Cómo instalar Dojirapp en tu teléfono, Android o iPhone, paso a paso.',

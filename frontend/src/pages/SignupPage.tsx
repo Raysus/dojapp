@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { formatClp, formatSeatCap } from '../brand'
+import PublicShell from '../components/PublicShell'
+import LoadingCard from '../components/ui/LoadingCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { homeForRole } from '../platform/demo'
+import { professorDojoPath } from '../platform/routes'
+import { listSignupStyles, signupRequest, type SignupStyle } from '../services/auth.service'
+import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
+import { apiErrorMessage } from '../utils/apiError'
+
+const emptyForm = { name: '', email: '', password: '', dojoName: '', styleId: '' }
+
+export default function SignupPage() {
+  useDocumentTitle()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const { login, user, loading: authLoading } = useAuth()
+
+  const [plans, setPlans] = useState<PublicBillingPlan[]>([])
+  const [styles, setStyles] = useState<SignupStyle[]>([])
+  const [planSlug, setPlanSlug] = useState('')
+  const [form, setForm] = useState(emptyForm)
+  const [accepted, setAccepted] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const requested = params.get('plan')
+    Promise.all([listPublicPlans(), listSignupStyles()])
+      .then(([planList, styleList]) => {
+        const selfServe = planList.filter(p => !p.requiresQuote)
+        setPlans(selfServe)
+        setStyles(styleList)
+        const initial =
+          selfServe.find(p => p.slug === requested) ?? selfServe.find(p => p.priceCents === 0) ?? selfServe[0]
+        if (initial) setPlanSlug(initial.slug)
+      })
+      .catch(e => setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el formulario. Intenta de nuevo.'))
+      .finally(() => setLoading(false))
+  }, [params])
+
+  const plan = useMemo(() => plans.find(p => p.slug === planSlug), [plans, planSlug])
+  const paid = !!plan && plan.priceCents > 0
+
+  const set = (key: keyof typeof emptyForm, value: string) => setForm(prev => ({ ...prev, [key]: value }))
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!accepted) {
+      setError('Para crear la escuela, acepta los términos y la política de privacidad.')
+      return
+    }
+    setSending(true)
+    setError(null)
+    try {
+      const result = await signupRequest({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        dojoName: form.dojoName.trim(),
+        styleId: form.styleId,
+        acceptTerms: true,
+        planSlug: planSlug || undefined,
+      })
+      if (!login(result)) {
+        navigate('/login', {
+          state: { email: form.email.trim(), notice: 'Tu escuela está creada. Entra con tu correo.' },
+        })
+        return
+      }
+      navigate(
+        result.next === 'checkout' && result.planSlug
+          ? `/dojos/${result.dojoId}/plan?elegir=${result.planSlug}`
+          : professorDojoPath(result.dojoId),
+        { replace: true },
+      )
+    } catch (err) {
+      setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo crear la escuela.')
+      setSending(false)
+    }
+  }
+
+  if (authLoading) return <LoadingCard message="Cargando…" />
+
+  return (
+    <PublicShell current="planes">
+      <section className="publicHero">
+        <p className="kicker">Crea tu escuela</p>
+        <h1>Tu escuela en Dojirapp</h1>
+        <p>
+          Creas tu cuenta y la de tu escuela en un minuto. Después agregas el horario, la mensualidad y a tus
+          alumnos.
+        </p>
+      </section>
+
+      {user ? (
+        <div className="card stack">
+          <p>
+            Ya entraste como <strong>{user.email}</strong>. Para crear otra escuela con otra cuenta, primero
+            sal de esta.
+          </p>
+          <div className="formActions">
+            <Link className="button" to={homeForRole(user.role)}>
+              Ir a mi panel
+            </Link>
+          </div>
+        </div>
+      ) : loading ? (
+        <LoadingCard message="Cargando…" />
+      ) : (
+        <form className="card form" onSubmit={e => void onSubmit(e)}>
+          {error ? (
+            <div className="alert error" role="alert">
+              {error}
+            </div>
+          ) : null}
+
+          <label className="fieldLabel">
+            Plan
+            <select className="input" value={planSlug} onChange={e => setPlanSlug(e.target.value)}>
+              {plans.map(p => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name} · {p.priceCents === 0 ? 'sin costo' : `${formatClp(p.priceCents)} al mes`}
+                </option>
+              ))}
+            </select>
+          </label>
+          {plan ? (
+            <p className="muted" style={{ marginTop: -4 }}>
+              {formatSeatCap(plan.maxActiveStudents)}.{' '}
+              {paid
+                ? `Al crear la escuela te llevamos a Mercado Pago para pagar ${formatClp(
+                    plan.priceCents,
+                  )} al mes. Puedes dejar de pagar cuando quieras.`
+                : 'No pide tarjeta. Si tu escuela crece, cambias de plan desde la app.'}
+            </p>
+          ) : null}
+
+          <div className="formGrid">
+            <label className="fieldLabel">
+              Tu nombre
+              <input
+                className="input"
+                autoComplete="name"
+                minLength={2}
+                maxLength={80}
+                value={form.name}
+                onChange={e => set('name', e.target.value)}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Correo
+              <input
+                className="input"
+                type="email"
+                autoComplete="email"
+                maxLength={160}
+                value={form.email}
+                onChange={e => set('email', e.target.value)}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Contraseña
+              <input
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                value={form.password}
+                onChange={e => set('password', e.target.value)}
+                required
+              />
+              <span className="muted" style={{ fontSize: 13 }}>
+                Mínimo 8 caracteres.
+              </span>
+            </label>
+            <label className="fieldLabel">
+              Nombre de la escuela
+              <input
+                className="input"
+                minLength={2}
+                maxLength={80}
+                placeholder="Ej: Kaizen Ñuñoa"
+                value={form.dojoName}
+                onChange={e => set('dojoName', e.target.value)}
+                required
+              />
+            </label>
+            <label className="fieldLabel">
+              Arte marcial
+              <select
+                className="input"
+                value={form.styleId}
+                onChange={e => set('styleId', e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Elige uno
+                </option>
+                {styles.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <span className="muted" style={{ fontSize: 13 }}>
+                Trae los grados ya cargados. ¿No está el tuyo? <Link to="/planes#plan-lead">Escríbenos</Link>.
+              </span>
+            </label>
+          </div>
+
+          <label className="consentRow">
+            <input
+              type="checkbox"
+              checked={accepted}
+              onChange={e => setAccepted(e.target.checked)}
+              required
+            />
+            <span>
+              Acepto los{' '}
+              <a href="/terminos" target="_blank" rel="noreferrer">
+                Términos de uso
+              </a>
+              , la{' '}
+              <a href="/privacidad" target="_blank" rel="noreferrer">
+                Política de privacidad
+              </a>{' '}
+              y el{' '}
+              <a href="/acuerdo-dojo" target="_blank" rel="noreferrer">
+                Acuerdo con la escuela
+              </a>
+              , que define cómo cuidamos los datos de tus alumnos.
+            </span>
+          </label>
+
+          <button className="button" type="submit" disabled={sending || !accepted} style={{ marginTop: 12 }}>
+            {sending ? 'Creando tu escuela…' : paid ? 'Crear escuela y pagar' : 'Crear escuela'}
+          </button>
+          <p className="muted" style={{ marginTop: 12 }}>
+            ¿Ya tienes cuenta? <Link to="/login">Entra aquí</Link>.
+          </p>
+        </form>
+      )}
+    </PublicShell>
+  )
+}

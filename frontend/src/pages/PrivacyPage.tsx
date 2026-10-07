@@ -95,6 +95,11 @@ export default function PrivacyPage() {
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
           <li>
+            Creación de una escuela: nombre y correo del sensei, contraseña (guardada solo como hash),
+            nombre y arte marcial de la escuela, plan elegido, y la fecha y versión de los términos y del
+            acuerdo con la escuela que aceptó.
+          </li>
+          <li>
             Pago del plan con Mercado Pago (si la escuela paga en línea): el correo de la cuenta de
             Mercado Pago que indica el profesor, el plan, y el monto, la fecha y el resultado de cada
             cobro. Los datos de la tarjeta se ingresan directamente en Mercado Pago; Dojirapp no los
@@ -150,7 +155,7 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>Ejecución del servicio / relación contractual</strong> con la escuela o usuario:
-            login, lista, asistencia, material, examen, caja y cupos del plan.
+            creación de la escuela, login, lista, asistencia, material, examen, caja y cupos del plan.
           </li>
           <li>
             <strong>Consentimiento</strong>: formularios de solicitud de plan, clase de prueba,

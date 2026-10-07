@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { APP_NAME, formatPlanPrice, formatSeatCap } from '../brand'
+import { Link, useSearchParams } from 'react-router-dom'
+import { APP_NAME, formatPlanPrice, formatSeatCap, planCta, planHref } from '../brand'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
 import {
@@ -117,30 +117,32 @@ export default function PlansPage() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <button
-                className="button"
-                type="button"
-                onClick={() => {
-                  setForm(prev => ({ ...prev, planSlug: plan.slug }))
-                  document.getElementById('plan-lead')?.scrollIntoView({ behavior: 'smooth' })
-                }}
-              >
-                {plan.requiresQuote
-                  ? 'Pedir cotización'
-                  : plan.priceCents === 0
-                    ? 'Empezar sin costo'
-                    : 'Quiero este plan'}
-              </button>
+              {plan.requiresQuote ? (
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => {
+                    setForm(prev => ({ ...prev, planSlug: plan.slug }))
+                    document.getElementById('plan-lead')?.scrollIntoView({ behavior: 'smooth' })
+                  }}
+                >
+                  {planCta(plan)}
+                </button>
+              ) : (
+                <Link className="button" to={planHref(plan)}>
+                  {planCta(plan)}
+                </Link>
+              )}
             </article>
           ))}
         </div>
       )}
 
       <div className="card" id="plan-lead" style={{ marginTop: 24 }}>
-        <h3>Cuéntanos de tu escuela</h3>
+        <h3>¿Varias sedes o tienes dudas?</h3>
         <p className="muted" style={{ marginTop: 6 }}>
-          Te escribimos para crear tu escuela. Si eliges un plan pagado, lo activamos cuando confirmemos
-          los detalles contigo. También puedes escribir a{' '}
+          Cuéntanos de tu escuela y te respondemos por correo. Si quieres partir de inmediato,{' '}
+          <Link to="/crear-escuela">crea tu escuela aquí</Link>. También puedes escribir a{' '}
           <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.
         </p>
         {sent ? (

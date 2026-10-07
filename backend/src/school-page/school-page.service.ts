@@ -12,6 +12,7 @@ import { DEMO_DOJO_SLUG, isDemoEmail } from '../demo/demo.catalog'
 import { MailService } from '../mail/mail.service'
 import { trialRequestEmail } from '../mail/mail.templates'
 import { PrismaService } from '../prisma/prisma.service'
+import { uniqueDojoSlug } from '../common/slug'
 import { SchoolPageDto, TrialRequestDto } from './dto/school-page.dto'
 import { instagramHandle, metaTags, shareDescription, SITE_URL, slotLabel, whatsappNumber } from './school-page.util'
 
@@ -193,17 +194,16 @@ export class SchoolPageService implements OnModuleInit, OnModuleDestroy {
   }
 
   async updateSettings(dojoId: string, dto: SchoolPageDto) {
-    const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { slug: true } })
+    const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { slug: true, name: true } })
     if (!dojo) throw new NotFoundException('Escuela no encontrada')
-    if (dto.enabled && !dojo.slug) {
-      throw new BadRequestException('La escuela necesita una dirección corta antes de publicar su página.')
-    }
+    const slug = dto.enabled && !dojo.slug ? await uniqueDojoSlug(this.prisma, dojo.name) : undefined
     if (dto.instagram && !instagramHandle(dto.instagram)) {
       throw new BadRequestException('Escribe la cuenta de Instagram como @tuescuela.')
     }
     await this.prisma.dojo.update({
       where: { id: dojoId },
       data: {
+        ...(slug ? { slug } : {}),
         pageEnabled: dto.enabled,
         trialOpen: dto.trialOpen,
         pageAbout: dto.about ?? null,

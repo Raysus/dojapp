@@ -110,6 +110,12 @@ model User {
   processorAgreementVersion    String?
 
   /**
+   * Aceptación de Términos y Privacidad al crear la cuenta por su cuenta (registro de escuela).
+   */
+  termsAcceptedAt DateTime?
+  termsVersion    String?
+
+  /**
    * Contraseña definida por otra persona: se pide cambiarla al entrar.
    */
   mustChangePassword Boolean @default(false)

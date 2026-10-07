@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import PlansPage from './pages/PlansPage';
+import SignupPage from './pages/SignupPage';
 import BrandPage from './pages/BrandPage';
 import LoadingCard from './components/ui/LoadingCard';
 import PrivacyNotice from './components/PrivacyNotice';
@@ -113,6 +114,7 @@ export default function App() {
       />
       <Route path="/" element={<Home />} />
       <Route path="/planes" element={<PlansPage />} />
+      <Route path="/crear-escuela" element={<SignupPage />} />
       <Route path="/marca" element={<BrandPage />} />
       <Route
         path="/privacy"

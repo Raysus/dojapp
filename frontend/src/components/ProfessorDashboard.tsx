@@ -53,6 +53,7 @@ import {
 } from './icons';
 import StripeDots from './StripeDots';
 import FamilyShortcut from './FamilyShortcut';
+import SetupChecklist from './SetupChecklist';
 import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
 import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
@@ -524,7 +525,7 @@ export default function ProfessorDashboard() {
           <EmptyState
             icon={<IconDojo />}
             title="No tienes escuelas asignadas"
-            description="Pide a un administrador que te asigne a una escuela como profesor o instructor."
+            description="Si das clases en otra escuela, pide a su sensei que te agregue como instructor."
           />
         ) : (
           <div className="actionList">
@@ -670,6 +671,8 @@ export default function ProfessorDashboard() {
           </Link>
         </div>
       </section>
+
+      <SetupChecklist dojoId={selectedDojo} />
 
       <section className="stack" style={{ gap: 10 }}>
         <SectionTitle>Pendientes</SectionTitle>

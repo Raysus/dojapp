@@ -54,3 +54,14 @@ export function formatSeatCap(cap: number | null | undefined) {
   if (cap == null) return 'Alumnos ilimitados · varias sedes'
   return `Hasta ${cap} alumnos en lista`
 }
+
+type PlanChoice = { slug: string; priceCents: number; requiresQuote: boolean }
+
+export function planHref(plan: PlanChoice) {
+  return plan.requiresQuote ? `/planes?plan=${plan.slug}#plan-lead` : `/crear-escuela?plan=${plan.slug}`
+}
+
+export function planCta(plan: PlanChoice) {
+  if (plan.requiresQuote) return 'Pedir cotización'
+  return plan.priceCents === 0 ? 'Empezar sin costo' : 'Elegir este plan'
+}

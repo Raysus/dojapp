@@ -96,6 +96,34 @@ export function resetEmail(opts: { to: string; name: string; link: string; valid
   }
 }
 
+export function welcomeSchoolEmail(opts: { to: string; name: string; schoolName: string; link: string }): MailMessage {
+  const name = escapeHtml(opts.name)
+  const school = escapeHtml(opts.schoolName)
+  return {
+    to: opts.to,
+    subject: `${opts.schoolName} ya está en Dojirapp`,
+    html: layout({
+      title: `Bienvenido/a, ${name}`,
+      paragraphs: [
+        `Creaste la cuenta de <strong>${school}</strong>. Entra con este correo y la contraseña que elegiste.`,
+        'En tu panel tienes la puesta en marcha: horario, mensualidad, primeros alumnos y la página de la escuela. Son unos minutos.',
+      ],
+      cta: 'Ir a mi escuela',
+      link: opts.link,
+      footer:
+        'Si no creaste esta cuenta, escríbenos a contacto@dojirapp.cl. Puedes entrar con "Olvidé mi contraseña" para tomar el control del correo.',
+    }),
+    text: [
+      `Bienvenido/a, ${opts.name}`,
+      '',
+      `Creaste la cuenta de ${opts.schoolName} en Dojirapp. Entra con este correo y la contraseña que elegiste:`,
+      opts.link,
+      '',
+      'Si no creaste esta cuenta, escríbenos a contacto@dojirapp.cl.',
+    ].join('\n'),
+  }
+}
+
 export function trialRequestEmail(opts: {
   to: string
   name: string

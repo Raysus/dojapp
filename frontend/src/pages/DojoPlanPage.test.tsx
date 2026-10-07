@@ -73,9 +73,9 @@ const freeUsage: billing.BillingUsage = {
   onlinePayments: true,
 }
 
-function renderPage() {
+function renderPage(path = '/dojos/d1/plan') {
   return render(
-    <MemoryRouter initialEntries={['/dojos/d1/plan']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/dojos/:dojoId/plan" element={<DojoPlanPage />} />
       </Routes>
@@ -105,6 +105,15 @@ describe('DojoPlanPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ir a Mercado Pago' }))
 
     expect(billing.startPlanCheckout).toHaveBeenCalledWith('d1', 'escuela', 'pagos@dojo.cl')
+  })
+
+  it('opens the checkout of the plan picked at signup', async () => {
+    vi.mocked(billing.getDojoBilling).mockResolvedValue({ ...freeUsage, used: 0 })
+    renderPage('/dojos/d1/plan?elegir=honbu')
+
+    expect(await screen.findByText(/Para activar el plan Honbu, paga con Mercado Pago/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Correo de tu cuenta de Mercado Pago')).toHaveValue('sensei@dojo.cl')
+    expect(screen.getByText(/Se cobran\s+\$34\.900 hoy/)).toBeInTheDocument()
   })
 
   it('hides plans too small for the roster and points to contact while online payment is off', async () => {

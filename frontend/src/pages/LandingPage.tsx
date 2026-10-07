@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap } from '../brand'
+import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap, planCta, planHref } from '../brand'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
@@ -276,7 +276,7 @@ const FAQS = [
   },
   {
     q: '¿Dojirapp cobra las mensualidades?',
-    a: 'No. Te ayuda a llevarlas, con planes, convenios y recordatorios. El alumno te paga a ti y tú marcas lo pagado.',
+    a: 'Si quieres, sí: conectas tu cuenta de Mercado Pago y las familias pagan desde la app; el dinero llega a tu cuenta, descontada la comisión de Mercado Pago y un 1,5% de Dojirapp. Si prefieres transferencia o efectivo, marcas lo pagado.',
   },
   {
     q: '¿El alumno ve todo el material?',
@@ -734,12 +734,8 @@ export default function LandingPage() {
                       <li key={feature}>{feature}</li>
                     ))}
                   </ul>
-                  <Link className="button" to={`/planes?plan=${plan.slug}#plan-lead`}>
-                    {plan.priceCents === 0 && !plan.requiresQuote
-                      ? 'Empezar sin costo'
-                      : plan.requiresQuote
-                        ? 'Pedir cotización'
-                        : 'Quiero este plan'}
+                  <Link className="button" to={planHref(plan)}>
+                    {planCta(plan)}
                   </Link>
                 </article>
               ))}
@@ -793,10 +789,10 @@ export default function LandingPage() {
         <section className="landingCta">
           <div className="landingInner">
             <h2 className="landingH2">¿Tu escuela todavía vive en el grupo de WhatsApp?</h2>
-            <p>Te ayudamos a pasarla a Dojirapp.</p>
+            <p>Créala en un minuto y empieza gratis. Si te ayudamos a pasarla, escríbenos.</p>
             <div className="landingActions">
-              <Link className="button landingBtn-strike" to="/planes">
-                Pedir un plan
+              <Link className="button landingBtn-strike" to="/crear-escuela">
+                Crear mi escuela
               </Link>
               <DemoButton />
               <Link className="button secondary" to="/login">

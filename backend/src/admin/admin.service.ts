@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
+import { uniqueDojoSlug } from '../common/slug'
 import { BillingService } from '../billing/billing.service'
 import * as bcrypt from 'bcrypt'
 import { DojoRole, UserRole } from '@prisma/client'
@@ -150,7 +151,7 @@ export class AdminService {
     if (existing) throw new BadRequestException('Ya existe una escuela con ese nombre')
 
     return this.prisma.dojo.create({
-      data: { name, styleId: body.styleId },
+      data: { name, styleId: body.styleId, slug: await uniqueDojoSlug(this.prisma, name) },
       select: {
         id: true,
         name: true,

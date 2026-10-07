@@ -93,3 +93,31 @@ export const logoutRequest = async (refreshToken?: string | null): Promise<void>
     // Best-effort revoke
   }
 };
+
+export type SignupStyle = { id: string; name: string };
+
+export type SignupInput = {
+  name: string;
+  email: string;
+  password: string;
+  dojoName: string;
+  styleId: string;
+  acceptTerms: true;
+  planSlug?: string;
+};
+
+export type SignupResult = AuthTokens & {
+  dojoId: string;
+  next: 'checkout' | 'setup';
+  planSlug: string | null;
+};
+
+export const listSignupStyles = async (): Promise<SignupStyle[]> => {
+  const res = await axios.get(`${getApiBaseUrl()}/signup/styles`);
+  return res.data;
+};
+
+export const signupRequest = async (input: SignupInput): Promise<SignupResult> => {
+  const res = await axios.post(`${getApiBaseUrl()}/signup`, input);
+  return res.data;
+};
