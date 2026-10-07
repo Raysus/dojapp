@@ -130,10 +130,53 @@
   text-decoration: none;
 }
 
-.userBadge span {
+.userBadge-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.userBadge-text > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.userBadge-text > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.userBadge-dojo {
+  font-size: 12px;
+}
+
+.iconButton {
+  width: 42px;
+  padding: 0;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.appHeader-right .button {
+  white-space: nowrap;
+}
+
+.appHeader .brandKicker,
+.navLink {
+  white-space: nowrap;
+}
+
+@media (max-width: 1240px) {
+  .appHeader .brandKicker {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .appShell--web .userBadge {
+    display: none;
+  }
 }
 
 .userBadge img {
@@ -200,8 +243,21 @@
   }
 }
 
+.narrowForm {
+  width: 100%;
+  max-width: 760px;
+}
+
+@media (min-width: 769px) {
+  .appMain .form > .button {
+    justify-self: start;
+    min-width: 200px;
+  }
+}
+
 .fieldLabel {
   display: grid;
+  align-content: start;
   gap: 8px;
   font-size: 13px;
   font-weight: 600;

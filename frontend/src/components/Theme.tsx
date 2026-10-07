@@ -1,4 +1,5 @@
 import { useTheme } from '../themes/ThemeContext';
+import { IconMoon, IconSun } from './icons';
 
 export function ThemeToggle() {
     const { theme, toggleTheme } = useTheme();
@@ -6,13 +7,14 @@ export function ThemeToggle() {
 
     return (
         <button
-            className="button secondary"
+            className="button secondary iconButton"
             type="button"
             onClick={toggleTheme}
             aria-label={nextLabel}
             aria-pressed={theme === 'dark'}
+            title={nextLabel}
         >
-            {theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
+            {theme === 'light' ? <IconMoon /> : <IconSun />}
         </button>
     );
 }

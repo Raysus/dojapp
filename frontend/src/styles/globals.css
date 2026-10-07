@@ -90,9 +90,18 @@ ul {
   gap: 12px;
 }
 
+.stat-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (max-width: 768px) {
   .stat-grid {
     grid-template-columns: 1fr;
+  }
+
+  .stat-grid--pair,
+  .stat-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -505,6 +514,11 @@ ul {
   gap: 12px;
 }
 
+.dojo-cardHeader > .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .dojo-cardTitle {
   display: flex;
   align-items: center;
@@ -620,8 +634,20 @@ ul {
 
 .plan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+
+@media (max-width: 1023px) {
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .helpGrid {
@@ -641,6 +667,34 @@ ul {
 .helpCard:hover,
 .helpCard:focus-visible {
   border-color: var(--accent);
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.plan-card > * {
+  max-width: 100%;
+}
+
+.plan-card > .button,
+.plan-card > .plan-card-foot {
+  margin-top: auto;
+}
+
+.plan-card > .plan-card-foot {
+  align-self: stretch;
+  padding-top: 12px;
+}
+
+.plan-card-foot > .button {
+  width: 100%;
+}
+
+.plan-card > .button {
+  align-self: stretch;
 }
 
 .plan-card h2 {

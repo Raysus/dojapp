@@ -323,7 +323,7 @@ export default function StudentDetail() {
         </div>
       ) : null}
 
-      <div className="stat-grid">
+      <div className="stat-grid stat-grid--two">
         <StatCard
           label="Asistencia"
           value={`${attendancePct ?? 0}%`}

@@ -72,6 +72,10 @@ export default function DojoPlanPage() {
   const paidOnline = usage?.provider === 'MERCADOPAGO' && !usage.endsAt
 
   useEffect(() => {
+    if (!loading && picked) document.getElementById('plan-checkout')?.scrollIntoView?.({ block: 'center' })
+  }, [loading, picked])
+
+  useEffect(() => {
     if (!returning || !dojoId || !usage) return
     if (paidOnline) {
       setNotice(`Listo. Tu escuela ya está en el plan ${usage.planName}.`)
@@ -104,6 +108,15 @@ export default function DojoPlanPage() {
       setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo abrir Mercado Pago.')
       setBusy(false)
     }
+  }
+
+  const choose = (slug: string) => {
+    setChoosing(slug)
+    window.setTimeout(() => {
+      const form = document.getElementById('plan-checkout')
+      form?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      form?.querySelector('input')?.focus({ preventScroll: true })
+    }, 0)
   }
 
   const cancel = async () => {
@@ -155,6 +168,16 @@ export default function DojoPlanPage() {
 
   const free = plans.find(p => p.priceCents === 0 && !p.requiresQuote)
   const pickedPlan = picked ? plans.find(p => p.slug === picked && p.priceCents > 0 && !p.requiresQuote) : undefined
+  const checkoutPlan = usage.onlinePayments
+    ? plans.find(
+        p =>
+          p.slug === choosing &&
+          p.priceCents > 0 &&
+          !p.requiresQuote &&
+          !(p.slug === usage.planSlug && paidOnline) &&
+          !(p.maxActiveStudents != null && usage.used > p.maxActiveStudents),
+      )
+    : undefined
 
   return (
     <div className="stack">
@@ -231,66 +254,69 @@ export default function DojoPlanPage() {
               <p className="muted">{formatSeatCap(plan.maxActiveStudents)}</p>
               {plan.description ? <p style={{ marginTop: 10 }}>{plan.description}</p> : null}
 
-              {current && (paidOnline || !payable) ? null : plan.requiresQuote ? (
-                <Link className="button secondary" to="/planes">
-                  Conversemos
-                </Link>
-              ) : !payable ? (
-                paidOnline ? (
-                  <p className="muted">Para volver a este plan, deja de pagar el plan actual.</p>
-                ) : null
-              ) : tooSmall ? (
-                <p className="muted">
-                  Tienes {usage.used} alumnos y este plan admite hasta {plan.maxActiveStudents}.
-                </p>
-              ) : !usage.onlinePayments ? (
-                <Link className="button secondary" to="/planes">
-                  Escríbenos para cambiarte
-                </Link>
-              ) : choosing === plan.slug ? (
-                <form className="stack" onSubmit={pay}>
-                  <label className="fieldLabel">
-                    Correo de tu cuenta de Mercado Pago
-                    <input
-                      className="input"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={payerEmail}
-                      onChange={e => setPayerEmail(e.target.value)}
-                    />
-                  </label>
-                  <p className="muted" style={{ fontSize: 13 }}>
-                    Tiene que ser el mismo con el que entras a Mercado Pago, o el pago no pasa. Se cobran{' '}
-                    {formatClp(plan.priceCents)} hoy y luego cada mes; puedes dejar de pagar cuando quieras.
-                    {paidOnline ? ' El plan actual deja de cobrarse.' : ''}
+              <div className="plan-card-foot">
+                {current && (paidOnline || !payable) ? null : plan.requiresQuote ? (
+                  <Link className="button secondary" to="/planes">
+                    Conversemos
+                  </Link>
+                ) : !payable ? (
+                  paidOnline ? (
+                    <p className="muted">Para volver a este plan, deja de pagar el plan actual.</p>
+                  ) : null
+                ) : tooSmall ? (
+                  <p className="muted">
+                    Tienes {usage.used} alumnos y este plan admite hasta {plan.maxActiveStudents}.
                   </p>
-                  <div className="formActions">
-                    <button className="button" type="submit" disabled={busy}>
-                      {busy ? 'Abriendo Mercado Pago…' : 'Ir a Mercado Pago'}
-                    </button>
-                    <button
-                      className="button secondary small"
-                      type="button"
-                      onClick={() => setChoosing(null)}
-                    >
-                      Volver
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button className="button" type="button" onClick={() => setChoosing(plan.slug)}>
-                  {current
-                    ? 'Pagar este plan con Mercado Pago'
-                    : paidOnline
-                    ? 'Cambiar a este plan'
-                    : 'Elegir este plan'}
-                </button>
-              )}
+                ) : !usage.onlinePayments ? (
+                  <Link className="button secondary" to="/planes">
+                    Escríbenos para cambiarte
+                  </Link>
+                ) : choosing === plan.slug ? (
+                  <span className="pill pill-ready">Elegido</span>
+                ) : (
+                  <button className="button" type="button" onClick={() => choose(plan.slug)}>
+                    {current
+                      ? 'Pagar este plan con Mercado Pago'
+                      : paidOnline
+                      ? 'Cambiar a este plan'
+                      : 'Elegir este plan'}
+                  </button>
+                )}
+              </div>
             </article>
           )
         })}
       </div>
+
+      {checkoutPlan ? (
+        <form className="card stack plan-checkout" id="plan-checkout" onSubmit={pay}>
+          <h3>Pagar el plan {checkoutPlan.name}</h3>
+          <label className="fieldLabel">
+            Correo de tu cuenta de Mercado Pago
+            <input
+              className="input"
+              type="email"
+              required
+              autoComplete="email"
+              value={payerEmail}
+              onChange={e => setPayerEmail(e.target.value)}
+            />
+          </label>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Tiene que ser el mismo con el que entras a Mercado Pago, o el pago no pasa. Se cobran{' '}
+            {formatClp(checkoutPlan.priceCents)} hoy y luego cada mes; puedes dejar de pagar cuando quieras.
+            {paidOnline ? ' El plan actual deja de cobrarse.' : ''}
+          </p>
+          <div className="formActions">
+            <button className="button" type="submit" disabled={busy}>
+              {busy ? 'Abriendo Mercado Pago…' : 'Ir a Mercado Pago'}
+            </button>
+            <button className="button secondary" type="button" onClick={() => setChoosing(null)}>
+              Elegir otro plan
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {charges.length ? (
         <section className="card stack">

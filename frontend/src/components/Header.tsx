@@ -61,10 +61,11 @@ export default function Header() {
             <>
               <Link className="userBadge" to="/account" title={user.email}>
                 {avatar ? <img src={avatar} alt="" /> : null}
-                <span>
-                  {user.role === 'PROFESSOR' && currentDojo?.name
-                    ? `${user.name || user.email} · ${currentDojo.name}`
-                    : user.name || user.email}
+                <span className="userBadge-text">
+                  <span>{user.name || user.email}</span>
+                  {user.role === 'PROFESSOR' && currentDojo?.name ? (
+                    <span className="userBadge-dojo">{currentDojo.name}</span>
+                  ) : null}
                 </span>
               </Link>
               <button className="button secondary" type="button" onClick={handleLogout}>

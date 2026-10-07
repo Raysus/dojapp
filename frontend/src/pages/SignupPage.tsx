@@ -124,7 +124,7 @@ export default function SignupPage() {
       ) : loading ? (
         <LoadingCard message="Cargando…" />
       ) : (
-        <form className="card form" onSubmit={e => void onSubmit(e)}>
+        <form className="card form narrowForm" onSubmit={e => void onSubmit(e)}>
           {error ? (
             <div className="alert error" role="alert">
               {error}

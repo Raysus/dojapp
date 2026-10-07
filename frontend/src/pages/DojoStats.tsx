@@ -91,7 +91,7 @@ export default function DojoStats() {
         back={schoolBack(dojoId)}
       />
 
-      <div className="stat-grid">
+      <div className="stat-grid stat-grid--pair">
         <StatCard label="Alumnos" value={summary.students} />
         <StatCard label="Progreso promedio" value={`${summary.avgProgress}%`} accent="success" />
         <StatCard label="Completados" value={summary.totalCompleted} hint={`de ${summary.totalItems} items`} />

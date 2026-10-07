@@ -482,7 +482,9 @@ export default function AccountPage() {
                 </label>
               </div>
               <p className="muted" style={{ marginTop: 8 }}>
-                Estos son tus datos de acceso. El grado y la escuela los asigna tu profesor.
+                {profile.role === 'STUDENT'
+                  ? 'Estos son tus datos de acceso. El grado y la escuela los asigna tu profesor.'
+                  : 'Estos son tus datos de acceso.'}
               </p>
               <button
                 className="button"

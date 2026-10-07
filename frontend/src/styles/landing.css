@@ -1009,7 +1009,8 @@ span.landingPreview-row {
 
 .landingFoot nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 
 .landingFoot a {
