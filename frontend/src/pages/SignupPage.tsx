@@ -10,6 +10,7 @@ import { homeForRole } from '../platform/demo'
 import { professorDojoPath } from '../platform/routes'
 import { listSignupStyles, signupRequest, type SignupStyle } from '../services/auth.service'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
+import { createMySchool } from '../services/dojoSetup.service'
 import { apiErrorMessage } from '../utils/apiError'
 
 const emptyForm = { name: '', email: '', password: '', dojoName: '', styleId: '' }
@@ -45,6 +46,7 @@ export default function SignupPage() {
   }, [params])
 
   const plan = useMemo(() => plans.find(p => p.slug === planSlug), [plans, planSlug])
+  const signedInSensei = user?.role === 'PROFESSOR'
   const paid = !!plan && plan.priceCents > 0
 
   const set = (key: keyof typeof emptyForm, value: string) => setForm(prev => ({ ...prev, [key]: value }))
@@ -57,21 +59,30 @@ export default function SignupPage() {
     }
     setSending(true)
     setError(null)
+    const school = {
+      dojoName: form.dojoName.trim(),
+      styleId: form.styleId,
+      acceptTerms: true as const,
+      planSlug: planSlug || undefined,
+    }
     try {
-      const result = await signupRequest({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        dojoName: form.dojoName.trim(),
-        styleId: form.styleId,
-        acceptTerms: true,
-        planSlug: planSlug || undefined,
-      })
-      if (!login(result)) {
-        navigate('/login', {
-          state: { email: form.email.trim(), notice: 'Tu escuela está creada. Entra con tu correo.' },
+      let result: { dojoId: string; next: 'checkout' | 'setup'; planSlug: string | null }
+      if (signedInSensei) {
+        result = await createMySchool(school)
+      } else {
+        const created = await signupRequest({
+          ...school,
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
         })
-        return
+        result = created
+        if (!login(created)) {
+          navigate('/login', {
+            state: { email: form.email.trim(), notice: 'Tu escuela está creada. Entra con tu correo.' },
+          })
+          return
+        }
       }
       navigate(
         result.next === 'checkout' && result.planSlug
@@ -98,11 +109,11 @@ export default function SignupPage() {
         </p>
       </section>
 
-      {user ? (
+      {user && !signedInSensei ? (
         <div className="card stack">
           <p>
-            Ya entraste como <strong>{user.email}</strong>. Para crear otra escuela con otra cuenta, primero
-            sal de esta.
+            Ya entraste como <strong>{user.email}</strong>, que no es una cuenta de profesor. Para crear una
+            escuela, sal de esta cuenta y vuelve a esta página.
           </p>
           <div className="formActions">
             <Link className="button" to={homeForRole(user.role)}>
@@ -141,47 +152,58 @@ export default function SignupPage() {
             </p>
           ) : null}
 
+          {signedInSensei ? (
+            <p className="muted">
+              Creas la escuela con tu cuenta <strong>{user.email}</strong>. Si das clases en otra escuela, la
+              sigues viendo igual.
+            </p>
+          ) : null}
+
           <div className="formGrid">
-            <label className="fieldLabel">
-              Tu nombre
-              <input
-                className="input"
-                autoComplete="name"
-                minLength={2}
-                maxLength={80}
-                value={form.name}
-                onChange={e => set('name', e.target.value)}
-                required
-              />
-            </label>
-            <label className="fieldLabel">
-              Correo
-              <input
-                className="input"
-                type="email"
-                autoComplete="email"
-                maxLength={160}
-                value={form.email}
-                onChange={e => set('email', e.target.value)}
-                required
-              />
-            </label>
-            <label className="fieldLabel">
-              Contraseña
-              <input
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={128}
-                value={form.password}
-                onChange={e => set('password', e.target.value)}
-                required
-              />
-              <span className="muted" style={{ fontSize: 13 }}>
-                Mínimo 8 caracteres.
-              </span>
-            </label>
+            {signedInSensei ? null : (
+              <>
+                <label className="fieldLabel">
+                  Tu nombre
+                  <input
+                    className="input"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={80}
+                    value={form.name}
+                    onChange={e => set('name', e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Correo
+                  <input
+                    className="input"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={160}
+                    value={form.email}
+                    onChange={e => set('email', e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="fieldLabel">
+                  Contraseña
+                  <input
+                    className="input"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    value={form.password}
+                    onChange={e => set('password', e.target.value)}
+                    required
+                  />
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    Mínimo 8 caracteres.
+                  </span>
+                </label>
+              </>
+            )}
             <label className="fieldLabel">
               Nombre de la escuela
               <input
@@ -244,9 +266,11 @@ export default function SignupPage() {
           <button className="button" type="submit" disabled={sending || !accepted} style={{ marginTop: 12 }}>
             {sending ? 'Creando tu escuela…' : paid ? 'Crear escuela y pagar' : 'Crear escuela'}
           </button>
-          <p className="muted" style={{ marginTop: 12 }}>
-            ¿Ya tienes cuenta? <Link to="/login">Entra aquí</Link>.
-          </p>
+          {signedInSensei ? null : (
+            <p className="muted" style={{ marginTop: 12 }}>
+              ¿Ya tienes cuenta? <Link to="/login">Entra aquí</Link> y vuelve a esta página.
+            </p>
+          )}
         </form>
       )}
     </PublicShell>

@@ -1,0 +1,409 @@
+[
+  {
+    "slug": "crear-tu-escuela",
+    "audience": "sensei",
+    "title": "Crear tu escuela",
+    "summary": "Crea tu cuenta y la de tu escuela en un minuto, gratis o con un plan pagado.",
+    "sections": [
+      {
+        "title": "Paso a paso",
+        "steps": [
+          "Entra a dojirapp.cl/crear-escuela, o toca un plan en la página de Planes.",
+          "Elige el plan. Hajime es gratis y no pide tarjeta.",
+          "Escribe tu nombre, tu correo, una contraseña de al menos 8 caracteres, el nombre de la escuela y el arte marcial.",
+          "Acepta los Términos, la Política de privacidad y el Acuerdo con la escuela, y toca «Crear escuela» (o «Crear escuela y pagar» si elegiste un plan pagado).",
+          "Si elegiste un plan pagado, se abre la página del plan para pagar con Mercado Pago. Si no terminas el pago, tu escuela queda en el plan gratis y puedes pagar cuando quieras."
+        ]
+      },
+      {
+        "title": "Ya tengo cuenta de profesor",
+        "text": "Si ya das clases en otra escuela con Dojirapp, entra con tu cuenta y abre dojirapp.cl/crear-escuela: solo te pedirá los datos de la escuela. Cada cuenta puede crear una escuela; para sumar otra sede, escríbenos."
+      },
+      {
+        "title": "Después de crearla",
+        "text": "Al entrar verás «Pon en marcha tu escuela» en el Inicio, con los primeros pasos: el horario, la mensualidad, tu primer alumno y la página pública. Cada paso te lleva a su pantalla y la lista desaparece cuando terminas.",
+        "notes": [
+          "Si el nombre ya existe en Dojirapp, agrégale la comuna o ciudad, por ejemplo «Kaizen Ñuñoa».",
+          "Solo aparecen las artes marciales que ya tienen sus grados cargados. Si no está la tuya, escríbenos."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "horario",
+    "audience": "sensei",
+    "title": "Armar el horario de clases",
+    "summary": "Las clases fijas de la semana. Con ellas, al pasar lista se abre sola la clase que está por empezar.",
+    "sections": [
+      {
+        "title": "Paso a paso",
+        "steps": [
+          "En el Inicio, toca «Horario» en Accesos rápidos (o ve a Escuela → Clases → Horario).",
+          "En «Agregar clase», elige el día, escribe el nombre (por ejemplo «Niños» o «Adultos») y la hora de inicio. La hora de término es opcional.",
+          "Toca «Agregar al horario». Repite con cada clase de la semana."
+        ]
+      },
+      {
+        "title": "Cambiar o quitar una clase",
+        "text": "Cada clase tiene los botones «Editar» y «Quitar». Si quitas una clase, la asistencia ya tomada en ella se conserva. El botón «Lista» abre la asistencia de esa clase."
+      },
+      {
+        "title": "Dónde se ve",
+        "notes": [
+          "En la página pública de la escuela, si la publicas.",
+          "Para los alumnos, en la pestaña «Clases»; para los apoderados, como «Próxima clase».",
+          "En tu Inicio, como «Hoy: …».",
+          "Mientras no haya clases en el horario, la asistencia funciona como una sola lista por día."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "mensualidades",
+    "audience": "sensei",
+    "title": "Poner la mensualidad",
+    "summary": "Cuánto cobra la escuela: la mensualidad general, otros planes y convenios, y cómo marcar lo pagado.",
+    "sections": [
+      {
+        "title": "La mensualidad general",
+        "steps": [
+          "Ve a Escuela → Gestión → Mensualidades.",
+          "En «¿Cuánto cuesta la mensualidad?», escribe el monto en pesos, sin puntos (por ejemplo 30000).",
+          "Toca «Guardar mensualidad». Todos los alumnos quedan con esa mensualidad."
+        ]
+      },
+      {
+        "title": "Otros planes y convenios",
+        "notes": [
+          "«+ Plan» crea otro precio, por ejemplo «2 veces por semana».",
+          "«+ Convenio» crea un descuento: porcentaje, monto fijo de descuento o precio fijo. Sirve para hermanos, becas o convenios.",
+          "En la lista «Alumnos» eliges el plan y el convenio de cada uno."
+        ]
+      },
+      {
+        "title": "El cobro de cada mes",
+        "notes": [
+          "Elige el «Día de pago».",
+          "Marca «Anotar sola la mensualidad de cada alumno en la Caja el día 1» para que se anoten solas desde el mes siguiente.",
+          "Para el mes actual, toca «Anotar las de» y el nombre del mes."
+        ]
+      },
+      {
+        "title": "Marcar lo pagado",
+        "text": "Los pagos por transferencia o en efectivo se marcan en la Caja (Escuela → Gestión → Caja) con «Marcar cobrado». Si conectas Mercado Pago, los pagos en línea quedan marcados solos."
+      },
+      {
+        "title": "Quién puede hacerlo",
+        "text": "Solo el sensei define los precios, planes, convenios y el día de pago. Los instructores pueden asignar el plan o convenio de un alumno y anotar las mensualidades del mes."
+      }
+    ]
+  },
+  {
+    "slug": "cobrar-con-mercado-pago",
+    "audience": "sensei",
+    "title": "Cobrar la mensualidad con Mercado Pago",
+    "summary": "Las familias pagan desde la app y el dinero llega a tu cuenta de Mercado Pago. Es opcional.",
+    "sections": [
+      {
+        "title": "Conectar tu cuenta",
+        "steps": [
+          "Primero guarda la mensualidad general (ve la guía «Poner la mensualidad»).",
+          "En Mensualidades, busca la tarjeta «Cobro en línea» y toca «Conectar Mercado Pago».",
+          "Entra a tu cuenta de Mercado Pago y autoriza a Dojirapp.",
+          "Al volver verás «Listo: Mercado Pago quedó conectado. Las familias ya pueden pagar en línea.»"
+        ]
+      },
+      {
+        "title": "Cómo funciona",
+        "notes": [
+          "Los alumnos y apoderados ven un botón «Pagar» en cada mensualidad pendiente.",
+          "El dinero llega directo a tu cuenta de Mercado Pago. De cada pago, Mercado Pago descuenta su comisión y Dojirapp el 1,5%.",
+          "La mensualidad queda pagada sola en la Caja, con la nota «Pagada con Mercado Pago». Si el pago se devuelve, vuelve a quedar pendiente.",
+          "Las familias pueden seguir pagándote por transferencia o en efectivo; esas las marcas tú en la Caja."
+        ]
+      },
+      {
+        "title": "Desconectar",
+        "text": "En la misma tarjeta, toca «Desconectar». Las familias dejan de ver el botón para pagar. Solo el sensei puede conectar o desconectar la cuenta."
+      }
+    ]
+  },
+  {
+    "slug": "alumnos-y-apoderados",
+    "audience": "sensei",
+    "title": "Agregar alumnos y apoderados",
+    "summary": "Cómo sumar a cada alumno con su cuenta, y vincular a sus apoderados.",
+    "sections": [
+      {
+        "title": "Agregar un alumno",
+        "steps": [
+          "Ve a la pestaña «Alumnos» y toca «+ Alumno».",
+          "Escribe nombre, correo, RUT y grado. La contraseña temporal es opcional.",
+          "Confirma que el alumno es mayor de edad o que su tutor/a autorizó la cuenta, y toca «Agregar alumno».",
+          "Si no pusiste contraseña, al alumno le llega un correo «Crear mi contraseña», válido por 7 días."
+        ]
+      },
+      {
+        "title": "Si el correo no llegó",
+        "text": "Abre la ficha del alumno y toca «Enviar enlace de contraseña». Si nunca ha entrado le llega una invitación nueva; si ya entró, un enlace para cambiar la contraseña."
+      },
+      {
+        "title": "Vincular un apoderado",
+        "steps": [
+          "Abre la ficha del alumno y, en «Apoderados», toca «+ Apoderado/a».",
+          "Escribe nombre, correo y relación (madre, padre, tutor/a…) y toca «Vincular».",
+          "Le llega un correo para entrar. Si ya tiene cuenta en Dojirapp, usa el mismo correo y verá a su hijo o hija en «Mi familia»."
+        ],
+        "notes": [
+          "El apoderado ve el avance, las clases, los avisos de examen, la mensualidad y las autorizaciones de su hijo o hija, nada de otros alumnos.",
+          "Los apoderados no ocupan cupo del plan."
+        ]
+      },
+      {
+        "title": "Bueno saber",
+        "notes": [
+          "El RUT identifica al alumno: si ya tiene cuenta en otra escuela, se usa la misma con el mismo correo.",
+          "Si el plan llegó a su cupo, el botón «+ Alumno» se desactiva hasta que subas de plan.",
+          "Para agregar alumnos, tu escuela debe tener sus grados cargados."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "pasar-lista",
+    "audience": "sensei",
+    "title": "Pasar lista",
+    "summary": "Marca la asistencia en segundos, incluso sin señal.",
+    "sections": [
+      {
+        "title": "Paso a paso",
+        "steps": [
+          "En el Inicio, toca «Pasar lista».",
+          "Revisa la fecha y la clase. Si armaste el horario, se elige sola la clase que está por empezar.",
+          "Toca a cada alumno para cambiarlo entre «Ausente», «Presente» y «Tarde».",
+          "Toca «Guardar asistencia»."
+        ]
+      },
+      {
+        "title": "Sin conexión",
+        "text": "Cada toque se guarda en el teléfono y se envía solo cuando vuelve internet. Para que funcione sin señal, abre la lista al menos una vez con internet."
+      },
+      {
+        "title": "En el tatami",
+        "steps": [
+          "En la asistencia, toca «Pasar lista en el tatami».",
+          "Elige un código de 4 dígitos para salir.",
+          "Los alumnos se marcan con botones grandes. Para salir, toca «Salir» y escribe el código."
+        ],
+        "notes": [
+          "El código dura mientras esté abierta esa ventana del navegador.",
+          "Si un alumno tiene notas de salud, verás «Salud» para revisarlas o llamar a su contacto."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "examenes",
+    "audience": "sensei",
+    "title": "Exámenes y diplomas",
+    "summary": "Define qué pide cada grado, llama a examen, registra el resultado y entrega un diploma verificable.",
+    "sections": [
+      {
+        "title": "Requisitos de cada grado",
+        "text": "En Escuela → Alumnos → Grados pones, para cada grado, los meses, clases, edad o tiras que pides. Deja en blanco lo que no pidas y toca «Guardar requisitos»."
+      },
+      {
+        "title": "Quién está listo",
+        "text": "En los planes Honbu y Red, la app marca «Listo» a quien cumple los requisitos del grado, tiene al menos 70% de asistencia y 80% del material. Lo ves en el filtro «Listos» de Alumnos y en tu Inicio."
+      },
+      {
+        "title": "Llamar a examen y registrar el resultado",
+        "steps": [
+          "En la ficha del alumno, toca «Llamar a examen (siguiente grado)». Si tienen avisos activados, al alumno y a sus apoderados les llega una notificación.",
+          "El día del examen, ve a Escuela → Alumnos → Examen. Ahí están los convocados.",
+          "Opcional: toca «Pauta» para poner notas de 1,0 a 7,0 y un comentario.",
+          "Toca «Aprobó», «No aprobó» o «Aplazó». Si aprueba, sube de grado y se emite su diploma."
+        ]
+      },
+      {
+        "title": "El diploma",
+        "text": "Cada diploma tiene un folio de tu escuela y un código que cualquiera puede verificar en dojirapp.cl/diploma/código, sin cuenta. Se puede imprimir o guardar en PDF. El alumno y sus apoderados lo ven en su cuenta."
+      }
+    ]
+  },
+  {
+    "slug": "pagina-publica",
+    "audience": "sensei",
+    "title": "Página pública y clases de prueba",
+    "summary": "Una página para compartir el horario y el contacto, y recibir solicitudes de clase de prueba.",
+    "sections": [
+      {
+        "title": "Paso a paso",
+        "steps": [
+          "Ve a Escuela → Gestión → Página pública.",
+          "En «Lo que se ve», cuenta quiénes son y agrega dirección, comuna, WhatsApp, correo o Instagram. El nombre, el estilo y el horario salen de la escuela; los precios nunca se muestran.",
+          "Marca «Recibir solicitudes de clase de prueba» si quieres recibirlas, y «Publicar la página».",
+          "Toca «Guardar». Arriba aparece el enlace y el botón «Compartir enlace»."
+        ]
+      },
+      {
+        "title": "La dirección de tu página",
+        "text": "Es dojirapp.cl/e/ seguido del nombre de tu escuela sin tildes ni espacios, por ejemplo dojirapp.cl/e/kaizen-nunoa. Se crea la primera vez que publicas y no cambia después."
+      },
+      {
+        "title": "Solicitudes de clase de prueba",
+        "notes": [
+          "Te llega un correo con cada solicitud nueva y aparece en tu Inicio.",
+          "En la misma pantalla las marcas como «Contactada» o las cierras. Al tocar el WhatsApp de la persona queda marcada como contactada.",
+          "Las solicitudes se borran solas a los 6 meses.",
+          "Solo el sensei puede editar la página y ver las solicitudes."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "autorizaciones",
+    "audience": "sensei",
+    "title": "Autorizaciones de los alumnos",
+    "summary": "Uso de imagen, avisos, torneos y declaración de riesgos, firmadas en la app o registradas desde papel.",
+    "sections": [
+      {
+        "title": "Qué se pide",
+        "text": "Son seis: Imagen interna, Redes / web, Video técnico, Avisos, Torneos y Riesgos. Los textos completos están en dojirapp.cl/autorizaciones. Los menores de 18 las responde su padre, madre o tutor/a."
+      },
+      {
+        "title": "Revisar quién falta",
+        "text": "En Escuela → Comunicación → Autorizaciones ves cuántos alumnos respondieron todo, y la tarjeta «Antes de publicar fotos o videos» con quienes no pueden aparecer en redes. Puedes filtrar por pendientes y exportar a CSV."
+      },
+      {
+        "title": "Registrar una autorización en papel",
+        "steps": [
+          "En Autorizaciones, toca al alumno.",
+          "Marca «Acepto» o «No acepto» en cada punto.",
+          "Si la entregó el apoderado, marca «La entregó el padre, madre o tutor/a» y escribe su nombre.",
+          "Toca «Registrar autorización»."
+        ]
+      },
+      {
+        "title": "Bueno saber",
+        "text": "Se guarda tanto el sí como el no, con fecha. Las respuestas se pueden cambiar cuando quieran."
+      }
+    ]
+  },
+  {
+    "slug": "plan-de-la-escuela",
+    "audience": "sensei",
+    "title": "El plan de tu escuela",
+    "summary": "Pagar, cambiar o dejar de pagar el plan, y qué pasa al llegar al cupo.",
+    "sections": [
+      {
+        "title": "Pagar o cambiar de plan",
+        "steps": [
+          "En la pestaña Escuela, toca «Plan», o toca el plan en tu Inicio.",
+          "Toca «Elegir este plan» (o «Cambiar a este plan»).",
+          "Escribe el correo con el que entras a Mercado Pago. Tiene que ser el mismo, o el pago no pasa.",
+          "Toca «Ir a Mercado Pago» y paga. Se cobra el primer mes hoy y luego cada mes de forma automática."
+        ]
+      },
+      {
+        "title": "Dejar de pagar",
+        "text": "Toca «Dejar de pagar». Tu escuela sigue en el plan hasta el fin del mes ya pagado y después pasa al plan gratis Hajime. No puedes bajar a un plan con menos cupo que los alumnos que tienes."
+      },
+      {
+        "title": "Si un cobro falla",
+        "text": "Verás «Pago pendiente». Mercado Pago lo vuelve a intentar en los días siguientes; revisa que tu tarjeta tenga cupo. Mientras tanto no puedes agregar alumnos nuevos."
+      },
+      {
+        "title": "Bueno saber",
+        "notes": [
+          "Solo cuentan para el cupo los alumnos; los instructores y apoderados no.",
+          "El plan Red, para varias sedes, se conversa con nosotros.",
+          "Solo el sensei puede pagar, cambiar o cancelar el plan."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "entrar-a-tu-cuenta",
+    "audience": "familia",
+    "title": "Entrar a tu cuenta",
+    "summary": "Cómo activar tu cuenta con la invitación de tu escuela y qué hacer si olvidaste la contraseña.",
+    "sections": [
+      {
+        "title": "La primera vez",
+        "steps": [
+          "Busca el correo de tu escuela con el botón «Crear mi contraseña». Si no está, revisa la carpeta de spam.",
+          "Toca el botón y elige una contraseña de al menos 8 caracteres.",
+          "Listo: entra en dojirapp.cl con tu correo y tu contraseña."
+        ],
+        "notes": [
+          "La invitación dura 7 días. Si venció, pídele a tu sensei que te la reenvíe.",
+          "Si tu sensei te dio una contraseña temporal, al entrar por primera vez te pedirá elegir una nueva."
+        ]
+      },
+      {
+        "title": "Si olvidaste la contraseña",
+        "text": "En la pantalla de entrada, toca «¿Olvidaste tu contraseña?», escribe tu correo y toca «Enviar enlace». El enlace dura 1 hora."
+      },
+      {
+        "title": "Qué vas a ver",
+        "notes": [
+          "Alumnos: tu grado, asistencia, el material de tu grado, el horario, tu mensualidad y tu progreso hacia el siguiente grado.",
+          "Apoderados: en «Mi familia», el avance, la próxima clase, la mensualidad y los diplomas de cada hijo o hija, y la pestaña «Firmas» para las autorizaciones."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "pagar-la-mensualidad",
+    "audience": "familia",
+    "title": "Ver y pagar la mensualidad",
+    "summary": "Dónde ver lo que debes y cómo pagar en línea si tu escuela lo activó.",
+    "sections": [
+      {
+        "title": "Dónde se ve",
+        "notes": [
+          "Alumnos: en la pestaña «Clases», en «Tu mensualidad», con cada mes «Pagada», «Pendiente» o «Vencida».",
+          "Apoderados: en «Mi familia», en el resumen de cada hijo o hija."
+        ]
+      },
+      {
+        "title": "Pagar en línea",
+        "steps": [
+          "Si tu escuela conectó Mercado Pago, verás el botón «Pagar» junto a la mensualidad pendiente.",
+          "Tócalo y paga en Mercado Pago.",
+          "Al volver verás «¡Pago recibido!» y la escuela ya la ve pagada. Si dice «Tu pago está en proceso», quedará pagada sola cuando Mercado Pago lo apruebe."
+        ]
+      },
+      {
+        "title": "Si no ves el botón «Pagar»",
+        "text": "Tu escuela todavía no cobra en línea: paga como siempre, directo a la escuela. Si algo no cuadra, habla con tu sensei."
+      }
+    ]
+  },
+  {
+    "slug": "instalar-la-app",
+    "audience": "familia",
+    "title": "Instalar la app en el teléfono",
+    "summary": "Deja Dojirapp como un ícono en tu teléfono, en iPhone o Android. Sirve para todos.",
+    "sections": [
+      {
+        "title": "iPhone",
+        "steps": [
+          "Abre dojirapp.cl en Safari (tiene que ser Safari).",
+          "Toca Compartir.",
+          "Toca «Agregar a inicio».",
+          "Entra desde el ícono."
+        ]
+      },
+      {
+        "title": "Android",
+        "text": "Abre dojirapp.cl/instalar en el teléfono y sigue los pasos: según el caso, descargas la app o la instalas desde el menú de Chrome con «Instalar aplicación»."
+      },
+      {
+        "title": "Avisos",
+        "text": "Para recibir avisos de clases, exámenes y mensualidades, entra a «Cuenta» y toca «Activar avisos». La app se actualiza sola."
+      }
+    ]
+  }
+]

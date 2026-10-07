@@ -31,3 +31,21 @@ export class SignupDto {
   @MaxLength(40)
   planSlug?: string
 }
+
+export class NewSchoolDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  dojoName: string
+
+  @IsUUID()
+  styleId: string
+
+  @Equals(true, { message: 'Acepta los Términos, la Privacidad y el acuerdo con tu escuela para seguir.' })
+  acceptTerms: boolean
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  planSlug?: string
+}

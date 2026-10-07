@@ -624,6 +624,25 @@ ul {
   gap: 16px;
 }
 
+.helpGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.helpCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.helpCard:hover,
+.helpCard:focus-visible {
+  border-color: var(--accent);
+}
+
 .plan-card h2 {
   margin: 8px 0 4px;
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { DojoRole, UserRole } from '@prisma/client'
 import { AuthService } from '../auth/auth.service'
@@ -11,7 +11,7 @@ import { SignupService, TERMS_VERSION } from './signup.service'
 describe('SignupService', () => {
   let service: SignupService
   const tx = {
-    user: { create: jest.fn() },
+    user: { create: jest.fn(), update: jest.fn() },
     dojo: { create: jest.fn() },
     dojoMembership: { create: jest.fn() },
   }
@@ -136,6 +136,60 @@ describe('SignupService', () => {
       students: false,
       page: true,
       onlinePayments: null,
+    })
+  })
+
+  describe('createForUser', () => {
+    const school = { dojoName: 'Isshin  Maipú', styleId: dto.styleId, acceptTerms: true, planSlug: 'escuela' }
+    const instructor = {
+      email: 'sensei@correo.cl',
+      name: 'Sensei',
+      role: UserRole.PROFESSOR,
+      dojoMemberships: [] as { dojoId: string }[],
+    }
+
+    it('opens a school for a professor who has none yet and records the acceptance', async () => {
+      prisma.user.findUnique.mockResolvedValue(instructor)
+      prisma.billingPlan.findUnique.mockResolvedValue({
+        slug: 'escuela',
+        priceCents: 20900,
+        requiresQuote: false,
+        active: true,
+      })
+
+      const result = await service.createForUser('user-9', school)
+
+      expect(tx.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-9' },
+        data: expect.objectContaining({
+          termsVersion: TERMS_VERSION,
+          processorAgreementVersion: PROCESSOR_AGREEMENT_VERSION,
+        }),
+      })
+      expect(tx.dojo.create).toHaveBeenCalledWith({
+        data: { name: 'Isshin Maipú', slug: 'isshin-maipu', styleId: dto.styleId },
+        select: { id: true },
+      })
+      expect(tx.dojoMembership.create).toHaveBeenCalledWith({
+        data: { userId: 'user-9', dojoId: 'dojo-1', role: DojoRole.PROFESSOR },
+      })
+      expect(billing.ensureDefaultSubscription).toHaveBeenCalledWith('dojo-1')
+      expect(result).toEqual({ dojoId: 'dojo-1', next: 'checkout', planSlug: 'escuela' })
+      expect(auth.issueTokensForUser).not.toHaveBeenCalled()
+    })
+
+    it('sends a sensei who already leads a school to talk to us for a second one', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...instructor, dojoMemberships: [{ dojoId: 'd0' }] })
+
+      await expect(service.createForUser('user-9', school)).rejects.toBeInstanceOf(ConflictException)
+      expect(tx.dojo.create).not.toHaveBeenCalled()
+    })
+
+    it('does not let a student account open a school', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...instructor, role: UserRole.STUDENT })
+
+      await expect(service.createForUser('user-9', school)).rejects.toBeInstanceOf(ForbiddenException)
+      expect(tx.dojo.create).not.toHaveBeenCalled()
     })
   })
 })

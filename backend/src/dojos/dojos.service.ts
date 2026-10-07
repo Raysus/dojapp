@@ -23,13 +23,15 @@ export class DojosService {
                     },
                 },
             },
+            include: { memberships: { where: { userId }, select: { role: true } } },
         });
 
         const usages = await Promise.all(dojos.map(dojo => this.billing.getUsage(dojo.id)));
         const usageByDojo = new Map(usages.map(usage => [usage.dojoId, usage]));
 
-        return dojos.map(dojo => ({
+        return dojos.map(({ memberships, ...dojo }) => ({
             ...dojo,
+            myRole: memberships.some(m => m.role === DojoRole.PROFESSOR) ? DojoRole.PROFESSOR : DojoRole.INSTRUCTOR,
             billing: usageByDojo.get(dojo.id) ?? null,
         }));
     }

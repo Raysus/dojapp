@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 const SITE = 'https://dojirapp.cl'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
+const guides = JSON.parse(fs.readFileSync(path.join(root, 'src/help/guides.json'), 'utf8'))
 
 /** Public routes: each one gets dist/<file>.html with its own title, description and canonical. */
 export const PAGES = [
@@ -28,6 +29,26 @@ export const PAGES = [
     description:
       'Crea la cuenta de tu escuela de artes marciales en Dojirapp en un minuto. Empieza gratis o elige un plan y págalo con Mercado Pago.',
     priority: '0.8',
+  },
+  {
+    route: '/ayuda',
+    title: 'Ayuda y guías · Dojirapp',
+    description:
+      'Guías paso a paso para poner en marcha tu escuela en Dojirapp: horario, mensualidades, alumnos, lista, exámenes y más.',
+    priority: '0.7',
+  },
+  ...guides.map(guide => ({
+    route: `/ayuda/${guide.slug}`,
+    title: `${guide.title} · Ayuda Dojirapp`,
+    description: guide.summary,
+    priority: '0.5',
+  })),
+  {
+    route: '/soporte',
+    title: 'Soporte · Dojirapp',
+    description:
+      'Cómo pedir ayuda a Dojirapp, horario de atención, tiempos de respuesta por plan y meta de disponibilidad.',
+    priority: '0.5',
   },
   {
     route: '/instalar',
@@ -158,6 +179,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
   for (const page of PAGES) {
     const file = page.route === '/' ? 'index.html' : `${page.route.slice(1)}.html`
+    fs.mkdirSync(path.dirname(path.join(dist, file)), { recursive: true })
     fs.writeFileSync(path.join(dist, file), pageHtml(template, page))
   }
   fs.writeFileSync(path.join(dist, 'e.html'), schoolHtml(template))

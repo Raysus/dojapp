@@ -6,7 +6,7 @@ import '../styles/public.css'
 
 type PublicShellProps = {
   children: React.ReactNode
-  current?: 'inicio' | 'login' | 'planes' | 'privacy' | 'marca' | 'terms' | 'cookies'
+  current?: 'inicio' | 'login' | 'planes' | 'privacy' | 'marca' | 'terms' | 'cookies' | 'soporte' | 'ayuda'
   wide?: boolean
 }
 
@@ -68,6 +68,12 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
               Cookies
             </Link>
             <Link to="/autorizaciones">Autorizaciones</Link>
+            <Link to="/ayuda" aria-current={current === 'ayuda' ? 'page' : undefined}>
+              Ayuda
+            </Link>
+            <Link to="/soporte" aria-current={current === 'soporte' ? 'page' : undefined}>
+              Soporte
+            </Link>
             <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>
           </nav>
         </footer>

@@ -811,6 +811,8 @@ export default function LandingPage() {
             <nav>
               <a href="#dojo">Cómo funciona</a>
               <Link to="/planes">Planes</Link>
+              <Link to="/ayuda">Ayuda</Link>
+              <Link to="/soporte">Soporte</Link>
               <Link to="/marca">Marca</Link>
               <Link to="/privacy">Privacidad</Link>
               {' · '}

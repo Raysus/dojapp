@@ -13,6 +13,8 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/acuerdo-dojo', title: 'Acuerdo con la escuela' },
   { match: '/planes', title: 'Planes' },
   { match: '/crear-escuela', title: 'Crea tu escuela' },
+  { match: '/soporte', title: 'Soporte' },
+  { match: /^\/ayuda/, title: 'Ayuda' },
   { match: '/login', title: 'Iniciar sesión' },
   { match: '/instalar', title: 'Instalar en el teléfono' },
   { match: '/recuperar', title: 'Recuperar contraseña' },

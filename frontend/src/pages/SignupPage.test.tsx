@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SignupPage from './SignupPage'
 import * as auth from '../services/auth.service'
 import * as billing from '../services/billing.service'
+import * as setup from '../services/dojoSetup.service'
 
 const login = vi.fn()
 let currentUser: { sub: string; role: string; email: string } | null = null
@@ -24,6 +25,10 @@ vi.mock('../services/auth.service', () => ({
 
 vi.mock('../services/billing.service', () => ({
   listPublicPlans: vi.fn(),
+}))
+
+vi.mock('../services/dojoSetup.service', () => ({
+  createMySchool: vi.fn(),
 }))
 
 const plan = (slug: string, name: string, priceCents: number, requiresQuote = false) => ({
@@ -136,12 +141,35 @@ describe('SignupPage', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
-  it('does not offer a second account to someone already signed in', async () => {
+  it('lets a signed-in professor open a school without a new account', async () => {
     currentUser = { sub: 'u1', role: 'PROFESSOR', email: 'sensei@dojo.cl' }
+    vi.mocked(setup.createMySchool).mockResolvedValue({ dojoId: 'd2', next: 'setup', planSlug: 'dojo' })
     renderPage('/crear-escuela')
 
-    expect(screen.getByText('sensei@dojo.cl')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir a mi panel' })).toBeInTheDocument()
+    await userEvent.type(await screen.findByLabelText('Nombre de la escuela'), 'Isshin Maipú')
     expect(screen.queryByLabelText('Tu nombre')).not.toBeInTheDocument()
+    expect(screen.getByText('sensei@dojo.cl')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText(/^Arte marcial/), 'Karate')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Crear escuela' }))
+
+    expect(setup.createMySchool).toHaveBeenCalledWith({
+      dojoName: 'Isshin Maipú',
+      styleId: 'style-1',
+      acceptTerms: true,
+      planSlug: 'dojo',
+    })
+    expect(auth.signupRequest).not.toHaveBeenCalled()
+    expect(login).not.toHaveBeenCalled()
+    expect(await screen.findByText('Estás en /professor/dojos/d2')).toBeInTheDocument()
+  })
+
+  it('does not offer a school to a student account', async () => {
+    currentUser = { sub: 'u1', role: 'STUDENT', email: 'alumno@dojo.cl' }
+    renderPage('/crear-escuela')
+
+    expect(screen.getByText('alumno@dojo.cl')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a mi panel' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre de la escuela')).not.toBeInTheDocument()
   })
 })

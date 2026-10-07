@@ -75,7 +75,12 @@ function contentAudience(c: Content) {
   const where = c.dojoId ? 'Esta escuela' : c.organizationId ? 'Organización' : 'Todo el estilo';
   return c.staffOnly ? `${where} · Solo profesores` : where;
 }
-type Dojo = { id: string; name: string; billing?: BillingUsage | null };
+type Dojo = {
+  id: string;
+  name: string;
+  myRole?: 'PROFESSOR' | 'INSTRUCTOR';
+  billing?: BillingUsage | null;
+};
 
 type Section = 'inicio' | 'alumnos' | 'material' | 'eventos' | 'herramientas';
 
@@ -84,7 +89,7 @@ const SECTIONS: Array<{ key: Section; label: string; slug: string }> = [
   { key: 'alumnos', label: 'Alumnos', slug: 'alumnos' },
   { key: 'material', label: 'Material', slug: 'material' },
   { key: 'eventos', label: 'Eventos', slug: 'eventos' },
-  { key: 'herramientas', label: 'Herramientas', slug: 'herramientas' },
+  { key: 'herramientas', label: 'Escuela', slug: 'herramientas' },
 ];
 
 function sectionPath(dojoId: string, key: Section) {
@@ -170,6 +175,7 @@ export default function ProfessorDashboard() {
   const selectedDojoRow = dojos.find(d => d.id === selectedDojo) ?? null;
   const selectedDojoName = selectedDojoRow?.name;
   const selectedBilling = selectedDojoRow?.billing ?? null;
+  const leadsSchool = selectedDojoRow?.myRole !== 'INSTRUCTOR';
   const inactiveCount = roster.filter(m => m.inactive).length;
   const readyCount = roster.filter(m => m.readyForExam && !m.examCalled).length;
   const calledCount = roster.filter(m => m.examCalled).length;
@@ -525,7 +531,12 @@ export default function ProfessorDashboard() {
           <EmptyState
             icon={<IconDojo />}
             title="No tienes escuelas asignadas"
-            description="Si das clases en otra escuela, pide a su sensei que te agregue como instructor."
+            description="Si eres el sensei, crea tu escuela aquí mismo. Si das clases en otra, pide a su sensei que te agregue como instructor."
+            action={
+              <Link className="button" to="/crear-escuela">
+                Crear mi escuela
+              </Link>
+            }
           />
         ) : (
           <div className="actionList">
@@ -642,7 +653,10 @@ export default function ProfessorDashboard() {
             </span>
           )}
           {selectedBilling ? (
-            <Link to={`${dojoBase}/plan`} className="heroChip">
+            <Link
+              to={leadsSchool ? `${dojoBase}/plan` : sectionPath(selectedDojo, 'alumnos')}
+              className="heroChip"
+            >
               Plan {selectedBilling.planName} · {selectedBilling.used}
               {selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''} alumnos
             </Link>
@@ -672,27 +686,29 @@ export default function ProfessorDashboard() {
         </div>
       </section>
 
-      <SetupChecklist dojoId={selectedDojo} />
+      {leadsSchool ? <SetupChecklist dojoId={selectedDojo} /> : null}
 
       <section className="stack" style={{ gap: 10 }}>
         <SectionTitle>Pendientes</SectionTitle>
         <div className="actionList">
           {selectedBilling?.status === 'PAST_DUE' ? (
             <ActionRow
-              to={`${dojoBase}/plan`}
+              to={leadsSchool ? `${dojoBase}/plan` : undefined}
               icon={<IconWallet />}
               tone="strike"
               title="No pudimos cobrar el plan"
-              detail="Revisa tu tarjeta en Mercado Pago."
+              detail={leadsSchool ? 'Revisa tu tarjeta en Mercado Pago.' : 'Avísale al sensei de la escuela.'}
             />
           ) : null}
           {selectedBilling?.atCap ? (
             <ActionRow
-              to={`${dojoBase}/plan`}
+              to={leadsSchool ? `${dojoBase}/plan` : undefined}
               icon={<IconWallet />}
               tone="strike"
               title="Cupo de alumnos completo"
-              detail="Sube de plan para agregar más alumnos."
+              detail={
+                leadsSchool ? 'Sube de plan para agregar más alumnos.' : 'Avísale al sensei de la escuela.'
+              }
             />
           ) : null}
           {feesMissing ? (
@@ -1157,21 +1173,25 @@ export default function ProfessorDashboard() {
           hint="Asistencia y avance"
         />
         <Tile to={`${dojoBase}/torneos`} icon={<IconMedal />} label="Torneos" hint="Resultados" />
-        <Tile
-          to={`${dojoBase}/pagina`}
-          icon={<IconDojo />}
-          label="Página pública"
-          hint="Horario y clase de prueba"
-          badge={newTrials || null}
-        />
+        {leadsSchool ? (
+          <Tile
+            to={`${dojoBase}/pagina`}
+            icon={<IconDojo />}
+            label="Página pública"
+            hint="Horario y clase de prueba"
+            badge={newTrials || null}
+          />
+        ) : null}
       </TileGroup>
       <TileGroup title="Escuela">
-        <Tile
-          to={`${dojoBase}/plan`}
-          icon={<IconWallet />}
-          label="Plan"
-          hint={selectedBilling ? `${selectedBilling.planName} · ${selectedBilling.used}${selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''}` : 'Cupo y pago'}
-        />
+        {leadsSchool ? (
+          <Tile
+            to={`${dojoBase}/plan`}
+            icon={<IconWallet />}
+            label="Plan"
+            hint={selectedBilling ? `${selectedBilling.planName} · ${selectedBilling.used}${selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''}` : 'Cupo y pago'}
+          />
+        ) : null}
         {canSwitch ? (
           <Tile
             to="/professor"
@@ -1186,6 +1206,7 @@ export default function ProfessorDashboard() {
           label="Actualizar"
           hint={loadingDojoData ? 'Cargando…' : 'Traer lo último'}
         />
+        <Tile to="/ayuda" icon={<IconBook />} label="Ayuda" hint="Guías y soporte" />
       </TileGroup>
     </>
   );

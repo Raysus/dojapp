@@ -57,7 +57,8 @@ export default function TermsPage() {
         <p>
           Buscamos continuidad razonable del servicio, sin garantizar disponibilidad ininterrumpida.
           Habrá mantenciones y, en casos graves, podemos suspender cuentas que pongan en riesgo el
-          sistema.
+          sistema. La meta de disponibilidad y los tiempos de respuesta del soporte están en{' '}
+          <Link to="/soporte">Soporte</Link>.
         </p>
 
         <h3>6. Limitación de responsabilidad</h3>

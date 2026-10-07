@@ -102,7 +102,9 @@ export default function DojoAttendance() {
   const [pendingSync, setPendingSync] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<AttendanceRow[]>([]);
-  const [pinMode, setPinMode] = useState<'setup' | 'exit' | null>(null);
+  const [pinMode, setPinMode] = useState<'setup' | 'exit' | null>(() =>
+    tatami && !readTatamiPin() ? 'setup' : null,
+  );
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [slots, setSlots] = useState<CachedClassSlot[]>([]);
@@ -463,6 +465,7 @@ export default function DojoAttendance() {
         setPinMode(null);
         setPin('');
         setPinError(null);
+        if (tatami && !readTatamiPin()) setSearchParams({}, { replace: true });
       }}
     />
   ) : null;
@@ -482,6 +485,10 @@ export default function DojoAttendance() {
           onExit={() => {
             setPin('');
             setPinError(null);
+            if (!readTatamiPin()) {
+              setSearchParams({}, { replace: true });
+              return;
+            }
             setPinMode('exit');
           }}
           classPlan={classPlan}
@@ -614,7 +621,14 @@ export default function DojoAttendance() {
         <EmptyState
           icon={<IconDojo />}
           title="Sin alumnos"
-          description="Esta escuela no tiene alumnos registrados todavía. Pide a un admin que asigne alumnos."
+          description="Esta escuela no tiene alumnos registrados todavía."
+          action={
+            dojoId ? (
+              <Link className="button" to={`/professor/dojos/${dojoId}/alumnos`}>
+                Agregar alumnos
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
         <div className="card">
