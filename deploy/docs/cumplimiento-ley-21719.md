@@ -34,6 +34,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 | 12 | Registro de accesos web (Caddy) | IP, fecha, URL (sin tokens ni Referer), navegador, país | Visitantes de los 3 sitios | Seguridad, detección de abusos, diagnóstico | Interés legítimo | 30 días (rotación automática) | Hosting; Cloudflare (proxy) |
 | 13 | Respaldo cifrado de la BD | Copia de todos los datos de Dojirapp (cifrada AES-256) | Todos los titulares de Dojirapp | Continuidad y recuperación ante incidentes | Interés legítimo / obligación de seguridad | Servidor: 60 días; correo del responsable: hasta 12 meses | Hosting; Google (Gmail, solo archivo cifrado); Resend (envío) |
 | 14 | Visitas a la demo (`DemoLead`) | Nombre, email, escuela (opcional), rol elegido, n.º de visitas, fecha | Prospectos | Saber quién visita la demo; contacto comercial solo con casilla aparte (`contactOk`) | Consentimiento (casilla obligatoria para entrar; correos comerciales: casilla opcional) | 12 meses desde la última visita (purge automático) | Operador |
+| 15 | Pago del plan (`BillingCheckout`, `BillingCharge`, `DojoSubscription`) | Correo de la cuenta de Mercado Pago, plan, monto, fecha y estado de cada cobro (sin datos de tarjeta) | Sensei / profesor que paga | Cobrar el plan de Dojirapp y activar o bajar el plan | Contrato | Mientras la escuela use el servicio + 24 meses | Hosting; Mercado Pago (procesa el cobro como responsable de los datos de pago) |
 
 ## Canales ARCO
 

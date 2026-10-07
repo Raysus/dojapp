@@ -641,10 +641,10 @@ export default function ProfessorDashboard() {
             </span>
           )}
           {selectedBilling ? (
-            <span className="heroChip">
+            <Link to={`${dojoBase}/plan`} className="heroChip">
               Plan {selectedBilling.planName} · {selectedBilling.used}
               {selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''} alumnos
-            </span>
+            </Link>
           ) : null}
         </div>
         <div className="heroStats">
@@ -674,9 +674,18 @@ export default function ProfessorDashboard() {
       <section className="stack" style={{ gap: 10 }}>
         <SectionTitle>Pendientes</SectionTitle>
         <div className="actionList">
+          {selectedBilling?.status === 'PAST_DUE' ? (
+            <ActionRow
+              to={`${dojoBase}/plan`}
+              icon={<IconWallet />}
+              tone="strike"
+              title="No pudimos cobrar el plan"
+              detail="Revisa tu tarjeta en Mercado Pago."
+            />
+          ) : null}
           {selectedBilling?.atCap ? (
             <ActionRow
-              to="/planes"
+              to={`${dojoBase}/plan`}
               icon={<IconWallet />}
               tone="strike"
               title="Cupo de alumnos completo"
@@ -827,11 +836,11 @@ export default function ProfessorDashboard() {
       ) : null}
       {selectedBilling?.atCap ? (
         <p className="alert error">
-          Cupo completo. Sube de plan o revisa los{' '}
-          <Link className="link" to="/planes">
-            planes
-          </Link>
-          .
+          Cupo completo.{' '}
+          <Link className="link" to={`${dojoBase}/plan`}>
+            Sube de plan
+          </Link>{' '}
+          para agregar más alumnos.
         </p>
       ) : null}
 
@@ -1154,6 +1163,12 @@ export default function ProfessorDashboard() {
         />
       </TileGroup>
       <TileGroup title="Escuela">
+        <Tile
+          to={`${dojoBase}/plan`}
+          icon={<IconWallet />}
+          label="Plan"
+          hint={selectedBilling ? `${selectedBilling.planName} · ${selectedBilling.used}${selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''}` : 'Cupo y pago'}
+        />
         {canSwitch ? (
           <Tile
             to="/professor"

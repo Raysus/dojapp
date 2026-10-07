@@ -35,6 +35,7 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: /^\/dojos\/[^/]+\/finance$/, title: 'Caja' },
   { match: /^\/dojos\/[^/]+\/mensualidades$/, title: 'Mensualidades' },
   { match: /^\/dojos\/[^/]+\/pagina$/, title: 'Página pública' },
+  { match: /^\/dojos\/[^/]+\/plan$/, title: 'Plan de la escuela' },
   { match: /^\/dojos\/[^/]+\/consents$/, title: 'Autorizaciones' },
   { match: /^\/dojos\/[^/]+\/horario$/, title: 'Horario' },
   { match: /^\/dojos\/[^/]+\/seguimiento$/, title: 'Seguimiento' },

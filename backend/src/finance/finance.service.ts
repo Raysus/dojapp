@@ -373,7 +373,7 @@ export class FinanceService {
       notices.push({
         tone: 'info',
         title: `Plan ${input.usage.planName}`,
-        text: `El plan de la sede es ${input.usage.priceCents.toLocaleString('es-CL')} CLP al mes + IVA. Anótalo como gasto el día que lo pagues.`,
+        text: `El plan de la sede es ${input.usage.priceCents.toLocaleString('es-CL')} CLP al mes. Anótalo como gasto el día que lo pagues.`,
       })
     }
 

@@ -132,6 +132,15 @@ export default function AdminBillingPanel() {
                           </option>
                         ))}
                       </select>
+                      {dojo.subscription?.provider === 'MERCADOPAGO' ? (
+                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                          {dojo.subscription.endsAt
+                            ? `Mercado Pago · cancelado, termina el ${new Date(dojo.subscription.endsAt).toLocaleDateString('es-CL')}`
+                            : dojo.subscription.status === 'PAST_DUE'
+                              ? 'Mercado Pago · cobro rechazado'
+                              : 'Mercado Pago · pago automático'}
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 )

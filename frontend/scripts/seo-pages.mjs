@@ -19,7 +19,7 @@ export const PAGES = [
     route: '/planes',
     title: 'Planes y precios · Dojirapp',
     description:
-      'Planes de Dojirapp según cuántos alumnos tiene tu escuela. Todo incluido, valores mensuales + IVA y un plan gratis para probar.',
+      'Planes de Dojirapp según cuántos alumnos tiene tu escuela. Todo incluido, valores mensuales y un plan gratis para probar.',
     priority: '0.9',
   },
   {

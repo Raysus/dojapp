@@ -26,6 +26,21 @@ export type BillingUsage = {
   atCap: boolean
   status: 'ACTIVE' | 'PAST_DUE' | 'CANCELLED'
   capabilities?: Array<'exam_readiness_stats' | 'multi_dojo'>
+  provider?: 'NONE' | 'MERCADOPAGO' | 'TRANSBANK'
+  nextChargeAt?: string | null
+  endsAt?: string | null
+  payerEmail?: string | null
+  onlinePayments?: boolean
+}
+
+export type PlanCharge = {
+  id: string
+  amountCents: number
+  currency: string
+  status: string
+  paymentStatus: string | null
+  chargedAt: string | null
+  createdAt: string
 }
 
 export type BillingInquiryInput = {
@@ -43,6 +58,9 @@ export type AdminDojoBilling = {
   style: { name: string } | null
   subscription: {
     status: string
+    provider?: string
+    nextChargeAt?: string | null
+    endsAt?: string | null
     plan: {
       id: string
       slug: string
@@ -68,6 +86,26 @@ export async function submitBillingInquiry(body: BillingInquiryInput) {
 export async function getDojoBilling(dojoId: string) {
   const res = await api.get(`/dojos/${dojoId}/billing`)
   return res.data as BillingUsage
+}
+
+export async function startPlanCheckout(dojoId: string, planSlug: string, payerEmail: string) {
+  const res = await api.post(`/dojos/${dojoId}/billing/checkout`, { planSlug, payerEmail })
+  return res.data as { url: string }
+}
+
+export async function syncDojoBilling(dojoId: string) {
+  const res = await api.post(`/dojos/${dojoId}/billing/sync`)
+  return res.data as BillingUsage
+}
+
+export async function cancelPlanSubscription(dojoId: string) {
+  const res = await api.post(`/dojos/${dojoId}/billing/cancel`)
+  return res.data as BillingUsage
+}
+
+export async function listPlanCharges(dojoId: string) {
+  const res = await api.get(`/dojos/${dojoId}/billing/charges`)
+  return res.data as PlanCharge[]
 }
 
 export async function listAdminBillingDojos() {

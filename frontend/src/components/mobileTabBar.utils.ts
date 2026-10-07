@@ -34,6 +34,7 @@ const hideTabBarPatterns = [
   /^\/dojos\/[^/]+\/finance$/,
   /^\/dojos\/[^/]+\/mensualidades$/,
   /^\/dojos\/[^/]+\/pagina$/,
+  /^\/dojos\/[^/]+\/plan$/,
   /^\/dojos\/[^/]+\/consents$/,
 ];
 
@@ -57,7 +58,7 @@ const ACCOUNT_TAB: TabItem = {
 };
 
 const DOJO_TOOL_ROUTE =
-  /^\/dojos\/[^/]+\/(horario|seguimiento|grados|torneos|libreta|planes-de-clase|exams|consents|finance|mensualidades|pagina|stats|contents)(\/|$)/;
+  /^\/dojos\/[^/]+\/(horario|seguimiento|grados|torneos|libreta|planes-de-clase|exams|consents|finance|mensualidades|pagina|plan|stats|contents)(\/|$)/;
 
 export const ADMIN_SECTIONS = ['catalog', 'users', 'content', 'billing', 'monitoring'] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];

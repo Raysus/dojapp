@@ -162,6 +162,7 @@ model User {
   passwordTokens           PasswordToken[]
   orders                   Order[]
   ledgerEntries            LedgerEntry[]             @relation("LedgerCreatedBy")
+  billingCheckouts         BillingCheckout[]         @relation("BillingCheckoutCreatedBy")
   ledgerDues               LedgerEntry[]             @relation("LedgerStudent")
   studentFees              StudentFee[]              @relation("StudentFeeStudent")
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
@@ -295,6 +296,8 @@ model Dojo {
   channels                 Channel[]
   products                 Product[]
   subscription             DojoSubscription?
+  billingCheckouts         BillingCheckout[]
+  billingCharges           BillingCharge[]
   ledgerEntries            LedgerEntry[]
   events                   DojoEvent[]
   consentRecords           ConsentRecord[]
@@ -863,6 +866,7 @@ model BillingPlan {
   active            Boolean @default(true)
 
   subscriptions DojoSubscription[]
+  checkouts     BillingCheckout[]
 }
 
 model DojoSubscription {
@@ -876,10 +880,61 @@ model DojoSubscription {
   planId String
   plan   BillingPlan @relation(fields: [planId], references: [id])
 
+  /// Set while the plan is paid through a Mercado Pago subscription (preapproval).
+  provider     PaymentProvider @default(NONE)
+  externalId   String?         @unique
+  payerEmail   String?
+  nextChargeAt DateTime?
+  /// The paid plan stays until this moment, then the school drops to the free plan.
+  endsAt       DateTime?
+
   startedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([planId, status])
+}
+
+/// A sensei started paying a plan in Mercado Pago. Becomes the subscription once authorized.
+model BillingCheckout {
+  id          String                @id @default(uuid())
+  status      BillingCheckoutStatus @default(PENDING)
+  externalId  String?               @unique
+  payerEmail  String
+  amountCents Int
+  dojoId      String
+  dojo        Dojo                  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        BillingPlan           @relation(fields: [planId], references: [id])
+  createdById String?
+  createdBy   User?                 @relation("BillingCheckoutCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([dojoId, createdAt])
+}
+
+enum BillingCheckoutStatus {
+  PENDING
+  AUTHORIZED
+  CANCELLED
+}
+
+/// One monthly charge of a Mercado Pago subscription.
+model BillingCharge {
+  id            String    @id @default(uuid())
+  externalId    String    @unique
+  preapprovalId String
+  dojoId        String
+  dojo          Dojo      @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  amountCents   Int
+  currency      String    @default("CLP")
+  status        String
+  paymentStatus String?
+  chargedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([dojoId, createdAt])
 }
 
 model BillingInquiry {

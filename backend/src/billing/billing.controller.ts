@@ -1,11 +1,23 @@
-import { Body, Controller, Get, Post } from '@nestjs/common'
+import { Body, Controller, Get, Headers, HttpCode, Post, Query, UnauthorizedException } from '@nestjs/common'
+import { SkipThrottle } from '@nestjs/throttler'
 import { Public } from '../auth/decorators/public.decorator'
 import { BillingService } from './billing.service'
 import { CreateBillingInquiryDto } from './dto/create-inquiry.dto'
+import { isValidMercadoPagoSignature } from './mercadopago.signature'
+import { PlanSubscriptionService } from './plan-subscription.service'
+
+type MercadoPagoNotification = {
+  type?: string
+  topic?: string
+  data?: { id?: string | number }
+}
 
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly subscriptions: PlanSubscriptionService,
+  ) {}
 
   @Public()
   @Get('plans')
@@ -17,5 +29,27 @@ export class BillingController {
   @Post('inquiries')
   createInquiry(@Body() dto: CreateBillingInquiryDto) {
     return this.billing.createInquiry(dto)
+  }
+
+  /** Mercado Pago webhook. The payload is only a hint: the state is always re-read from its API. */
+  @Public()
+  @SkipThrottle()
+  @HttpCode(200)
+  @Post('mercadopago/notifications')
+  async mercadoPagoNotification(
+    @Query() query: Record<string, string | undefined>,
+    @Body() body: MercadoPagoNotification,
+    @Headers('x-signature') signature?: string,
+    @Headers('x-request-id') requestId?: string,
+  ) {
+    const dataId = query['data.id'] ?? query.id ?? (body?.data?.id != null ? String(body.data.id) : undefined)
+    const topic = query.type ?? query.topic ?? body?.type ?? body?.topic
+
+    const secret = process.env.MP_WEBHOOK_SECRET?.trim()
+    if (secret && !isValidMercadoPagoSignature({ secret, signature, requestId, dataId: query['data.id'] ?? dataId })) {
+      throw new UnauthorizedException()
+    }
+
+    return this.subscriptions.handleNotification(topic, dataId)
   }
 }

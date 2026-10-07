@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, SubscriptionStatus } from '@prisma/client'
+import { DojoRole, PaymentProvider, SubscriptionStatus } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import {
   BILLING_PLANS,
@@ -9,6 +9,7 @@ import {
   planHasCapability,
   type PlanCapability,
 } from './plans.catalog'
+import { isMercadoPagoEnabled } from './mercadopago.client'
 
 export type BillingUsage = {
   dojoId: string
@@ -23,6 +24,11 @@ export type BillingUsage = {
   atCap: boolean
   status: SubscriptionStatus
   capabilities: PlanCapability[]
+  provider: PaymentProvider
+  nextChargeAt: Date | null
+  endsAt: Date | null
+  payerEmail: string | null
+  onlinePayments: boolean
 }
 
 @Injectable()
@@ -57,13 +63,28 @@ export class BillingService {
     const existing = await this.prisma.dojoSubscription.findUnique({
       where: { dojoId },
     })
-    if (existing) return existing
+    if (existing && !(existing.endsAt && existing.endsAt <= new Date())) return existing
 
     const plan = await this.prisma.billingPlan.findUnique({
       where: { slug: DEFAULT_PLAN_SLUG },
     })
     if (!plan) {
       throw new BadRequestException('No hay un plan gratuito configurado')
+    }
+
+    if (existing) {
+      return this.prisma.dojoSubscription.update({
+        where: { dojoId },
+        data: {
+          planId: plan.id,
+          status: SubscriptionStatus.ACTIVE,
+          provider: PaymentProvider.NONE,
+          externalId: null,
+          payerEmail: null,
+          nextChargeAt: null,
+          endsAt: null,
+        },
+      })
     }
 
     return this.prisma.dojoSubscription.create({
@@ -102,6 +123,11 @@ export class BillingService {
       atCap: isAtStudentCap(used, cap),
       status: subscription.status,
       capabilities: [...(PLAN_CAPABILITIES[subscription.plan.slug] ?? [])],
+      provider: subscription.provider,
+      nextChargeAt: subscription.nextChargeAt,
+      endsAt: subscription.endsAt,
+      payerEmail: subscription.payerEmail,
+      onlinePayments: isMercadoPagoEnabled(),
     }
   }
 
@@ -152,7 +178,7 @@ export class BillingService {
 
     return this.prisma.dojoSubscription.upsert({
       where: { dojoId },
-      update: { planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null },
+      update: { planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null, endsAt: null },
       create: { dojoId, planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null },
       include: { plan: true },
     })
@@ -166,8 +192,9 @@ export class BillingService {
     planSlug: string
     message?: string
   }) {
-    const plan = BILLING_PLANS.find(p => p.slug === body.planSlug)
-      ?? (await this.prisma.billingPlan.findUnique({ where: { slug: body.planSlug } }))
+    const plan =
+      BILLING_PLANS.find(p => p.slug === body.planSlug) ??
+      (await this.prisma.billingPlan.findUnique({ where: { slug: body.planSlug } }))
     if (!plan) throw new BadRequestException('Plan de interés inválido')
 
     return this.prisma.billingInquiry.create({
@@ -199,6 +226,9 @@ export class BillingService {
         subscription: {
           select: {
             status: true,
+            provider: true,
+            nextChargeAt: true,
+            endsAt: true,
             plan: {
               select: {
                 id: true,

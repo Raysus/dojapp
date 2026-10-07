@@ -95,6 +95,12 @@ export default function PrivacyPage() {
           <li>Pedidos de tienda (si aplica): correo del comprador y detalle del pedido.</li>
           <li>Solicitudes de plan: nombre, escuela, correo, estilo y mensaje.</li>
           <li>
+            Pago del plan con Mercado Pago (si la escuela paga en línea): el correo de la cuenta de
+            Mercado Pago que indica el profesor, el plan, y el monto, la fecha y el resultado de cada
+            cobro. Los datos de la tarjeta se ingresan directamente en Mercado Pago; Dojirapp no los
+            ve ni los guarda.
+          </li>
+          <li>
             Visitas a la escuela de ejemplo (demo): nombre, correo, escuela (opcional), con qué rol
             entraste, cuántas veces y la fecha de la última visita. Solo te escribimos si marcaste
             que aceptas recibir correos; puedes retirar ese permiso cuando quieras.
@@ -185,11 +191,20 @@ export default function PrivacyPage() {
           Cloudflare (Estados Unidos) está delante del sitio para cifrar la conexión y bloquear
           ataques; por eso ve la dirección IP y las páginas que visitas, y no instala cookies.
         </p>
+        <p>
+          Cuando una escuela paga su plan en línea, Mercado Pago procesa el cobro. Recibe el correo
+          que indica el profesor, el nombre del plan y el monto, y trata los datos de pago según su
+          propia política de privacidad.
+        </p>
 
         <h3>6. Conservación</h3>
         <ul>
           <li>Cuentas activas: mientras dure el servicio; tras baja, hasta {LEGAL.retentionAccountMonths} meses salvo obligación legal.</li>
           <li>Solicitudes de plan y derechos: hasta {LEGAL.retentionLeadMonths} meses.</li>
+          <li>
+            Historial de pagos del plan: mientras la escuela use el servicio y hasta{' '}
+            {LEGAL.retentionAccountMonths} meses después.
+          </li>
           <li>
             Visitas a la escuela de ejemplo: {LEGAL.retentionDemoLeadMonths} meses desde la última
             visita, con borrado automático.

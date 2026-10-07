@@ -715,7 +715,7 @@ export default function LandingPage() {
             <p className="kicker">Planes</p>
             <h2 className="landingH2">Elige según cuántos alumnos tienes</h2>
             <p className="landingIntro">
-              Lo que cambia es cuántos alumnos puedes tener. Valores mensuales + IVA.
+              Lo que cambia es cuántos alumnos puedes tener. Valores mensuales.
             </p>
 
             <div className="plan-grid landingPlans">

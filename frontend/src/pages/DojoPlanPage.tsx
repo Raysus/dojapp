@@ -1,0 +1,307 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { formatClp, formatPlanPrice, formatSeatCap } from '../brand'
+import LoadingCard from '../components/ui/LoadingCard'
+import PageHeader from '../components/ui/PageHeader'
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { schoolBack } from '../platform/routes'
+import {
+  cancelPlanSubscription,
+  getDojoBilling,
+  listPlanCharges,
+  listPublicPlans,
+  startPlanCheckout,
+  syncDojoBilling,
+  type BillingUsage,
+  type PlanCharge,
+  type PublicBillingPlan,
+} from '../services/billing.service'
+import { apiErrorMessage } from '../utils/apiError'
+
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
+
+function chargeLabel(charge: PlanCharge) {
+  if (charge.paymentStatus === 'approved') return { text: 'Pagado', className: 'pill pill-ready' }
+  if (charge.paymentStatus === 'rejected') return { text: 'Rechazado', className: 'pill pill-exam' }
+  return { text: 'En proceso', className: 'pill' }
+}
+
+export default function DojoPlanPage() {
+  const { dojoId } = useParams()
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const returning = params.get('pago') === 'listo'
+
+  const [usage, setUsage] = useState<BillingUsage | null>(null)
+  const [plans, setPlans] = useState<PublicBillingPlan[]>([])
+  const [charges, setCharges] = useState<PlanCharge[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [choosing, setChoosing] = useState<string | null>(null)
+  const [payerEmail, setPayerEmail] = useState(user?.email ?? '')
+  const [busy, setBusy] = useState(false)
+  const polls = useRef(0)
+
+  const load = useCallback(async () => {
+    if (!dojoId) return
+    try {
+      const [current, list, history] = await Promise.all([
+        returning ? syncDojoBilling(dojoId) : getDojoBilling(dojoId),
+        listPublicPlans(),
+        listPlanCharges(dojoId),
+      ])
+      setUsage(current)
+      setPlans(list)
+      setCharges(history)
+      setError(null)
+    } catch (e) {
+      setError(getNetworkErrorMessage(e) ?? apiErrorMessage(e) ?? 'No se pudo cargar el plan de la escuela.')
+    } finally {
+      setLoading(false)
+    }
+  }, [dojoId, returning])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const paidOnline = usage?.provider === 'MERCADOPAGO' && !usage.endsAt
+
+  useEffect(() => {
+    if (!returning || !dojoId || !usage) return
+    if (paidOnline) {
+      setNotice(`Listo. Tu escuela ya está en el plan ${usage.planName}.`)
+      setParams({}, { replace: true })
+      return
+    }
+    if (polls.current >= 6) {
+      setNotice('Mercado Pago todavía no confirma el pago. Si lo completaste, se verá aquí en unos minutos.')
+      setParams({}, { replace: true })
+      return
+    }
+    const timer = window.setTimeout(() => {
+      polls.current += 1
+      syncDojoBilling(dojoId)
+        .then(setUsage)
+        .catch(() => undefined)
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [returning, dojoId, usage, paidOnline, setParams])
+
+  const pay = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!dojoId || !choosing) return
+    setBusy(true)
+    setError(null)
+    try {
+      const { url } = await startPlanCheckout(dojoId, choosing, payerEmail.trim())
+      window.location.assign(url)
+    } catch (err) {
+      setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo abrir Mercado Pago.')
+      setBusy(false)
+    }
+  }
+
+  const cancel = async () => {
+    if (!dojoId || !usage) return
+    const until = usage.nextChargeAt ? ` hasta el ${longDate(usage.nextChargeAt)}` : ''
+    const free = plans.find(p => p.priceCents === 0 && !p.requiresQuote)
+    const after = free
+      ? `, y después pasa al plan ${free.name} (${formatSeatCap(free.maxActiveStudents).toLowerCase()})`
+      : ''
+    if (!window.confirm(`Tu escuela sigue en el plan ${usage.planName}${until}${after}. ¿Dejar de pagar?`))
+      return
+    setBusy(true)
+    setError(null)
+    try {
+      setUsage(await cancelPlanSubscription(dojoId))
+      setNotice('Listo, ya no se cobrará el próximo mes.')
+    } catch (err) {
+      setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo cancelar el pago.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const header = (
+    <PageHeader
+      title="Plan de la escuela"
+      subtitle="Elige el plan según cuántos alumnos tienes. Se paga con Mercado Pago y se renueva solo cada mes."
+      back={schoolBack(dojoId)}
+    />
+  )
+
+  if (loading) {
+    return (
+      <div className="stack">
+        {header}
+        <LoadingCard message="Cargando el plan…" />
+      </div>
+    )
+  }
+
+  if (!usage) {
+    return (
+      <div className="stack">
+        {header}
+        <div className="alert error">{error ?? 'No se pudo cargar el plan de la escuela.'}</div>
+      </div>
+    )
+  }
+
+  const free = plans.find(p => p.priceCents === 0 && !p.requiresQuote)
+
+  return (
+    <div className="stack">
+      {header}
+      {error ? <div className="alert error">{error}</div> : null}
+      {notice ? <div className="alert success">{notice}</div> : null}
+      {returning && !paidOnline ? <div className="alert">Confirmando el pago con Mercado Pago…</div> : null}
+
+      <section className="card stack">
+        <div className="cashMovesHead">
+          <h3>Plan {usage.planName}</h3>
+          {usage.status === 'PAST_DUE' ? (
+            <span className="pill pill-exam">Pago pendiente</span>
+          ) : paidOnline ? (
+            <span className="pill pill-ready">Pago automático</span>
+          ) : null}
+        </div>
+        <p>
+          {usage.used} {usage.used === 1 ? 'alumno' : 'alumnos'}
+          {usage.cap != null ? ` de ${usage.cap}` : ''} en la lista.
+        </p>
+
+        {usage.status === 'PAST_DUE' ? (
+          <div className="alert error">
+            No pudimos cobrar el último mes. Mercado Pago lo volverá a intentar en los próximos días; revisa
+            que tu tarjeta tenga cupo. Mientras tanto no puedes agregar alumnos nuevos.
+          </div>
+        ) : null}
+
+        {paidOnline ? (
+          <>
+            <p className="muted">
+              Se cobra {formatClp(usage.priceCents)} cada mes con Mercado Pago
+              {usage.payerEmail ? ` (cuenta ${usage.payerEmail})` : ''}.
+              {usage.nextChargeAt ? ` Próximo cobro: ${longDate(usage.nextChargeAt)}.` : ''}
+            </p>
+            <div className="formActions">
+              <button
+                className="button secondary small"
+                type="button"
+                disabled={busy}
+                onClick={() => void cancel()}
+              >
+                Dejar de pagar
+              </button>
+            </div>
+          </>
+        ) : usage.endsAt ? (
+          <p className="muted">
+            Ya no se cobra. Sigues en el plan {usage.planName} hasta el {longDate(usage.endsAt)}
+            {free ? `; después pasas al plan ${free.name}` : ''}.
+          </p>
+        ) : usage.priceCents > 0 ? (
+          <p className="muted">Este plan lo acordaste directamente con nosotros.</p>
+        ) : null}
+      </section>
+
+      <div className="plan-grid">
+        {plans.map(plan => {
+          const current = plan.slug === usage.planSlug
+          const tooSmall = plan.maxActiveStudents != null && usage.used > plan.maxActiveStudents
+          const payable = !plan.requiresQuote && plan.priceCents > 0
+          return (
+            <article key={plan.slug} className={`card plan-card${current ? ' highlighted' : ''}`}>
+              {current ? <div className="pill pill-ready">Tu plan</div> : null}
+              <h2>{plan.name}</h2>
+              <p className="plan-price">{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</p>
+              <p className="muted">{formatSeatCap(plan.maxActiveStudents)}</p>
+              {plan.description ? <p style={{ marginTop: 10 }}>{plan.description}</p> : null}
+
+              {current && (paidOnline || !payable) ? null : plan.requiresQuote ? (
+                <Link className="button secondary" to="/planes">
+                  Conversemos
+                </Link>
+              ) : !payable ? (
+                paidOnline ? (
+                  <p className="muted">Para volver a este plan, deja de pagar el plan actual.</p>
+                ) : null
+              ) : tooSmall ? (
+                <p className="muted">
+                  Tienes {usage.used} alumnos y este plan admite hasta {plan.maxActiveStudents}.
+                </p>
+              ) : !usage.onlinePayments ? (
+                <Link className="button secondary" to="/planes">
+                  Escríbenos para cambiarte
+                </Link>
+              ) : choosing === plan.slug ? (
+                <form className="stack" onSubmit={pay}>
+                  <label className="fieldLabel">
+                    Correo de tu cuenta de Mercado Pago
+                    <input
+                      className="input"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={payerEmail}
+                      onChange={e => setPayerEmail(e.target.value)}
+                    />
+                  </label>
+                  <p className="muted" style={{ fontSize: 13 }}>
+                    Tiene que ser el mismo con el que entras a Mercado Pago, o el pago no pasa. Se cobran{' '}
+                    {formatClp(plan.priceCents)} hoy y luego cada mes; puedes dejar de pagar cuando quieras.
+                    {paidOnline ? ' El plan actual deja de cobrarse.' : ''}
+                  </p>
+                  <div className="formActions">
+                    <button className="button" type="submit" disabled={busy}>
+                      {busy ? 'Abriendo Mercado Pago…' : 'Ir a Mercado Pago'}
+                    </button>
+                    <button
+                      className="button secondary small"
+                      type="button"
+                      onClick={() => setChoosing(null)}
+                    >
+                      Volver
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button className="button" type="button" onClick={() => setChoosing(plan.slug)}>
+                  {current
+                    ? 'Pagar este plan con Mercado Pago'
+                    : paidOnline
+                    ? 'Cambiar a este plan'
+                    : 'Elegir este plan'}
+                </button>
+              )}
+            </article>
+          )
+        })}
+      </div>
+
+      {charges.length ? (
+        <section className="card stack">
+          <h3>Pagos</h3>
+          <ul className="timeline compact">
+            {charges.map(charge => {
+              const label = chargeLabel(charge)
+              return (
+                <li key={charge.id} className="cashMovesHead">
+                  <span>
+                    {longDate(charge.chargedAt ?? charge.createdAt)} · {formatClp(charge.amountCents)}
+                  </span>
+                  <span className={label.className}>{label.text}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  )
+}

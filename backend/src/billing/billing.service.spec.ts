@@ -8,7 +8,7 @@ describe('BillingService', () => {
   let service: BillingService
   const prisma = {
     billingPlan: { findUnique: jest.fn(), findMany: jest.fn() },
-    dojoSubscription: { findUnique: jest.fn(), create: jest.fn(), upsert: jest.fn() },
+    dojoSubscription: { findUnique: jest.fn(), create: jest.fn(), upsert: jest.fn(), update: jest.fn() },
     dojoMembership: { count: jest.fn(), findUnique: jest.fn() },
     dojo: { findUnique: jest.fn(), findMany: jest.fn() },
     billingInquiry: { create: jest.fn(), findMany: jest.fn() },
@@ -17,12 +17,42 @@ describe('BillingService', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
     const module = await Test.createTestingModule({
-      providers: [
-        BillingService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [BillingService, { provide: PrismaService, useValue: prisma }],
     }).compile()
     service = module.get(BillingService)
+  })
+
+  it('drops an ended paid plan to the free plan', async () => {
+    prisma.dojoSubscription.findUnique.mockResolvedValue({
+      id: 'sub-1',
+      dojoId: 'dojo-1',
+      endsAt: new Date(Date.now() - 1000),
+    })
+    prisma.billingPlan.findUnique.mockResolvedValue({ id: 'plan-dojo', slug: 'dojo' })
+    prisma.dojoSubscription.update.mockResolvedValue({ id: 'sub-1' })
+
+    await service.ensureDefaultSubscription('dojo-1')
+
+    expect(prisma.dojoSubscription.update).toHaveBeenCalledWith({
+      where: { dojoId: 'dojo-1' },
+      data: {
+        planId: 'plan-dojo',
+        status: SubscriptionStatus.ACTIVE,
+        provider: 'NONE',
+        externalId: null,
+        payerEmail: null,
+        nextChargeAt: null,
+        endsAt: null,
+      },
+    })
+  })
+
+  it('keeps a cancelled paid plan until its paid month ends', async () => {
+    const existing = { id: 'sub-1', dojoId: 'dojo-1', endsAt: new Date(Date.now() + 86_400_000) }
+    prisma.dojoSubscription.findUnique.mockResolvedValue(existing)
+
+    await expect(service.ensureDefaultSubscription('dojo-1')).resolves.toBe(existing)
+    expect(prisma.dojoSubscription.update).not.toHaveBeenCalled()
   })
 
   it('allows adding a student already on the roster', async () => {
@@ -33,42 +63,34 @@ describe('BillingService', () => {
 
   it('blocks a new seat when the free plan is full', async () => {
     prisma.dojoMembership.findUnique.mockResolvedValue(null)
-    prisma.dojoSubscription.findUnique
-      .mockResolvedValueOnce({ id: 'sub-1' })
-      .mockResolvedValueOnce({
-        status: SubscriptionStatus.ACTIVE,
-        plan: {
-          id: 'plan-dojo',
-          slug: 'dojo',
-          name: 'Hajime',
-          priceCents: 0,
-          currency: 'CLP',
-          requiresQuote: false,
-          maxActiveStudents: 15,
-        },
-      })
+    prisma.dojoSubscription.findUnique.mockResolvedValueOnce({ id: 'sub-1' }).mockResolvedValueOnce({
+      status: SubscriptionStatus.ACTIVE,
+      plan: {
+        id: 'plan-dojo',
+        slug: 'dojo',
+        name: 'Hajime',
+        priceCents: 0,
+        currency: 'CLP',
+        requiresQuote: false,
+        maxActiveStudents: 15,
+      },
+    })
     prisma.dojoMembership.count.mockResolvedValue(15)
 
-    await expect(service.assertCanAddStudentSeat('dojo-1', 'user-2')).rejects.toBeInstanceOf(
-      BadRequestException,
-    )
+    await expect(service.assertCanAddStudentSeat('dojo-1', 'user-2')).rejects.toBeInstanceOf(BadRequestException)
   })
 
   it('reports exam readiness only for capable plans', async () => {
-    prisma.dojoSubscription.findUnique
-      .mockResolvedValueOnce({ id: 'sub-1' })
-      .mockResolvedValueOnce({
-        status: SubscriptionStatus.ACTIVE,
-        plan: { slug: 'honbu' },
-      })
+    prisma.dojoSubscription.findUnique.mockResolvedValueOnce({ id: 'sub-1' }).mockResolvedValueOnce({
+      status: SubscriptionStatus.ACTIVE,
+      plan: { slug: 'honbu' },
+    })
     await expect(service.hasCapability('dojo-1', 'exam_readiness_stats')).resolves.toBe(true)
 
-    prisma.dojoSubscription.findUnique
-      .mockResolvedValueOnce({ id: 'sub-1' })
-      .mockResolvedValueOnce({
-        status: SubscriptionStatus.ACTIVE,
-        plan: { slug: 'dojo' },
-      })
+    prisma.dojoSubscription.findUnique.mockResolvedValueOnce({ id: 'sub-1' }).mockResolvedValueOnce({
+      status: SubscriptionStatus.ACTIVE,
+      plan: { slug: 'dojo' },
+    })
     await expect(service.hasCapability('dojo-1', 'exam_readiness_stats')).resolves.toBe(false)
   })
 })

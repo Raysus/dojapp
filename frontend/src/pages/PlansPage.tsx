@@ -88,7 +88,7 @@ export default function PlansPage() {
         <h1>{APP_NAME}</h1>
           <p>
           Lista, asistencia, examen, familias y mensualidades vienen en todos los planes. Eliges según
-          cuántos alumnos tienes, y Hajime es gratis para probar. Valores mensuales + IVA.
+          cuántos alumnos tienes, y Hajime es gratis para probar. Valores mensuales.
         </p>
       </section>
 

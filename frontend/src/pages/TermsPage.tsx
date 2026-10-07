@@ -34,8 +34,10 @@ export default function TermsPage() {
 
         <h3>3. Planes y pagos</h3>
         <p>
-          Los precios publicados son referenciales (+ IVA cuando corresponda). Los planes de pago se
-          habilitan tras confirmación. El incumplimiento de pago puede limitar cupos o funciones.
+          Los precios publicados son mensuales y en pesos chilenos. Los planes de pago se pagan con
+          Mercado Pago y se renuevan solos cada mes hasta que dejes de pagar desde la app; el plan sigue
+          hasta el fin del mes ya pagado. Si un cobro falla, la escuela no puede agregar alumnos nuevos
+          hasta que se regularice. Los planes a medida se acuerdan directamente con nosotros.
         </p>
 
         <h3>4. Contenidos y propiedad</h3>
