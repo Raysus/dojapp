@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatClp } from '../brand'
 import { Sheet } from '../components/AppUi'
+import OnlineFeesCard from '../components/OnlineFeesCard'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
@@ -204,7 +205,7 @@ export default function DojoFees() {
   const header = (
     <PageHeader
       title="Mensualidades"
-      subtitle="Cuánto cobra la escuela: la mensualidad general, otros planes y convenios. Dojirapp lo anota; no le cobra al alumno."
+      subtitle="Cuánto cobra la escuela: la mensualidad general, otros planes y convenios."
       back={schoolBack(dojoId)}
     />
   )
@@ -412,6 +413,8 @@ export default function DojoFees() {
           ) : null}
         </section>
       ) : null}
+
+      {data.configured && dojoId ? <OnlineFeesCard dojoId={dojoId} /> : null}
 
       {data.configured && data.students.length ? (
         <section className="stack">

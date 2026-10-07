@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common'
 import { DojoRole, LedgerKind, LedgerStatus, type FeeAgreement, type FeePlan } from '@prisma/client'
+import { isMarketplaceEnabled } from '../billing/mercadopago.client'
 import { dayKey, isOverdue, todayKey } from '../finance/finance.util'
 import { PrismaService } from '../prisma/prisma.service'
 import { FeeAgreementDto, FeePlanDto, FeeSettingsDto, StudentFeeDto } from './dto/fees.dto'
@@ -34,6 +35,8 @@ export type MyFeeView = {
   agreement: { name: string; label: string } | null
   amountCents: number | null
   dueDay: number
+  /** The school takes this fee online with Mercado Pago. */
+  onlinePayment: boolean
   dues: Array<{
     id: string
     period: string
@@ -327,7 +330,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
     if (!memberships.length) return []
     const dojoIds = memberships.map(m => m.dojo.id)
 
-    const [plans, fees, dues] = await Promise.all([
+    const [plans, fees, dues, online] = await Promise.all([
       this.prisma.feePlan.findMany({ where: { dojoId: { in: dojoIds } }, select: { ...PLAN_SELECT, dojoId: true } }),
       this.prisma.studentFee.findMany({
         where: { userId: studentId, dojoId: { in: dojoIds } },
@@ -339,7 +342,11 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         take: RECENT_DUES * dojoIds.length,
         select: { id: true, dojoId: true, period: true, amountCents: true, status: true, dueOn: true },
       }),
+      isMarketplaceEnabled()
+        ? this.prisma.dojoPaymentAccount.findMany({ where: { dojoId: { in: dojoIds } }, select: { dojoId: true } })
+        : [],
     ])
+    const onlineDojos = new Set(online.map(o => o.dojoId))
     const today = todayKey()
 
     return memberships.flatMap(({ dojo }) => {
@@ -356,6 +363,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
           agreement: agreement ? { name: agreement.name, label: agreementLabel(agreement) } : null,
           amountCents: amount,
           dueDay: dojo.feeDueDay,
+          onlinePayment: onlineDojos.has(dojo.id),
           dues: dues
             .filter(d => d.dojoId === dojo.id && d.period)
             .slice(0, RECENT_DUES)

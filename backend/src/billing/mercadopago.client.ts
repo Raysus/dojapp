@@ -37,8 +37,46 @@ export type CreatePreapprovalInput = {
   status: 'pending'
 }
 
+export type MpOAuthToken = {
+  access_token: string
+  refresh_token?: string
+  expires_in: number
+  user_id: number | string
+  public_key?: string
+  live_mode?: boolean
+}
+
+export type MpPreference = { id: string; init_point: string }
+
+export type CreatePreferenceInput = {
+  items: Array<{ id: string; title: string; quantity: 1; unit_price: number; currency_id: string }>
+  payer?: { email?: string }
+  external_reference: string
+  marketplace_fee: number
+  notification_url: string
+  back_urls: { success: string; pending: string; failure: string }
+  auto_return: 'approved'
+  statement_descriptor?: string
+}
+
+export type MpPayment = {
+  id: number | string
+  status: string
+  status_detail?: string
+  external_reference?: string | null
+  transaction_amount?: number
+  currency_id?: string
+  date_approved?: string | null
+  date_created?: string | null
+}
+
 export function isMercadoPagoEnabled() {
   return !!process.env.MP_ACCESS_TOKEN?.trim()
+}
+
+/** Schools can connect their own account only when the app's OAuth credentials are set. */
+export function isMarketplaceEnabled() {
+  return !!process.env.MP_CLIENT_ID?.trim() && !!process.env.MP_CLIENT_SECRET?.trim()
 }
 
 @Injectable()
@@ -61,9 +99,59 @@ export class MercadoPagoClient {
     return this.request<MpAuthorizedPayment>('GET', `/authorized_payments/${encodeURIComponent(id)}`)
   }
 
-  private async request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
-    const token = process.env.MP_ACCESS_TOKEN?.trim()
-    if (!token) {
+  exchangeOAuthCode(code: string, redirectUri: string) {
+    return this.oauth({ grant_type: 'authorization_code', code, redirect_uri: redirectUri })
+  }
+
+  refreshOAuthToken(refreshToken: string) {
+    return this.oauth({ grant_type: 'refresh_token', refresh_token: refreshToken })
+  }
+
+  getAccount(sellerToken: string) {
+    return this.request<{ id: number; nickname?: string }>('GET', '/users/me', undefined, sellerToken)
+  }
+
+  createPreference(sellerToken: string, body: CreatePreferenceInput) {
+    return this.request<MpPreference>('POST', '/checkout/preferences', body, sellerToken)
+  }
+
+  getPayment(sellerToken: string, id: string) {
+    return this.request<MpPayment>('GET', `/v1/payments/${encodeURIComponent(id)}`, undefined, sellerToken)
+  }
+
+  async findPayments(sellerToken: string, externalReference: string) {
+    const query = new URLSearchParams({ external_reference: externalReference, sort: 'date_created', criteria: 'desc' })
+    const res = await this.request<{ results?: MpPayment[] }>(
+      'GET',
+      `/v1/payments/search?${query.toString()}`,
+      undefined,
+      sellerToken,
+    )
+    return res.results ?? []
+  }
+
+  private oauth(grant: Record<string, string>) {
+    const clientId = process.env.MP_CLIENT_ID?.trim()
+    const clientSecret = process.env.MP_CLIENT_SECRET?.trim()
+    if (!clientId || !clientSecret) {
+      throw new ServiceUnavailableException('El cobro en línea todavía no está habilitado.')
+    }
+    return this.request<MpOAuthToken>('POST', '/oauth/token', {
+      client_id: clientId,
+      client_secret: clientSecret,
+      ...grant,
+    })
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST' | 'PUT',
+    path: string,
+    body?: unknown,
+    sellerToken?: string,
+  ): Promise<T> {
+    const isOAuth = path === '/oauth/token'
+    const token = isOAuth ? undefined : (sellerToken ?? process.env.MP_ACCESS_TOKEN?.trim())
+    if (!isOAuth && !token) {
       throw new ServiceUnavailableException('Los pagos en línea todavía no están habilitados.')
     }
 
@@ -71,12 +159,15 @@ export class MercadoPagoClient {
     try {
       res = await fetch(`${API_URL}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'Content-Type': 'application/json',
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       })
     } catch (error) {
-      this.logger.warn(`Mercado Pago ${method} ${path} failed: ${(error as Error).message}`)
+      this.logger.warn(`Mercado Pago ${method} ${path.split('?')[0]} failed: ${(error as Error).message}`)
       throw new BadGatewayException('No pudimos conectar con Mercado Pago. Intenta de nuevo en unos minutos.')
     }
 
@@ -89,7 +180,7 @@ export class MercadoPagoClient {
       } catch {
         reason = 'non-JSON response'
       }
-      this.logger.warn(`Mercado Pago ${method} ${path} -> ${res.status} ${reason.slice(0, 200)}`)
+      this.logger.warn(`Mercado Pago ${method} ${path.split('?')[0]} -> ${res.status} ${reason.slice(0, 200)}`)
       throw new BadGatewayException('Mercado Pago rechazó la solicitud. Intenta de nuevo en unos minutos.')
     }
     return JSON.parse(text) as T

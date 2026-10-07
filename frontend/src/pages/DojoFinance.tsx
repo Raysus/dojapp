@@ -157,7 +157,7 @@ export default function DojoFinance() {
     if (scope === 'organization' && summary.organization) {
       return `${summary.organization.name} · todas las sedes que enseñas.`
     }
-    return 'Lo que entra y sale de la escuela. Dojirapp no le cobra al alumno.'
+    return 'Lo que entra y sale de la escuela.'
   }, [scope, summary])
 
   const openForm = (kind: LedgerKind) => {

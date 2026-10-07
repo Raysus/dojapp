@@ -192,7 +192,8 @@ function HomeSection({ data }: { data: DashboardData }) {
   const nextEvent = eventBlocks.flatMap(b => b.events)[0] ?? null;
   const latest = mainBlock ? { ...mainBlock, contents: mainBlock.contents.slice(0, 3) } : null;
   const examCall = stats.find(s => s.examCall?.called) ?? null;
-  const feeDue = data.fees.map(fee => pendingDue(fee)).find(Boolean) ?? null;
+  const feeWithDue = data.fees.find(fee => pendingDue(fee)) ?? null;
+  const feeDue = feeWithDue ? pendingDue(feeWithDue) : null;
 
   return (
     <>
@@ -277,7 +278,7 @@ function HomeSection({ data }: { data: DashboardData }) {
                 icon={<IconWallet />}
                 tone={feeDue.overdue ? 'strike' : undefined}
                 title={`Mensualidad de ${feeDue.label} ${feeDue.overdue ? 'vencida' : 'por pagar'}`}
-                detail={formatClp(feeDue.amountCents)}
+                detail={`${formatClp(feeDue.amountCents)}${feeWithDue?.onlinePayment ? ' · págala con Mercado Pago' : ''}`}
               />
             ) : null}
             {data.childCount ? (

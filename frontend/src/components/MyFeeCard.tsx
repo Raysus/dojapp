@@ -1,5 +1,6 @@
 import { formatClp } from '../brand';
 import type { MyFee } from '../services/fees.service';
+import PayDueButton from './PayDueButton';
 
 function formatDay(value: string) {
   return new Date(`${value}T12:00:00.000Z`).toLocaleDateString('es-CL', {
@@ -42,12 +43,19 @@ export default function MyFeeCard({ fee, title }: { fee: MyFee; title: string })
                   <span className="pill">Pendiente</span>
                 )}
               </div>
+              {fee.onlinePayment && due.status === 'PENDING' ? (
+                <div className="cashMove-actions">
+                  <PayDueButton dueId={due.id} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
       ) : null}
       <p className="muted" style={{ fontSize: 13 }}>
-        El pago se hace directo a la escuela. Si algo no cuadra, habla con tu profesor.
+        {fee.onlinePayment
+          ? 'Puedes pagar aquí con Mercado Pago o directo a la escuela. Si algo no cuadra, habla con tu profesor.'
+          : 'El pago se hace directo a la escuela. Si algo no cuadra, habla con tu profesor.'}
       </p>
     </div>
   );

@@ -39,6 +39,13 @@ export default function TermsPage() {
           hasta el fin del mes ya pagado. Si un cobro falla, la escuela no puede agregar alumnos nuevos
           hasta que se regularice. Los planes a medida se acuerdan directamente con nosotros.
         </p>
+        <p>
+          Si la escuela conecta su cuenta de Mercado Pago, sus alumnos y apoderados pueden pagar la
+          mensualidad desde la app. El pago lo recibe la escuela en su cuenta; Mercado Pago descuenta su
+          comisión y la comisión de {APP_NAME} (1,5% de cada pago), y la mensualidad queda pagada en la
+          Caja. Precios, devoluciones y reclamos por la mensualidad son entre la escuela y la familia; la
+          escuela puede desconectar Mercado Pago cuando quiera.
+        </p>
 
         <h3>4. Contenidos y propiedad</h3>
         <p>

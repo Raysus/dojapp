@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import ConsentChoiceList from '../components/consents/ConsentChoiceList';
 import StripeDots from '../components/StripeDots';
 import { pendingDue } from '../platform/fees';
+import PayDueButton from '../components/PayDueButton';
 import { formatClp } from '../brand';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
@@ -314,6 +315,7 @@ function ChildDojoDetail({
             ]
               .filter(Boolean)
               .join(' · ')}
+            trailing={due && fee.onlinePayment ? <PayDueButton dueId={due.id} /> : undefined}
           />
         ) : null}
 

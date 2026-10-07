@@ -163,6 +163,8 @@ model User {
   orders                   Order[]
   ledgerEntries            LedgerEntry[]             @relation("LedgerCreatedBy")
   billingCheckouts         BillingCheckout[]         @relation("BillingCheckoutCreatedBy")
+  paymentAccountsConnected DojoPaymentAccount[]      @relation("DojoPaymentAccountConnectedBy")
+  feeCheckouts             FeeCheckout[]             @relation("FeeCheckoutPayer")
   ledgerDues               LedgerEntry[]             @relation("LedgerStudent")
   studentFees              StudentFee[]              @relation("StudentFeeStudent")
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
@@ -298,6 +300,8 @@ model Dojo {
   subscription             DojoSubscription?
   billingCheckouts         BillingCheckout[]
   billingCharges           BillingCharge[]
+  paymentAccount           DojoPaymentAccount?
+  feeCheckouts             FeeCheckout[]
   ledgerEntries            LedgerEntry[]
   events                   DojoEvent[]
   consentRecords           ConsentRecord[]
@@ -813,6 +817,8 @@ model LedgerEntry {
   studentId String?
   student   User?   @relation("LedgerStudent", fields: [studentId], references: [id], onDelete: SetNull)
   period    String?
+
+  checkouts FeeCheckout[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1333,4 +1339,44 @@ model TrialRequest {
 
   @@index([dojoId, status, createdAt])
   @@index([createdAt])
+}
+
+/// Mercado Pago account a school connected (OAuth) to collect monthly fees. Tokens are stored encrypted.
+model DojoPaymentAccount {
+  dojoId         String          @id
+  provider       PaymentProvider @default(MERCADOPAGO)
+  externalUserId String
+  nickname       String?
+  accessToken    String
+  refreshToken   String?
+  expiresAt      DateTime
+  connectedById  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  dojo        Dojo  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  connectedBy User? @relation("DojoPaymentAccountConnectedBy", fields: [connectedById], references: [id], onDelete: SetNull)
+}
+
+/// One attempt to pay a monthly fee online. The school receives the money; Dojirapp keeps feeCents.
+model FeeCheckout {
+  id            String        @id @default(uuid())
+  status        PaymentStatus @default(PENDING)
+  entryId       String
+  dojoId        String
+  payerId       String?
+  preferenceId  String?
+  paymentId     String?       @unique
+  paymentStatus String?
+  amountCents   Int
+  feeCents      Int
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  entry LedgerEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  dojo  Dojo        @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  payer User?       @relation("FeeCheckoutPayer", fields: [payerId], references: [id], onDelete: SetNull)
+
+  @@index([entryId])
+  @@index([dojoId, createdAt])
 }

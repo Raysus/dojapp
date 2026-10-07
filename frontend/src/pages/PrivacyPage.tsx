@@ -101,6 +101,11 @@ export default function PrivacyPage() {
             ve ni los guarda.
           </li>
           <li>
+            Pago de mensualidades en línea (si la escuela conectó Mercado Pago): qué mensualidad se
+            pagó, quién inició el pago, el monto y su resultado, y el acceso a la cuenta de Mercado
+            Pago de la escuela (guardado cifrado). Tampoco vemos datos de tarjeta.
+          </li>
+          <li>
             Visitas a la escuela de ejemplo (demo): nombre, correo, escuela (opcional), con qué rol
             entraste, cuántas veces y la fecha de la última visita. Solo te escribimos si marcaste
             que aceptas recibir correos; puedes retirar ese permiso cuando quieras.
@@ -196,6 +201,11 @@ export default function PrivacyPage() {
           que indica el profesor, el nombre del plan y el monto, y trata los datos de pago según su
           propia política de privacidad.
         </p>
+        <p>
+          Cuando un alumno o apoderado paga una mensualidad en línea, Mercado Pago recibe el correo de
+          quien paga, el nombre del alumno, el mes, la escuela y el monto, y procesa el pago por cuenta
+          de la escuela.
+        </p>
 
         <h3>6. Conservación</h3>
         <ul>
@@ -204,6 +214,10 @@ export default function PrivacyPage() {
           <li>
             Historial de pagos del plan: mientras la escuela use el servicio y hasta{' '}
             {LEGAL.retentionAccountMonths} meses después.
+          </li>
+          <li>
+            Pagos de mensualidades en línea: mientras exista la mensualidad en la Caja de la escuela.
+            El acceso a Mercado Pago se borra cuando la escuela lo desconecta.
           </li>
           <li>
             Visitas a la escuela de ejemplo: {LEGAL.retentionDemoLeadMonths} meses desde la última

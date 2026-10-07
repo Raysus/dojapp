@@ -68,6 +68,9 @@ services:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://dojirapp.cl}
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      MP_CLIENT_ID: ${MP_CLIENT_ID:-}
+      MP_CLIENT_SECRET: ${MP_CLIENT_SECRET:-}
+      MP_MARKETPLACE_FEE_PERCENT: ${MP_MARKETPLACE_FEE_PERCENT:-1.5}
     depends_on:
       postgres:
         condition: service_healthy

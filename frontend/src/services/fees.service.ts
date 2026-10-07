@@ -51,6 +51,7 @@ export type MyFee = {
   agreement: { name: string; label: string } | null
   amountCents: number | null
   dueDay: number
+  onlinePayment?: boolean
   dues: Array<{
     id: string
     period: string
@@ -120,4 +121,37 @@ export async function generateDues(dojoId: string, period?: string) {
 
 export async function getMyFees() {
   return (await api.get<MyFee[]>('/students/me/fees')).data
+}
+
+export type PaymentAccount = {
+  enabled: boolean
+  feePercent: number
+  account: { nickname: string | null; connectedAt: string } | null
+}
+
+export type FeeCheckoutResult = {
+  status: 'PENDING' | 'PAID' | 'FAILED'
+  paymentStatus: string | null
+  amountCents: number
+  period: string | null
+}
+
+export async function getPaymentAccount(dojoId: string) {
+  return (await api.get<PaymentAccount>(`/dojos/${dojoId}/payments/account`)).data
+}
+
+export async function connectPaymentAccount(dojoId: string) {
+  return (await api.post<{ url: string }>(`/dojos/${dojoId}/payments/account/connect`)).data
+}
+
+export async function disconnectPaymentAccount(dojoId: string) {
+  return (await api.delete<PaymentAccount>(`/dojos/${dojoId}/payments/account`)).data
+}
+
+export async function startFeeCheckout(entryId: string) {
+  return (await api.post<{ url: string }>(`/payments/fees/${entryId}/checkout`)).data
+}
+
+export async function syncFeeCheckout(checkoutId: string) {
+  return (await api.post<FeeCheckoutResult>(`/payments/checkouts/${checkoutId}/sync`)).data
 }

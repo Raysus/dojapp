@@ -26,6 +26,7 @@ const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const DojoFees = lazy(() => import('./pages/DojoFees'));
 const DojoSchoolPage = lazy(() => import('./pages/DojoSchoolPage'));
 const DojoPlanPage = lazy(() => import('./pages/DojoPlanPage'));
+const FeePaymentReturnPage = lazy(() => import('./pages/FeePaymentReturnPage'));
 const SchoolPublicPage = lazy(() => import('./pages/SchoolPublicPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
@@ -276,6 +277,17 @@ export default function App() {
                   <StudentConsentsPage />
                 </LazyPage>
               </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/pago-mensualidad"
+          element={
+            <AuthGuard>
+              <LazyPage>
+                <FeePaymentReturnPage />
+              </LazyPage>
             </AuthGuard>
           }
         />
