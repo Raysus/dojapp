@@ -3,6 +3,7 @@ import { AppModule } from './app.module'
 import { Logger, ValidationPipe } from '@nestjs/common'
 import helmet from 'helmet'
 import { AllExceptionsFilter } from './common/http-exception.filter'
+import { ErrorLogService } from './error-log/error-log.service'
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -68,7 +69,7 @@ async function bootstrap() {
     }),
   )
 
-  app.useGlobalFilters(new AllExceptionsFilter())
+  app.useGlobalFilters(new AllExceptionsFilter(app.get(ErrorLogService)))
 
   const port = Number(process.env.PORT ?? 3000)
   const host = process.env.HOST ?? '0.0.0.0'

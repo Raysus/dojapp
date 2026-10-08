@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  HttpException,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
-import { CreateStudentDto } from './dto/create-student.dto';
+import { CreateStudentDto, ImportStudentsDto } from './dto/create-student.dto';
 import { ContentType, DojoRole, UserRole } from '@prisma/client';
 import {
   dojoContentWhere,
@@ -32,6 +34,21 @@ import {
 } from '../auth/password-tokens.service';
 
 const INVALID_RUT = 'El RUT no es válido. Revisa el número y el dígito verificador.';
+
+const INVITE_SPACING_MS = 600;
+
+export type ImportRowResult = {
+  index: number;
+  status: 'created' | 'enrolled' | 'already' | 'error';
+  message?: string;
+};
+
+function httpMessage(error: HttpException): string {
+  const body = error.getResponse();
+  if (typeof body === 'string') return body;
+  const message = (body as { message?: string | string[] }).message;
+  return Array.isArray(message) ? message.join('. ') : message ?? error.message;
+}
 
 const RUT_TAKEN =
   'Ese RUT ya tiene una cuenta en Dojirapp con otro correo. Pídele a la persona el correo con el que entra y agrégala con ese.';
@@ -112,6 +129,10 @@ export type StudentStatsByDojo = {
 
 @Injectable()
 export class StudentsService {
+  private readonly logger = new Logger(StudentsService.name);
+  private readonly inviteQueue: Array<() => Promise<unknown>> = [];
+  private drainingInvites = false;
+
   constructor(
     private prisma: PrismaService,
     private authz: AuthorizationService,
@@ -806,6 +827,7 @@ export class StudentsService {
     dojoId: string,
     actorUserId: string,
     dto: CreateStudentDto,
+    opts: { deferInvite?: boolean } = {},
   ) {
     await this.authz.assertDojoRole(actorUserId, dojoId, [
       DojoRole.PROFESSOR,
@@ -870,7 +892,7 @@ export class StudentsService {
 
     await this.billing.assertCanAddStudentSeat(dojoId, user?.id);
 
-    let invitation: 'sent' | 'failed' | null = null;
+    let invitation: 'sent' | 'failed' | 'pending' | null = null;
     if (!user) {
       const temporary = dto.password?.trim();
       if (!temporary && !this.passwordTokens.mailEnabled) {
@@ -893,7 +915,9 @@ export class StudentsService {
         },
         select: { id: true, email: true, name: true, role: true },
       });
-      if (!temporary) {
+      if (opts.deferInvite) {
+        invitation = 'pending';
+      } else if (!temporary) {
         invitation = (await this.passwordTokens.sendInvite(user, dojo.name)) ? 'sent' : 'failed';
       }
     } else {
@@ -929,6 +953,85 @@ export class StudentsService {
     });
 
     return { ...user, invitation };
+  }
+
+  /**
+   * Enrolls a batch from a spreadsheet. Each row goes through addStudentToDojo, so the same
+   * checks apply; one bad row never stops the rest.
+   */
+  async importStudents(dojoId: string, actorUserId: string, dto: ImportStudentsDto) {
+    await this.authz.assertDojoRole(actorUserId, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR]);
+    if (!this.passwordTokens.mailEnabled) {
+      throw new ServiceUnavailableException('El envío de correos no está activo: agrega a los alumnos uno por uno.');
+    }
+    await this.passwordTokens.assertSchoolCanInvite(dojoId);
+    const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } });
+    if (!dojo) throw new NotFoundException('La escuela no existe');
+
+    const seen = new Set<string>();
+    const results: ImportRowResult[] = [];
+    const invites: { id: string; email: string; name: string }[] = [];
+
+    for (const [index, row] of dto.rows.entries()) {
+      const email = row.email.trim().toLowerCase();
+      const rut = normalizeRut(row.rut);
+      const keys = [`e:${email}`, ...(rut ? [`r:${rut}`] : [])];
+      if (keys.some(key => seen.has(key))) {
+        results.push({ index, status: 'error', message: 'Está repetido en el archivo.' });
+        continue;
+      }
+      keys.forEach(key => seen.add(key));
+
+      const member = await this.prisma.user.findUnique({
+        where: { email },
+        select: { dojoMemberships: { where: { dojoId }, select: { role: true } } },
+      });
+      if (member?.dojoMemberships.length) {
+        results.push({ index, status: 'already' });
+        continue;
+      }
+
+      try {
+        const added = await this.addStudentToDojo(
+          dojoId,
+          actorUserId,
+          { name: row.name, email, rut: row.rut, gradeId: row.gradeId },
+          { deferInvite: true },
+        );
+        if (added.invitation === 'pending') invites.push({ id: added.id, email: added.email, name: added.name });
+        results.push({ index, status: added.invitation === 'pending' ? 'created' : 'enrolled' });
+      } catch (error) {
+        const message =
+          error instanceof HttpException ? httpMessage(error) : 'No se pudo agregar. Intenta de nuevo.';
+        if (!(error instanceof HttpException)) {
+          this.logger.warn(`Import row failed in ${dojoId}: ${(error as Error).message}`);
+        }
+        results.push({ index, status: 'error', message });
+      }
+    }
+
+    if (dto.sendInvites) {
+      for (const user of invites) this.queueInvite(user, dojo.name);
+    }
+    return { results, invitesQueued: dto.sendInvites ? invites.length : 0 };
+  }
+
+  /** One invitation at a time, so a big import stays under the mail provider's rate limit. */
+  private queueInvite(user: { id: string; email: string; name: string }, schoolName: string) {
+    this.inviteQueue.push(() => this.passwordTokens.sendInvite(user, schoolName));
+    if (!this.drainingInvites) void this.drainInvites();
+  }
+
+  private async drainInvites() {
+    this.drainingInvites = true;
+    try {
+      for (let job = this.inviteQueue.shift(); job; job = this.inviteQueue.shift()) {
+        await job().catch(error => this.logger.warn(`Import invite failed: ${(error as Error).message}`));
+        await new Promise(resolve => setTimeout(resolve, INVITE_SPACING_MS));
+      }
+    } finally {
+      this.drainingInvites = false;
+    }
   }
 
   /**

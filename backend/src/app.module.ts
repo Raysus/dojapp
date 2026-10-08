@@ -40,6 +40,7 @@ import { TeamModule } from './team/team.module'
 import { DemoModule } from './demo/demo.module'
 import { SchoolPageModule } from './school-page/school-page.module'
 import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
+import { ErrorLogModule } from './error-log/error-log.module'
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
     ]),
     PrismaModule,
     MailModule,
+    ErrorLogModule,
     HealthModule,
     UsersModule,
     AuthModule,

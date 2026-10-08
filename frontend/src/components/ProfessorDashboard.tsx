@@ -608,6 +608,17 @@ export default function ProfessorDashboard() {
     </button>
   );
 
+  const studentActions = (
+    <div className="formActions">
+      {grades.length > 0 && !selectedBilling?.atCap ? (
+        <Link className="button small secondary" to={`${dojoBase}/importar-alumnos`}>
+          Importar
+        </Link>
+      ) : null}
+      {addStudentButton}
+    </div>
+  );
+
   const studentPills = (student: DojoStudentListItem) => {
     const m = metricsById.get(student.id);
     const noPublish = noPublishIds.has(student.id);
@@ -846,7 +857,7 @@ export default function ProfessorDashboard() {
 
   const studentsSection = (
     <>
-      <SectionTitle action={addStudentButton}>
+      <SectionTitle action={studentActions}>
         {students.length} {students.length === 1 ? 'alumno' : 'alumnos'}
       </SectionTitle>
       {selectedBilling ? (

@@ -7,7 +7,7 @@ import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
 import { CallExamDto } from '../exam-calls/dto/call-exam.dto';
 import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { AssignGradeDto } from './dto/assign-grade.dto';
-import { CreateStudentDto, SetStudentRutDto } from './dto/create-student.dto';
+import { CreateStudentDto, ImportStudentsDto, SetStudentRutDto } from './dto/create-student.dto';
 import { StudentsService } from './students.service';
 
 /**
@@ -32,6 +32,13 @@ export class DojoStudentsController {
     @Req() req,
   ) {
     return this.studentsService.addStudentToDojo(dojoId, req.user.sub, dto);
+  }
+
+  @Post('import')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  importStudents(@Param('dojoId') dojoId: string, @Body() dto: ImportStudentsDto, @Req() req) {
+    return this.studentsService.importStudents(dojoId, req.user.sub, dto);
   }
 
   @Post(':studentId/password-link')

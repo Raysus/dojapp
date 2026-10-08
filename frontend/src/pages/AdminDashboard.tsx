@@ -27,6 +27,7 @@ import LoadingCard from '../components/ui/LoadingCard';
 import { SectionTabs } from '../components/AppUi';
 import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 import AdminBillingPanel from './AdminBillingPanel';
+import AdminErrorsPanel from './AdminErrorsPanel';
 import AdminRepresentatives from './AdminRepresentatives';
 import { apiErrorMessage } from '../utils/apiError';
 
@@ -1095,6 +1096,8 @@ export default function AdminDashboard() {
 
       {tab === 'monitoring' && (
         <section className="stack">
+          <AdminErrorsPanel />
+
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2>Health</h2>

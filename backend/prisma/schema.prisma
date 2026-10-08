@@ -1391,3 +1391,21 @@ model FeeCheckout {
   @@index([entryId])
   @@index([dojoId, createdAt])
 }
+
+/// One distinct app or API error, grouped by fingerprint. Messages are scrubbed of emails, RUTs and tokens.
+model AppError {
+  id          String    @id @default(uuid())
+  fingerprint String    @unique
+  source      String
+  message     String
+  stack       String?
+  path        String?
+  release     String?
+  userAgent   String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([lastSeenAt])
+}

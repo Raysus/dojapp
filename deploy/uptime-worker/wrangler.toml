@@ -15,3 +15,8 @@ MAIL_FROM = "Dojirapp <no-reply@dojirapp.cl>"
 [[kv_namespaces]]
 binding = "STATE"
 id = "7456400ab98f419e821866e0338cc501"
+
+# Read-only use: checks that the daily backup reached the off-site store.
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "378ef876ad5a44b49d2439380f34382a"

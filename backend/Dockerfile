@@ -11,7 +11,7 @@ RUN npm ci
 COPY . .
 
 RUN npx prisma generate
-RUN npm run build
+RUN npm run build && touch RELEASE
 
 FROM node:20-alpine AS runner
 
@@ -26,6 +26,7 @@ COPY prisma.config.ts ./
 RUN npm ci --omit=dev && npm install tsx && npx prisma generate && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/RELEASE ./RELEASE
 COPY --from=builder /app/src/billing/plans.catalog.ts ./src/billing/plans.catalog.ts
 COPY docker-entrypoint.sh ./
 RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh

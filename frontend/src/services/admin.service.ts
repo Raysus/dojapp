@@ -43,6 +43,29 @@ export async function getHealth() {
   return res.data as { ok: boolean; timestamp: string; uptimeSeconds: number };
 }
 
+export type AppError = {
+  id: string;
+  source: 'web' | 'api';
+  message: string;
+  stack: string | null;
+  path: string | null;
+  release: string | null;
+  userAgent: string | null;
+  count: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  resolvedAt: string | null;
+};
+
+export async function listAppErrors(includeResolved: boolean) {
+  const res = await api.get('/errors', { params: includeResolved ? { all: '1' } : undefined });
+  return res.data as AppError[];
+}
+
+export async function resolveAppError(id: string) {
+  await api.post(`/errors/${id}/resolve`);
+}
+
 export async function getStats() {
   const res = await api.get('/admin/stats');
   return res.data as AdminStats;

@@ -98,8 +98,33 @@ async function run(env) {
   if (changed) await env.STATE.put(STATE_KEY, JSON.stringify({ down, fails, lastAlert }))
 }
 
+const BACKUP_MAX_AGE_MS = 30 * 60 * 60 * 1000
+const BACKUP_ALERT_KEY = 'backupAlert'
+
+/** Hourly: the server uploads one backup a day; warn once a day while none is recent. */
+async function checkBackups(env) {
+  if (!env.BACKUPS || new Date().getUTCMinutes() >= 5) return
+  const page = await env.BACKUPS.list({ prefix: 'dojirapp-' })
+  const newest = page.keys
+    .map((k) => k.metadata?.uploadedAt)
+    .filter(Boolean)
+    .sort()
+    .pop()
+  if (newest && Date.now() - Date.parse(newest) < BACKUP_MAX_AGE_MS) return
+
+  const lastAlert = await env.STATE.get(BACKUP_ALERT_KEY)
+  if (lastAlert && Date.now() - Date.parse(lastAlert) < 24 * 60 * 60 * 1000) return
+  const since = newest ? `El último llegó el ${fmt(newest)}.` : 'No hay ninguno guardado.'
+  await sendMail(
+    env,
+    'Respaldo de Dojirapp atrasado',
+    `No llegó el respaldo diario de la base de datos a la copia externa. ${since}\n\nRevisa el servidor: journalctl -t dojirapp-db-backup`,
+  )
+  await env.STATE.put(BACKUP_ALERT_KEY, new Date().toISOString())
+}
+
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(run(env))
+    ctx.waitUntil(Promise.all([run(env), checkBackups(env)]))
   },
 }

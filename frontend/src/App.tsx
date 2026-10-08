@@ -29,6 +29,7 @@ const DojoFinance = lazy(() => import('./pages/DojoFinance'));
 const DojoFees = lazy(() => import('./pages/DojoFees'));
 const DojoSchoolPage = lazy(() => import('./pages/DojoSchoolPage'));
 const DojoTeamPage = lazy(() => import('./pages/DojoTeamPage'));
+const DojoImportStudents = lazy(() => import('./pages/DojoImportStudents'));
 const DojoPlanPage = lazy(() => import('./pages/DojoPlanPage'));
 const FeePaymentReturnPage = lazy(() => import('./pages/FeePaymentReturnPage'));
 const SchoolPublicPage = lazy(() => import('./pages/SchoolPublicPage'));
@@ -520,6 +521,18 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoTeamPage />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+        <Route
+          path="/dojos/:dojoId/importar-alumnos"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoImportStudents />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

@@ -1,0 +1,11 @@
+# Off-site store for the encrypted daily database backups: npx wrangler deploy (from this folder).
+# Secret: UPLOAD_TOKEN (same value as /root/.backup-upload-token on the server).
+name = "dojirapp-backups"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "378ef876ad5a44b49d2439380f34382a"

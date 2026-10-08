@@ -32,6 +32,10 @@ excludes=(
   --exclude .env
 )
 
+release="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%d%H%M)"
+printf '%s\n' "$release" > "$ROOT/backend/RELEASE"
+printf '%s\n' "$release" > "$ROOT/frontend/RELEASE"
+
 echo "→ ${REMOTE}: backend"
 rsync -az --delete "${excludes[@]}" -e "$(rsync_ssh)" \
   "$ROOT/backend/" "$REMOTE:/opt/dozai/dojirapp/backend/"

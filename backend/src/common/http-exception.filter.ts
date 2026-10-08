@@ -7,15 +7,18 @@ import {
   Logger,
 } from '@nestjs/common'
 import type { Response } from 'express'
+import type { ErrorLogService } from '../error-log/error-log.service'
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name)
 
+  constructor(private readonly errorLog?: ErrorLogService) {}
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp()
     const response = ctx.getResponse<Response>()
-    const request = ctx.getRequest<{ method?: string; url?: string }>()
+    const request = ctx.getRequest<{ method?: string; url?: string; route?: { path?: string } }>()
 
     const status =
       exception instanceof HttpException
@@ -36,6 +39,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `${request.method} ${request.url} → ${status}`,
         exception instanceof Error ? exception.stack : undefined,
       )
+      if (status !== HttpStatus.SERVICE_UNAVAILABLE) {
+        void this.errorLog?.recordApi(exception, request.method, request.route?.path ?? request.url)
+      }
     } else {
       this.logger.warn(`${request.method} ${request.url} → ${status}: ${JSON.stringify(message)}`)
     }

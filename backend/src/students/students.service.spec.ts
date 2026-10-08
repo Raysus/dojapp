@@ -239,6 +239,85 @@ describe('StudentsService', () => {
     })
   })
 
+  describe('importStudents', () => {
+    const row = (n: number, extra: Partial<{ email: string; rut: string }> = {}) => ({
+      name: `Alumno ${n}`,
+      email: `a${n}@d.cl`,
+      rut: `1000000${n}-${n}`,
+      gradeId: '00000000-0000-4000-8000-000000000001',
+      ...extra,
+    })
+
+    beforeEach(() => {
+      passwordTokens.mailEnabled = true
+      passwordTokens.assertSchoolCanInvite.mockResolvedValue(undefined)
+      passwordTokens.sendInvite.mockResolvedValue(true)
+      prisma.dojo.findUnique.mockResolvedValue({ name: 'Centro' })
+      prisma.user.findUnique.mockResolvedValue(null)
+    })
+
+    it('reports each row and keeps going after a bad one', async () => {
+      const add = jest
+        .spyOn(service, 'addStudentToDojo')
+        .mockResolvedValueOnce({ id: 'u1', email: 'a1@d.cl', name: 'Alumno 1', role: UserRole.STUDENT, invitation: 'pending' })
+        .mockRejectedValueOnce(new ConflictException('Ese RUT ya está en otra cuenta'))
+        .mockResolvedValueOnce({ id: 'u3', email: 'a3@d.cl', name: 'Alumno 3', role: UserRole.STUDENT, invitation: null })
+
+      const result = await service.importStudents('d1', 'sensei', {
+        rows: [row(1), row(2), row(3)],
+        sendInvites: false,
+        tutorOk: true,
+      })
+
+      expect(add).toHaveBeenCalledTimes(3)
+      expect(add.mock.calls[0][3]).toEqual({ deferInvite: true })
+      expect(result.results).toEqual([
+        { index: 0, status: 'created' },
+        { index: 1, status: 'error', message: 'Ese RUT ya está en otra cuenta' },
+        { index: 2, status: 'enrolled' },
+      ])
+      expect(result.invitesQueued).toBe(0)
+      expect(passwordTokens.sendInvite).not.toHaveBeenCalled()
+    })
+
+    it('skips repeated rows and students already in the school', async () => {
+      const add = jest.spyOn(service, 'addStudentToDojo').mockResolvedValue({
+        id: 'u1', email: 'a1@d.cl', name: 'Alumno 1', role: UserRole.STUDENT, invitation: 'pending',
+      })
+      prisma.user.findUnique.mockImplementation(({ where }: { where: { email?: string } }) =>
+        Promise.resolve(where.email === 'a4@d.cl' ? { dojoMemberships: [{ role: DojoRole.STUDENT }] } : null),
+      )
+
+      const result = await service.importStudents('d1', 'sensei', {
+        rows: [row(1), row(1, { email: 'A1@d.cl', rut: '18194675-K' }), row(4)],
+        sendInvites: false,
+        tutorOk: true,
+      })
+
+      expect(add).toHaveBeenCalledTimes(1)
+      expect(result.results.map(r => r.status)).toEqual(['created', 'error', 'already'])
+    })
+
+    it('queues one invitation per new account when asked', async () => {
+      jest.spyOn(service, 'addStudentToDojo').mockResolvedValue({
+        id: 'u1', email: 'a1@d.cl', name: 'Alumno 1', role: UserRole.STUDENT, invitation: 'pending',
+      })
+      const result = await service.importStudents('d1', 'sensei', { rows: [row(1)], sendInvites: true, tutorOk: true })
+      expect(result.invitesQueued).toBe(1)
+      await new Promise(resolve => setImmediate(resolve))
+      expect(passwordTokens.sendInvite).toHaveBeenCalledWith({ id: 'u1', email: 'a1@d.cl', name: 'Alumno 1' }, 'Centro')
+    })
+
+    it('needs a school with a confirmed email', async () => {
+      passwordTokens.assertSchoolCanInvite.mockRejectedValue(new ForbiddenException('Confirma tu correo'))
+      const add = jest.spyOn(service, 'addStudentToDojo')
+      await expect(
+        service.importStudents('d1', 'sensei', { rows: [row(1)], sendInvites: true, tutorOk: true }),
+      ).rejects.toBeInstanceOf(ForbiddenException)
+      expect(add).not.toHaveBeenCalled()
+    })
+  })
+
   describe('setStudentRut', () => {
     it('saves a valid RUT for a student of the school', async () => {
       prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })

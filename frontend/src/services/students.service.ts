@@ -14,6 +14,22 @@ export const getStudentsByDojo = async (dojoId: string) => {
   return res.data as DojoStudentListItem[]
 }
 
+export type ImportRowInput = { name: string; email: string; rut: string; gradeId: string }
+
+export type ImportRowResult = {
+  index: number
+  status: 'created' | 'enrolled' | 'already' | 'error'
+  message?: string
+}
+
+export const importStudents = async (
+  dojoId: string,
+  body: { rows: ImportRowInput[]; sendInvites: boolean; tutorOk: true },
+) => {
+  const res = await api.post(`/dojos/${dojoId}/students/import`, body)
+  return res.data as { results: ImportRowResult[]; invitesQueued: number }
+}
+
 export const getStudentDetail = async (
   dojoId: string,
   studentId: string

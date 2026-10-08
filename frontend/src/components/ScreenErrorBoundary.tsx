@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { reportError } from '../platform/errorReporter';
 import { isStaleBundleError, reloadForNewBundle } from '../platform/staleBundle';
 
 type Props = { children: ReactNode };
@@ -18,6 +19,7 @@ class Boundary extends Component<Props, State> {
       return;
     }
     console.error('Pantalla con error', error, info.componentStack);
+    reportError(error);
   }
 
   render() {

@@ -18,6 +18,9 @@ import './styles/components.css';
 import './styles/mobile.css';
 import './styles/app-ui.css';
 import { reloadForNewBundle } from './platform/staleBundle';
+import { installErrorReporter } from './platform/errorReporter';
+
+installErrorReporter();
 
 window.addEventListener('vite:preloadError', event => {
   if (reloadForNewBundle()) event.preventDefault();
