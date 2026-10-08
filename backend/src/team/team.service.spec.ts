@@ -4,6 +4,7 @@ import { DojoRole, UserRole } from '@prisma/client'
 import { PasswordTokensService } from '../auth/password-tokens.service'
 import { MailService } from '../mail/mail.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 import { TeamService } from './team.service'
 
 describe('TeamService', () => {
@@ -21,6 +22,7 @@ describe('TeamService', () => {
   }
   const passwordTokens = { mailEnabled: true, sendInstructorInvite: jest.fn(), assertSchoolCanInvite: jest.fn() }
   const mail = { send: jest.fn() }
+  const audit = { record: jest.fn() }
 
   beforeEach(async () => {
     jest.clearAllMocks()
@@ -36,13 +38,14 @@ describe('TeamService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: PasswordTokensService, useValue: passwordTokens },
         { provide: MailService, useValue: mail },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile()
     service = module.get(TeamService)
   })
 
   it('creates a professor account for a new instructor and invites them', async () => {
-    const result = await service.addInstructor('d1', { name: ' Ana ', email: ' Ana@Correo.CL ' })
+    const result = await service.addInstructor('d1', { name: ' Ana ', email: ' Ana@Correo.CL ' }, 'sensei')
 
     expect(tx.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -61,7 +64,7 @@ describe('TeamService', () => {
 
   it('does not invite anyone until the school has a confirmed email', async () => {
     passwordTokens.assertSchoolCanInvite.mockRejectedValueOnce(new ForbiddenException('Confirma tu correo'))
-    await expect(service.addInstructor('d1', { name: 'Ana', email: 'ana@correo.cl' })).rejects.toThrow(
+    await expect(service.addInstructor('d1', { name: 'Ana', email: 'ana@correo.cl' }, 'sensei')).rejects.toThrow(
       'Confirma tu correo',
     )
     expect(tx.user.create).not.toHaveBeenCalled()
@@ -77,7 +80,7 @@ describe('TeamService', () => {
       role: UserRole.PROFESSOR,
     })
 
-    const result = await service.addInstructor('d1', { name: 'Sensei', email: 'sensei@correo.cl' })
+    const result = await service.addInstructor('d1', { name: 'Sensei', email: 'sensei@correo.cl' }, 'sensei')
 
     expect(prisma.dojoMembership.create).toHaveBeenCalledWith({
       data: { userId: 'u-2', dojoId: 'd1', role: DojoRole.INSTRUCTOR },
@@ -91,7 +94,7 @@ describe('TeamService', () => {
   it('does not turn a student or guardian account into staff', async () => {
     prisma.user.findUnique.mockResolvedValue({ id: 'u-3', email: 'a@b.cl', name: 'A', role: UserRole.STUDENT })
 
-    await expect(service.addInstructor('d1', { name: 'A', email: 'a@b.cl' })).rejects.toBeInstanceOf(ConflictException)
+    await expect(service.addInstructor('d1', { name: 'A', email: 'a@b.cl' }, 'sensei')).rejects.toBeInstanceOf(ConflictException)
     expect(prisma.dojoMembership.create).not.toHaveBeenCalled()
   })
 
@@ -99,7 +102,7 @@ describe('TeamService', () => {
     prisma.user.findUnique.mockResolvedValue({ id: 'u-2', email: 's@b.cl', name: 'S', role: UserRole.PROFESSOR })
     prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.PROFESSOR })
 
-    await expect(service.addInstructor('d1', { name: 'S', email: 's@b.cl' })).rejects.toBeInstanceOf(ConflictException)
+    await expect(service.addInstructor('d1', { name: 'S', email: 's@b.cl' }, 'sensei')).rejects.toBeInstanceOf(ConflictException)
   })
 
   it('only removes instructors, never the sensei', async () => {
@@ -109,7 +112,7 @@ describe('TeamService', () => {
       dojo: { name: 'Kaizen' },
     })
 
-    await expect(service.remove('d1', 'u-1')).rejects.toBeInstanceOf(NotFoundException)
+    await expect(service.remove('d1', 'u-1', 'sensei')).rejects.toBeInstanceOf(NotFoundException)
     expect(prisma.dojoMembership.delete).not.toHaveBeenCalled()
 
     prisma.dojoMembership.findUnique.mockResolvedValue({
@@ -117,7 +120,7 @@ describe('TeamService', () => {
       user: { id: 'u-4', email: 'x', name: 'x' },
       dojo: { name: 'Kaizen' },
     })
-    await service.remove('d1', 'u-4')
+    await service.remove('d1', 'u-4', 'sensei')
     expect(prisma.dojoMembership.delete).toHaveBeenCalledWith({
       where: { userId_dojoId: { userId: 'u-4', dojoId: 'd1' } },
     })

@@ -5,7 +5,7 @@ import { formatClp } from '../brand'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
-import { syncFeeCheckout, type FeeCheckoutResult } from '../services/fees.service'
+import { syncFeeCheckout, syncFeeMandate, type FeeCheckoutResult } from '../services/fees.service'
 
 const POLL_EVERY_MS = 4000
 const POLL_TIMES = 5
@@ -15,7 +15,9 @@ export default function FeePaymentReturnPage() {
   const [params] = useSearchParams()
   const { user } = useAuth()
   const checkoutId = params.get('pago')
+  const mandateId = params.get('cobro')
   const [result, setResult] = useState<FeeCheckoutResult | null>(null)
+  const [mandate, setMandate] = useState<'PENDING' | 'AUTHORIZED' | 'CANCELLED' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -41,6 +43,29 @@ export default function FeePaymentReturnPage() {
     }
   }, [checkoutId])
 
+  useEffect(() => {
+    if (!mandateId) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const check = async (attempt: number) => {
+      try {
+        const next = await syncFeeMandate(mandateId)
+        if (!alive) return
+        setMandate(next.status)
+        if (next.status === 'PENDING' && attempt < POLL_TIMES) {
+          timer = setTimeout(() => void check(attempt + 1), POLL_EVERY_MS)
+        }
+      } catch (e) {
+        if (alive) setError(getNetworkErrorMessage(e) ?? 'No pudimos revisar la autorización.')
+      }
+    }
+    void check(1)
+    return () => {
+      alive = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [mandateId])
+
   const home = user?.role === 'GUARDIAN' ? '/familia' : '/'
   const back = (
     <Link className="button" to={home}>
@@ -48,6 +73,35 @@ export default function FeePaymentReturnPage() {
     </Link>
   )
   const header = <PageHeader title="Pago de mensualidad" back={{ to: home, label: 'Inicio' }} />
+
+  if (mandateId) {
+    return (
+      <div className="stack">
+        {header}
+        {error ? <div className="alert error">{error}</div> : null}
+        {!mandate && !error ? <LoadingCard message="Revisando la autorización…" /> : null}
+        {mandate === 'AUTHORIZED' ? (
+          <section className="card stack">
+            <h3>Cobro automático activo</h3>
+            <p>Mercado Pago cobrará la mensualidad cada mes. Puedes cancelarlo cuando quieras desde tu mensualidad.</p>
+            {back}
+          </section>
+        ) : mandate === 'PENDING' ? (
+          <section className="card stack">
+            <h3>La autorización está en proceso</h3>
+            <p>Cuando Mercado Pago la confirme, el cobro automático queda activo.</p>
+            {back}
+          </section>
+        ) : mandate === 'CANCELLED' ? (
+          <section className="card stack">
+            <h3>No se autorizó el cobro</h3>
+            <p>No se cobró nada. Puedes intentarlo de nuevo desde tu mensualidad.</p>
+            {back}
+          </section>
+        ) : null}
+      </div>
+    )
+  }
 
   if (!checkoutId || error) {
     return (

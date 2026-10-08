@@ -15,6 +15,7 @@ describe('FollowUpsService', () => {
     attendance: { groupBy: jest.fn() },
     studentProfile: { findMany: jest.fn() },
     studentFollowUp: { findMany: jest.fn(), create: jest.fn() },
+    trialRequest: { findMany: jest.fn() },
   }
   const authz = { assertInstructorInDojo: jest.fn(), assertStudentInDojo: jest.fn() }
   const schedule = { activeSlots: jest.fn() }
@@ -58,6 +59,20 @@ describe('FollowUpsService', () => {
       { userId: 'new', emergencyName: 'Papá', emergencyPhone: '+56933334444' },
     ])
     prisma.studentFollowUp.findMany.mockResolvedValue([])
+    prisma.trialRequest.findMany.mockResolvedValue([
+      {
+        id: 't1',
+        name: 'Rosa',
+        email: 'rosa@x.cl',
+        phone: '+56911110000',
+        forChild: true,
+        age: 8,
+        slotLabel: 'Jueves 19:30',
+        message: null,
+        status: 'NEW',
+        createdAt: daysAgo(1),
+      },
+    ])
     schedule.activeSlots.mockResolvedValue([
       { id: 's1', weekday: 4, startTime: '19:30', name: 'Adultos' },
     ])
@@ -75,6 +90,9 @@ describe('FollowUpsService', () => {
     })
     expect(board.inactive.map(b => b.userId)).toEqual(['gone'])
     expect(board.inactive[0]).toMatchObject({ phone: '+56911112222', daysSincePresent: 30 })
+    expect(board.trials).toEqual([
+      expect.objectContaining({ id: 't1', name: 'Rosa', forChild: true, status: 'NEW' }),
+    ])
   })
 
   it('records who contacted the student', async () => {

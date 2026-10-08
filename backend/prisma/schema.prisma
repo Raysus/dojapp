@@ -72,6 +72,12 @@ enum PaymentStatus {
   FAILED
 }
 
+enum FeeMandateStatus {
+  PENDING
+  AUTHORIZED
+  CANCELLED
+}
+
 enum SubscriptionStatus {
   ACTIVE
   PAST_DUE
@@ -176,6 +182,9 @@ model User {
   billingCheckouts         BillingCheckout[]         @relation("BillingCheckoutCreatedBy")
   paymentAccountsConnected DojoPaymentAccount[]      @relation("DojoPaymentAccountConnectedBy")
   feeCheckouts             FeeCheckout[]             @relation("FeeCheckoutPayer")
+  feeMandates              FeeMandate[]              @relation("FeeMandateStudent")
+  feeMandatesPaid          FeeMandate[]              @relation("FeeMandatePayer")
+  auditEvents              AuditEvent[]              @relation("AuditActor")
   ledgerDues               LedgerEntry[]             @relation("LedgerStudent")
   studentFees              StudentFee[]              @relation("StudentFeeStudent")
   eventsCreated            DojoEvent[]               @relation("CreatedDojoEvent")
@@ -313,6 +322,8 @@ model Dojo {
   billingCharges           BillingCharge[]
   paymentAccount           DojoPaymentAccount?
   feeCheckouts             FeeCheckout[]
+  feeMandates              FeeMandate[]
+  auditEvents              AuditEvent[]
   ledgerEntries            LedgerEntry[]
   events                   DojoEvent[]
   consentRecords           ConsentRecord[]
@@ -1389,6 +1400,45 @@ model FeeCheckout {
   payer User?       @relation("FeeCheckoutPayer", fields: [payerId], references: [id], onDelete: SetNull)
 
   @@index([entryId])
+  @@index([dojoId, createdAt])
+}
+
+/// Family authorized a monthly Mercado Pago charge for one student's fee. Money goes to the school's account.
+model FeeMandate {
+  id           String           @id @default(uuid())
+  status       FeeMandateStatus @default(PENDING)
+  dojoId       String
+  studentId    String
+  payerId      String
+  amountCents  Int
+  currency     String           @default("CLP")
+  externalId   String?          @unique
+  nextChargeAt DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  dojo    Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student User @relation("FeeMandateStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  payer   User @relation("FeeMandatePayer", fields: [payerId], references: [id], onDelete: Restrict)
+
+  @@index([dojoId, studentId, status])
+  @@index([payerId])
+}
+
+/// Who changed what in the cash book, student files and school permissions.
+model AuditEvent {
+  id        String   @id @default(uuid())
+  dojoId    String
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  summary   String
+  createdAt DateTime @default(now())
+
+  dojo  Dojo  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
   @@index([dojoId, createdAt])
 }
 

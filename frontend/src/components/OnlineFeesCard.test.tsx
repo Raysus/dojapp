@@ -50,6 +50,7 @@ describe('OnlineFeesCard', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText(/Dojirapp el 1,5%/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'verificación en dos pasos' })).toHaveAttribute('href', '/account')
     await userEvent.click(screen.getByRole('button', { name: 'Conectar Mercado Pago' }))
     expect(fees.connectPaymentAccount).toHaveBeenCalledWith('d1')
   })

@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { DojoRole, UserRole } from '@prisma/client'
+import { AuditService } from '../audit/audit.service'
 import { PasswordTokensService, unusablePasswordHash } from '../auth/password-tokens.service'
 import { MailService } from '../mail/mail.service'
 import { addedToTeamEmail, appPublicUrl } from '../mail/mail.templates'
@@ -22,6 +23,7 @@ export class TeamService {
     private readonly prisma: PrismaService,
     private readonly passwordTokens: PasswordTokensService,
     private readonly mail: MailService,
+    private readonly audit: AuditService,
   ) {}
 
   async list(dojoId: string) {
@@ -39,7 +41,7 @@ export class TeamService {
   }
 
   /** New people get an invitation; existing professor accounts are just added and told by email. */
-  async addInstructor(dojoId: string, dto: { name: string; email: string }) {
+  async addInstructor(dojoId: string, dto: { name: string; email: string }, actorId: string) {
     const email = dto.email.trim().toLowerCase()
     const name = dto.name.trim()
     const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } })
@@ -63,6 +65,14 @@ export class TeamService {
       })
       if (membership) throw new ConflictException('Esa persona ya es parte de esta escuela.')
       await this.prisma.dojoMembership.create({ data: { userId: found.id, dojoId, role: DojoRole.INSTRUCTOR } })
+      this.audit.record({
+        dojoId,
+        actorId,
+        action: 'team.add',
+        entity: 'membership',
+        entityId: found.id,
+        summary: `Sumó a ${found.name} como instructor`,
+      })
       void this.mail
         .send(
           addedToTeamEmail({
@@ -88,6 +98,14 @@ export class TeamService {
       return created
     })
     const sent = await this.passwordTokens.sendInstructorInvite(user, dojo.name)
+    this.audit.record({
+      dojoId,
+      actorId,
+      action: 'team.add',
+      entity: 'membership',
+      entityId: user.id,
+      summary: `Invitó a ${user.name} como instructor`,
+    })
     return { id: user.id, invitation: sent ? ('sent' as const) : ('failed' as const) }
   }
 
@@ -102,9 +120,17 @@ export class TeamService {
   }
 
   /** Only removes access to this school; the account and what they recorded stay. */
-  async remove(dojoId: string, userId: string) {
-    await this.instructorMembership(dojoId, userId)
+  async remove(dojoId: string, userId: string, actorId: string) {
+    const membership = await this.instructorMembership(dojoId, userId)
     await this.prisma.dojoMembership.delete({ where: { userId_dojoId: { userId, dojoId } } })
+    this.audit.record({
+      dojoId,
+      actorId,
+      action: 'team.remove',
+      entity: 'membership',
+      entityId: userId,
+      summary: `Quitó a ${membership.user.name} del equipo`,
+    })
     return { ok: true }
   }
 

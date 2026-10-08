@@ -7,9 +7,10 @@ import { BillingService } from './billing.service'
 import { DojoBillingController } from './dojo-billing.controller'
 import { MercadoPagoClient } from './mercadopago.client'
 import { PlanSubscriptionService } from './plan-subscription.service'
+import { FeePaymentsModule } from '../fee-payments/fee-payments.module'
 
 @Module({
-  imports: [PrismaModule, AuthorizationModule],
+  imports: [PrismaModule, AuthorizationModule, FeePaymentsModule],
   controllers: [BillingController, DojoBillingController, AdminBillingController],
   providers: [BillingService, MercadoPagoClient, PlanSubscriptionService],
   exports: [BillingService],

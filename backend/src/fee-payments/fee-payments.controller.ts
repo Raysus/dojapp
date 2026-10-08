@@ -65,6 +65,27 @@ export class FeePaymentsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('fees/:dojoId/:studentId/mandate')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  startMandate(@Param('dojoId') dojoId: string, @Param('studentId') studentId: string, @Req() req) {
+    return this.payments.startMandate(dojoId, studentId, req.user.sub)
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('fees/:dojoId/:studentId/mandate')
+  cancelMandate(@Param('dojoId') dojoId: string, @Param('studentId') studentId: string, @Req() req) {
+    return this.payments.cancelMandate(dojoId, studentId, req.user.sub)
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('mandates/:mandateId/sync')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  syncMandate(@Param('mandateId') mandateId: string, @Req() req) {
+    return this.payments.syncMandate(mandateId, req.user.sub)
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('fees/:entryId/checkout')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   checkout(@Param('entryId') entryId: string, @Req() req) {

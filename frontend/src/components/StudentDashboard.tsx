@@ -401,7 +401,7 @@ function MaterialSection({ data }: { data: DashboardData }) {
   );
 }
 
-function ClassesSection({ data }: { data: DashboardData }) {
+function ClassesSection({ data, studentId }: { data: DashboardData; studentId: string }) {
   const withSlots = data.schedule.filter(block => block.slots.length);
   const multi = new Set([...data.schedule, ...data.eventBlocks].map(b => b.dojoId)).size > 1;
   const events = data.eventBlocks.filter(block => block.events.length);
@@ -409,6 +409,7 @@ function ClassesSection({ data }: { data: DashboardData }) {
     <MyFeeCard
       key={`fee-${fee.dojoId}`}
       fee={fee}
+      studentId={studentId}
       title={data.fees.length > 1 ? `Mensualidad · ${fee.dojoName}` : 'Tu mensualidad'}
     />
   ));
@@ -686,7 +687,7 @@ export default function StudentDashboard() {
       {tabs}
       {section === 'inicio' ? <HomeSection data={data} /> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
-      {section === 'clases' ? <ClassesSection data={data} /> : null}
+      {section === 'clases' ? <ClassesSection data={data} studentId={userId} /> : null}
       {section === 'progreso' ? <ProgressSection data={data} /> : null}
     </div>
   );

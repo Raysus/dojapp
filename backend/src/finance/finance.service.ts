@@ -21,6 +21,7 @@ import {
   parseDay,
   todayKey,
 } from './finance.util'
+import { AuditService } from '../audit/audit.service'
 import { CreateLedgerDto, ListLedgerQueryDto, UpdateLedgerDto } from './dto/ledger.dto'
 
 type FinanceScope = {
@@ -37,6 +38,7 @@ export class FinanceService {
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
     private readonly billing: BillingService,
+    private readonly audit: AuditService,
   ) {}
 
   async summary(dojoId: string, userId: string, query: ListLedgerQueryDto) {
@@ -197,6 +199,14 @@ export class FinanceService {
       },
       include: { dojo: { select: { id: true, name: true } } },
     })
+    this.audit.record({
+      dojoId,
+      actorId: userId,
+      action: 'ledger.create',
+      entity: 'ledger',
+      entityId: row.id,
+      summary: `Creó ${row.kind === LedgerKind.INCOME ? 'ingreso' : 'gasto'}: ${row.title} (${row.amountCents})`,
+    })
 
     return this.toPublic(row)
   }
@@ -239,6 +249,14 @@ export class FinanceService {
       },
       include: { dojo: { select: { id: true, name: true } } },
     })
+    this.audit.record({
+      dojoId,
+      actorId: userId,
+      action: 'ledger.update',
+      entity: 'ledger',
+      entityId: entryId,
+      summary: `Cambió ${existing.title}: ${existing.status} → ${row.status}`,
+    })
 
     return this.toPublic(row)
   }
@@ -257,6 +275,14 @@ export class FinanceService {
       )
     }
     await this.prisma.ledgerEntry.delete({ where: { id: entryId } })
+    this.audit.record({
+      dojoId,
+      actorId: userId,
+      action: 'ledger.delete',
+      entity: 'ledger',
+      entityId: entryId,
+      summary: 'Borró un movimiento de la caja',
+    })
     return { ok: true }
   }
 

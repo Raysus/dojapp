@@ -1173,6 +1173,12 @@ export default function ProfessorDashboard() {
           hint="Cobros y gastos"
         />
         <Tile
+          to={`${dojoBase}/actividad`}
+          icon={<IconClipboard />}
+          label="Actividad"
+          hint="Quién cambió qué"
+        />
+        <Tile
           to={`${dojoBase}/mensualidades`}
           icon={<IconWallet />}
           label="Mensualidades"

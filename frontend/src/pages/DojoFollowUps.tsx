@@ -14,8 +14,38 @@ import {
   recordFollowUp,
   type FollowUpBoard,
   type FollowUpItem,
+  type TrialLead,
 } from '../services/studentCare.service';
 import { apiErrorMessage } from '../utils/apiError';
+
+function TrialRow({ trial }: { trial: TrialLead }) {
+  const who = trial.forChild ? `para un niño${trial.age ? ` de ${trial.age}` : ''}` : 'para sí';
+  const wa = whatsappLink(trial.phone, `¡Hola ${trial.name.split(' ')[0]}! Te escribo por la clase de prueba.`);
+  return (
+    <li className="followUpItem">
+      <div className="followUpMain">
+        <strong>{trial.name}</strong>
+        <p className="muted">
+          {who}
+          {trial.slotLabel ? ` · ${trial.slotLabel}` : ''}
+          {trial.status === 'NEW' ? ' · nueva' : ' · contactada'}
+        </p>
+        {trial.message ? <p className="muted">{trial.message}</p> : null}
+      </div>
+      <div className="followUpActions">
+        {wa ? (
+          <a className="button" href={wa} target="_blank" rel="noreferrer">
+            WhatsApp
+          </a>
+        ) : trial.email ? (
+          <a className="button secondary" href={`mailto:${trial.email}`}>
+            Correo
+          </a>
+        ) : null}
+      </div>
+    </li>
+  );
+}
 
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
@@ -205,6 +235,17 @@ export default function DojoFollowUps() {
               invita directo a la próxima clase.
             </p>
           )}
+
+          {board.trials?.length ? (
+            <div className="card">
+              <h3>Clases de prueba</h3>
+              <ul className="followUpList">
+                {board.trials.map(trial => (
+                  <TrialRow key={trial.id} trial={trial} />
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           <div className="card">
             <h3>Principiantes · primeros 90 días</h3>

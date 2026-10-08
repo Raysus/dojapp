@@ -47,6 +47,7 @@ const InstallAppPage = lazy(() => import('./pages/InstallAppPage'));
 const MarcadoresPage = lazy(() => import('./pages/MarcadoresPage'));
 const DojoSchedule = lazy(() => import('./pages/DojoSchedule'));
 const DojoFollowUps = lazy(() => import('./pages/DojoFollowUps'));
+const DojoActivity = lazy(() => import('./pages/DojoActivity'));
 const DojoGradeRules = lazy(() => import('./pages/DojoGradeRules'));
 const DojoTournaments = lazy(() => import('./pages/DojoTournaments'));
 const DojoTournament = lazy(() => import('./pages/DojoTournament'));
@@ -391,6 +392,19 @@ export default function App() {
               <RoleGuard role="PROFESSOR">
                 <LazyPage>
                   <DojoFollowUps />
+                </LazyPage>
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path="/dojos/:dojoId/actividad"
+          element={
+            <AuthGuard>
+              <RoleGuard role="PROFESSOR">
+                <LazyPage>
+                  <DojoActivity />
                 </LazyPage>
               </RoleGuard>
             </AuthGuard>

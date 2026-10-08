@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 import { ProfilesService } from './profiles.service'
 
 describe('ProfilesService', () => {
@@ -13,6 +14,7 @@ describe('ProfilesService', () => {
     $transaction: jest.fn(),
   }
   const authz = { assertInstructorInDojo: jest.fn(), assertStudentInDojo: jest.fn() }
+  const audit = { record: jest.fn() }
 
   beforeEach(async () => {
     jest.resetAllMocks()
@@ -23,6 +25,7 @@ describe('ProfilesService', () => {
         ProfilesService,
         { provide: PrismaService, useValue: prisma },
         { provide: AuthorizationService, useValue: authz },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile()
     service = module.get(ProfilesService)

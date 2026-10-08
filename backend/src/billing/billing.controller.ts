@@ -5,6 +5,7 @@ import { BillingService } from './billing.service'
 import { CreateBillingInquiryDto } from './dto/create-inquiry.dto'
 import { isValidMercadoPagoSignature } from './mercadopago.signature'
 import { PlanSubscriptionService } from './plan-subscription.service'
+import { FeePaymentsService } from '../fee-payments/fee-payments.service'
 
 type MercadoPagoNotification = {
   type?: string
@@ -17,6 +18,7 @@ export class BillingController {
   constructor(
     private readonly billing: BillingService,
     private readonly subscriptions: PlanSubscriptionService,
+    private readonly fees: FeePaymentsService,
   ) {}
 
   @Public()
@@ -50,6 +52,8 @@ export class BillingController {
       throw new UnauthorizedException()
     }
 
-    return this.subscriptions.handleNotification(topic, dataId)
+    const plan = await this.subscriptions.handleNotification(topic, dataId)
+    if (!plan.ignored) return plan
+    return this.fees.handleSubscriptionNotification(topic, dataId)
   }
 }

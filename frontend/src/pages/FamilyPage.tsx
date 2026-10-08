@@ -4,6 +4,7 @@ import ConsentChoiceList from '../components/consents/ConsentChoiceList';
 import StripeDots from '../components/StripeDots';
 import { pendingDue } from '../platform/fees';
 import PayDueButton from '../components/PayDueButton';
+import { cancelFeeMandate, startFeeMandate } from '../services/fees.service';
 import { formatClp } from '../brand';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
@@ -35,6 +36,54 @@ import { changedDecisions, initialSelection, type ConsentSelection } from '../ut
 import { formatEventWhen } from '../utils/eventFormat';
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+function AutoPayButton({
+  dojoId,
+  studentId,
+  autoPay,
+}: {
+  dojoId: string;
+  studentId: string;
+  autoPay: { status: 'PENDING' | 'AUTHORIZED' } | null;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState(autoPay?.status === 'AUTHORIZED');
+  const [error, setError] = useState<string | null>(null);
+
+  const onClick = async () => {
+    setError(null);
+    if (active) {
+      if (!window.confirm('¿Cancelar el cobro automático de esta mensualidad?')) return;
+      setBusy(true);
+      try {
+        await cancelFeeMandate(dojoId, studentId);
+        setActive(false);
+      } catch (e) {
+        setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No se pudo cancelar.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    setBusy(true);
+    try {
+      const { url } = await startFeeMandate(dojoId, studentId);
+      window.location.assign(url);
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {error ? <div className="alert error">{error}</div> : null}
+      <button className={active ? 'button ghost small' : 'button secondary small'} type="button" disabled={busy} onClick={() => void onClick()}>
+        {busy ? 'Espera…' : active ? 'Cancelar cobro automático' : 'Autorizar cobro automático'}
+      </button>
+    </>
+  );
+}
 
 const pendingOf = (child: Child) =>
   child.dojos.reduce((acc, d) => acc + (d.consents?.pendingCount ?? 0), 0);
@@ -317,6 +366,9 @@ function ChildDojoDetail({
               .join(' · ')}
             trailing={due && fee.onlinePayment ? <PayDueButton dueId={due.id} /> : undefined}
           />
+        ) : null}
+        {fee?.onlinePayment && fee.amountCents ? (
+          <AutoPayButton dojoId={fee.dojoId} studentId={child.studentId} autoPay={fee.autoPay ?? null} />
         ) : null}
 
         {lastPromotion ? (

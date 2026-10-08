@@ -108,12 +108,20 @@ export class PlanSubscriptionService {
   async handleNotification(topic: string | undefined, dataId: string | undefined) {
     if (!topic || !dataId || !isMercadoPagoEnabled()) return { ignored: true }
     if (PREAPPROVAL_TOPICS.has(topic)) {
-      await this.applyPreapproval(await this.mp.getPreapproval(dataId))
-      return { ok: true }
+      try {
+        if (await this.applyPreapproval(await this.mp.getPreapproval(dataId))) return { ok: true }
+      } catch {
+        /* Seller-owned student fee subscriptions are handled next. */
+      }
+      return { ignored: true }
     }
     if (AUTHORIZED_PAYMENT_TOPICS.has(topic)) {
-      await this.applyAuthorizedPayment(await this.mp.getAuthorizedPayment(dataId))
-      return { ok: true }
+      try {
+        if (await this.applyAuthorizedPayment(await this.mp.getAuthorizedPayment(dataId))) return { ok: true }
+      } catch {
+        /* Same as above: the fee handler looks it up with the school's token. */
+      }
+      return { ignored: true }
     }
     return { ignored: true }
   }
@@ -189,7 +197,7 @@ export class PlanSubscriptionService {
     })
     if (!checkout) {
       this.logger.warn(`Unknown Mercado Pago subscription ${preapproval.id}`)
-      return
+      return false
     }
 
     if (preapproval.status === 'authorized') {
@@ -202,7 +210,7 @@ export class PlanSubscriptionService {
       if (current?.externalId === preapproval.id || (await this.firstChargeApproved(checkout.dojoId, preapproval.id))) {
         await this.activate({ ...checkout, status: BillingCheckoutStatus.AUTHORIZED }, preapproval)
       }
-      return
+      return true
     }
 
     if (preapproval.status === 'cancelled' || preapproval.status === 'paused') {
@@ -220,6 +228,7 @@ export class PlanSubscriptionService {
         })
       }
     }
+    return true
   }
 
   async applyAuthorizedPayment(payment: MpAuthorizedPayment) {
@@ -228,7 +237,7 @@ export class PlanSubscriptionService {
     })
     if (!checkout) {
       this.logger.warn(`Charge ${payment.id} belongs to an unknown subscription`)
-      return
+      return false
     }
     await this.recordCharge(payment, checkout.dojoId)
 
@@ -240,9 +249,9 @@ export class PlanSubscriptionService {
         const preapproval = await this.mp.getPreapproval(payment.preapproval_id)
         if (preapproval.status === 'authorized') await this.activate(checkout, preapproval)
       }
-      return
+      return true
     }
-    if (subscription.endsAt) return
+    if (subscription.endsAt) return true
 
     if (payment.payment?.status === 'approved') {
       const preapproval = await this.mp.getPreapproval(payment.preapproval_id)
@@ -259,6 +268,7 @@ export class PlanSubscriptionService {
         data: { status: SubscriptionStatus.PAST_DUE },
       })
     }
+    return true
   }
 
   private async recordCharge(payment: MpAuthorizedPayment, dojoId: string) {

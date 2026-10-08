@@ -1,9 +1,24 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common'
-import { DojoRole, LedgerStatus, PaymentStatus, type FeeCheckout } from '@prisma/client'
+import {
+  DojoRole,
+  FeeMandateStatus,
+  LedgerKind,
+  LedgerStatus,
+  PaymentStatus,
+  type FeeCheckout,
+  type FeeMandate,
+} from '@prisma/client'
+import { AuditService } from '../audit/audit.service'
 import { decryptSecret, encryptSecret } from '../auth/mfa.service'
-import { isMarketplaceEnabled, MercadoPagoClient, type MpPayment } from '../billing/mercadopago.client'
+import {
+  isMarketplaceEnabled,
+  MercadoPagoClient,
+  type MpAuthorizedPayment,
+  type MpPayment,
+  type MpPreapproval,
+} from '../billing/mercadopago.client'
 import { parseDay } from '../finance/finance.util'
-import { periodLabel } from '../fees/fees.util'
+import { chileMonth, dueDate, monthlyAmount, nextMonth, periodLabel, periodStart } from '../fees/fees.util'
 import { MailService } from '../mail/mail.service'
 import { adminAlertEmail, paymentAccountEmail } from '../mail/mail.templates'
 import { PrismaService } from '../prisma/prisma.service'
@@ -13,6 +28,12 @@ const AUTH_URL = 'https://auth.mercadopago.cl/authorization'
 const DEFAULT_FEE_PERCENT = 1.5
 const REFRESH_BEFORE_MS = 7 * 24 * 60 * 60 * 1000
 const PAID_NOTE = 'Pagada con Mercado Pago'
+const AUTO_PAID_NOTE = 'Pagada con cobro automático'
+const PREAPPROVAL_TOPICS = new Set(['subscription_preapproval', 'preapproval'])
+const AUTHORIZED_PAYMENT_TOPICS = new Set(['subscription_authorized_payment', 'authorized_payment'])
+
+export const MFA_REQUIRED_FOR_PAYMENTS =
+  'Activa la verificación en dos pasos en tu cuenta antes de conectar Mercado Pago.'
 /** Cash and transfer payments can stay pending for days before Mercado Pago settles them. */
 const IN_PROGRESS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
 const IN_PROGRESS_STATUSES = new Set(['pending', 'in_process', 'authorized', 'in_mediation'])
@@ -63,6 +84,7 @@ export class FeePaymentsService {
     private readonly prisma: PrismaService,
     private readonly mp: MercadoPagoClient,
     private readonly mail: MailService,
+    private readonly audit: AuditService,
   ) {}
 
   async account(dojoId: string) {
@@ -77,11 +99,13 @@ export class FeePaymentsService {
     }
   }
 
-  connectUrl(dojoId: string, userId: string) {
+  async connectUrl(dojoId: string, userId: string) {
     const clientId = process.env.MP_CLIENT_ID?.trim()
     if (!clientId || !isMarketplaceEnabled()) {
       throw new BadRequestException('El cobro en línea todavía no está disponible.')
     }
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { mfaEnabledAt: true } })
+    if (!user?.mfaEnabledAt) throw new ForbiddenException(MFA_REQUIRED_FOR_PAYMENTS)
     const query = new URLSearchParams({
       client_id: clientId,
       response_type: 'code',
@@ -130,7 +154,16 @@ export class FeePaymentsService {
         create: { dojoId: data.dojoId, ...fields },
       })
       const change = !current ? 'connected' : current.externalUserId !== fields.externalUserId ? 'changed' : null
-      if (change) await this.notifyAccountChange(data.dojoId, data.userId, change, fields.nickname)
+      if (change) {
+        this.audit.record({
+          dojoId: data.dojoId,
+          actorId: data.userId,
+          action: change === 'connected' ? 'payments.connect' : 'payments.change',
+          entity: 'payment_account',
+          summary: change === 'connected' ? 'Conectó Mercado Pago' : 'Cambió la cuenta de Mercado Pago',
+        })
+        await this.notifyAccountChange(data.dojoId, data.userId, change, fields.nickname)
+      }
       return `${back}?mp=conectado`
     } catch (error) {
       this.logger.warn(`Mercado Pago connect failed for ${data.dojoId}: ${(error as Error).message}`)
@@ -144,7 +177,15 @@ export class FeePaymentsService {
       select: { nickname: true },
     })
     if (current) {
+      await this.cancelDojoMandates(dojoId)
       await this.prisma.dojoPaymentAccount.deleteMany({ where: { dojoId } })
+      this.audit.record({
+        dojoId,
+        actorId: userId,
+        action: 'payments.disconnect',
+        entity: 'payment_account',
+        summary: 'Desconectó Mercado Pago',
+      })
       await this.notifyAccountChange(dojoId, userId, 'disconnected', current.nickname)
     }
     return this.account(dojoId)
@@ -382,6 +423,317 @@ export class FeePaymentsService {
       select: { dojoId: true },
     })
     return new Set(rows.map(r => r.dojoId))
+  }
+
+  /** Family authorizes a monthly charge; Mercado Pago then pays each due on its own. */
+  async startMandate(dojoId: string, studentId: string, payerId: string) {
+    await this.assertCanPay(payerId, studentId, dojoId)
+    const fee = await this.currentFee(dojoId, studentId)
+    if (!fee?.amount) throw new BadRequestException('Esta escuela no tiene un monto de mensualidad para autorizar.')
+    const token = await this.sellerToken(dojoId)
+    const payer = await this.prisma.user.findUnique({ where: { id: payerId }, select: { email: true } })
+    if (!payer?.email) throw new BadRequestException('Tu cuenta no tiene correo para autorizar el cobro.')
+
+    const active = await this.prisma.feeMandate.findFirst({
+      where: { dojoId, studentId, status: FeeMandateStatus.AUTHORIZED },
+    })
+    if (active) throw new BadRequestException('El cobro automático ya está activo para esta mensualidad.')
+
+    await this.cancelOpenMandates(dojoId, studentId, token)
+
+    const currentDue = await this.prisma.ledgerEntry.findFirst({
+      where: { dojoId, studentId, period: chileMonth() },
+      select: { status: true },
+    })
+    const start = currentDue?.status === LedgerStatus.PAID ? dueDate(nextMonth(chileMonth()), 5) : null
+
+    const mandate = await this.prisma.feeMandate.create({
+      data: {
+        dojoId,
+        studentId,
+        payerId,
+        amountCents: fee.amount,
+        currency: fee.currency,
+      },
+    })
+    const body = {
+      reason: `Mensualidad · ${fee.studentName} · ${fee.dojoName}`.slice(0, 120),
+      external_reference: mandate.id,
+      payer_email: payer.email,
+      back_url: `${appUrl()}/pago-mensualidad?cobro=${mandate.id}`,
+      auto_recurring: {
+        frequency: 1 as const,
+        frequency_type: 'months' as const,
+        transaction_amount: fee.amount,
+        currency_id: fee.currency,
+        ...(start ? { start_date: start.toISOString() } : {}),
+      },
+      status: 'pending' as const,
+      marketplace_fee: marketplaceFee(fee.amount),
+    }
+    try {
+      const preapproval = await this.createSellerPreapproval(token, body)
+      await this.prisma.feeMandate.update({
+        where: { id: mandate.id },
+        data: { externalId: preapproval.id },
+      })
+      if (!preapproval.init_point) {
+        throw new BadRequestException('Mercado Pago no entregó el enlace. Intenta de nuevo.')
+      }
+      return { url: preapproval.init_point }
+    } catch (error) {
+      await this.prisma.feeMandate.update({
+        where: { id: mandate.id },
+        data: { status: FeeMandateStatus.CANCELLED },
+      })
+      throw error
+    }
+  }
+
+  async cancelMandate(dojoId: string, studentId: string, userId: string) {
+    await this.assertCanPay(userId, studentId, dojoId)
+    const mandate = await this.prisma.feeMandate.findFirst({
+      where: { dojoId, studentId, status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] } },
+    })
+    if (!mandate) throw new NotFoundException('No hay un cobro automático activo')
+    await this.cancelMandateRow(mandate)
+    return { ok: true }
+  }
+
+  async syncMandate(mandateId: string, userId: string) {
+    const mandate = await this.prisma.feeMandate.findUnique({ where: { id: mandateId } })
+    if (!mandate) throw new NotFoundException('Autorización no encontrada')
+    await this.assertCanPay(userId, mandate.studentId, mandate.dojoId)
+    if (mandate.externalId && mandate.status !== FeeMandateStatus.CANCELLED) {
+      const token = await this.sellerToken(mandate.dojoId)
+      const preapproval = await this.mp.getPreapproval(mandate.externalId, token)
+      await this.applyMandatePreapproval(mandate, preapproval)
+      const charges = await this.mp.findAuthorizedPayments(mandate.externalId, token).catch(() => [])
+      for (const charge of charges) await this.applyMandateCharge(mandate.id, charge)
+    }
+    const current = await this.prisma.feeMandate.findUnique({ where: { id: mandateId } })
+    return {
+      status: current?.status ?? mandate.status,
+      amountCents: current?.amountCents ?? mandate.amountCents,
+    }
+  }
+
+  async handleSubscriptionNotification(topic: string | undefined, dataId: string | undefined) {
+    if (!topic || !dataId) return { ignored: true }
+    if (PREAPPROVAL_TOPICS.has(topic)) {
+      const mandate = await this.prisma.feeMandate.findFirst({
+        where: { OR: [{ externalId: dataId }, { id: dataId }] },
+      })
+      if (!mandate?.externalId) return { ignored: true }
+      const token = await this.sellerToken(mandate.dojoId)
+      await this.applyMandatePreapproval(mandate, await this.mp.getPreapproval(mandate.externalId, token))
+      return { ok: true }
+    }
+    if (AUTHORIZED_PAYMENT_TOPICS.has(topic)) {
+      const payment = await this.findSellerAuthorizedPayment(dataId)
+      if (!payment) return { ignored: true }
+      const mandate = await this.prisma.feeMandate.findUnique({ where: { externalId: payment.preapproval_id } })
+      if (!mandate) return { ignored: true }
+      await this.applyMandateCharge(mandate.id, payment)
+      return { ok: true }
+    }
+    return { ignored: true }
+  }
+
+  private async applyMandatePreapproval(mandate: FeeMandate, preapproval: MpPreapproval) {
+    if (preapproval.status === 'authorized' && mandate.status !== FeeMandateStatus.AUTHORIZED) {
+      await this.prisma.feeMandate.update({
+        where: { id: mandate.id },
+        data: {
+          status: FeeMandateStatus.AUTHORIZED,
+          externalId: preapproval.id,
+          nextChargeAt: preapproval.next_payment_date ? new Date(preapproval.next_payment_date) : mandate.nextChargeAt,
+        },
+      })
+    }
+    if (
+      (preapproval.status === 'cancelled' || preapproval.status === 'paused') &&
+      mandate.status !== FeeMandateStatus.CANCELLED
+    ) {
+      await this.prisma.feeMandate.update({
+        where: { id: mandate.id },
+        data: { status: FeeMandateStatus.CANCELLED, nextChargeAt: null },
+      })
+    }
+  }
+
+  private async applyMandateCharge(mandateId: string, payment: MpAuthorizedPayment) {
+    const mandate = await this.prisma.feeMandate.findUnique({ where: { id: mandateId } })
+    if (!mandate || mandate.status === FeeMandateStatus.CANCELLED) return
+    if (payment.payment?.status !== 'approved') return
+    const amount = Math.round(Number(payment.transaction_amount) || 0)
+    if (!amount) return
+    const when = payment.debit_date ?? payment.date_created ?? undefined
+    const period = chileMonth(when ? new Date(when) : new Date())
+    const entry = await this.ensureDue(mandate, period, amount)
+    if (!entry) return
+
+    const existing = await this.prisma.feeCheckout.findFirst({
+      where: { paymentId: String(payment.payment.id ?? payment.id) },
+    })
+    if (existing) return
+
+    const feeCents = marketplaceFee(amount)
+    const checkout = await this.prisma.feeCheckout.create({
+      data: {
+        entryId: entry.id,
+        dojoId: mandate.dojoId,
+        payerId: mandate.payerId,
+        amountCents: amount,
+        feeCents,
+        status: PaymentStatus.PAID,
+        paymentStatus: payment.payment.status,
+        paymentId: String(payment.payment.id ?? payment.id),
+      },
+    })
+    await this.applyPayment(
+      { ...checkout, status: PaymentStatus.PENDING, paymentId: null, paymentStatus: null },
+      {
+        id: payment.payment.id ?? payment.id,
+        status: 'approved',
+        transaction_amount: amount,
+        external_reference: checkout.id,
+        date_approved: payment.debit_date ?? payment.date_created ?? null,
+      },
+    )
+    const row = await this.prisma.ledgerEntry.findUnique({ where: { id: entry.id }, select: { note: true } })
+    if (row && !row.note?.includes(AUTO_PAID_NOTE)) {
+      await this.prisma.ledgerEntry.update({
+        where: { id: entry.id },
+        data: {
+          note: (row.note ?? '').includes(AUTO_PAID_NOTE)
+            ? row.note
+            : (row.note ?? '').replace(PAID_NOTE, AUTO_PAID_NOTE) || AUTO_PAID_NOTE,
+        },
+      })
+    }
+  }
+
+  private async ensureDue(mandate: FeeMandate, period: string, amountCents: number) {
+    const existing = await this.prisma.ledgerEntry.findFirst({
+      where: { dojoId: mandate.dojoId, studentId: mandate.studentId, period },
+    })
+    if (existing) return existing.status === LedgerStatus.CANCELLED ? null : existing
+
+    const fee = await this.currentFee(mandate.dojoId, mandate.studentId)
+    const dojo = await this.prisma.dojo.findUnique({
+      where: { id: mandate.dojoId },
+      select: { feeDueDay: true, organizationId: true, name: true },
+    })
+    const student = await this.prisma.user.findUnique({
+      where: { id: mandate.studentId },
+      select: { name: true },
+    })
+    const author =
+      mandate.payerId ||
+      (
+        await this.prisma.dojoMembership.findFirst({
+          where: { dojoId: mandate.dojoId, role: { in: [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR] } },
+          select: { userId: true },
+        })
+      )?.userId
+    if (!dojo || !student || !author) return null
+    const created = await this.prisma.ledgerEntry.create({
+      data: {
+        kind: LedgerKind.INCOME,
+        status: LedgerStatus.PENDING,
+        category: 'mensualidad',
+        title: `Mensualidad ${periodLabel(period)} · ${student.name}`.slice(0, 120),
+        amountCents: fee?.amount || amountCents,
+        occurredOn: periodStart(period),
+        dueOn: dueDate(period, dojo.feeDueDay),
+        dojoId: mandate.dojoId,
+        organizationId: dojo.organizationId,
+        createdById: author,
+        studentId: mandate.studentId,
+        period,
+      },
+    })
+    return created
+  }
+
+  private async currentFee(dojoId: string, studentId: string) {
+    const member = await this.prisma.dojoMembership.findUnique({
+      where: { userId_dojoId: { userId: studentId, dojoId } },
+      select: { role: true, user: { select: { name: true } }, dojo: { select: { name: true } } },
+    })
+    if (member?.role !== DojoRole.STUDENT) throw new NotFoundException('Alumno no está en esta escuela')
+    const [assigned, defaultPlan] = await Promise.all([
+      this.prisma.studentFee.findUnique({
+        where: { userId_dojoId: { userId: studentId, dojoId } },
+        include: { plan: true, agreement: true },
+      }),
+      this.prisma.feePlan.findFirst({ where: { dojoId, isDefault: true } }),
+    ])
+    const plan = assigned?.plan ?? defaultPlan
+    const amount = monthlyAmount(plan?.amountCents ?? null, assigned?.agreement)
+    return {
+      amount,
+      currency: 'CLP',
+      studentName: member.user.name,
+      dojoName: member.dojo.name,
+    }
+  }
+
+  private async createSellerPreapproval(
+    token: string,
+    body: Parameters<MercadoPagoClient['createPreapproval']>[0],
+  ) {
+    try {
+      return await this.mp.createPreapproval(body, token)
+    } catch {
+      const { marketplace_fee: _fee, ...withoutFee } = body
+      return this.mp.createPreapproval(withoutFee, token)
+    }
+  }
+
+  private async cancelOpenMandates(dojoId: string, studentId: string, token: string) {
+    const open = await this.prisma.feeMandate.findMany({
+      where: { dojoId, studentId, status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] } },
+    })
+    for (const row of open) await this.cancelMandateRow(row, token)
+  }
+
+  private async cancelDojoMandates(dojoId: string) {
+    const open = await this.prisma.feeMandate.findMany({
+      where: { dojoId, status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] } },
+    })
+    for (const row of open) await this.cancelMandateRow(row)
+  }
+
+  private async cancelMandateRow(mandate: FeeMandate, token?: string) {
+    if (mandate.externalId) {
+      try {
+        await this.mp.cancelPreapproval(mandate.externalId, token ?? (await this.sellerToken(mandate.dojoId)))
+      } catch (error) {
+        this.logger.warn(`Could not cancel fee mandate ${mandate.id}: ${(error as Error).message}`)
+      }
+    }
+    await this.prisma.feeMandate.update({
+      where: { id: mandate.id },
+      data: { status: FeeMandateStatus.CANCELLED, nextChargeAt: null },
+    })
+  }
+
+  private async findSellerAuthorizedPayment(dataId: string): Promise<MpAuthorizedPayment | null> {
+    const open = await this.prisma.feeMandate.findMany({
+      where: { status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] }, externalId: { not: null } },
+      select: { dojoId: true },
+      distinct: ['dojoId'],
+    })
+    for (const { dojoId } of open) {
+      try {
+        return await this.mp.getAuthorizedPayment(dataId, await this.sellerToken(dojoId))
+      } catch {
+        continue
+      }
+    }
+    return null
   }
 
   private async assertCanPay(userId: string, studentId: string, dojoId: string) {

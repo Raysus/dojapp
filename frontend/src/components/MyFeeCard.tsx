@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { formatClp } from '../brand';
-import type { MyFee } from '../services/fees.service';
+import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { cancelFeeMandate, startFeeMandate, type MyFee } from '../services/fees.service';
+import { apiErrorMessage } from '../utils/apiError';
 import PayDueButton from './PayDueButton';
 
 function formatDay(value: string) {
@@ -9,8 +12,40 @@ function formatDay(value: string) {
   });
 }
 
-export default function MyFeeCard({ fee, title }: { fee: MyFee; title: string }) {
+export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title: string; studentId?: string }) {
   const amount = fee.amountCents ?? 0;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [autoPay, setAutoPay] = useState(fee.autoPay ?? null);
+
+  const authorize = async () => {
+    if (!studentId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { url } = await startFeeMandate(fee.dojoId, studentId);
+      window.location.assign(url);
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.');
+      setBusy(false);
+    }
+  };
+
+  const stop = async () => {
+    if (!studentId) return;
+    if (!window.confirm('¿Cancelar el cobro automático? Las próximas mensualidades no se cobrarán solas.')) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelFeeMandate(fee.dojoId, studentId);
+      setAutoPay(null);
+    } catch (e) {
+      setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No se pudo cancelar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="card stack">
       <h3>{title}</h3>
@@ -51,6 +86,21 @@ export default function MyFeeCard({ fee, title }: { fee: MyFee; title: string })
             </li>
           ))}
         </ul>
+      ) : null}
+      {error ? <div className="alert error">{error}</div> : null}
+      {fee.onlinePayment && studentId && amount > 0 ? (
+        autoPay?.status === 'AUTHORIZED' ? (
+          <div className="formActions">
+            <span className="muted">Cobro automático activo · {formatClp(autoPay.amountCents)} al mes</span>
+            <button className="button ghost small" type="button" disabled={busy} onClick={() => void stop()}>
+              Cancelar cobro automático
+            </button>
+          </div>
+        ) : (
+          <button className="button secondary" type="button" disabled={busy} onClick={() => void authorize()}>
+            {busy ? 'Abriendo Mercado Pago…' : 'Autorizar cobro automático'}
+          </button>
+        )
       ) : null}
       <p className="muted" style={{ fontSize: 13 }}>
         {fee.onlinePayment

@@ -52,6 +52,7 @@ export type MyFee = {
   amountCents: number | null
   dueDay: number
   onlinePayment?: boolean
+  autoPay?: { id: string; status: 'PENDING' | 'AUTHORIZED'; amountCents: number } | null
   dues: Array<{
     id: string
     period: string
@@ -150,6 +151,20 @@ export async function disconnectPaymentAccount(dojoId: string) {
 
 export async function startFeeCheckout(entryId: string) {
   return (await api.post<{ url: string }>(`/payments/fees/${entryId}/checkout`)).data
+}
+
+export async function startFeeMandate(dojoId: string, studentId: string) {
+  return (await api.post<{ url: string }>(`/payments/fees/${dojoId}/${studentId}/mandate`)).data
+}
+
+export async function cancelFeeMandate(dojoId: string, studentId: string) {
+  await api.delete(`/payments/fees/${dojoId}/${studentId}/mandate`)
+}
+
+export async function syncFeeMandate(mandateId: string) {
+  return (await api.post<{ status: 'PENDING' | 'AUTHORIZED' | 'CANCELLED'; amountCents: number }>(
+    `/payments/mandates/${mandateId}/sync`,
+  )).data
 }
 
 export async function syncFeeCheckout(checkoutId: string) {

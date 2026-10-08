@@ -33,8 +33,11 @@ export type CreatePreapprovalInput = {
     frequency_type: 'months'
     transaction_amount: number
     currency_id: string
+    start_date?: string
   }
   status: 'pending'
+  marketplace_fee?: number
+  notification_url?: string
 }
 
 export type MpOAuthToken = {
@@ -83,27 +86,39 @@ export function isMarketplaceEnabled() {
 export class MercadoPagoClient {
   private readonly logger = new Logger(MercadoPagoClient.name)
 
-  createPreapproval(body: CreatePreapprovalInput) {
-    return this.request<MpPreapproval>('POST', '/preapproval', body)
+  createPreapproval(body: CreatePreapprovalInput, sellerToken?: string) {
+    return this.request<MpPreapproval>('POST', '/preapproval', body, sellerToken)
   }
 
-  getPreapproval(id: string) {
-    return this.request<MpPreapproval>('GET', `/preapproval/${encodeURIComponent(id)}`)
+  getPreapproval(id: string, sellerToken?: string) {
+    return this.request<MpPreapproval>('GET', `/preapproval/${encodeURIComponent(id)}`, undefined, sellerToken)
   }
 
-  cancelPreapproval(id: string) {
-    return this.request<MpPreapproval>('PUT', `/preapproval/${encodeURIComponent(id)}`, { status: 'cancelled' })
+  cancelPreapproval(id: string, sellerToken?: string) {
+    return this.request<MpPreapproval>(
+      'PUT',
+      `/preapproval/${encodeURIComponent(id)}`,
+      { status: 'cancelled' },
+      sellerToken,
+    )
   }
 
-  getAuthorizedPayment(id: string) {
-    return this.request<MpAuthorizedPayment>('GET', `/authorized_payments/${encodeURIComponent(id)}`)
+  getAuthorizedPayment(id: string, sellerToken?: string) {
+    return this.request<MpAuthorizedPayment>(
+      'GET',
+      `/authorized_payments/${encodeURIComponent(id)}`,
+      undefined,
+      sellerToken,
+    )
   }
 
-  async findAuthorizedPayments(preapprovalId: string) {
+  async findAuthorizedPayments(preapprovalId: string, sellerToken?: string) {
     const query = new URLSearchParams({ preapproval_id: preapprovalId })
     const res = await this.request<{ results?: MpAuthorizedPayment[] }>(
       'GET',
       `/authorized_payments/search?${query.toString()}`,
+      undefined,
+      sellerToken,
     )
     return res.results ?? []
   }

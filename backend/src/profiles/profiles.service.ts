@@ -4,6 +4,7 @@ import { inAnotherSchool } from '../common/shared-account'
 import { emptyToNull } from '../events/events.util'
 import { parseDay } from '../finance/finance.util'
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 import { UpdateStudentProfileDto } from './dto/profile.dto'
 
 const PROFILE_FIELDS = ['emergencyName', 'emergencyPhone', 'medicalNotes', 'privateNotes'] as const
@@ -31,6 +32,7 @@ export class ProfilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
+    private readonly audit: AuditService,
   ) {}
 
   async get(dojoId: string, studentId: string, requesterId: string): Promise<StudentProfileView> {
@@ -81,6 +83,14 @@ export class ProfilesService {
         create: { userId: studentId, dojoId, ...profileData },
       }),
     ])
+    this.audit.record({
+      dojoId,
+      actorId: requesterId,
+      action: 'profile.update',
+      entity: 'student',
+      entityId: studentId,
+      summary: 'Actualizó la ficha del alumno',
+    })
 
     return this.read(dojoId, studentId)
   }

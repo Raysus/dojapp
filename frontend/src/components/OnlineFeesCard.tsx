@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { apiErrorMessage } from '../utils/apiError'
 import {
   connectPaymentAccount,
   disconnectPaymentAccount,
@@ -45,7 +46,8 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       const { url } = await connectPaymentAccount(dojoId)
       window.location.assign(url)
     } catch (e) {
-      setError(getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.')
+      const text = apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.'
+      setError(text)
       setBusy(false)
     }
   }
@@ -93,7 +95,11 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
           </p>
           <p className="muted">
             De cada pago, Mercado Pago descuenta su comisión y Dojirapp el {percent}%. Si prefieres seguir cobrando
-            por transferencia, no tienes que hacer nada.
+            por transferencia, no tienes que hacer nada. Para conectar, tu cuenta necesita la{' '}
+            <Link className="link" to="/account">
+              verificación en dos pasos
+            </Link>
+            .
           </p>
           <button className="button" type="button" onClick={connect} disabled={busy}>
             {busy ? 'Abriendo Mercado Pago…' : 'Conectar Mercado Pago'}

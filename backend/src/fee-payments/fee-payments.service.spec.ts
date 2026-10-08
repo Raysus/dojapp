@@ -5,6 +5,7 @@ import { encryptSecret } from '../auth/mfa.service'
 import { MercadoPagoClient } from '../billing/mercadopago.client'
 import { MailService } from '../mail/mail.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 import { FeePaymentsService, marketplaceFee } from './fee-payments.service'
 import { createOAuthState, readOAuthState } from './oauth-state'
 
@@ -16,6 +17,9 @@ describe('FeePaymentsService', () => {
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
+    feeMandate: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    studentFee: { findUnique: jest.fn() },
+    feePlan: { findFirst: jest.fn() },
     dojoPaymentAccount: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
     feeCheckout: {
       create: jest.fn(),
@@ -26,6 +30,7 @@ describe('FeePaymentsService', () => {
     },
   }
   const mail = { send: jest.fn() }
+  const audit = { record: jest.fn() }
   const mp = {
     exchangeOAuthCode: jest.fn(),
     refreshOAuthToken: jest.fn(),
@@ -85,6 +90,7 @@ describe('FeePaymentsService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: MercadoPagoClient, useValue: mp },
         { provide: MailService, useValue: mail },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile()
     service = module.get(FeePaymentsService)
@@ -112,13 +118,19 @@ describe('FeePaymentsService', () => {
   })
 
   describe('connect', () => {
-    it('builds the Mercado Pago consent link back to our API', () => {
-      const { url } = service.connectUrl('dojo-1', 'sensei')
+    it('builds the Mercado Pago consent link back to our API', async () => {
+      prisma.user.findUnique.mockResolvedValue({ mfaEnabledAt: new Date() })
+      const { url } = await service.connectUrl('dojo-1', 'sensei')
       const parsed = new URL(url)
       expect(parsed.origin + parsed.pathname).toBe('https://auth.mercadopago.cl/authorization')
       expect(parsed.searchParams.get('client_id')).toBe('1234567890')
       expect(parsed.searchParams.get('redirect_uri')).toBe('https://dojirapp.cl/api/payments/mercadopago/oauth')
       expect(readOAuthState(parsed.searchParams.get('state')!)).toMatchObject({ dojoId: 'dojo-1', userId: 'sensei' })
+    })
+
+    it('refuses to connect Mercado Pago without two-step verification', async () => {
+      prisma.user.findUnique.mockResolvedValue({ mfaEnabledAt: null })
+      await expect(service.connectUrl('dojo-1', 'sensei')).rejects.toBeInstanceOf(ForbiddenException)
     })
 
     it('stores the encrypted tokens when the sensei accepts', async () => {
@@ -172,6 +184,7 @@ describe('FeePaymentsService', () => {
 
     it('tells the professors when Mercado Pago is disconnected', async () => {
       prisma.dojoPaymentAccount.findUnique.mockResolvedValueOnce({ nickname: 'SENSEIJUAN' }).mockResolvedValue(null)
+      prisma.feeMandate.findMany.mockResolvedValue([])
       prisma.dojoMembership.findMany.mockResolvedValue([{ user: { email: 'juan@correo.cl', name: 'Juan' } }])
       await service.disconnect('dojo-1', 'sensei')
       expect(prisma.dojoPaymentAccount.deleteMany).toHaveBeenCalledWith({ where: { dojoId: 'dojo-1' } })

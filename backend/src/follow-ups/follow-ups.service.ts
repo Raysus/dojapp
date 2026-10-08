@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { DojoRole } from '@prisma/client'
+import { DojoRole, TrialStatus } from '@prisma/client'
 import { subDays } from 'date-fns'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { emptyToNull } from '../events/events.util'
@@ -20,7 +20,7 @@ export class FollowUpsService {
   async list(dojoId: string, requesterId: string, now = new Date()) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
 
-    const [dojo, memberships, lastPresent, recent, firstSeen, profiles, contacts, slots] =
+    const [dojo, memberships, lastPresent, recent, firstSeen, profiles, contacts, slots, trials] =
       await Promise.all([
         this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } }),
         this.prisma.dojoMembership.findMany({
@@ -62,6 +62,23 @@ export class FollowUpsService {
           },
         }),
         this.schedule.activeSlots(dojoId),
+        this.prisma.trialRequest.findMany({
+          where: { dojoId, status: { in: [TrialStatus.NEW, TrialStatus.CONTACTED] } },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            forChild: true,
+            age: true,
+            slotLabel: true,
+            message: true,
+            status: true,
+            createdAt: true,
+          },
+        }),
       ])
 
     const lastPresentBy = new Map(lastPresent.map(r => [r.userId, r._max.date]))
@@ -156,6 +173,18 @@ export class FollowUpsService {
         : null,
       beginners,
       inactive,
+      trials: trials.map(t => ({
+        id: t.id,
+        name: t.name,
+        email: t.email,
+        phone: t.phone,
+        forChild: t.forChild,
+        age: t.age,
+        slotLabel: t.slotLabel,
+        message: t.message,
+        status: t.status,
+        createdAt: t.createdAt.toISOString(),
+      })),
     }
   }
 

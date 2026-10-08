@@ -4,6 +4,7 @@ import { DojoRole, ExamCallStatus, LedgerKind, LedgerStatus, UserRole } from '@p
 import { AuthorizationService } from '../authorization/authorization.service'
 import { BillingService } from '../billing/billing.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 import { FinanceService } from './finance.service'
 
 describe('FinanceService', () => {
@@ -26,6 +27,7 @@ describe('FinanceService', () => {
   }
   const authz = { assertDojoRole: jest.fn() }
   const billing = { getUsage: jest.fn() }
+  const audit = { record: jest.fn() }
 
   beforeEach(async () => {
     jest.resetAllMocks()
@@ -38,6 +40,7 @@ describe('FinanceService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: AuthorizationService, useValue: authz },
         { provide: BillingService, useValue: billing },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile()
     service = module.get(FinanceService)

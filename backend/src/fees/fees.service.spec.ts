@@ -10,6 +10,7 @@ describe('FeesService', () => {
     dojoMembership: { findMany: jest.fn(), findFirst: jest.fn() },
     studentFee: { findMany: jest.fn() },
     ledgerEntry: { findMany: jest.fn(), createMany: jest.fn() },
+    feeMandate: { findMany: jest.fn() },
     $transaction: jest.fn(),
   }
   let service: FeesService
@@ -49,6 +50,7 @@ describe('FeesService', () => {
     ])
     prisma.ledgerEntry.findMany.mockResolvedValue([{ studentId: 'dani' }])
     prisma.ledgerEntry.createMany.mockImplementation(({ data }) => ({ count: data.length }))
+    prisma.feeMandate.findMany.mockResolvedValue([])
   })
 
   it('creates one pending fee per student with plan, agreement and due day', async () => {

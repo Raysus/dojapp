@@ -37,12 +37,26 @@ export type FollowUpItem = {
   lastContact: FollowUpContact | null;
 };
 
+export type TrialLead = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  forChild: boolean;
+  age: number | null;
+  slotLabel: string | null;
+  message: string | null;
+  status: 'NEW' | 'CONTACTED';
+  createdAt: string;
+};
+
 export type FollowUpBoard = {
   dojoName: string;
   hasAttendance: boolean;
   nextClass: { name: string; weekday: number; startTime: string; date: string } | null;
   beginners: FollowUpItem[];
   inactive: FollowUpItem[];
+  trials: TrialLead[];
 };
 
 export const getStudentProfile = async (dojoId: string, studentId: string) =>
