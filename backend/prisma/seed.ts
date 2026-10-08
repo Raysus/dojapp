@@ -121,6 +121,7 @@ async function getOrCreateIsshinryu() {
     update: {},
     create: {
       name: 'Isshinryu',
+      art: 'Karate',
       description: 'Karate-kobudo de Okinawa, OIKKA Chile',
     },
   })

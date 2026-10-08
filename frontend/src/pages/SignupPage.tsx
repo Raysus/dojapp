@@ -13,7 +13,11 @@ import { listPublicPlans, type PublicBillingPlan } from '../services/billing.ser
 import { createMySchool } from '../services/dojoSetup.service'
 import { apiErrorMessage } from '../utils/apiError'
 
-const emptyForm = { name: '', email: '', password: '', dojoName: '', styleId: '' }
+const emptyForm = { name: '', email: '', password: '', dojoName: '', art: '', styleId: '' }
+
+function artOf(style: SignupStyle) {
+  return style.art?.trim() || style.name
+}
 
 export default function SignupPage() {
   useDocumentTitle()
@@ -46,10 +50,34 @@ export default function SignupPage() {
   }, [params])
 
   const plan = useMemo(() => plans.find(p => p.slug === planSlug), [plans, planSlug])
+  const arts = useMemo(() => {
+    const byArt = new Map<string, SignupStyle[]>()
+    for (const style of styles) {
+      const art = artOf(style)
+      byArt.set(art, [...(byArt.get(art) ?? []), style])
+    }
+    return [...byArt.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], 'es'))
+      .map(([art, items]) => ({
+        art,
+        styles: [...items].sort((a, b) => a.name.localeCompare(b.name, 'es')),
+      }))
+  }, [styles])
+  const chosenArt = arts.find(item => item.art === form.art)
+  const needsStyle = (chosenArt?.styles.length ?? 0) > 1
   const signedInSensei = user?.role === 'PROFESSOR'
   const paid = !!plan && plan.priceCents > 0
 
   const set = (key: keyof typeof emptyForm, value: string) => setForm(prev => ({ ...prev, [key]: value }))
+
+  const pickArt = (art: string) => {
+    const group = arts.find(item => item.art === art)
+    setForm(prev => ({
+      ...prev,
+      art,
+      styleId: group?.styles.length === 1 ? group.styles[0].id : '',
+    }))
+  }
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -218,25 +246,43 @@ export default function SignupPage() {
             </label>
             <label className="fieldLabel">
               Arte marcial
-              <select
-                className="input"
-                value={form.styleId}
-                onChange={e => set('styleId', e.target.value)}
-                required
-              >
+              <select className="input" value={form.art} onChange={e => pickArt(e.target.value)} required>
                 <option value="" disabled>
                   Elige uno
                 </option>
-                {styles.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
+                {arts.map(item => (
+                  <option key={item.art} value={item.art}>
+                    {item.art}
                   </option>
                 ))}
               </select>
               <span className="muted" style={{ fontSize: 13 }}>
-                Trae los grados ya cargados. ¿No está el tuyo? <Link to="/planes#plan-lead">Escríbenos</Link>.
+                {needsStyle
+                  ? 'Después eliges el estilo: cada uno trae sus grados.'
+                  : 'Trae los grados ya cargados.'}{' '}
+                ¿No está el tuyo? <Link to="/planes#plan-lead">Escríbenos</Link>.
               </span>
             </label>
+            {needsStyle ? (
+              <label className="fieldLabel">
+                Estilo
+                <select
+                  className="input"
+                  value={form.styleId}
+                  onChange={e => set('styleId', e.target.value)}
+                  required
+                >
+                  <option value="" disabled>
+                    Elige uno
+                  </option>
+                  {chosenArt?.styles.map(style => (
+                    <option key={style.id} value={style.id}>
+                      {style.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
 
           <label className="consentRow">

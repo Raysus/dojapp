@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 
 export type CatalogStyle = {
+  /** Martial art shown when a school signs up. Styles of the same art share this name. */
+  art: string;
   name: string;
   description: string;
   sources: string[];
@@ -22,6 +24,8 @@ const range = (from: number, to: number) => {
 };
 
 const kyu = (from: number, to = 1) => range(from, to).map((n) => `${n}º kyu`);
+const gup = (from: number, to = 1) => range(from, to).map((n) => `${n}º gup`);
+const niveles = (count: number) => range(1, count).map((n) => `${n}º nivel`);
 const dan = (from: number, to: number, color?: string) =>
   range(from, to).map((n) => (color ? `${n}º dan · ${color}` : `${n}º dan`));
 
@@ -37,6 +41,7 @@ const duanwei = () =>
 
 export const CATALOG_STYLES: CatalogStyle[] = [
   {
+    art: 'Karate',
     name: 'Shotokan',
     description:
       'Karate. Grados según la JKA: 10 kyu y 10 dan. La JKA no fija colores de cinturón para los kyu; cada escuela usa los suyos.',
@@ -44,6 +49,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     grades: [...kyu(10), ...dan(1, 10)],
   },
   {
+    art: 'Karate',
     name: 'Goju-ryu',
     description:
       'Karate de Okinawa. Grados según la IOGKF: 10 kyu y dan hasta 8º. La IOGKF deja que cada país fije los colores de los kyu.',
@@ -55,6 +61,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     grades: [...kyu(10), ...dan(1, 8)],
   },
   {
+    art: 'Karate',
     name: 'Kyokushin',
     description:
       'Karate de contacto. Colores según el programa técnico de IKO Kyokushinkaikan: blanco sin kyu, luego naranja, azul, amarillo, verde y café. Desde 6º dan los otorga solo el Kancho.',
@@ -77,6 +84,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Karate',
     name: 'Isshinryu',
     description:
       'Karate y kobudo de Okinawa (OIKKA). 10 kyu y 10 dan, según OIKKA Chile; los colores de los kyu los informó un dojo de Temuco.',
@@ -100,6 +108,25 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Karate',
+    name: 'Shito-ryu',
+    description:
+      'Karate Shito-ryu. 10 kyu y dan hasta 8º, como en la JKF y la WKF. Esas federaciones no fijan un solo color de cinturón para los kyu.',
+    sources: ['https://www.wkf.net/'],
+    grades: [...kyu(10), ...dan(1, 8)],
+  },
+  {
+    art: 'Karate',
+    name: 'Wado-ryu',
+    description:
+      'Karate Wado-ryu. 10 kyu y dan hasta 8º, según la práctica de la JKF Wadokai. Los colores de los kyu los fija cada país.',
+    sources: [
+      'https://karatecanada.org/wp-content/uploads/2018/07/KC_WADO-RYU_Dan-Test-Guideline_ENG-20120221.pdf',
+    ],
+    grades: [...kyu(10), ...dan(1, 8)],
+  },
+  {
+    art: 'Taekwondo',
     name: 'Taekwondo WT',
     description:
       'Taekwondo olímpico (Kukkiwon). Colores gup según la Federación Chilena de Taekwondo WT; Kukkiwon no los fija. Los menores de 15 años reciben Poom (1º a 4º) en vez de Dan.',
@@ -122,6 +149,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Taekwondo',
     name: 'Taekwondo ITF',
     description:
       'Taekwondo ITF. Cinturones según la constitución de la ITF: 10 gup con franjas intermedias y 9 dan.',
@@ -143,6 +171,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Judo',
     name: 'Judo',
     description:
       'Judo. Kyu según el reglamento de ascenso de la Federación de Judo de Chile y la guía de grados de la IJF; dan según el Kodokan y la IJF (negro, rojo y blanco, rojo).',
@@ -164,6 +193,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Jiu-jitsu brasileño',
     name: 'Jiu-jitsu brasileño',
     description:
       'BJJ. Cinturones según el sistema de graduación de la IBJJF. Los infantiles (gris, amarillo, naranja y verde) son de 4 a 15 años; desde los 16 se pasa a azul. Hasta café se usan hasta 4 grados por cinturón; el negro tiene 6.',
@@ -192,6 +222,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
   },
   {
+    art: 'Aikido',
     name: 'Aikido',
     description:
       'Aikido. Grados según el Aikikai Hombu Dojo: 5 kyu y 8 dan. El Aikikai no fija colores de cinturón.',
@@ -202,6 +233,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     grades: [...kyu(5), ...dan(1, 8)],
   },
   {
+    art: 'Kendo',
     name: 'Kendo',
     description:
       'Kendo. Grados según la Federación de Kendo de Japón: 3 kyu y 8 dan. Las federaciones pueden agregar kyu inferiores.',
@@ -212,6 +244,7 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     grades: [...kyu(3), ...dan(1, 8)],
   },
   {
+    art: 'Kung fu',
     name: 'Wushu (Duanwei)',
     description:
       'Kung fu y wushu según el Duanwei de la Asociación China de Wushu: 9 niveles infantiles y 9 duan, cada uno con su insignia. No fija colores de faja.',
@@ -220,6 +253,89 @@ export const CATALOG_STYLES: CatalogStyle[] = [
     ],
     grades: duanwei(),
   },
+  {
+    art: 'Kung fu',
+    name: 'Kung fu tradicional',
+    description:
+      'Kung fu tradicional. No hay un cinturón único entre estilos (hung gar, choy li fut y otros). Estos niveles ordenan el curso; si tu escuela usa otros nombres, se pueden cambiar.',
+    sources: [],
+    grades: niveles(6),
+  },
+  {
+    art: 'Hapkido',
+    name: 'Hapkido',
+    description:
+      'Hapkido. 10 gup y 9 dan. Las federaciones no comparten los mismos colores de cinturón, así que aquí solo va la numeración.',
+    sources: ['https://www.worldhapkidofederation.com/'],
+    grades: [...gup(10), ...dan(1, 9)],
+  },
+  {
+    art: 'Iaido',
+    name: 'Iaido',
+    description:
+      'Iaido. 3 kyu y 8 dan, según la misma pauta de dan-kyu de la Federación Internacional de Kendo que cubre iaido. Puede haber kyu inferiores.',
+    sources: [
+      'https://kendo-fik.org/wp-content/uploads/2020/06/STANDARD-GUIDELINE-FOR-DANKYU-EXAMINATION_Kendo_Iaido_Jodo_English.pdf',
+    ],
+    grades: [...kyu(3), ...dan(1, 8)],
+  },
+  {
+    art: 'Jiu-jitsu tradicional',
+    name: 'Jiu-jitsu tradicional',
+    description:
+      'Jiu-jitsu japonés. 6 kyu y 10 dan. Los colores cambian de escuela en escuela, así que aquí solo va la numeración.',
+    sources: [],
+    grades: [...kyu(6), ...dan(1, 10)],
+  },
+  {
+    art: 'Kobudo',
+    name: 'Kobudo',
+    description:
+      'Kobudo de Okinawa. 10 kyu y 8 dan. Los colores de los kyu los fija cada escuela.',
+    sources: [],
+    grades: [...kyu(10), ...dan(1, 8)],
+  },
+  {
+    art: 'Krav maga',
+    name: 'Krav maga',
+    description:
+      'Krav maga según la IKMF: practicante (P1 a P5), graduado (G1 a G5) y experto (E1 a E5). No usa cinturones de colores.',
+    sources: ['https://www.kravmaga-ikmf.co.uk/grading-system/'],
+    grades: [
+      ...range(1, 5).map((n) => `P${n}`),
+      ...range(1, 5).map((n) => `G${n}`),
+      ...range(1, 5).map((n) => `E${n}`),
+    ],
+  },
+  {
+    art: 'Muay thai',
+    name: 'Muay thai',
+    description:
+      'Muay thai. 15 khan del sistema de grados de la IFMA. El color del prajioud lo fija la federación nacional.',
+    sources: [
+      'https://muaythai.sport/ifma-launches-international-standard-for-muaythai-grading-system/',
+    ],
+    grades: range(1, 15).map((n) => `${n}º khan`),
+  },
+  ...[
+    ['Boxeo', 'Boxeo. El boxeo olímpico no usa cinturones.'],
+    ['Capoeira', 'Capoeira. Cada grupo tiene sus propias cuerdas.'],
+    ['Esgrima', 'Esgrima. No usa cinturones.'],
+    ['Kickboxing', 'Kickboxing. No hay un sistema único de cinturones.'],
+    ['Lucha olímpica', 'Lucha olímpica. No usa cinturones.'],
+    ['Artes marciales mixtas', 'Artes marciales mixtas. No hay un cinturón único.'],
+    ['Sambo', 'Sambo deportivo. No usa un cinturón único.'],
+    ['Tai chi', 'Tai chi. No hay un cinturón único.'],
+    ['Wing chun', 'Wing chun. Los grados cambian según el linaje.'],
+  ].map(
+    ([name, lead]): CatalogStyle => ({
+      art: name,
+      name,
+      description: `${lead} Estos niveles ordenan el curso; si tu escuela usa otros nombres, se pueden cambiar.`,
+      sources: [],
+      grades: niveles(6),
+    }),
+  ),
 ];
 
 export const CATALOG_ORGANIZATIONS: CatalogOrganization[] = [
@@ -325,8 +441,8 @@ export async function seedCatalog(prisma: PrismaClient) {
   for (const style of CATALOG_STYLES) {
     const row = await prisma.style.upsert({
       where: { name: style.name },
-      update: { description: style.description },
-      create: { name: style.name, description: style.description },
+      update: { description: style.description, art: style.art },
+      create: { name: style.name, art: style.art, description: style.description },
     });
 
     const gradeIds = await prisma.$transaction(async (tx) => {

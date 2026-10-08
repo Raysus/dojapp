@@ -103,6 +103,7 @@ export class AdminService {
     return this.prisma.style.create({
       data: {
         name,
+        art: name,
         description: body.description?.trim() || null,
       },
       select: {

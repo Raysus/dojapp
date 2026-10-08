@@ -31,8 +31,8 @@ export class SignupService {
   styles() {
     return this.prisma.style.findMany({
       where: { grades: { some: {} } },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true },
+      orderBy: [{ art: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, art: true },
     })
   }
 

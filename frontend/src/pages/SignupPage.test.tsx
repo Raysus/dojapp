@@ -164,6 +164,29 @@ describe('SignupPage', () => {
     expect(await screen.findByText('Estás en /professor/dojos/d2')).toBeInTheDocument()
   })
 
+  it('lists martial arts and asks for the style only when the art has several', async () => {
+    vi.mocked(auth.listSignupStyles).mockResolvedValue([
+      { id: 'shotokan', name: 'Shotokan', art: 'Karate' },
+      { id: 'goju', name: 'Goju-ryu', art: 'Karate' },
+      { id: 'judo', name: 'Judo', art: 'Judo' },
+    ])
+    renderPage('/crear-escuela')
+
+    const art = await screen.findByLabelText(/^Arte marcial/)
+    expect([...art.querySelectorAll('option')].map(option => option.textContent)).toEqual([
+      'Elige uno',
+      'Judo',
+      'Karate',
+    ])
+    expect(screen.queryByLabelText('Estilo')).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(art, 'Karate')
+    await userEvent.selectOptions(screen.getByLabelText('Estilo'), 'Shotokan')
+
+    await userEvent.selectOptions(art, 'Judo')
+    expect(screen.queryByLabelText('Estilo')).not.toBeInTheDocument()
+  })
+
   it('does not offer a school to a student account', async () => {
     currentUser = { sub: 'u1', role: 'STUDENT', email: 'alumno@dojo.cl' }
     renderPage('/crear-escuela')

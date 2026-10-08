@@ -4,6 +4,10 @@ set -e
 echo "[entrypoint] Applying migrations..."
 npx prisma migrate deploy
 
+# Reference data only (styles, grades, organizations). Not the demo seed.
+echo "[entrypoint] Syncing martial-arts catalog..."
+npx tsx prisma/seed-catalog.ts
+
 # Never seed production by accident — requires explicit dual flag.
 if [ "${RUN_SEED}" = "true" ]; then
   if [ "${NODE_ENV}" = "production" ] && [ "${ALLOW_PROD_SEED}" != "true" ]; then

@@ -99,7 +99,7 @@ export const logoutRequest = async (refreshToken?: string | null): Promise<void>
   }
 };
 
-export type SignupStyle = { id: string; name: string };
+export type SignupStyle = { id: string; name: string; art?: string };
 
 export type SignupInput = {
   name: string;

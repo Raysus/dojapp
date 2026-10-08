@@ -243,6 +243,8 @@ model PasswordToken {
 
 model Style {
   id          String   @id @default(uuid())
+  /** Martial art. Several styles (Shotokan, Goju-ryu) can share one art (Karate). */
+  art         String   @default("")
   name        String   @unique
   description String?
   createdAt   DateTime @default(now())

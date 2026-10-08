@@ -560,7 +560,7 @@ export default function AdminDashboard() {
           <div className="card">
             <h2>Crear arte marcial / estilo</h2>
             <p className="muted" style={{ marginTop: 6 }}>
-              Ejemplos: Judo, Taekwondo, Karate Shotokan, Jiu-jitsu brasileño, Kung fu. Los grados y escuelas se asocian a un estilo.
+              El arte es Judo, Karate o Taekwondo. Si tiene estilos, como Shotokan o Goju-ryu, cada uno lleva sus grados.
             </p>
             <form className="form" onSubmit={onCreateStyle} style={{ marginTop: 14 }}>
               <div className="formGrid">
