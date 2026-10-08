@@ -4,8 +4,17 @@ export const DEFAULT_PLAN_SLUG = 'dojo'
 export const SERVER_COST_CLP = 19_000
 /** Tarifa NIC Chile de un .cl por 1 año. No mostrar en UI. */
 export const NIC_DOMAIN_YEAR_CLP = 9_990
-/** Piso interno redondeado. No mostrar en UI. */
+/** Piso interno, sin IVA. No mostrar en UI. */
 export const INFRA_FLOOR_CLP = 20_900
+const IVA_RATE = 0.19
+
+/** Net price plus 19% IVA, rounded up to the next amount ending in 900. */
+export function priceWithIva(netClp: number): number {
+  const gross = Math.ceil(netClp * (1 + IVA_RATE))
+  const base = Math.floor(gross / 1000) * 1000
+  const closed = base + 900
+  return closed >= gross ? closed : base + 1_900
+}
 
 /** Server-enforced capabilities (marketing copy in `features` is not authoritative). */
 export type PlanCapability = 'exam_readiness_stats' | 'multi_dojo'
@@ -54,7 +63,7 @@ export const BILLING_PLANS = [
     name: 'Escuela',
     description: 'Para una escuela que ya está funcionando.',
     maxActiveStudents: 35,
-    priceCents: INFRA_FLOOR_CLP,
+    priceCents: priceWithIva(INFRA_FLOOR_CLP),
     requiresQuote: false,
     highlighted: true,
     sortOrder: 2,
@@ -66,7 +75,7 @@ export const BILLING_PLANS = [
     name: 'Honbu',
     description: 'Para escuelas grandes. Suma quién está listo para rendir examen.',
     maxActiveStudents: 100,
-    priceCents: 34_900,
+    priceCents: priceWithIva(34_900),
     requiresQuote: false,
     highlighted: false,
     sortOrder: 3,

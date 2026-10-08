@@ -47,7 +47,7 @@ export function formatClp(cents: number) {
 export function formatPlanPrice(priceCents: number, requiresQuote: boolean) {
   if (requiresQuote) return 'A convenir'
   if (priceCents === 0) return 'Sin costo'
-  return `${formatClp(priceCents)} / mes`
+  return `${formatClp(priceCents)} / mes, IVA incl.`
 }
 
 export function formatSeatCap(cap: number | null | undefined) {

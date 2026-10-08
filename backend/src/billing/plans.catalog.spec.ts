@@ -2,6 +2,7 @@ import {
   approachingStudentCap,
   BILLING_PLANS,
   INFRA_FLOOR_CLP,
+  priceWithIva,
   NIC_DOMAIN_YEAR_CLP,
   SERVER_COST_CLP,
   isAtStudentCap,
@@ -10,10 +11,13 @@ import {
 } from './plans.catalog'
 
 describe('plan seat caps', () => {
-  it('prices the Escuela plan at the infrastructure floor', () => {
+  it('publishes paid plans with IVA, rounded to a closed price', () => {
     const escuela = BILLING_PLANS.find(plan => plan.slug === 'escuela')
+    const honbu = BILLING_PLANS.find(plan => plan.slug === 'honbu')
     expect(escuela?.name).toBe('Escuela')
-    expect(escuela?.priceCents).toBe(INFRA_FLOOR_CLP)
+    expect(escuela?.priceCents).toBe(24_900)
+    expect(honbu?.priceCents).toBe(41_900)
+    expect(priceWithIva(INFRA_FLOOR_CLP)).toBe(24_900)
     expect(INFRA_FLOOR_CLP).toBeGreaterThanOrEqual(
       SERVER_COST_CLP + Math.ceil(NIC_DOMAIN_YEAR_CLP / 12),
     )
