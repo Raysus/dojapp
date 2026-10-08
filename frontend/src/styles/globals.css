@@ -145,7 +145,7 @@ ul {
 .button.secondary {
   background: transparent;
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   box-shadow: none;
 }
 
@@ -176,8 +176,8 @@ ul {
   min-height: 42px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
@@ -199,7 +199,6 @@ ul {
   height: 100%;
   background: var(--primary);
   box-shadow: var(--shadow-sm);
-}
   transition: width 0.3s ease;
 }
 
@@ -699,6 +698,13 @@ ul {
 
 .plan-card h2 {
   margin: 8px 0 4px;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .plan-price {

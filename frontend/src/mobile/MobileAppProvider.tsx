@@ -25,6 +25,10 @@ function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
 }
 
+function isPhone() {
+  return window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches
+}
+
 async function readShell() {
   const { App } = await import('@capacitor/app')
   return App.getInfo()
@@ -135,7 +139,7 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
   }, [])
 
   useEffect(() => {
-    if (!user || isDemoEmail(user.email) || isNativeApp() || isStandalone()) return
+    if (!user || isDemoEmail(user.email) || isNativeApp() || isStandalone() || !isPhone()) return
     if (localStorage.getItem(DISMISS_KEY) === '1') return
     setGuideOpen(true)
   }, [user])
