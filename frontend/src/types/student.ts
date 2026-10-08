@@ -48,6 +48,8 @@ export interface Student {
   name: string;
   email: string;
   rut?: string | null;
+  /** Also in another school: the RUT can no longer be corrected from here. */
+  rutLocked?: boolean;
   grade?: Grade | null;
   studentContents: StudentContent[];
   examCall?: ExamCallInfo;

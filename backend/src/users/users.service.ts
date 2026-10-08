@@ -8,6 +8,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../auth/auth.service';
+import { PasswordTokensService } from '../auth/password-tokens.service';
+import { MailService } from '../mail/mail.service';
+import { emailChangedEmail } from '../mail/mail.templates';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
@@ -82,6 +85,8 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private authService: AuthService,
+    private passwordTokens: PasswordTokensService,
+    private mail: MailService,
   ) {}
 
   async createProfessor(data: {
@@ -221,18 +226,29 @@ export class UsersService {
       throw new BadRequestException('El nombre debe tener al menos 2 caracteres');
     }
 
-    let emailChanged = false;
+    let previous: { email: string; name: string } | null = null;
     if (email) {
-      const [taken, current] = await Promise.all([
-        this.prisma.user.findFirst({
+      const current = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true, name: true, password: true },
+      });
+      if (current && current.email !== email) {
+        // A stolen session must not be enough to take the account over.
+        if (!dto.currentPassword) {
+          throw new BadRequestException('Para cambiar tu correo, escribe tu contraseña actual.');
+        }
+        if (!(await bcrypt.compare(dto.currentPassword, current.password))) {
+          throw new BadRequestException('La contraseña actual no es correcta.');
+        }
+        const taken = await this.prisma.user.findFirst({
           where: { email, NOT: { id: userId } },
           select: { id: true },
-        }),
-        this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
-      ]);
-      if (taken) throw new BadRequestException('Ese correo ya está en uso');
-      emailChanged = current?.email !== email;
+        });
+        if (taken) throw new BadRequestException('Ese correo ya está en uso');
+        previous = { email: current.email, name: current.name };
+      }
     }
+    const emailChanged = previous !== null;
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
@@ -254,12 +270,21 @@ export class UsersService {
         emergencyPhone: true,
       },
     });
-    if (emailChanged) {
+    if (previous) {
+      const now = new Date();
       // Links already mailed to the old address must not confirm the new one.
       await this.prisma.passwordToken.updateMany({
         where: { userId, usedAt: null },
-        data: { usedAt: new Date() },
+        data: { usedAt: now },
       });
+      await this.prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      void this.mail
+        .send(emailChangedEmail({ to: previous.email, name: previous.name, newEmail: updated.email }))
+        .catch(() => undefined);
+      void this.passwordTokens.resendVerification(userId).catch(() => undefined);
     }
 
     const { phone, birthDate, commune, emergencyName, emergencyPhone, ...user } = updated;

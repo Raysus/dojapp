@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
 import { DojoRole, UserRole } from '@prisma/client'
 import { StudentsService } from './students.service'
@@ -16,7 +16,7 @@ describe('StudentsService', () => {
     dojo: { findUnique: jest.fn() },
     grade: { findUnique: jest.fn() },
     user: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
-    dojoMembership: { upsert: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
+    dojoMembership: { upsert: jest.fn(), findUnique: jest.fn(), create: jest.fn(), count: jest.fn() },
     guardianLink: { findMany: jest.fn() },
     refreshToken: { count: jest.fn() },
   }
@@ -33,6 +33,7 @@ describe('StudentsService', () => {
     jest.clearAllMocks()
     passwordTokens.mailEnabled = false
     prisma.dojoMembership.findUnique.mockResolvedValue(null)
+    prisma.dojoMembership.count.mockResolvedValue(0)
     prisma.guardianLink.findMany.mockResolvedValue([])
     authz = {
       assertProfessorInDojo: jest.fn(),
@@ -131,12 +132,12 @@ describe('StudentsService', () => {
       expect(prisma.user.create).not.toHaveBeenCalled()
     })
 
-    it('refuses a RUT that already belongs to another account and hints its email', async () => {
+    it('refuses a RUT that already belongs to another account without revealing its email', async () => {
       users(null, { id: 'other', email: 'raul@gmail.com' })
 
-      await expect(
-        service.addStudentToDojo('d1', 'sensei', { name: 'R', email: 'nuevo@d.cl', rut: '18194675-K', gradeId: 'g1' } as never),
-      ).rejects.toThrow(new ConflictException('Ese RUT ya tiene cuenta con el correo ra***@gmail.com. Agrégalo con ese correo.'))
+      const attempt = service.addStudentToDojo('d1', 'sensei', { name: 'R', email: 'nuevo@d.cl', rut: '18194675-K', gradeId: 'g1' } as never)
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException)
+      await expect(attempt).rejects.not.toThrow(/ra\*|gmail/)
       expect(prisma.user.create).not.toHaveBeenCalled()
     })
 
@@ -253,6 +254,22 @@ describe('StudentsService', () => {
 
       await expect(service.setStudentRut('d1', 'sensei', 's', '18194675-K')).rejects.toBeInstanceOf(ConflictException)
       expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+
+    it('does not let a school change the RUT of a student who also trains elsewhere', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })
+      prisma.dojoMembership.count.mockResolvedValue(1)
+      users({ rut: '11111111-1' }, null)
+
+      await expect(service.setStudentRut('d1', 'sensei', 's', '18194675-K')).rejects.toBeInstanceOf(ForbiddenException)
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+
+    it('lets the only school of the student correct the RUT', async () => {
+      prisma.dojoMembership.findUnique.mockResolvedValue({ role: DojoRole.STUDENT })
+      users({ rut: '11111111-1' }, null)
+
+      await expect(service.setStudentRut('d1', 'sensei', 's', '18194675-K')).resolves.toEqual({ rut: '18194675-K' })
     })
   })
 })

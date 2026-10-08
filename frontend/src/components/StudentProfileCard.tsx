@@ -32,6 +32,7 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
   const [form, setForm] = useState<Form>(toForm(null));
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [selfEmergency, setSelfEmergency] = useState<{ name: string; phone: string } | null>(null);
+  const [sharedLocked, setSharedLocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -43,6 +44,7 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
         if (!alive) return;
         setForm(toForm(p));
         setUpdatedAt(p.updatedAt);
+        setSharedLocked(Boolean(p.sharedLocked));
         setSelfEmergency(
           p.selfEmergencyName || p.selfEmergencyPhone
             ? { name: p.selfEmergencyName ?? '', phone: p.selfEmergencyPhone ?? '' }
@@ -65,8 +67,7 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
     setNotice(null);
     try {
       const saved = await saveStudentProfile(dojoId, studentId, {
-        phone: form.phone,
-        birthDate: form.birthDate || null,
+        ...(sharedLocked ? {} : { phone: form.phone, birthDate: form.birthDate || null }),
         emergencyName: form.emergencyName,
         emergencyPhone: form.emergencyPhone,
         medicalNotes: form.medicalNotes,
@@ -119,12 +120,24 @@ export default function StudentProfileCard({ dojoId, studentId }: { dojoId: stri
                 onChange={set('phone')}
                 maxLength={32}
                 placeholder="+56 9 1234 5678"
+                readOnly={sharedLocked}
               />
             </label>
             <label className="fieldLabel">
               Fecha de nacimiento
-              <input className="input" type="date" value={form.birthDate} onChange={set('birthDate')} />
+              <input
+                className="input"
+                type="date"
+                value={form.birthDate}
+                onChange={set('birthDate')}
+                readOnly={sharedLocked}
+              />
             </label>
+            {sharedLocked ? (
+              <p className="muted" style={{ margin: 0, gridColumn: '1 / -1', fontSize: 13 }}>
+                También entrena en otra escuela: el teléfono y la fecha de nacimiento los cambia él desde su cuenta.
+              </p>
+            ) : null}
             <label className="fieldLabel">
               Contacto de emergencia
               <input

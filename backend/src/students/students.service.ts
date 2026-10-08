@@ -22,6 +22,7 @@ import { GradeProgressionService } from '../grades/grade-progression.service';
 import { BillingService } from '../billing/billing.service';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { normalizeRut } from '../common/rut';
+import { inAnotherSchool } from '../common/shared-account';
 import { isDemoEmail } from '../demo/demo.catalog';
 import { GradeRulesService } from '../grade-rules/grade-rules.service';
 import {
@@ -32,11 +33,8 @@ import {
 
 const INVALID_RUT = 'El RUT no es válido. Revisa el número y el dígito verificador.';
 
-/** "raul@gmail.com" → "ra***@gmail.com": enough for the sensei to recognize it, not to read it. */
-function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  return `${local.slice(0, 2)}***@${domain}`;
-}
+const RUT_TAKEN =
+  'Ese RUT ya tiene una cuenta en Dojirapp con otro correo. Pídele a la persona el correo con el que entra y agrégala con ese.';
 
 type StudentDojoContents = {
   dojoId: string;
@@ -191,10 +189,11 @@ export class StudentsService {
       throw new NotFoundException('Alumno no pertenece a esta escuela')
     }
 
-    const [examCall, gradeHistory, examHistory] = await Promise.all([
+    const [examCall, gradeHistory, examHistory, shared] = await Promise.all([
       this.examCalls.getForStudentInDojo(dojoId, studentUserId),
       this.grades.listHistory(dojoId, studentUserId),
       this.examCalls.listHistory(dojoId, studentUserId),
+      inAnotherSchool(this.prisma, studentUserId, dojoId),
     ])
 
     return {
@@ -203,6 +202,7 @@ export class StudentsService {
       email: student.email,
       role: student.role,
       rut: student.rut,
+      rutLocked: Boolean(student.rut) && shared,
       createdAt: student.createdAt,
       grade: student.studentGrades[0]?.grade ?? null,
       studentContents: student.studentContents,
@@ -841,13 +841,9 @@ export class StudentsService {
         where: { email },
         select: { id: true, email: true, name: true, role: true, rut: true },
       }),
-      this.prisma.user.findUnique({ where: { rut }, select: { id: true, email: true } }),
+      this.prisma.user.findUnique({ where: { rut }, select: { id: true } }),
     ]);
-    if (rutOwner && rutOwner.id !== found?.id) {
-      throw new ConflictException(
-        `Ese RUT ya tiene cuenta con el correo ${maskEmail(rutOwner.email)}. Agrégalo con ese correo.`,
-      );
-    }
+    if (rutOwner && rutOwner.id !== found?.id) throw new ConflictException(RUT_TAKEN);
     if (found?.rut && found.rut !== rut) {
       throw new ConflictException('Ese correo ya está registrado con otro RUT. Revisa los datos.');
     }
@@ -1018,14 +1014,19 @@ export class StudentsService {
 
     const rut = normalizeRut(input);
     if (!rut) throw new BadRequestException(INVALID_RUT);
-    const owner = await this.prisma.user.findUnique({
-      where: { rut },
-      select: { id: true, email: true },
-    });
-    if (owner && owner.id !== studentId) {
-      throw new ConflictException(
-        `Ese RUT ya está en otra cuenta (${maskEmail(owner.email)}). Si es la misma persona, inscríbela con ese correo.`,
+    const [owner, student, shared] = await Promise.all([
+      this.prisma.user.findUnique({ where: { rut }, select: { id: true } }),
+      this.prisma.user.findUnique({ where: { id: studentId }, select: { rut: true } }),
+      inAnotherSchool(this.prisma, studentId, dojoId),
+    ]);
+    if (student?.rut === rut) return { rut };
+    if (student?.rut && shared) {
+      throw new ForbiddenException(
+        'Este alumno también está en otra escuela, así que su RUT no se puede cambiar desde aquí. Escríbenos a contacto@dojirapp.cl si hay un error.',
       );
+    }
+    if (owner && owner.id !== studentId) {
+      throw new ConflictException('Ese RUT ya está en otra cuenta de Dojirapp. Revisa el número.');
     }
 
     await this.prisma.user.update({ where: { id: studentId }, data: { rut } });

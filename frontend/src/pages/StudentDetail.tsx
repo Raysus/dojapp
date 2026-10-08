@@ -290,6 +290,7 @@ export default function StudentDetail() {
               dojoId={dojoId}
               studentId={studentId}
               rut={student.rut}
+              locked={student.rutLocked}
               onSaved={rut => {
                 setStudent(prev => (prev ? { ...prev, rut } : prev));
                 setLinkNotice(null);

@@ -59,7 +59,7 @@ export const resendEmailVerification = async (): Promise<{
 };
 
 export const updateMyProfile = async (
-  body: { name?: string; email?: string } & Partial<Record<keyof PersonalData, string>>,
+  body: { name?: string; email?: string; currentPassword?: string } & Partial<Record<keyof PersonalData, string>>,
 ): Promise<UpdateProfileResult> => {
   const res = await api.patch<UpdateProfileResult>('/users/me', body);
   return res.data;

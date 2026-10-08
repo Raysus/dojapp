@@ -99,6 +99,7 @@ export default function AccountPage() {
   const avatar = useMyAvatar();
   const avatarInput = useRef<HTMLInputElement>(null);
 
+  const [emailPassword, setEmailPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -137,6 +138,8 @@ export default function AccountPage() {
     navigate('/login', { replace: true });
   };
 
+  const emailChanging = !!profile && email.trim().toLowerCase() !== profile.email.toLowerCase();
+
   const onSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
@@ -146,7 +149,9 @@ export default function AccountPage() {
       const result = await updateMyProfile({
         name: name.trim(),
         email: email.trim(),
+        ...(emailChanging ? { currentPassword: emailPassword } : {}),
       });
+      setEmailPassword('');
       login(result);
       setProfile(prev =>
         prev
@@ -480,7 +485,26 @@ export default function AccountPage() {
                     autoComplete="email"
                   />
                 </label>
+                {emailChanging ? (
+                  <label className="fieldLabel">
+                    Contraseña actual
+                    <input
+                      className="input"
+                      type="password"
+                      value={emailPassword}
+                      onChange={e => setEmailPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                    />
+                  </label>
+                ) : null}
               </div>
+              {emailChanging ? (
+                <p className="muted" style={{ marginTop: 8 }}>
+                  Te mandaremos un enlace para confirmar el correo nuevo y avisaremos al anterior. Se cerrará tu
+                  sesión en los demás dispositivos.
+                </p>
+              ) : null}
               <p className="muted" style={{ marginTop: 8 }}>
                 {profile.role === 'STUDENT'
                   ? 'Estos son tus datos de acceso. El grado y la escuela los asigna tu profesor.'

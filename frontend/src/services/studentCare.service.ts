@@ -10,10 +10,12 @@ export type StudentProfile = {
   updatedAt: string | null;
   selfEmergencyName?: string | null;
   selfEmergencyPhone?: string | null;
+  /** The student also trains in another school: only they change phone and birth date. */
+  sharedLocked?: boolean;
 };
 
 export type StudentProfileInput = Partial<
-  Omit<StudentProfile, 'updatedAt' | 'selfEmergencyName' | 'selfEmergencyPhone'>
+  Omit<StudentProfile, 'updatedAt' | 'selfEmergencyName' | 'selfEmergencyPhone' | 'sharedLocked'>
 >;
 
 export type FollowUpContact = { at: string; by: string; note: string | null };

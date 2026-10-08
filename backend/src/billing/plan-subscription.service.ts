@@ -13,6 +13,10 @@ import {
 
 const PREAPPROVAL_TOPICS = new Set(['subscription_preapproval', 'preapproval'])
 const AUTHORIZED_PAYMENT_TOPICS = new Set(['subscription_authorized_payment', 'authorized_payment'])
+/** A subscription authorized but not yet charged is still checked when the sensei comes back. */
+const RECENT_CHECKOUT_MS = 3 * 24 * 60 * 60 * 1000
+
+type Checkout = { id: string; dojoId: string; planId: string; payerEmail: string; status: BillingCheckoutStatus }
 
 function appUrl() {
   return (process.env.APP_PUBLIC_URL?.trim() || 'https://dojirapp.cl').replace(/\/+$/, '')
@@ -74,7 +78,7 @@ export class PlanSubscriptionService {
         reason: `Dojirapp · Plan ${plan.name} · ${dojo.name}`.slice(0, 120),
         external_reference: checkout.id,
         payer_email: email,
-        back_url: `${appUrl()}/dojos/${dojoId}/plan?pago=listo`,
+        back_url: `${appUrl()}/dojos/${dojoId}/plan?pago=listo&plan=${encodeURIComponent(plan.slug)}`,
         auto_recurring: {
           frequency: 1,
           frequency_type: 'months',
@@ -117,15 +121,21 @@ export class PlanSubscriptionService {
   /** Pulls the latest state from Mercado Pago, for when the sensei comes back before the notification. */
   async sync(dojoId: string) {
     if (isMercadoPagoEnabled()) {
-      const [pending, subscription] = await Promise.all([
-        this.prisma.billingCheckout.findFirst({
-          where: { dojoId, status: BillingCheckoutStatus.PENDING, externalId: { not: null } },
+      const [recent, subscription] = await Promise.all([
+        this.prisma.billingCheckout.findMany({
+          where: {
+            dojoId,
+            status: { in: [BillingCheckoutStatus.PENDING, BillingCheckoutStatus.AUTHORIZED] },
+            externalId: { not: null },
+            createdAt: { gte: new Date(Date.now() - RECENT_CHECKOUT_MS) },
+          },
           orderBy: { createdAt: 'desc' },
+          take: 3,
         }),
         this.prisma.dojoSubscription.findUnique({ where: { dojoId } }),
       ])
       const ids = new Set<string>()
-      if (pending?.externalId) ids.add(pending.externalId)
+      for (const checkout of recent) if (checkout.externalId) ids.add(checkout.externalId)
       if (subscription?.provider === PaymentProvider.MERCADOPAGO && subscription.externalId) {
         ids.add(subscription.externalId)
       }
@@ -183,7 +193,15 @@ export class PlanSubscriptionService {
     }
 
     if (preapproval.status === 'authorized') {
-      await this.activate(checkout, preapproval)
+      await this.markAuthorized(checkout, preapproval.id)
+      const current = await this.prisma.dojoSubscription.findUnique({
+        where: { dojoId: checkout.dojoId },
+        select: { externalId: true },
+      })
+      // Authorizing the card is not paying: the plan changes once the first charge is approved.
+      if (current?.externalId === preapproval.id || (await this.firstChargeApproved(checkout.dojoId, preapproval.id))) {
+        await this.activate({ ...checkout, status: BillingCheckoutStatus.AUTHORIZED }, preapproval)
+      }
       return
     }
 
@@ -207,32 +225,24 @@ export class PlanSubscriptionService {
   async applyAuthorizedPayment(payment: MpAuthorizedPayment) {
     const checkout = await this.prisma.billingCheckout.findUnique({
       where: { externalId: payment.preapproval_id },
-      select: { dojoId: true },
     })
     if (!checkout) {
       this.logger.warn(`Charge ${payment.id} belongs to an unknown subscription`)
       return
     }
-
-    const data = {
-      preapprovalId: payment.preapproval_id,
-      dojoId: checkout.dojoId,
-      amountCents: Math.round(Number(payment.transaction_amount) || 0),
-      currency: payment.currency_id ?? 'CLP',
-      status: payment.status,
-      paymentStatus: payment.payment?.status ?? null,
-      chargedAt: toDate(payment.debit_date) ?? toDate(payment.date_created),
-    }
-    await this.prisma.billingCharge.upsert({
-      where: { externalId: String(payment.id) },
-      update: data,
-      create: { externalId: String(payment.id), ...data },
-    })
+    await this.recordCharge(payment, checkout.dojoId)
 
     const subscription = await this.prisma.dojoSubscription.findUnique({
       where: { externalId: payment.preapproval_id },
     })
-    if (!subscription || subscription.endsAt) return
+    if (!subscription) {
+      if (payment.payment?.status === 'approved' && checkout.status !== BillingCheckoutStatus.CANCELLED) {
+        const preapproval = await this.mp.getPreapproval(payment.preapproval_id)
+        if (preapproval.status === 'authorized') await this.activate(checkout, preapproval)
+      }
+      return
+    }
+    if (subscription.endsAt) return
 
     if (payment.payment?.status === 'approved') {
       const preapproval = await this.mp.getPreapproval(payment.preapproval_id)
@@ -251,16 +261,49 @@ export class PlanSubscriptionService {
     }
   }
 
-  private async activate(
-    checkout: { id: string; dojoId: string; planId: string; payerEmail: string; status: BillingCheckoutStatus },
-    preapproval: MpPreapproval,
-  ) {
-    if (checkout.status !== BillingCheckoutStatus.AUTHORIZED) {
-      await this.prisma.billingCheckout.update({
-        where: { id: checkout.id },
-        data: { status: BillingCheckoutStatus.AUTHORIZED, externalId: preapproval.id },
-      })
+  private async recordCharge(payment: MpAuthorizedPayment, dojoId: string) {
+    const data = {
+      preapprovalId: payment.preapproval_id,
+      dojoId,
+      amountCents: Math.round(Number(payment.transaction_amount) || 0),
+      currency: payment.currency_id ?? 'CLP',
+      status: payment.status,
+      paymentStatus: payment.payment?.status ?? null,
+      chargedAt: toDate(payment.debit_date) ?? toDate(payment.date_created),
     }
+    await this.prisma.billingCharge.upsert({
+      where: { externalId: String(payment.id) },
+      update: data,
+      create: { externalId: String(payment.id), ...data },
+    })
+  }
+
+  private async firstChargeApproved(dojoId: string, preapprovalId: string) {
+    const recorded = await this.prisma.billingCharge.findFirst({
+      where: { preapprovalId, paymentStatus: 'approved' },
+      select: { id: true },
+    })
+    if (recorded) return true
+    let charges: MpAuthorizedPayment[]
+    try {
+      charges = await this.mp.findAuthorizedPayments(preapprovalId)
+    } catch {
+      return false
+    }
+    for (const charge of charges) await this.recordCharge(charge, dojoId)
+    return charges.some(charge => charge.payment?.status === 'approved')
+  }
+
+  private async markAuthorized(checkout: Checkout, preapprovalId: string) {
+    if (checkout.status === BillingCheckoutStatus.AUTHORIZED) return
+    await this.prisma.billingCheckout.update({
+      where: { id: checkout.id },
+      data: { status: BillingCheckoutStatus.AUTHORIZED, externalId: preapprovalId },
+    })
+  }
+
+  private async activate(checkout: Checkout, preapproval: MpPreapproval) {
+    await this.markAuthorized(checkout, preapproval.id)
 
     const current = await this.prisma.dojoSubscription.findUnique({ where: { dojoId: checkout.dojoId } })
     const replaced =

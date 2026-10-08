@@ -99,6 +99,15 @@ export class MercadoPagoClient {
     return this.request<MpAuthorizedPayment>('GET', `/authorized_payments/${encodeURIComponent(id)}`)
   }
 
+  async findAuthorizedPayments(preapprovalId: string) {
+    const query = new URLSearchParams({ preapproval_id: preapprovalId })
+    const res = await this.request<{ results?: MpAuthorizedPayment[] }>(
+      'GET',
+      `/authorized_payments/search?${query.toString()}`,
+    )
+    return res.results ?? []
+  }
+
   exchangeOAuthCode(code: string, redirectUri: string) {
     return this.oauth({ grant_type: 'authorization_code', code, redirect_uri: redirectUri })
   }

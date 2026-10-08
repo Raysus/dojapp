@@ -9,6 +9,7 @@ describe('ProfilesService', () => {
   const prisma = {
     user: { findUnique: jest.fn(), update: jest.fn() },
     studentProfile: { findUnique: jest.fn(), upsert: jest.fn() },
+    dojoMembership: { count: jest.fn() },
     $transaction: jest.fn(),
   }
   const authz = { assertInstructorInDojo: jest.fn(), assertStudentInDojo: jest.fn() }
@@ -16,6 +17,7 @@ describe('ProfilesService', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
     prisma.$transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops))
+    prisma.dojoMembership.count.mockResolvedValue(0)
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfilesService,
@@ -62,7 +64,39 @@ describe('ProfilesService', () => {
         privateNotes: null,
       },
     })
-    expect(view).toMatchObject({ birthDate: '2015-03-04', emergencyName: 'Mamá' })
+    expect(view).toMatchObject({ birthDate: '2015-03-04', emergencyName: 'Mamá', sharedLocked: false })
+  })
+
+  describe('a student who also trains in another school', () => {
+    beforeEach(() => {
+      prisma.dojoMembership.count.mockResolvedValue(1)
+      prisma.studentProfile.upsert.mockResolvedValue({})
+      prisma.user.findUnique.mockResolvedValue({
+        phone: '+56 9 1111 2222',
+        birthDate: new Date('2015-03-04T00:00:00.000Z'),
+      })
+    })
+
+    it('cannot get their phone or birth date changed by this school', async () => {
+      await expect(
+        service.update('dojo-1', 'student-1', 'prof-1', { phone: '+56 9 9999 0000', birthDate: '2015-03-04' }),
+      ).rejects.toThrow('también está en otra escuela')
+      await expect(
+        service.update('dojo-1', 'student-1', 'prof-1', { phone: '+56 9 1111 2222', birthDate: '2010-01-01' }),
+      ).rejects.toBeInstanceOf(ForbiddenException)
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+
+    it('still lets the school save its own notes when the shared fields are unchanged', async () => {
+      const view = await service.update('dojo-1', 'student-1', 'prof-1', {
+        phone: '+56 9 1111 2222',
+        birthDate: '2015-03-04',
+        medicalNotes: 'Rodilla',
+      })
+      expect(prisma.user.update).not.toHaveBeenCalled()
+      expect(prisma.studentProfile.upsert).toHaveBeenCalled()
+      expect(view.sharedLocked).toBe(true)
+    })
   })
 
   it('is only for staff of the school', async () => {

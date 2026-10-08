@@ -166,6 +166,32 @@ export function verifyEmailMessage(opts: { to: string; name: string; link: strin
   }
 }
 
+/** Goes to the previous address, the only one the real owner may still control. */
+export function emailChangedEmail(opts: { to: string; name: string; newEmail: string }): MailMessage {
+  const name = escapeHtml(opts.name)
+  const newEmail = escapeHtml(opts.newEmail)
+  return {
+    to: opts.to,
+    subject: 'Cambiaste tu correo en Dojirapp',
+    html: layout({
+      title: `Hola, ${name}`,
+      paragraphs: [
+        `El correo de tu cuenta de Dojirapp ahora es <strong>${newEmail}</strong>. Desde ahora entras con ese correo.`,
+        'Si no fuiste tú, escríbenos de inmediato respondiendo este correo para recuperar tu cuenta.',
+      ],
+      cta: 'Escribir a Dojirapp',
+      link: 'mailto:contacto@dojirapp.cl',
+      footer: 'Te avisamos porque este era el correo de tu cuenta.',
+    }),
+    text: [
+      `Hola, ${opts.name}`,
+      '',
+      `El correo de tu cuenta de Dojirapp ahora es ${opts.newEmail}.`,
+      'Si no fuiste tú, escríbenos de inmediato a contacto@dojirapp.cl para recuperar tu cuenta.',
+    ].join('\n'),
+  }
+}
+
 export function paymentAccountEmail(opts: {
   to: string
   name: string

@@ -19,6 +19,7 @@ export class UsersController {
   }
 
   @Patch('me')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   updateMe(@Req() req, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMe(req.user.sub, dto);
   }

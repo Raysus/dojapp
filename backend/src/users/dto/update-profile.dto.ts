@@ -12,6 +12,12 @@ export class UpdateProfileDto {
   @IsEmail()
   email?: string;
 
+  /** Required only when the email changes. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  currentPassword?: string;
+
   /** Empty string clears the field. */
   @IsOptional()
   @IsString()

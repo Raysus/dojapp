@@ -75,15 +75,18 @@ export default function DojoPlanPage() {
     if (!loading && picked) document.getElementById('plan-checkout')?.scrollIntoView?.({ block: 'center' })
   }, [loading, picked])
 
+  const paidPlan = params.get('plan')
+  const confirmed = paidOnline && (!paidPlan || usage?.planSlug === paidPlan)
+
   useEffect(() => {
     if (!returning || !dojoId || !usage) return
-    if (paidOnline) {
+    if (confirmed) {
       setNotice(`Listo. Tu escuela ya está en el plan ${usage.planName}.`)
       setParams({}, { replace: true })
       return
     }
-    if (polls.current >= 6) {
-      setNotice('Mercado Pago todavía no confirma el pago. Si lo completaste, se verá aquí en unos minutos.')
+    if (polls.current >= 10) {
+      setNotice('Mercado Pago todavía no confirma el primer cobro. El plan cambia apenas se apruebe; puedes cerrar esta página.')
       setParams({}, { replace: true })
       return
     }
@@ -94,7 +97,7 @@ export default function DojoPlanPage() {
         .catch(() => undefined)
     }, 4000)
     return () => window.clearTimeout(timer)
-  }, [returning, dojoId, usage, paidOnline, setParams])
+  }, [returning, dojoId, usage, confirmed, setParams])
 
   const pay = async (e: FormEvent) => {
     e.preventDefault()
@@ -184,7 +187,7 @@ export default function DojoPlanPage() {
       {header}
       {error ? <div className="alert error">{error}</div> : null}
       {notice ? <div className="alert success">{notice}</div> : null}
-      {returning && !paidOnline ? <div className="alert">Confirmando el pago con Mercado Pago…</div> : null}
+      {returning && !confirmed ? <div className="alert">Confirmando el pago con Mercado Pago…</div> : null}
       {pickedPlan && !paidOnline && usage.onlinePayments ? (
         <div className="alert success">
           Tu escuela ya está creada. Para activar el plan {pickedPlan.name}, paga con Mercado Pago aquí abajo.

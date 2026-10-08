@@ -7,10 +7,11 @@ type Props = {
   dojoId: string;
   studentId: string;
   rut: string | null | undefined;
+  locked?: boolean;
   onSaved: (rut: string) => void;
 };
 
-export default function StudentRutField({ dojoId, studentId, rut, onSaved }: Props) {
+export default function StudentRutField({ dojoId, studentId, rut, locked, onSaved }: Props) {
   const [editing, setEditing] = useState(!rut);
   const [value, setValue] = useState(rut ? formatRut(rut) : '');
   const [saving, setSaving] = useState(false);
@@ -43,9 +44,11 @@ export default function StudentRutField({ dojoId, studentId, rut, onSaved }: Pro
         <div className="muted">RUT</div>
         <div style={{ fontWeight: 700, marginTop: 4 }}>
           {formatRut(rut)}{' '}
-          <button className="button ghost small" type="button" onClick={() => setEditing(true)}>
-            Corregir
-          </button>
+          {locked ? null : (
+            <button className="button ghost small" type="button" onClick={() => setEditing(true)}>
+              Corregir
+            </button>
+          )}
         </div>
       </div>
     );

@@ -13,8 +13,14 @@ describe('PlanSubscriptionService', () => {
     billingPlan: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn() },
     dojoSubscription: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
-    billingCheckout: { create: jest.fn(), update: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn() },
-    billingCharge: { upsert: jest.fn(), findMany: jest.fn() },
+    billingCheckout: {
+      create: jest.fn(),
+      update: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
+    billingCharge: { upsert: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
   }
   const billing = { getUsage: jest.fn() }
   const mp = {
@@ -22,6 +28,7 @@ describe('PlanSubscriptionService', () => {
     getPreapproval: jest.fn(),
     cancelPreapproval: jest.fn(),
     getAuthorizedPayment: jest.fn(),
+    findAuthorizedPayments: jest.fn(),
   }
   const mail = { send: jest.fn() }
 
@@ -97,7 +104,7 @@ describe('PlanSubscriptionService', () => {
         reason: 'Dojirapp · Plan Escuela · Isshin Akira',
         external_reference: 'chk-1',
         payer_email: 'sensei@x.cl',
-        back_url: 'https://dojirapp.cl/dojos/dojo-1/plan?pago=listo',
+        back_url: 'https://dojirapp.cl/dojos/dojo-1/plan?pago=listo&plan=escuela',
         auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: 20900, currency_id: 'CLP' },
         status: 'pending',
       })
@@ -127,12 +134,42 @@ describe('PlanSubscriptionService', () => {
       externalId: 'pre-2',
     }
 
-    it('activates the paid plan once the subscription is authorized and cancels the one it replaces', async () => {
+    it('keeps the current plan while the first charge of an authorized subscription is not approved', async () => {
+      prisma.billingCheckout.findFirst.mockResolvedValue(checkout)
+      prisma.dojoSubscription.findUnique.mockResolvedValue({ provider: PaymentProvider.MERCADOPAGO, externalId: 'pre-old' })
+      mp.findAuthorizedPayments.mockResolvedValue([
+        { id: 70, preapproval_id: 'pre-2', transaction_amount: 20900, status: 'recycling', payment: { status: 'rejected' } },
+      ])
+
+      await service.applyPreapproval({ id: 'pre-2', status: 'authorized', external_reference: 'chk-1' })
+
+      expect(prisma.billingCheckout.update).toHaveBeenCalledWith({
+        where: { id: 'chk-1' },
+        data: { status: BillingCheckoutStatus.AUTHORIZED, externalId: 'pre-2' },
+      })
+      expect(prisma.billingCharge.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { externalId: '70' } }))
+      expect(prisma.dojoSubscription.upsert).not.toHaveBeenCalled()
+      expect(mp.cancelPreapproval).not.toHaveBeenCalled()
+    })
+
+    it('waits for the notification when Mercado Pago cannot list the charges', async () => {
+      prisma.billingCheckout.findFirst.mockResolvedValue(checkout)
+      prisma.dojoSubscription.findUnique.mockResolvedValue(null)
+      mp.findAuthorizedPayments.mockRejectedValue(new Error('down'))
+
+      await service.applyPreapproval({ id: 'pre-2', status: 'authorized', external_reference: 'chk-1' })
+      expect(prisma.dojoSubscription.upsert).not.toHaveBeenCalled()
+    })
+
+    it('activates the paid plan once the first charge is approved and cancels the one it replaces', async () => {
       prisma.billingCheckout.findFirst.mockResolvedValue(checkout)
       prisma.dojoSubscription.findUnique.mockResolvedValue({
         provider: PaymentProvider.MERCADOPAGO,
         externalId: 'pre-old',
       })
+      mp.findAuthorizedPayments.mockResolvedValue([
+        { id: 71, preapproval_id: 'pre-2', transaction_amount: 20900, status: 'processed', payment: { status: 'approved' } },
+      ])
 
       await service.applyPreapproval({
         id: 'pre-2',
@@ -163,6 +200,7 @@ describe('PlanSubscriptionService', () => {
     it('alerts Dojirapp when the replaced subscription cannot be cancelled', async () => {
       prisma.billingCheckout.findFirst.mockResolvedValue(checkout)
       prisma.dojoSubscription.findUnique.mockResolvedValue({ provider: PaymentProvider.MERCADOPAGO, externalId: 'pre-old' })
+      prisma.billingCharge.findFirst.mockResolvedValue({ id: 'charge-1' })
       mp.cancelPreapproval.mockRejectedValue(new Error('down'))
       mail.send.mockResolvedValue(true)
 
@@ -193,9 +231,50 @@ describe('PlanSubscriptionService', () => {
   })
 
   describe('applyAuthorizedPayment', () => {
+    const authorizedCheckout = {
+      id: 'chk-1',
+      dojoId: 'dojo-1',
+      planId: 'plan-escuela',
+      payerEmail: 'sensei@x.cl',
+      status: BillingCheckoutStatus.AUTHORIZED,
+    }
+
     beforeEach(() => {
-      prisma.billingCheckout.findUnique.mockResolvedValue({ dojoId: 'dojo-1' })
+      prisma.billingCheckout.findUnique.mockResolvedValue(authorizedCheckout)
       prisma.dojoSubscription.findUnique.mockResolvedValue({ id: 'sub-1', endsAt: null, nextChargeAt: null })
+    })
+
+    it('switches the plan when the first charge of a new subscription is approved', async () => {
+      prisma.dojoSubscription.findUnique.mockResolvedValue(null)
+      mp.getPreapproval.mockResolvedValue({ id: 'pre-2', status: 'authorized', payer_email: 'sensei@x.cl' })
+
+      await service.applyAuthorizedPayment({
+        id: 61150,
+        preapproval_id: 'pre-2',
+        transaction_amount: 20900,
+        status: 'processed',
+        payment: { id: 3, status: 'approved' },
+      })
+
+      expect(prisma.dojoSubscription.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { dojoId: 'dojo-1' },
+          create: expect.objectContaining({ planId: 'plan-escuela', externalId: 'pre-2', status: SubscriptionStatus.ACTIVE }),
+        }),
+      )
+    })
+
+    it('does not switch the plan when the first charge is rejected', async () => {
+      prisma.dojoSubscription.findUnique.mockResolvedValue(null)
+      await service.applyAuthorizedPayment({
+        id: 61151,
+        preapproval_id: 'pre-2',
+        transaction_amount: 20900,
+        status: 'recycling',
+        payment: { id: 4, status: 'rejected' },
+      })
+      expect(mp.getPreapproval).not.toHaveBeenCalled()
+      expect(prisma.dojoSubscription.upsert).not.toHaveBeenCalled()
     })
 
     it('records the charge and flags the school when the card is rejected', async () => {
