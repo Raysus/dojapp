@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070806">
+  <title>Guía de marcadores · Dojirapp</title>
+  <style>
+    :root{color-scheme:dark;--ink:#070806;--panel:#12130f;--line:rgba(243,239,230,.14);--text:#f3efe6;--muted:rgba(243,239,230,.7);--gold:#e0b45a;--red:#d93a2b;--blue:#2f6fe4;--sans:Arial,"Segoe UI",sans-serif;--display:"Arial Narrow","Segoe UI",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 0 0,rgba(196,69,45,.16),transparent 36rem),var(--ink);color:var(--text);font:16px/1.6 var(--sans)}header,main,footer{width:min(920px,calc(100% - 32px));margin:auto}header{padding:32px 0 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}.mark{width:48px;height:48px;flex:none}.brand{font-family:var(--display);font-weight:800;letter-spacing:.08em;text-transform:uppercase}.brand small{display:block;color:var(--muted);font:12px var(--sans);letter-spacing:.14em}h1,h2,h3{line-height:1.2}h1{font-size:clamp(2rem,5vw,3.2rem);margin:32px 0 10px}h2{font-size:1.45rem;color:var(--gold);margin:0 0 12px}h3{font-size:1.05rem;margin:0 0 6px}.lead{color:var(--muted);font-size:1.08rem;max-width:66ch}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}.button{display:inline-block;border:1px solid var(--gold);border-radius:10px;padding:10px 16px;background:var(--gold);color:var(--ink);font-weight:700;text-decoration:none;cursor:pointer}.button.secondary{background:transparent;color:var(--text);border-color:var(--line)}.notice{border:1px solid rgba(224,180,90,.35);border-radius:14px;padding:14px 18px;background:rgba(224,180,90,.08);color:var(--text)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0}.card{background:linear-gradient(160deg,rgba(28,29,24,.96),var(--panel));border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}.steps{counter-reset:step}.steps article{counter-increment:step;display:grid;grid-template-columns:38px 1fr;gap:14px;padding:15px 0;border-top:1px solid var(--line)}.steps article:before{content:counter(step);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(224,180,90,.16);color:var(--gold);font-weight:800}.steps p{margin:4px 0 0;color:var(--muted)}ul{padding-left:22px}li{margin:5px 0}.key{display:inline-block;border:1px solid rgba(243,239,230,.4);border-radius:5px;padding:0 5px;color:var(--text);font-size:.85em}footer{padding:22px 0 40px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}a{color:var(--gold)}@media(max-width:650px){.grid{grid-template-columns:1fr}.card{padding:16px}.toolbar .button{flex:1;text-align:center}}@media print{body{background:#fff;color:#171717;font-size:11pt}.card,.notice{background:#fff;border-color:#bbb;color:#171717;break-inside:avoid}header,main,footer{width:100%}.brand small,.lead,.steps p,footer{color:#444}.toolbar{display:none}h2{color:#75500b}.key{color:#171717;border-color:#777}a{color:#75500b}}
+  </style>
+</head>
+<body>
+  <header>
+    <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12130f"/><path d="M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4" stroke="#e0b45a" stroke-width="4.2" stroke-linecap="round"/><path d="M12 32h40" stroke="#e0b45a" stroke-width="5" stroke-linecap="round"/><rect x="43.2" y="27.2" width="7.2" height="9.6" rx="1.2" fill="#e0b45a"/></svg>
+    <div class="brand">DOJIRAPP<small>Herramientas para tu escuela</small></div>
+  </header>
+  <main>
+    <h1>Guía de los marcadores</h1>
+    <p class="lead">Prepara el computador, la pantalla pública y el audio antes del torneo. La configuración inicial toma unos minutos.</p>
+    <div class="toolbar"><button class="button" onclick="window.print()">Imprimir o guardar como PDF</button><a class="button secondary" href="/marcadores">Volver a Marcadores</a></div>
+    <div class="notice"><strong>Guardado local:</strong> nombres, puntajes y el historial quedan en el almacenamiento del navegador de ese computador. Descarga y usa siempre el mismo archivo y navegador; esos datos no se sincronizan con otros equipos.</div>
+
+    <div class="grid">
+      <section class="card"><h2>Antes de empezar</h2><ul><li>Computador conectado a corriente y televisor o proyector con HDMI.</li><li>Chrome, Edge o Firefox actualizado.</li><li>Un mismo equipo y navegador para el control y los datos.</li><li>Deja abierta la ventana pública durante el torneo.</li></ul></section>
+      <section class="card"><h2>Conectar la pantalla</h2><ol><li>Conecta HDMI y selecciona esa entrada en el televisor.</li><li>Configura la pantalla como <strong>Extender</strong>, no duplicar.</li><li>Si se cortan los bordes, prueba resolución 1920 × 1080 y modo de imagen “PC” o “Pantalla completa”.</li></ol></section>
+    </div>
+
+    <section class="card"><h2>Preparación paso a paso</h2><div class="steps">
+      <article><div><h3>Abre el marcador</h3><p>Descarga Kata o Kumite desde <a href="/marcadores">dojirapp.cl/marcadores</a>. Abre el archivo descargado con doble clic; no requiere instalación y funciona sin conexión.</p></div></article>
+      <article><div><h3>Permite la ventana pública</h3><p>En la ventana de control, pulsa <strong>Abrir pantalla pública</strong>. Si el navegador la bloquea, permite ventanas emergentes para el archivo y pulsa el botón otra vez.</p></div></article>
+      <article><div><h3>Mueve la pantalla al televisor</h3><p>Arrastra la ventana pública hacia el televisor. Haz clic sobre ella para activar pantalla completa; si hace falta, usa <span class="key">F11</span>. Mantén la ventana de control en el computador.</p></div></article>
+      <article><div><h3>Evita interrupciones</h3><p>Desactiva suspensión y protector de pantalla durante el torneo, activa “No molestar” y cierra aplicaciones innecesarias. En Mac, revisa Ajustes del Sistema; en Windows, Configuración &gt; Sistema &gt; Energía.</p></div></article>
+      <article><div><h3>Haz una prueba</h3><p>Comprueba imagen, puntaje y sonido antes de recibir competidores. Al terminar la prueba, borra el registro o reinicia el combate.</p></div></article>
+    </div></section>
+
+    <div class="grid">
+      <section class="card"><h2>Kata</h2><ul><li>Completa tatami, categoría y competidor.</li><li>Elige 3, 5 o 7 jueces e ingresa sus notas.</li><li>Con 5 o 7 jueces, se descartan automáticamente la nota mayor y la menor.</li><li>Usa <strong>Mostrar en pantalla</strong> para publicar la nota y <strong>Siguiente competidor</strong> para continuar.</li><li>El historial se conserva en el mismo navegador. Elimina una prueba desde el historial.</li></ul></section>
+      <section class="card"><h2>Kumite</h2><ul><li>Escribe los nombres de AKA y AO.</li><li>Puntaje: Yuko = 1, Waza-ari = 2 e Ippon = 3. Atajos: AKA <span class="key">Q</span>/<span class="key">W</span>/<span class="key">E</span>; AO <span class="key">I</span>/<span class="key">O</span>/<span class="key">P</span>.</li><li>Usa los botones de sanción y Senshu del lado correspondiente.</li><li>Inicia o pausa con el botón o <span class="key">Espacio</span>. Deshaz con <span class="key">Z</span>; inicia un combate nuevo con <span class="key">N</span>.</li><li>Configura la duración según las reglas de la categoría. El marcador aplica sus condiciones de término y permite registrar Hantei.</li></ul></section>
+    </div>
+
+    <section class="card"><h2>Si algo falla</h2><ul><li><strong>No aparece la pantalla pública:</strong> permite ventanas emergentes y vuelve a pulsar el botón.</li><li><strong>El televisor muestra el control:</strong> cambia de “Duplicar” a “Extender” y arrastra la ventana pública.</li><li><strong>Pantalla negra o sin señal:</strong> comprueba la entrada HDMI y la pantalla extendida.</li><li><strong>La pantalla no se actualiza:</strong> comprueba que la ventana pública siga abierta; desde el control puedes traerla al frente.</li><li><strong>No suena la campana:</strong> selecciona el televisor HDMI como salida de audio y pulsa “Probar campana”.</li><li><strong>La pantalla se apaga:</strong> revisa suspensión y ahorro de energía.</li><li><strong>Para empezar de cero:</strong> en Kumite pulsa “Reiniciar todo”; en Kata borra los registros de prueba del historial.</li></ul></section>
+
+    <section class="card"><h2>Al terminar</h2><ol><li>Cierra primero la ventana pública y luego la de control.</li><li>Los datos permanecerán en ese navegador hasta que los borres. Si compartes el computador, elimina los nombres e historial al cerrar el torneo.</li></ol></section>
+  </main>
+  <footer>Dojirapp · Marcadores de torneo · <a href="https://dojirapp.cl">dojirapp.cl</a></footer>
+</body>
+</html>

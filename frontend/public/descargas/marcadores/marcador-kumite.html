@@ -107,7 +107,7 @@ kbd {
   font-size: 7.5rem; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums;
   text-shadow: 0 10px 40px var(--c-soft);
 }
-.point-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.point-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .point-btns .btn { min-height: 64px; border-radius: 14px; border-color: transparent; background: var(--c); color: #fff; font-size: 1.05rem; flex-direction: column; gap: 2px; }
 .point-btns .btn small { font-size: 0.72rem; font-weight: 500; opacity: 0.85; }
 .point-btns .btn:hover { filter: brightness(1.1); }
@@ -148,8 +148,15 @@ kbd {
 .start kbd { font-size: 0.55em; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 .row .btn { flex: 1; }
-.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .presets button[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+.senshu { margin-top: 10px; text-align: center; }
+.senshu [data-senshu][aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+.chui-count { color: var(--gold); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; margin-top: 8px; }
+.chips .p { min-width: 34px; padding: 3px 8px; border-radius: 8px; background: var(--gi); color: var(--ink); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.chips .p.hc { background: var(--gold); }
+.chips .p.h { background: var(--ink); color: #ff8a73; border: 1px solid #ff8a73; }
 .inline { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 12px; color: var(--muted); font-size: 0.85rem; flex-wrap: wrap; }
 .inline input {
   width: 56px; height: 36px; text-align: center; border-radius: 10px; border: 1px solid var(--line);
@@ -218,25 +225,24 @@ kbd {
     </div>
     <div class="score" data-score="aka">0</div>
     <div class="point-btns">
-      <button class="btn" type="button" data-point="aka" data-value="0.5">Waza-ari <small>½ punto · <kbd>Q</kbd></small></button>
-      <button class="btn" type="button" data-point="aka" data-value="1">Ippon <small>1 punto · <kbd>W</kbd></small></button>
+      <button class="btn" type="button" data-point="aka" data-value="y">Yuko <small>1 punto · <kbd>Q</kbd></small></button>
+      <button class="btn" type="button" data-point="aka" data-value="w">Waza-ari <small>2 puntos · <kbd>W</kbd></small></button>
+      <button class="btn" type="button" data-point="aka" data-value="i">Ippon <small>3 puntos · <kbd>E</kbd></small></button>
+    </div>
+    <div class="senshu">
+      <button class="btn sm" type="button" data-senshu="aka" aria-pressed="false">Senshu</button>
     </div>
     <div class="pen">
-      <div class="pen-label"><span>Jogai · salida</span></div>
+      <div class="pen-label"><span>Sanciones</span><span class="chui-count" id="chui-aka">Chui 0/3</span></div>
       <div class="pen-row">
-        <button type="button" data-pen="jogai" data-level="K" data-side="aka">Keikoku</button>
-        <button type="button" data-pen="jogai" data-level="C" data-side="aka">Chui</button>
-        <button type="button" data-pen="jogai" data-level="H" data-side="aka">Hansoku</button>
+        <button type="button" data-pen="C" data-side="aka">Chui</button>
+        <button type="button" data-pen="HC" data-side="aka">Hansoku-chui</button>
+        <button type="button" data-pen="H" data-side="aka">Hansoku</button>
+        <button type="button" data-pen="S" data-side="aka">Shikkaku</button>
       </div>
+      <div class="chips" id="chips-aka"></div>
     </div>
-    <div class="pen">
-      <div class="pen-label"><span>Contacto</span></div>
-      <div class="pen-row">
-        <button type="button" data-pen="contact" data-level="C" data-side="aka">Hansoku-chui</button>
-        <button type="button" data-pen="contact" data-level="H" data-side="aka">Hansoku</button>
-      </div>
-    </div>
-    <button class="btn decision" type="button" data-decision="aka">Gana AKA por decisión</button>
+    <button class="btn decision" type="button" data-decision="aka">Hantei · gana AKA</button>
     <div class="win-badge" data-reason="aka"></div>
   </section>
 
@@ -251,10 +257,9 @@ kbd {
         <button class="btn sm" type="button" id="plus">+1 s</button>
       </div>
       <div class="presets" id="presets">
-        <button class="btn sm" type="button" data-preset="60">1:00</button>
+        <button class="btn sm" type="button" data-preset="90">1:30</button>
         <button class="btn sm" type="button" data-preset="120">2:00</button>
         <button class="btn sm" type="button" data-preset="180">3:00</button>
-        <button class="btn sm" type="button" data-preset="300">5:00</button>
       </div>
       <div class="inline">
         Otro tiempo
@@ -263,7 +268,7 @@ kbd {
         <button class="btn sm" type="button" id="applyCustom">Usar</button>
       </div>
       <div class="inline">
-        Campana de aviso a los
+        Aviso ATO SHIBARAKU a los
         <input id="warnSec" inputmode="numeric" maxlength="3" aria-label="Segundos para la campana de aviso"> s
         <button class="btn sm" type="button" id="testBell">Probar campana</button>
       </div>
@@ -278,7 +283,6 @@ kbd {
       <h3>Ajustes del combate</h3>
       <div class="settings">
         <label class="set">Categoría <input type="text" id="category" maxlength="40" placeholder="Kumite" autocomplete="off"></label>
-        <label class="set">Puntos para ganar <input type="number" id="winPoint" min="0.5" max="20" step="0.5"></label>
         <div class="set">Por equipos (cuenta victorias)
           <span class="switch"><input type="checkbox" id="team" aria-label="Por equipos"><span></span></span></div>
         <div class="set">Invertir lados en la pantalla pública
@@ -292,10 +296,8 @@ kbd {
       <div class="keys">
         <span><kbd>Espacio</kbd> iniciar / parar</span>
         <span><kbd>Z</kbd> deshacer</span>
-        <span><kbd>Q</kbd> waza-ari AKA</span>
-        <span><kbd>P</kbd> waza-ari AO</span>
-        <span><kbd>W</kbd> ippon AKA</span>
-        <span><kbd>O</kbd> ippon AO</span>
+        <span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> AKA yuko / waza / ippon</span>
+        <span><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd> AO yuko / waza / ippon</span>
         <span><kbd>N</kbd> nuevo combate</span>
         <span><kbd>Esc</kbd> salir de un campo</span>
       </div>
@@ -310,25 +312,24 @@ kbd {
     </div>
     <div class="score" data-score="ao">0</div>
     <div class="point-btns">
-      <button class="btn" type="button" data-point="ao" data-value="0.5">Waza-ari <small>½ punto · <kbd>P</kbd></small></button>
-      <button class="btn" type="button" data-point="ao" data-value="1">Ippon <small>1 punto · <kbd>O</kbd></small></button>
+      <button class="btn" type="button" data-point="ao" data-value="y">Yuko <small>1 punto · <kbd>I</kbd></small></button>
+      <button class="btn" type="button" data-point="ao" data-value="w">Waza-ari <small>2 puntos · <kbd>O</kbd></small></button>
+      <button class="btn" type="button" data-point="ao" data-value="i">Ippon <small>3 puntos · <kbd>P</kbd></small></button>
+    </div>
+    <div class="senshu">
+      <button class="btn sm" type="button" data-senshu="ao" aria-pressed="false">Senshu</button>
     </div>
     <div class="pen">
-      <div class="pen-label"><span>Jogai · salida</span></div>
+      <div class="pen-label"><span>Sanciones</span><span class="chui-count" id="chui-ao">Chui 0/3</span></div>
       <div class="pen-row">
-        <button type="button" data-pen="jogai" data-level="K" data-side="ao">Keikoku</button>
-        <button type="button" data-pen="jogai" data-level="C" data-side="ao">Chui</button>
-        <button type="button" data-pen="jogai" data-level="H" data-side="ao">Hansoku</button>
+        <button type="button" data-pen="C" data-side="ao">Chui</button>
+        <button type="button" data-pen="HC" data-side="ao">Hansoku-chui</button>
+        <button type="button" data-pen="H" data-side="ao">Hansoku</button>
+        <button type="button" data-pen="S" data-side="ao">Shikkaku</button>
       </div>
+      <div class="chips" id="chips-ao"></div>
     </div>
-    <div class="pen">
-      <div class="pen-label"><span>Contacto</span></div>
-      <div class="pen-row">
-        <button type="button" data-pen="contact" data-level="C" data-side="ao">Hansoku-chui</button>
-        <button type="button" data-pen="contact" data-level="H" data-side="ao">Hansoku</button>
-      </div>
-    </div>
-    <button class="btn decision" type="button" data-decision="ao">Gana AO por decisión</button>
+    <button class="btn decision" type="button" data-decision="ao">Hantei · gana AO</button>
     <div class="win-badge" data-reason="ao"></div>
   </section>
 </main>
@@ -339,35 +340,30 @@ kbd {
 (function () {
   'use strict';
 
-  var STORE_KEY = 'dojirapp.marcador.kumite.v1';
+  var STORE_KEY = 'dojirapp.marcador.kumite.v2';
   var OTHER = { aka: 'ao', ao: 'aka' };
   var SIDE_NAME = { aka: 'AKA', ao: 'AO' };
-  var PEN_TEXT = {
-    jogai: { K: 'Jogai keikoku', C: 'Jogai chui', H: 'Jogai hansoku' },
-    contact: { C: 'Hansoku-chui', H: 'Hansoku' }
-  };
-  var PEN_SHORT = {
-    jogai: { K: 'K', C: 'C', H: 'H' },
-    contact: { C: 'HC', H: 'H' }
-  };
-  var MATCH_KEYS = ['names', 'score', 'jogai', 'contact', 'winner', 'reason', 'teamWins', 'category', 'winPoint', 'team', 'swap'];
+  var PEN_TEXT = { C: 'Chui', HC: 'Hansoku-chui', H: 'Hansoku', S: 'Shikkaku' };
+  var POINT = { y: 1, w: 2, i: 3 };
+  var MATCH_KEYS = ['names', 'score', 'hits', 'senshu', 'pen', 'winner', 'reason', 'hantei', 'teamWins', 'category', 'team', 'swap'];
 
   function freshMatch(base) {
     return {
       names: { aka: '', ao: '' },
       score: { aka: 0, ao: 0 },
-      jogai: { aka: [], ao: [] },
-      contact: { aka: [], ao: [] },
+      hits: { aka: { y: 0, w: 0, i: 0 }, ao: { y: 0, w: 0, i: 0 } },
+      senshu: null,
+      pen: { aka: [], ao: [] },
       winner: null,
       reason: '',
+      hantei: false,
       teamWins: base ? base.teamWins : { aka: 0, ao: 0 },
       category: base ? base.category : 'Kumite',
-      winPoint: base ? base.winPoint : 1,
       team: base ? base.team : false,
       swap: base ? base.swap : false,
-      duration: base ? base.duration : 120000,
-      remaining: base ? base.duration : 120000,
-      warnSec: base ? base.warnSec : 30
+      duration: base ? base.duration : 180000,
+      remaining: base ? base.duration : 180000,
+      warnSec: base ? base.warnSec : 15
     };
   }
 
@@ -400,7 +396,7 @@ kbd {
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && s.score) return s;
+      if (s && s.score && s.hits) return s;
     } catch (e) {}
     return null;
   }
@@ -433,12 +429,7 @@ kbd {
     toast('Acción deshecha.');
   }
 
-  function fmtPts(n) {
-    var whole = Math.floor(n + 1e-9);
-    var half = n - whole >= 0.5 - 1e-9;
-    if (!half) return String(whole);
-    return (whole ? whole : '') + '½';
-  }
+  function fmtPts(n) { return String(n); }
 
   function fmtTime(ms) {
     if (ms <= 0) return '0:00';
@@ -451,35 +442,64 @@ kbd {
 
   /* ---------- Acciones ---------- */
 
-  function addPoint(side, value) {
+  function addPoint(side, type) {
     if (state.winner) { toast('El combate ya tiene ganador. Usa Deshacer o Nuevo combate.'); return; }
     snapshot();
-    state.score[side] = Math.round((state.score[side] + value) * 2) / 2;
-    if (state.score[side] >= state.winPoint) declare(side, 'Por puntos');
+    var h = state.hits;
+    var total = h.aka.y + h.aka.w + h.aka.i + h.ao.y + h.ao.w + h.ao.i;
+    if (total === 0 && !state.senshu) state.senshu = side;
+    state.hits[side][type] += 1;
+    state.score[side] += POINT[type];
+    if (state.score[side] - state.score[OTHER[side]] >= 8) declare(side, 'Ventaja de 8 puntos', false);
     render();
   }
 
-  function penalty(kind, level, side) {
+  function penalty(level, side) {
     if (state.winner) { toast('El combate ya tiene ganador. Usa Deshacer o Nuevo combate.'); return; }
-    if (state[kind][side].indexOf(level) !== -1) return;
     snapshot();
-    state[kind][side].push(level);
-    if (level === 'H') declare(OTHER[side], PEN_TEXT[kind][level] + ' a ' + SIDE_NAME[side]);
+    var list = state.pen[side];
+    var chui = list.filter(function (x) { return x === 'C'; }).length;
+    if (level === 'C' && chui >= 3) { level = 'HC'; toast('Ya hay 3 chui: esta infracción es Hansoku-chui.'); }
+    if (level === 'HC' && list.indexOf('HC') !== -1) { level = 'H'; toast('Ya hubo Hansoku-chui: esta infracción es Hansoku.'); }
+    list.push(level);
+    if (level === 'H' || level === 'S') declare(OTHER[side], PEN_TEXT[level] + ' a ' + SIDE_NAME[side], true);
     render();
   }
 
   function decision(side) {
     if (state.winner) return;
     snapshot();
-    declare(side, 'Decisión de los jueces');
+    declare(side, 'Hantei (decisión de los jueces)', false);
     render();
   }
 
-  function declare(side, reason) {
+  function toggleSenshu(side) {
+    if (state.winner) return;
+    snapshot();
+    state.senshu = state.senshu === side ? null : side;
+    render();
+  }
+
+  function declare(side, reason, dq) {
     state.winner = side;
     state.reason = reason;
+    state.hantei = false;
+    if (dq && state.team) { state.score[side] = 8; state.score[OTHER[side]] = 0; }
     if (state.team) state.teamWins[side] += 1;
     stopTimer();
+  }
+
+  function resolveTimeUp() {
+    if (state.winner) return;
+    snapshot();
+    var s = state.score, h = state.hits, side = null, why = '';
+    if (s.aka !== s.ao) { side = s.aka > s.ao ? 'aka' : 'ao'; why = 'Más puntos al final del tiempo'; }
+    else if (state.senshu) { side = state.senshu; why = 'Senshu'; }
+    else if (h.aka.i !== h.ao.i) { side = h.aka.i > h.ao.i ? 'aka' : 'ao'; why = 'Más ippon'; }
+    else if (h.aka.w !== h.ao.w) { side = h.aka.w > h.ao.w ? 'aka' : 'ao'; why = 'Más waza-ari'; }
+    if (side) declare(side, why, false);
+    else { state.hantei = true; toast('Empate sin senshu ni ippon/waza-ari: decidan los jueces (hantei).'); }
+    render();
   }
 
   function newMatch() {
@@ -505,6 +525,7 @@ kbd {
   /* ---------- Cronómetro ---------- */
 
   function startTimer() {
+    if (state.winner) { toast('El combate ya tiene ganador. Usa Deshacer o Nuevo combate.'); return; }
     if (state.remaining <= 0) { toast('Se acabó el tiempo. Reinicia el tiempo para seguir.'); return; }
     ensureAudio();
     running = true;
@@ -531,6 +552,7 @@ kbd {
     if (state.remaining <= 0) {
       running = false;
       ring('end');
+      resolveTimeUp();
     }
   }
 
@@ -589,7 +611,6 @@ kbd {
   function syncInputs() {
     qa('[data-name]').forEach(function (i) { i.value = state.names[i.dataset.name] || ''; });
     $('category').value = state.category;
-    $('winPoint').value = state.winPoint;
     $('team').checked = state.team;
     $('swap').checked = state.swap;
     $('warnSec').value = state.warnSec;
@@ -597,21 +618,18 @@ kbd {
 
   function render() {
     ['aka', 'ao'].forEach(function (side) {
-      qa('[data-score="' + side + '"]')[0].textContent = fmtPts(state.score[side]);
+      qa('[data-score="' + side + '"]')[0].textContent = state.score[side];
       qa('[data-team="' + side + '"]')[0].textContent = state.teamWins[side];
       var card = $('side-' + side);
       card.classList.toggle('winner', state.winner === side);
       card.classList.toggle('loser', !!state.winner && state.winner !== side);
       card.classList.toggle('team-on', state.team);
       qa('[data-reason="' + side + '"]')[0].textContent = state.winner === side ? 'Gana ' + SIDE_NAME[side] + ' · ' + state.reason : '';
+      qa('[data-senshu="' + side + '"]')[0].setAttribute('aria-pressed', String(state.senshu === side));
+      $('chui-' + side).textContent = 'Chui ' + state.pen[side].filter(function (x) { return x === 'C'; }).length + '/3';
+      $('chips-' + side).innerHTML = penChips(state.pen[side]);
     });
-    qa('[data-pen]').forEach(function (b) {
-      var lit = state[b.dataset.pen][b.dataset.side].indexOf(b.dataset.level) !== -1;
-      b.classList.toggle('lit', lit);
-      b.classList.toggle('fatal', lit && b.dataset.level === 'H');
-      b.disabled = lit || !!state.winner;
-    });
-    qa('[data-point], [data-decision]').forEach(function (b) { b.disabled = !!state.winner; });
+    qa('[data-point], [data-decision], [data-pen], [data-senshu]').forEach(function (b) { b.disabled = !!state.winner; });
     $('undo').disabled = undoStack.length === 0;
     renderTimer();
     save();
@@ -627,7 +645,7 @@ kbd {
     var btn = $('startStop');
     btn.classList.toggle('running', running);
     btn.innerHTML = (running ? 'Parar' : 'Iniciar') + ' <kbd>Espacio</kbd>';
-    $('timeState').textContent = state.remaining <= 0 ? 'Tiempo cumplido' : running ? 'Corriendo' : state.remaining < state.duration ? 'En pausa' : 'Listo';
+    $('timeState').textContent = state.remaining <= 0 ? (state.hantei ? 'Empate · hantei' : 'Tiempo cumplido') : running ? 'Corriendo' : state.remaining < state.duration ? 'En pausa' : 'Listo';
     qa('[data-preset]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.preset) * 1000 === state.duration));
     });
@@ -639,11 +657,10 @@ kbd {
 
   function sideMarkup(side) {
     return '<div class="side ' + side + '" id="' + side + '">' +
-      '<div class="head"><span class="tag">' + SIDE_NAME[side] + '</span><span class="wins" id="' + side + '-wins"></span></div>' +
+      '<div class="head"><span class="tag">' + SIDE_NAME[side] + '</span><span class="sen" id="' + side + '-sen">SENSHU</span><span class="wins" id="' + side + '-wins"></span></div>' +
       '<div class="name" id="' + side + '-name"></div>' +
       '<div class="pts" id="' + side + '-pts">0</div>' +
-      '<div class="pens"><div class="penrow"><small>Jogai</small><span id="' + side + '-jogai"></span></div>' +
-      '<div class="penrow"><small>Contacto</small><span id="' + side + '-contact"></span></div></div>' +
+      '<div class="pens"><div class="penrow"><small>Sanciones</small><span id="' + side + '-pen"></span></div></div>' +
       '<div class="gana">Gana</div></div>';
   }
 
@@ -675,6 +692,8 @@ kbd {
       '.penrow span{display:flex;gap:1vmin}' +
       '.p{min-width:6vmin;padding:.3vmin 1.4vmin;border-radius:1vmin;background:#f3efe6;color:#070806;font-size:3.2vmin;font-weight:700;text-align:center}' +
       '.p.h{background:#070806;color:#ff8a73;border:.3vmin solid #ff8a73}' +
+      '.p.hc{background:#e0b45a;color:#070806}' +
+      '.sen{display:none;font-size:2.8vmin;letter-spacing:.14em;padding:.4vmin 1.8vmin;border-radius:99px;background:#f3efe6;color:#070806;font-weight:700}.sen.on{display:block}' +
       '.gana{position:absolute;top:2.4vmin;right:-7vmin;transform:rotate(35deg);width:32vmin;text-align:center;padding:.8vmin 0;background:#e0b45a;color:#070806;font-size:4vmin;font-weight:700;letter-spacing:.2em;text-transform:uppercase;display:none}' +
       '.side.win{box-shadow:0 0 0 .8vmin #e0b45a,0 0 8vmin rgba(224,180,90,.45)}.side.win .gana{display:block}' +
       '.side.lose{opacity:.35;filter:saturate(.4)}' +
@@ -692,9 +711,9 @@ kbd {
       '</body></html>';
   }
 
-  function penChips(kind, list) {
+  function penChips(list) {
     return list.map(function (lv) {
-      return '<b class="p' + (lv === 'H' ? ' h' : '') + '">' + PEN_SHORT[kind][lv] + '</b>';
+      return '<b class="p' + (lv === 'HC' ? ' hc' : (lv === 'H' || lv === 'S') ? ' h' : '') + '">' + lv + '</b>';
     }).join('');
   }
 
@@ -722,8 +741,8 @@ kbd {
         void pts.offsetWidth;
         pts.classList.add('bump');
       }
-      doc.getElementById(side + '-jogai').innerHTML = penChips('jogai', state.jogai[side]);
-      doc.getElementById(side + '-contact').innerHTML = penChips('contact', state.contact[side]);
+      doc.getElementById(side + '-pen').innerHTML = penChips(state.pen[side]);
+      doc.getElementById(side + '-sen').classList.toggle('on', state.senshu === side);
     });
     paintTimer(doc);
   }
@@ -734,7 +753,7 @@ kbd {
     var clock = doc.getElementById('clock');
     clock.classList.toggle('warn', state.remaining > 0 && state.remaining <= state.warnSec * 1000);
     clock.classList.toggle('over', state.remaining <= 0);
-    doc.getElementById('tstate').textContent = state.remaining <= 0 ? 'Tiempo' : running ? '' : state.remaining < state.duration ? 'Pausa' : '';
+    doc.getElementById('tstate').textContent = state.remaining <= 0 ? (state.hantei ? 'Hantei' : 'Tiempo') : running ? '' : state.remaining < state.duration ? 'Pausa' : '';
   }
 
   function isDisplayOpen() {
@@ -787,10 +806,13 @@ kbd {
   /* ---------- Eventos ---------- */
 
   qa('[data-point]').forEach(function (b) {
-    b.addEventListener('click', function () { addPoint(b.dataset.point, Number(b.dataset.value)); });
+    b.addEventListener('click', function () { addPoint(b.dataset.point, b.dataset.value); });
   });
   qa('[data-pen]').forEach(function (b) {
-    b.addEventListener('click', function () { penalty(b.dataset.pen, b.dataset.level, b.dataset.side); });
+    b.addEventListener('click', function () { penalty(b.dataset.pen, b.dataset.side); });
+  });
+  qa('[data-senshu]').forEach(function (b) {
+    b.addEventListener('click', function () { toggleSenshu(b.dataset.senshu); });
   });
   qa('[data-decision]').forEach(function (b) {
     b.addEventListener('click', function () { decision(b.dataset.decision); });
@@ -824,13 +846,6 @@ kbd {
   $('testBell').addEventListener('click', function () { ring('warn'); setTimeout(function () { ring('end'); }, 900); });
 
   $('category').addEventListener('input', function () { state.category = this.value; save(); paintAll(); });
-  $('winPoint').addEventListener('change', function () {
-    var v = Math.round(Number(this.value) * 2) / 2;
-    if (!v || v < 0.5) v = 1;
-    state.winPoint = v;
-    this.value = v;
-    save();
-  });
   $('team').addEventListener('change', function () { snapshot(); state.team = this.checked; render(); });
   $('swap').addEventListener('change', function () { state.swap = this.checked; render(); });
   $('resetAll').addEventListener('click', resetAll);
@@ -848,10 +863,12 @@ kbd {
     }
     var k = e.key.toLowerCase();
     if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); toggleTimer(); return; }
-    if (k === 'q') addPoint('aka', 0.5);
-    else if (k === 'w') addPoint('aka', 1);
-    else if (k === 'p') addPoint('ao', 0.5);
-    else if (k === 'o') addPoint('ao', 1);
+    if (k === 'q') addPoint('aka', 'y');
+    else if (k === 'w') addPoint('aka', 'w');
+    else if (k === 'e') addPoint('aka', 'i');
+    else if (k === 'i') addPoint('ao', 'y');
+    else if (k === 'o') addPoint('ao', 'w');
+    else if (k === 'p') addPoint('ao', 'i');
     else if (k === 'z') undo();
     else if (k === 'n') newMatch();
   });
@@ -875,5 +892,6 @@ kbd {
   updateStatus();
 })();
 </script>
+
 </body>
 </html>

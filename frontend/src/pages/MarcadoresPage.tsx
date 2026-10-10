@@ -20,7 +20,7 @@ const BOARDS = [
     title: 'Kumite',
     file: '/descargas/marcadores/marcador-kumite.html',
     download: 'Marcador Kumite - Dojirapp.html',
-    lead: 'Aka y Ao con waza-ari, ippon, faltas de jogai y contacto, cronómetro y campana.',
+    lead: 'Aka y Ao con registro de puntos, sanciones, senshu, cronómetro y campana.',
     points: [
       'Botones grandes y atajos de teclado',
       'Deshacer cualquier error con un clic',
@@ -85,6 +85,9 @@ export default function MarcadoresPage() {
             las ventanas emergentes para ese archivo. Los datos quedan guardados en el mismo
             computador aunque lo cierres.
           </p>
+          <a className="button secondary" href="/descargas/marcadores/instrucciones.html" target="_blank" rel="noopener">
+            Abrir instructivo completo
+          </a>
         </section>
       </div>
     </PublicShell>
