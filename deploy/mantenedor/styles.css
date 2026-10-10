@@ -93,7 +93,7 @@ h1 {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.5rem), 1fr));
   gap: 1rem;
 }
 
@@ -361,7 +361,7 @@ th { color: var(--muted); font-weight: 600; font-size: 0.75rem; letter-spacing: 
 
 .profile-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 0.9rem;
 }
 
@@ -369,3 +369,58 @@ th { color: var(--muted); font-weight: 600; font-size: 0.75rem; letter-spacing: 
   max-width: 22rem;
 }
 
+@media (max-width: 600px) {
+  body {
+    padding: 1rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .top {
+    align-items: flex-start;
+    margin-bottom: 1.25rem;
+  }
+
+  .brand {
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+
+  .brand > div {
+    min-width: 0;
+  }
+
+  .brand svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .lead {
+    overflow-wrap: anywhere;
+  }
+
+  .top-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 0.35rem;
+    scrollbar-width: thin;
+  }
+
+  .nav button {
+    flex: 0 0 auto;
+  }
+
+  .panel {
+    padding: 0.9rem;
+  }
+
+  .table-wrap {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+  }
+}

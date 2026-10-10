@@ -8,16 +8,19 @@
     :root { color-scheme: dark; }
     body {
       margin: 0;
+      box-sizing: border-box;
       min-height: 100vh;
+      min-height: 100dvh;
       font-family: Sora, system-ui, sans-serif;
       background: #0c0d0c;
       color: #f7f4ee;
       display: grid;
       place-items: center;
+      padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
     }
-    main { width: min(40rem, calc(100% - 2rem)); }
+    main { width: min(40rem, 100%); }
     p.kicker { color: #b8893a; letter-spacing: .18em; text-transform: uppercase; font-size: .75rem; }
-    h1 { font-weight: 600; margin: .4rem 0 1.5rem; }
+    h1 { font-weight: 600; font-size: clamp(1.65rem, 8vw, 2rem); line-height: 1.15; overflow-wrap: anywhere; margin: .4rem 0 1.5rem; }
     a {
       display: block;
       padding: 1rem 1.1rem;
@@ -26,6 +29,7 @@
       background: #f7f4ee;
       text-decoration: none;
       border-radius: 2px;
+      overflow-wrap: anywhere;
     }
     a span { display: block; font-size: .8rem; color: #5c564c; margin-top: .2rem; }
   </style>
