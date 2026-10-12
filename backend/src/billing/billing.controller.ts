@@ -48,6 +48,9 @@ export class BillingController {
     const topic = query.type ?? query.topic ?? body?.type ?? body?.topic
 
     const secret = process.env.MP_WEBHOOK_SECRET?.trim()
+    if (!secret && process.env.NODE_ENV === 'production') {
+      throw new UnauthorizedException()
+    }
     if (secret && !isValidMercadoPagoSignature({ secret, signature, requestId, dataId: query['data.id'] ?? dataId })) {
       throw new UnauthorizedException()
     }

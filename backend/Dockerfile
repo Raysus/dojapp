@@ -3,10 +3,11 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-RUN npm ci
+RUN npm install --no-audit --no-fund
 
 COPY . .
 
@@ -20,10 +21,14 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
+COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-RUN npm ci --omit=dev && npm install tsx && npx prisma generate && npm cache clean --force
+RUN npm install --omit=dev --no-audit --no-fund \
+  && npm install --no-save --no-audit --no-fund tsx@4.23.1 \
+  && npx prisma generate \
+  && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/RELEASE ./RELEASE
