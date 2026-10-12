@@ -42,17 +42,20 @@ import { SchoolPageModule } from './school-page/school-page.module'
 import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
 import { ErrorLogModule } from './error-log/error-log.module'
 import { AuditModule } from './audit/audit.module'
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis'
+
+const redisUrl = process.env.REDIS_URL
+if (process.env.NODE_ENV === 'production' && !redisUrl) {
+  throw new Error('REDIS_URL must be configured in production')
+}
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: 60_000,
-        limit: 120,
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+      ...(redisUrl ? { storage: new ThrottlerStorageRedisService(redisUrl) } : {}),
+    }),
     PrismaModule,
     MailModule,
     ErrorLogModule,

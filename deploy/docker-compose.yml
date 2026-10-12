@@ -1,4 +1,21 @@
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass \"$${REDIS_PASSWORD}\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the server .env}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+    expose:
+      - "6379"
+
   caddy:
     image: caddy:2.9-alpine
     restart: unless-stopped
@@ -71,8 +88,11 @@ services:
       MP_CLIENT_ID: ${MP_CLIENT_ID:-}
       MP_CLIENT_SECRET: ${MP_CLIENT_SECRET:-}
       MP_MARKETPLACE_FEE_PERCENT: ${MP_MARKETPLACE_FEE_PERCENT:-1.5}
+      REDIS_URL: redis://default:${REDIS_PASSWORD}@redis:6379
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     mem_limit: 512m
     expose:
@@ -101,10 +121,14 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       ADMIN_EMAIL: ${OIKKA_ADMIN_EMAIL}
       ADMIN_PASSWORD: ${OIKKA_ADMIN_PASSWORD}
+      REDIS_URL: redis://default:${REDIS_PASSWORD}@redis:6379
     volumes:
       - oikka_data:/app/data
       - oikka_uploads:/app/uploads
     mem_limit: 256m
+    depends_on:
+      redis:
+        condition: service_healthy
     expose:
       - "3002"
 
@@ -120,14 +144,19 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       ADMIN_EMAIL: ${ISSHIN_ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ISSHIN_ADMIN_PASSWORD}
+      REDIS_URL: redis://default:${REDIS_PASSWORD}@redis:6379
     volumes:
       - isshin_data:/app/data
       - isshin_uploads:/app/uploads
     mem_limit: 256m
+    depends_on:
+      redis:
+        condition: service_healthy
     expose:
       - "3001"
 
 volumes:
+  redis_data:
   pg_data:
   caddy_data:
   caddy_config:
