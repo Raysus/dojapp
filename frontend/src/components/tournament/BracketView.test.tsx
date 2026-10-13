@@ -24,6 +24,7 @@ const category: TournamentCategory = {
   id: 'k',
   name: 'Kumite infantil',
   discipline: 'KUMITE',
+  format: 'SINGLE_ELIMINATION',
   gender: 'MIXED',
   minAge: null,
   maxAge: null,

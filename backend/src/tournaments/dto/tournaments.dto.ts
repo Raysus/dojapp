@@ -19,6 +19,7 @@ import {
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 export const GENDERS = ['M', 'F', 'MIXED'] as const
 export const DISCIPLINES = ['KATA', 'KUMITE'] as const
+export const FORMATS = ['SINGLE_ELIMINATION', 'ROUND_ROBIN'] as const
 
 export class CreateTournamentDto {
   @IsString()
@@ -78,6 +79,10 @@ export class CategoryDto {
 
   @IsIn(DISCIPLINES)
   discipline!: (typeof DISCIPLINES)[number]
+
+  @IsOptional()
+  @IsIn(FORMATS)
+  format?: (typeof FORMATS)[number]
 
   @IsOptional()
   @IsIn(GENDERS)

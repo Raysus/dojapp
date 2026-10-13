@@ -16,6 +16,30 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
   const hasResults = category.matches.some(m => m.winnerEntryId && !isBye(m))
   const podium = inCategory.filter(e => e.place).sort((a, b) => (a.place ?? 9) - (b.place ?? 9))
 
+  const exportSchedule = () => {
+    const safe = (value: string) => {
+      const guarded = /^[=+\-@]/.test(value) ? `'${value}` : value
+      return `"${guarded.replaceAll('"', '""')}"`
+    }
+    let boutNumber = 0
+    const rows = [
+      ['Orden', 'Ronda', 'Categoría', 'Modalidad', 'Aka', 'Ao', 'Ganador', 'Tatami', 'Hora'],
+      ...rounds.flatMap(round => round.matches.map(match => {
+        const aka = match.akaEntryId ? byId.get(match.akaEntryId)?.name ?? '' : ''
+        const ao = match.aoEntryId ? byId.get(match.aoEntryId)?.name ?? '' : ''
+        const winner = match.winnerEntryId ? byId.get(match.winnerEntryId)?.name ?? '' : ''
+        return [String(++boutNumber), category.format === 'ROUND_ROBIN' ? `Fecha ${round.round}` : round.label, category.name, category.discipline, aka, ao, winner, '', '']
+      })),
+    ]
+    const csv = `\uFEFF${rows.map(row => row.map(safe).join(';')).join('\r\n')}`
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${category.name.replace(/[^\p{L}\p{N}-]+/gu, '-')}-programa.csv`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   const draw = () => {
     if (hasResults && !window.confirm('La llave ya tiene resultados. ¿Sortearla de nuevo y borrar esos resultados?')) return
     onDraw(hasResults)
@@ -47,8 +71,11 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
           {inCategory.length} {inCategory.length === 1 ? 'competidor' : 'competidores'}
         </span>
         <button className="button small secondary" type="button" disabled={busy || inCategory.length < 2} onClick={draw}>
-          {category.matches.length ? 'Volver a sortear' : 'Sortear llave'}
+          {category.format === 'ROUND_ROBIN'
+            ? category.matches.length ? 'Volver a programar' : 'Programar fechas'
+            : category.matches.length ? 'Volver a sortear' : 'Sortear llave'}
         </button>
+        {category.matches.length ? <button className="button small ghost" type="button" onClick={exportSchedule}>Exportar programa</button> : null}
       </div>
 
       {category.matches.length === 0 ? (
@@ -59,10 +86,11 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
         </p>
       ) : (
         <>
+          {category.format === 'ROUND_ROBIN' ? <p className="muted">Cada competidor se enfrenta una vez con cada rival. El medallero se define manualmente en «Inscritos» según el reglamento del torneo.</p> : null}
           <div className="bracket-rounds" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(170px, 1fr))` }}>
-            {rounds.map(r => (
-              <div key={r.round} className="bracket-round">
-                <div className="bracket-roundLabel">{r.label}</div>
+          {rounds.map(r => (
+            <div key={r.round} className="bracket-round">
+                <div className="bracket-roundLabel">{category.format === 'ROUND_ROBIN' ? `Fecha ${r.round}` : r.label}</div>
                 {r.matches.map(m => {
                   const aka = m.akaEntryId ? byId.get(m.akaEntryId) : undefined
                   const ao = m.aoEntryId ? byId.get(m.aoEntryId) : undefined
@@ -86,7 +114,7 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
               </div>
             ))}
           </div>
-          <p className="muted bracket-hint">Toca al ganador de cada combate. Tócalo de nuevo para corregir.</p>
+          <p className="muted bracket-hint">El marcador se abre aparte. Al terminar, vuelve aquí y toca al ganador para avanzar la llave; tócalo de nuevo para corregir.</p>
         </>
       )}
 

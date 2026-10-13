@@ -66,6 +66,20 @@ export class AttendanceService {
       dojoId,
       items.map((item) => item.slotId ?? ''),
     )
+    const scheduled = items.filter(item => item.slotId)
+    if (scheduled.length) {
+      const slots = await this.prisma.classSlot.findMany({
+        where: { dojoId, id: { in: [...new Set(scheduled.map(item => item.slotId!))] } },
+        select: { id: true, studentIds: true, rosterConfigured: true },
+      })
+      const byId = new Map(slots.map(slot => [slot.id, slot]))
+      if (scheduled.some(item => {
+        const slot = byId.get(item.slotId!)
+        return slot?.rosterConfigured && !slot.studentIds.includes(item.userId)
+      })) {
+        throw new BadRequestException('El alumno no está asignado a este horario')
+      }
+    }
 
     return this.prisma.$transaction(
       items.map((item) => {
@@ -114,7 +128,7 @@ export class AttendanceService {
 
     const day = startOfDay(date ? new Date(date) : new Date())
 
-    const [memberships, records, profiles, regulars] = await Promise.all([
+    const [memberships, records, profiles, regulars, configuredRoster] = await Promise.all([
       this.prisma.dojoMembership.findMany({
         where: { dojoId, role: DojoRole.STUDENT },
         include: {
@@ -145,13 +159,17 @@ export class AttendanceService {
           },
         })
         : Promise.resolve([] as Array<{ userId: string }>),
+      slotId
+        ? this.prisma.classSlot.findFirst({ where: { id: slotId, dojoId }, select: { studentIds: true, rosterConfigured: true } })
+        : Promise.resolve(null),
     ])
 
     const byUserId = new Map(records.map(r => [r.userId, r]))
     const profileByUser = new Map(profiles.map(p => [p.userId, p]))
     const regularIds = new Set(regulars.map(r => r.userId))
 
-    return memberships.map(m => {
+    const rosterIds = configuredRoster?.rosterConfigured ? new Set(configuredRoster.studentIds) : null
+    return memberships.filter(m => !rosterIds || rosterIds.has(m.userId)).map(m => {
       const rec = byUserId.get(m.userId)
       const profile = profileByUser.get(m.userId)
       return {

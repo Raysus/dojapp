@@ -9,7 +9,7 @@ describe('ScheduleService', () => {
   let service: ScheduleService
   const prisma = {
     user: { findUnique: jest.fn() },
-    dojoMembership: { findMany: jest.fn() },
+    dojoMembership: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
     classSlot: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -26,6 +26,8 @@ describe('ScheduleService', () => {
     startTime: '19:00',
     endTime: '20:30',
     name: 'Adultos',
+    studentIds: [],
+    rosterConfigured: false,
     archivedAt: null,
     createdAt: new Date(),
   }
@@ -67,7 +69,28 @@ describe('ScheduleService', () => {
       startTime: '19:00',
       endTime: '20:30',
       name: 'Adultos',
+      studentIds: [],
+      rosterConfigured: false,
     })
+  })
+
+  it('deduplicates and validates students when configuring a class roster', async () => {
+    prisma.dojoMembership.count.mockResolvedValue(2)
+    prisma.classSlot.findFirst.mockResolvedValue(slot)
+    prisma.classSlot.update.mockResolvedValue({ ...slot, studentIds: ['student-1', 'student-2'], rosterConfigured: true })
+
+    const updated = await service.update('dojo-1', 'slot-1', 'prof-1', {
+      studentIds: ['student-1', 'student-1', 'student-2'],
+    })
+
+    expect(prisma.dojoMembership.count).toHaveBeenCalledWith({
+      where: { dojoId: 'dojo-1', role: DojoRole.STUDENT, userId: { in: ['student-1', 'student-2'] } },
+    })
+    expect(prisma.classSlot.update).toHaveBeenCalledWith({
+      where: { id: 'slot-1' },
+      data: { studentIds: ['student-1', 'student-2'], rosterConfigured: true },
+    })
+    expect(updated.studentIds).toEqual(['student-1', 'student-2'])
   })
 
   it('rejects an end time before the start', async () => {
@@ -111,5 +134,15 @@ describe('ScheduleService', () => {
       dojoName: 'Dojo Central',
       next: { slotId: 'slot-1' },
     })
+    expect(blocks[0].slots[0].studentIds).toEqual([])
+  })
+
+  it('does not expose a class roster to student members', async () => {
+    prisma.dojoMembership.findFirst.mockResolvedValue({ role: DojoRole.STUDENT })
+    prisma.classSlot.findMany.mockResolvedValue([slot])
+
+    const rows = await service.listForDojo('dojo-1', 'student-1')
+
+    expect(rows[0].studentIds).toEqual([])
   })
 })

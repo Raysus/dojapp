@@ -7,6 +7,8 @@ export type ClassSlot = {
   startTime: string;
   endTime: string | null;
   name: string;
+  studentIds: string[];
+  rosterConfigured: boolean;
 };
 
 export type ClassSlotInput = {
@@ -29,7 +31,7 @@ export const getDojoSchedule = async (dojoId: string) =>
 export const createClassSlot = async (dojoId: string, data: ClassSlotInput) =>
   (await api.post<ClassSlot>(`/dojos/${dojoId}/schedule`, data)).data;
 
-export const updateClassSlot = async (dojoId: string, slotId: string, data: Partial<ClassSlotInput>) =>
+export const updateClassSlot = async (dojoId: string, slotId: string, data: Partial<ClassSlotInput> & { studentIds?: string[] }) =>
   (await api.patch<ClassSlot>(`/dojos/${dojoId}/schedule/${slotId}`, data)).data;
 
 export const archiveClassSlot = async (dojoId: string, slotId: string) =>

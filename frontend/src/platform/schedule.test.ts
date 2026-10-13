@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickDefaultSlot, slotsForDate, weekdayOfDate } from './schedule';
+import { pickDefaultSlot, slotStatus, slotsForDate, weekdayOfDate } from './schedule';
 
 const slots = [
   { id: 'kids', weekday: 2, startTime: '17:30', endTime: '18:30' },
@@ -27,5 +27,11 @@ describe('schedule helpers', () => {
 
   it('falls back to the day list without a class', () => {
     expect(pickDefaultSlot(slots, '2026-09-30', '19:00')).toBe('');
+  });
+
+  it('labels a class as upcoming, in progress, or finished', () => {
+    expect(slotStatus(slots[0], '17:00')).toBe('Próxima');
+    expect(slotStatus(slots[0], '18:00')).toBe('En curso');
+    expect(slotStatus(slots[0], '19:00')).toBe('Terminó');
   });
 });

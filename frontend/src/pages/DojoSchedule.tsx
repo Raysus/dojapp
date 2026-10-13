@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
@@ -16,6 +16,7 @@ import {
   type ClassSlot,
 } from '../services/schedule.service';
 import { apiErrorMessage } from '../utils/apiError';
+import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service';
 
 const emptyForm = { weekday: 1, name: '', startTime: '19:00', endTime: '20:30' };
 
@@ -30,6 +31,10 @@ export default function DojoSchedule() {
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [students, setStudents] = useState<DojoStudentListItem[]>([]);
+  const [rosterSlotId, setRosterSlotId] = useState<string | null>(null);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
+  const [savingRoster, setSavingRoster] = useState(false);
 
   useEffect(() => {
     if (!dojoId) return;
@@ -42,6 +47,7 @@ export default function DojoSchedule() {
       })
       .catch(e => alive && setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el horario.'))
       .finally(() => alive && setLoading(false));
+    getStudentsByDojo(dojoId).then(rows => alive && setStudents(rows)).catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -103,6 +109,29 @@ export default function DojoSchedule() {
       startTime: slot.startTime,
       endTime: slot.endTime ?? '',
     });
+  };
+
+  const onRoster = (slot: ClassSlot) => {
+    setRosterSlotId(current => current === slot.id ? null : slot.id);
+    setSelectedStudentIds(new Set(slot.rosterConfigured ? slot.studentIds : students.map(student => student.id)));
+    setError(null);
+    setNotice(null);
+  };
+
+  const saveRoster = async (slot: ClassSlot) => {
+    if (!dojoId) return;
+    setSavingRoster(true);
+    setError(null);
+    try {
+      const updated = await updateClassSlot(dojoId, slot.id, { studentIds: [...selectedStudentIds] });
+      replaceSlots(slots.map(row => row.id === slot.id ? updated : row));
+      setNotice(`Lista de «${slot.name}» guardada: ${selectedStudentIds.size} alumnos.`);
+      setRosterSlotId(null);
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo guardar la lista de la clase.');
+    } finally {
+      setSavingRoster(false);
+    }
   };
 
   const onArchive = async (slot: ClassSlot) => {
@@ -232,12 +261,17 @@ export default function DojoSchedule() {
                 <h3>{day.label}</h3>
                 <ul className="scheduleSlots">
                   {day.slots.map(slot => (
-                    <li key={slot.id} className={editingId === slot.id ? 'is-editing' : undefined}>
+                    <Fragment key={slot.id}>
+                    <li className={editingId === slot.id ? 'is-editing' : undefined}>
                       <div>
                         <strong>{slot.name}</strong>
                         <span className="muted">{slotTimeLabel(slot)}</span>
+                        <small className="muted">{slot.rosterConfigured ? `${slot.studentIds.length} alumnos asignados` : 'Toda la escuela'}</small>
                       </div>
                       <div className="scheduleSlotActions">
+                        <button className="button ghost small" type="button" onClick={() => onRoster(slot)}>
+                          {rosterSlotId === slot.id ? 'Cerrar lista' : 'Alumnos'}
+                        </button>
                         <Link
                           className="button ghost small"
                           to={`/dojos/${dojoId}/attendance?slot=${slot.id}`}
@@ -257,6 +291,40 @@ export default function DojoSchedule() {
                         </button>
                       </div>
                     </li>
+                    {rosterSlotId === slot.id ? (
+                      <li key={`${slot.id}-roster`} className="scheduleRoster">
+                        <div>
+                          <strong>Alumnos de {slot.name}</strong>
+                          <p className="muted">Solo estas personas aparecerán al pasar lista en este horario. Si necesitas sumar un alumno nuevo, vuelve a editar esta lista.</p>
+                        </div>
+                        <ul className="pickList">
+                          {students.map(student => (
+                            <li key={student.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedStudentIds.has(student.id)}
+                                  onChange={() => setSelectedStudentIds(current => {
+                                    const next = new Set(current);
+                                    if (next.has(student.id)) next.delete(student.id); else next.add(student.id);
+                                    return next;
+                                  })}
+                                />
+                                <span>{student.name ?? 'Alumno sin nombre'}</span>
+                                {student.grade ? <span className="muted"> · {student.grade.name}</span> : null}
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="actionBar">
+                          <button className="button small" type="button" disabled={savingRoster} onClick={() => void saveRoster(slot)}>
+                            {savingRoster ? 'Guardando…' : 'Guardar lista de clase'}
+                          </button>
+                          <button className="button ghost small" type="button" onClick={() => onRoster(slot)}>Cancelar</button>
+                        </div>
+                      </li>
+                    ) : null}
+                    </Fragment>
                   ))}
                 </ul>
               </section>

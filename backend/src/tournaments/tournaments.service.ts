@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, Prisma, TournamentMatch } from '@prisma/client'
+import { DojoRole, Prisma, TournamentFormat, TournamentMatch } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { emptyToNull } from '../events/events.util'
 import { parseDay } from '../finance/finance.util'
@@ -13,7 +13,7 @@ import {
   UpdateEntryDto,
   UpdateTournamentDto,
 } from './dto/tournaments.dto'
-import { BracketMatch, buildBracket, placements, setWinner, shuffled, suggestCategory } from './tournaments.logic'
+import { BracketMatch, buildBracket, buildRoundRobin, placements, setRoundRobinWinner, setWinner, shuffled, suggestCategory } from './tournaments.logic'
 
 const day = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -251,7 +251,11 @@ export class TournamentsService {
     if (entries.length < 2) {
       throw new BadRequestException('Se necesitan al menos 2 competidores en la categoría')
     }
-    const bracket = buildBracket(shuffled(entries.map(e => e.id), this.random))
+    const category = await this.category(dojoId, id, categoryId)
+    const shuffledIds = shuffled(entries.map(e => e.id), this.random)
+    const bracket = category.format === TournamentFormat.ROUND_ROBIN
+      ? buildRoundRobin(shuffledIds)
+      : buildBracket(shuffledIds)
     await this.prisma.$transaction([
       this.prisma.tournamentMatch.deleteMany({ where: { categoryId } }),
       this.prisma.tournamentMatch.createMany({
@@ -275,6 +279,7 @@ export class TournamentsService {
       where: { id: matchId, category: { tournamentId: id, tournament: { dojoId } } },
     })
     if (!match) throw new NotFoundException('Combate no encontrado')
+    const category = await this.category(dojoId, id, match.categoryId)
 
     const [rows, entries] = await Promise.all([
       this.prisma.tournamentMatch.findMany({ where: { categoryId: match.categoryId } }),
@@ -284,7 +289,9 @@ export class TournamentsService {
     let next = rows.map(toBracket)
     if (dto.winnerEntryId !== undefined) {
       try {
-        next = setWinner(next, match.round, match.slot, dto.winnerEntryId || null)
+        next = category.format === TournamentFormat.ROUND_ROBIN
+          ? setRoundRobinWinner(next, match.round, match.slot, dto.winnerEntryId || null)
+          : setWinner(next, match.round, match.slot, dto.winnerEntryId || null)
       } catch (err) {
         throw new BadRequestException(
           (err as Error).message === 'bye' ? 'Este competidor pasa directo a la siguiente ronda' : 'Ese competidor no está en este combate',
@@ -315,11 +322,13 @@ export class TournamentsService {
       }
     }
 
-    const places = placements(next)
-    for (const entry of entries) {
-      const place = places.get(entry.id) ?? null
-      if (place !== entry.place) {
-        ops.push(this.prisma.tournamentEntry.update({ where: { id: entry.id }, data: { place } }))
+    if (category.format !== TournamentFormat.ROUND_ROBIN) {
+      const places = placements(next)
+      for (const entry of entries) {
+        const place = places.get(entry.id) ?? null
+        if (place !== entry.place) {
+          ops.push(this.prisma.tournamentEntry.update({ where: { id: entry.id }, data: { place } }))
+        }
       }
     }
     if (ops.length) await this.prisma.$transaction(ops)
@@ -397,6 +406,7 @@ export class TournamentsService {
         id: c.id,
         name: c.name,
         discipline: c.discipline,
+        format: c.format,
         gender: c.gender,
         minAge: c.minAge,
         maxAge: c.maxAge,
@@ -438,6 +448,7 @@ export class TournamentsService {
     return {
       name: dto.name.trim(),
       discipline: dto.discipline,
+      format: dto.format ?? TournamentFormat.SINGLE_ELIMINATION,
       gender: dto.gender ?? 'MIXED',
       minAge: dto.minAge ?? null,
       maxAge: dto.maxAge ?? null,

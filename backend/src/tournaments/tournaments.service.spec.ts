@@ -131,6 +131,20 @@ describe('TournamentsService', () => {
     expect(prisma.tournamentEntry.updateMany).toHaveBeenCalledWith({ where: { categoryId: 'k' }, data: { place: null } })
   })
 
+  it('schedules a round robin without advancing a bye or auto-awarding medals', async () => {
+    prisma.tournamentCategory.findFirst.mockResolvedValue(cat('rr', { format: 'ROUND_ROBIN' }))
+    prisma.tournamentMatch.findMany.mockResolvedValue([])
+    prisma.tournamentEntry.findMany.mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }, { id: 'c' }])
+
+    await service.generateBracket('d1', 't1', 'rr', 'prof')
+
+    const rows = prisma.tournamentMatch.createMany.mock.calls[0][0].data
+    expect(rows).toHaveLength(3)
+    expect(rows.map((row: { round: number }) => row.round)).toEqual([1, 2, 3])
+    expect(rows.every((row: { winnerEntryId: string | null }) => row.winnerEntryId === null)).toBe(true)
+    expect(prisma.tournamentEntry.updateMany).toHaveBeenCalledWith({ where: { categoryId: 'rr' }, data: { place: null } })
+  })
+
   it('records the final and hands out gold, silver and bronze', async () => {
     const rows = [
       { id: 'm1', categoryId: 'k', round: 1, slot: 0, akaEntryId: 'a', aoEntryId: 'b', winnerEntryId: 'a' },
@@ -138,6 +152,7 @@ describe('TournamentsService', () => {
       { id: 'm3', categoryId: 'k', round: 2, slot: 0, akaEntryId: 'a', aoEntryId: 'd', winnerEntryId: null },
     ]
     prisma.tournamentMatch.findFirst.mockResolvedValue(rows[2])
+    prisma.tournamentCategory.findFirst.mockResolvedValue(cat('k'))
     prisma.tournamentMatch.findMany.mockResolvedValue(rows)
     prisma.tournamentEntry.findMany.mockResolvedValueOnce([
       { id: 'a', place: null },
@@ -160,6 +175,7 @@ describe('TournamentsService', () => {
   it('explains a winner who is not in the match', async () => {
     const rows = [{ id: 'm1', categoryId: 'k', round: 1, slot: 0, akaEntryId: 'a', aoEntryId: 'b', winnerEntryId: null }]
     prisma.tournamentMatch.findFirst.mockResolvedValue(rows[0])
+    prisma.tournamentCategory.findFirst.mockResolvedValue(cat('k'))
     prisma.tournamentMatch.findMany.mockResolvedValue(rows)
     await expect(service.setMatchResult('d1', 't1', 'm1', 'prof', { winnerEntryId: 'z' })).rejects.toThrow(
       'Ese competidor no está en este combate',

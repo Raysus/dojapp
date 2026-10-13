@@ -1,8 +1,10 @@
 import {
   buildBracket,
+  buildRoundRobin,
   categoryFits,
   placements,
   setWinner,
+  setRoundRobinWinner,
   shuffled,
   suggestCategory,
   type CategoryRule,
@@ -35,14 +37,25 @@ describe('tournament categories', () => {
     expect(categoryFits(kumiteKids, { age: 10, weightKg: null, gradeOrder: 2, gender: null })).toBe(false)
   })
 
-  it('suggests the first category that fits', () => {
+  it('suggests only when exactly one category fits', () => {
     const competitor = { age: 10, weightKg: 35, gradeOrder: 2, gender: 'F' }
-    expect(suggestCategory([kumiteGirls, kumiteKids], competitor)).toBe('g')
+    expect(suggestCategory([kumiteGirls, kumiteKids], competitor)).toBeNull()
+    expect(suggestCategory([kumiteGirls], competitor)).toBe('g')
     expect(suggestCategory([kumiteKids], { ...competitor, age: 30 })).toBeNull()
   })
 })
 
 describe('brackets', () => {
+  it('schedules every round-robin pairing once and does not auto-advance winners', () => {
+    const matches = buildRoundRobin(['a', 'b', 'c', 'd', 'e'])
+    expect(matches).toHaveLength(10)
+    expect(new Set(matches.map(m => [m.aka, m.ao].sort().join(':'))).size).toBe(10)
+    expect(matches.every(m => !m.winner)).toBe(true)
+    const updated = setRoundRobinWinner(matches, 1, 0, matches[0].aka)
+    expect(updated.filter(m => m.winner)).toHaveLength(1)
+    expect(updated).toHaveLength(matches.length)
+  })
+
   it('gives byes so every first-round match has aka and nobody waits twice', () => {
     const matches = buildBracket(['a', 'b', 'c', 'd', 'e'])
     const first = matches.filter(m => m.round === 1)

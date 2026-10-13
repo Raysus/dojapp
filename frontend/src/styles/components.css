@@ -1125,6 +1125,11 @@ button.pill {
   border-color: var(--primary);
 }
 
+.scheduleSlots li.scheduleRoster {
+  display: block;
+  border-color: var(--primary);
+}
+
 .scheduleSlots strong,
 .scheduleSlots .muted {
   display: block;

@@ -27,6 +27,7 @@ export default function TatamiBoard({
   onMark,
   onExit,
   classPlan,
+  readOnly = false,
 }: {
   date: string;
   className?: string | null;
@@ -38,6 +39,7 @@ export default function TatamiBoard({
   onMark: (userId: string, status: 'present' | 'absent' | 'late') => void;
   onExit: () => void;
   classPlan?: ClassPlan | null;
+  readOnly?: boolean;
 }) {
   const present = items.filter(item => item.present || item.late).length;
   const [safetyFor, setSafetyFor] = useState<TatamiRow | null>(null);
@@ -69,6 +71,7 @@ export default function TatamiBoard({
       {!online ? (
         <p className="pill">Sin conexión. La lista queda en el teléfono y se envía al volver.</p>
       ) : null}
+      {readOnly ? <p className="pill">Modo de solo lectura. La escuela de ejemplo no guarda asistencia.</p> : null}
       {pendingSync ? <p className="pill">Borrador pendiente de sincronizar</p> : null}
       {error ? (
         <p className="alert error" role="alert">
@@ -102,6 +105,7 @@ export default function TatamiBoard({
                 <button
                   type="button"
                   className="tatamiBtn is-present"
+                  disabled={readOnly}
                   aria-pressed={item.present && !item.late}
                   onClick={() => onMark(item.userId, 'present')}
                 >
@@ -110,6 +114,7 @@ export default function TatamiBoard({
                 <button
                   type="button"
                   className="tatamiBtn is-absent"
+                  disabled={readOnly}
                   aria-pressed={!item.present && !item.late}
                   onClick={() => onMark(item.userId, 'absent')}
                 >
@@ -119,6 +124,7 @@ export default function TatamiBoard({
               <button
                 type="button"
                 className="tatamiLate"
+                disabled={readOnly}
                 aria-pressed={item.late}
                 onClick={() => onMark(item.userId, 'late')}
               >

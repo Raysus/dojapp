@@ -1,0 +1,3 @@
+CREATE TYPE "TournamentFormat" AS ENUM ('SINGLE_ELIMINATION', 'ROUND_ROBIN');
+ALTER TABLE "TournamentCategory"
+  ADD COLUMN "format" "TournamentFormat" NOT NULL DEFAULT 'SINGLE_ELIMINATION';

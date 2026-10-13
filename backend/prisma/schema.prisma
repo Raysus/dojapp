@@ -243,7 +243,9 @@ model PasswordToken {
 
 model Style {
   id          String   @id @default(uuid())
-  /** Martial art. Several styles (Shotokan, Goju-ryu) can share one art (Karate). */
+  /**
+   * Martial art. Several styles (Shotokan, Goju-ryu) can share one art (Karate).
+   */
   art         String   @default("")
   name        String   @unique
   description String?
@@ -586,17 +588,20 @@ model Attendance {
  * Weekly class in the dojo schedule. Archived instead of deleted so past attendance keeps its name.
  */
 model ClassSlot {
-  id         String    @id @default(uuid())
-  dojoId     String
+  id               String    @id @default(uuid())
+  dojoId           String
   /**
    * 1 = lunes … 7 = domingo.
    */
-  weekday    Int
-  startTime  String
-  endTime    String?
-  name       String
-  archivedAt DateTime?
-  createdAt  DateTime  @default(now())
+  weekday          Int
+  startTime        String
+  endTime          String?
+  name             String
+  /// Empty when no students have been added; rosterConfigured distinguishes empty from all-students legacy.
+  studentIds       String[]  @default([])
+  rosterConfigured Boolean   @default(false)
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
 
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
 
@@ -1093,6 +1098,11 @@ enum TournamentDiscipline {
   KUMITE
 }
 
+enum TournamentFormat {
+  SINGLE_ELIMINATION
+  ROUND_ROBIN
+}
+
 /// A tournament the school hosts (categories and brackets) or attends (entries and results only).
 model Tournament {
   id          String   @id @default(uuid())
@@ -1119,6 +1129,7 @@ model TournamentCategory {
   tournamentId  String
   name          String
   discipline    TournamentDiscipline
+  format        TournamentFormat     @default(SINGLE_ELIMINATION)
   /// M, F or MIXED
   gender        String               @default("MIXED")
   minAge        Int?

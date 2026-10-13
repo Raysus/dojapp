@@ -76,13 +76,16 @@ export default function EntriesPanel({ tournament, students, busy, onAddStudents
     <label className="fieldLabel">
       Categoría
       <select className="input" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
-        <option value="">{categories.length ? 'Automática según edad, peso y grado' : 'Sin categoría'}</option>
+        <option value="">{categories.length ? 'Automática si coincide una sola categoría' : 'Sin categoría'}</option>
         {categories.map(c => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
       </select>
+      {categories.length ? (
+        <small className="muted">Si los rangos se cruzan o faltan datos, quedará sin categoría para que la asignes manualmente.</small>
+      ) : null}
     </label>
   )
 

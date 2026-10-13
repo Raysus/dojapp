@@ -32,7 +32,10 @@ export function categoryFits(category: CategoryRule, competitor: Competitor) {
 }
 
 export function suggestCategory<T extends CategoryRule & { id: string }>(categories: T[], competitor: Competitor) {
-  return categories.find(c => categoryFits(c, competitor))?.id ?? null
+  const matches = categories.filter(c => categoryFits(c, competitor))
+  // A first-match policy silently depends on display order. A coach must resolve
+  // overlapping rules instead of sending a competitor to an arbitrary division.
+  return matches.length === 1 ? matches[0].id : null
 }
 
 export type BracketMatch = {
@@ -75,6 +78,32 @@ export function buildBracket(entryIds: string[]): BracketMatch[] {
     }
   }
   return propagate(matches)
+}
+
+/** Round-robin schedule using the circle method; odd fields rotate a rest round. */
+export function buildRoundRobin(entryIds: string[]): BracketMatch[] {
+  if (entryIds.length < 2) return []
+  const rotation: Array<string | null> = [...entryIds]
+  if (rotation.length % 2) rotation.push(null)
+  const half = rotation.length / 2
+  const matches: BracketMatch[] = []
+  for (let round = 1; round < rotation.length; round++) {
+    let slot = 0
+    for (let i = 0; i < half; i++) {
+      const aka = rotation[i]
+      const ao = rotation[rotation.length - 1 - i]
+      if (aka && ao) matches.push({ round, slot: slot++, aka, ao, winner: null })
+    }
+    rotation.splice(1, 0, rotation.pop()!)
+  }
+  return matches
+}
+
+export function setRoundRobinWinner(input: BracketMatch[], round: number, slot: number, winner: string | null) {
+  const match = input.find(row => row.round === round && row.slot === slot)
+  if (!match) throw new Error('match-not-found')
+  if (winner && winner !== match.aka && winner !== match.ao) throw new Error('not-in-match')
+  return input.map(row => row.round === round && row.slot === slot ? { ...row, winner } : { ...row })
 }
 
 export function roundsOf(matches: BracketMatch[]) {

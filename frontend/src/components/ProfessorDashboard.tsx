@@ -26,8 +26,8 @@ import { getDojoSchedule, type ClassSlot } from '../services/schedule.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
 import { getCurrentDojo, setCurrentDojo } from '../platform/currentDojo';
-import { slotTimeLabel, slotsForDate } from '../platform/schedule';
-import { formatEventWhen, isUpcomingEvent, todayInChile } from '../utils/eventFormat';
+import { slotStatus, slotTimeLabel, slotsForDate } from '../platform/schedule';
+import { formatEventWhen, isUpcomingEvent, timeInChile, todayInChile } from '../utils/eventFormat';
 import { formatContentType } from '../utils/contentType';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
@@ -183,6 +183,7 @@ export default function ProfessorDashboard() {
   const upcomingEvents = events.filter(e => isUpcomingEvent(e.date));
   const pastEvents = events.filter(e => !isUpcomingEvent(e.date));
   const todaySlots = slotsForDate(slots, todayInChile());
+  const chileNow = timeInChile();
 
   useEffect(() => {
     getMyDojos()
@@ -657,7 +658,7 @@ export default function ProfessorDashboard() {
         <div className="heroMeta">
           {todaySlots.length ? (
             <span className="heroChip gold">
-              <IconClock /> Hoy: {todaySlots.map(s => `${s.name} ${slotTimeLabel(s)}`).join(' · ')}
+              <IconClock /> Hoy: {todaySlots.map(s => `${s.name} ${slotTimeLabel(s)} · ${slotStatus(s, chileNow).toLowerCase()}`).join(' · ')}
             </span>
           ) : (
             <span className="heroChip">

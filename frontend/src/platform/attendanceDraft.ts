@@ -123,6 +123,8 @@ export type CachedClassSlot = {
   startTime: string;
   endTime: string | null;
   name: string;
+  studentIds?: string[];
+  rosterConfigured?: boolean;
 };
 
 function scheduleKey(dojoId: string) {
@@ -133,7 +135,7 @@ export async function saveScheduleCache(dojoId: string, slots: CachedClassSlot[]
   await setRaw(
     scheduleKey(dojoId),
     JSON.stringify(
-      slots.map(({ id, weekday, startTime, endTime, name }) => ({ id, weekday, startTime, endTime, name })),
+      slots.map(({ id, weekday, startTime, endTime, name, studentIds, rosterConfigured }) => ({ id, weekday, startTime, endTime, name, studentIds, rosterConfigured })),
     ),
   );
 }
@@ -143,7 +145,9 @@ export async function loadScheduleCache(dojoId: string): Promise<CachedClassSlot
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as CachedClassSlot[];
-    return Array.isArray(parsed) ? parsed.filter(s => s?.id && s?.name) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(s => s?.id && s?.name && Array.isArray(s.studentIds) && typeof s.rosterConfigured === 'boolean')
+      : [];
   } catch {
     return [];
   }

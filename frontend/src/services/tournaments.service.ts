@@ -1,6 +1,7 @@
 import { api } from '../api/axios'
 
 export type Discipline = 'KATA' | 'KUMITE'
+export type TournamentFormat = 'SINGLE_ELIMINATION' | 'ROUND_ROBIN'
 export type Medals = { gold: number; silver: number; bronze: number }
 
 export type TournamentSummary = {
@@ -18,6 +19,7 @@ export type TournamentCategory = {
   id: string
   name: string
   discipline: Discipline
+  format: TournamentFormat
   gender: 'M' | 'F' | 'MIXED'
   minAge: number | null
   maxAge: number | null

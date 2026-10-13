@@ -26,6 +26,7 @@ import {
   setAttendanceStatus,
 } from '../platform/attendanceMark';
 import { isNativeApp } from '../platform/native';
+import { isDemoBlock } from '../platform/demo';
 import { readTatamiPin, saveTatamiPin, tatamiPinMatches } from '../platform/tatamiPin';
 import { schoolBack } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
@@ -100,6 +101,7 @@ export default function DojoAttendance() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pendingSync, setPendingSync] = useState(false);
+  const [demoReadOnly, setDemoReadOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<AttendanceRow[]>([]);
   const [pinMode, setPinMode] = useState<'setup' | 'exit' | null>(() =>
@@ -318,8 +320,21 @@ export default function DojoAttendance() {
         setPendingSync(false);
         setSaved(true);
         setError(null);
-      } catch {
-        // keep pending
+      } catch (e) {
+        const response = (e as { response?: { status?: number; data?: unknown } }).response;
+        if (response?.status === 403 && isDemoBlock(response.data)) {
+          await clearAttendanceDraft(dojoId!, date, slotId || undefined);
+          if (cancelled) return;
+          setDemoReadOnly(true);
+          setPendingSync(false);
+          setError('La escuela de ejemplo no admite cambios. Se descartó este borrador local.');
+          try {
+            const fresh = await getAttendanceForDate(dojoId!, date, slotId);
+            if (!cancelled) setItems(toRows(fresh));
+          } catch {
+            // Keep the visible roster; no unpersisted attendance draft remains.
+          }
+        }
       } finally {
         if (!cancelled) setSaving(false);
       }
@@ -350,6 +365,7 @@ export default function DojoAttendance() {
   };
 
   const cycle = (userId: string) => {
+    if (demoReadOnly) return;
     setSaved(false);
     setItems(prev => {
       const next = prev.map(i =>
@@ -361,6 +377,7 @@ export default function DojoAttendance() {
   };
 
   const mark = (userId: string, status: 'present' | 'absent' | 'late') => {
+    if (demoReadOnly) return;
     setSaved(false);
     setItems(prev => {
       const next = prev.map(i =>
@@ -407,6 +424,20 @@ export default function DojoAttendance() {
       setPendingSync(false);
       setSaved(true);
     } catch (e) {
+      const response = (e as { response?: { status?: number; data?: unknown } }).response;
+      if (response?.status === 403 && isDemoBlock(response.data)) {
+        await clearAttendanceDraft(dojoId, date, slotId || undefined);
+        setPendingSync(false);
+        setDemoReadOnly(true);
+        try {
+          const fresh = await getAttendanceForDate(dojoId, date, slotId);
+          setItems(toRows(fresh));
+        } catch {
+          // Keep the roster while reporting that the demo is read-only.
+        }
+        setError('La escuela de ejemplo no admite cambios. Se descartó este borrador local.');
+        return;
+      }
       setPendingSync(true);
       setError(
         getNetworkErrorMessage(e) ??
@@ -492,6 +523,7 @@ export default function DojoAttendance() {
             setPinMode('exit');
           }}
           classPlan={classPlan}
+          readOnly={demoReadOnly}
         />
         {pinDialog}
       </>
@@ -561,11 +593,11 @@ export default function DojoAttendance() {
           <StatCard
             label="Presentes"
             value={`${presentCount}/${items.length}`}
-            hint={lateCount ? `${lateCount} tarde` : 'Alumnos en clase'}
+            hint={lateCount ? `${lateCount} tarde` : 'Alumnos registrados en la escuela'}
             accent="success"
           />
           <div className="attendanceActions">
-            <button className="button" type="button" onClick={() => void save()} disabled={saving || loading}>
+            <button className="button" type="button" onClick={() => void save()} disabled={saving || loading || demoReadOnly}>
               {saving
                 ? 'Guardando…'
                 : !online
@@ -593,6 +625,7 @@ export default function DojoAttendance() {
             Borrador pendiente de sincronizar
           </p>
         ) : null}
+        {demoReadOnly ? <p className="pill" style={{ marginTop: 12 }}>Modo de solo lectura</p> : null}
         {saved ? <p className="pill" style={{ marginTop: 12 }}>Lista guardada correctamente</p> : null}
         {error ? (
           <p className="alert error" style={{ marginTop: 12 }} role="alert">
@@ -634,7 +667,12 @@ export default function DojoAttendance() {
         <div className="card">
           <h3>{currentSlot ? `${currentSlot.name} · ${slotTimeLabel(currentSlot)}` : 'Lista de alumnos'}</h3>
           {currentSlot ? (
-            <p className="muted">Primero aparecen quienes vienen seguido a esta clase.</p>
+            <p className="muted">
+              {!currentSlot.rosterConfigured
+                ? 'Aún no se configuró un grupo para este horario: aparecen todos los alumnos de la escuela.'
+                : 'Esta lista muestra únicamente a los alumnos asignados a este horario.'}
+              {!currentSlot.rosterConfigured && items.some(i => i.present) ? ' Los presentes recientes aparecen primero.' : ''}
+            </p>
           ) : null}
           <ul className="content-list attendanceGrid">
             {items.map(i => (
@@ -643,6 +681,7 @@ export default function DojoAttendance() {
                   type="button"
                   className="attendanceRow"
                   onClick={() => cycle(i.userId)}
+                  disabled={demoReadOnly}
                 >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}

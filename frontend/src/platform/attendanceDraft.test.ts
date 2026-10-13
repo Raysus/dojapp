@@ -44,11 +44,18 @@ describe('attendance roster', () => {
 
   it('caches the weekly schedule for offline use', async () => {
     await saveScheduleCache('dojo-1', [
-      { id: 's1', weekday: 2, startTime: '19:00', endTime: null, name: 'Adultos' },
+      { id: 's1', weekday: 2, startTime: '19:00', endTime: null, name: 'Adultos', studentIds: [], rosterConfigured: false },
     ]);
     await expect(loadScheduleCache('dojo-1')).resolves.toEqual([
-      { id: 's1', weekday: 2, startTime: '19:00', endTime: null, name: 'Adultos' },
+      { id: 's1', weekday: 2, startTime: '19:00', endTime: null, name: 'Adultos', studentIds: [], rosterConfigured: false },
     ]);
     await expect(loadScheduleCache('otro')).resolves.toEqual([]);
+  });
+
+  it('ignores an old cached schedule without class-roster information', async () => {
+    localStorage.setItem('attendance_schedule:dojo-old', JSON.stringify([
+      { id: 's1', weekday: 2, startTime: '19:00', endTime: null, name: 'Adultos' },
+    ]));
+    await expect(loadScheduleCache('dojo-old')).resolves.toEqual([]);
   });
 });

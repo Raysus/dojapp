@@ -1,0 +1,3 @@
+ALTER TABLE "ClassSlot"
+  ADD COLUMN "studentIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "rosterConfigured" BOOLEAN NOT NULL DEFAULT false;

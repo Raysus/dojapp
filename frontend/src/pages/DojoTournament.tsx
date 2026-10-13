@@ -159,7 +159,7 @@ export default function DojoTournament() {
           <div className="card">
             <h3>Nueva categoría</h3>
             <p className="muted" style={{ marginTop: 4 }}>
-              Al inscribir, cada alumno cae solo en la primera categoría que calza con su edad, peso y grado.
+              Elige reglas de categoría y formato. Las categorías automáticas solo se asignan si existe una única coincidencia.
             </p>
             <CategoryForm
               grades={grades}

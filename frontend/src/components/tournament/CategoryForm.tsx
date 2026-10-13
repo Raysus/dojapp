@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { CategoryInput, Discipline } from '../../services/tournaments.service'
+import type { CategoryInput, Discipline, TournamentFormat } from '../../services/tournaments.service'
 
 type Props = {
   grades: Array<{ id: string; name: string; order: number }>
@@ -10,6 +10,7 @@ type Props = {
 const empty = {
   name: '',
   discipline: 'KUMITE' as Discipline,
+  format: 'SINGLE_ELIMINATION' as TournamentFormat,
   gender: 'MIXED' as CategoryInput['gender'],
   minAge: '',
   maxAge: '',
@@ -30,6 +31,7 @@ export default function CategoryForm({ grades, busy, onSubmit }: Props) {
     const ok = await onSubmit({
       name: form.name.trim(),
       discipline: form.discipline,
+      format: form.format,
       gender: form.gender,
       minAge: num(form.minAge),
       maxAge: num(form.maxAge),
@@ -60,6 +62,13 @@ export default function CategoryForm({ grades, busy, onSubmit }: Props) {
           <select className="input" value={form.discipline} onChange={e => set('discipline', e.target.value)}>
             <option value="KUMITE">Kumite</option>
             <option value="KATA">Kata</option>
+          </select>
+        </label>
+        <label className="fieldLabel">
+          Formato
+          <select className="input" value={form.format} onChange={e => set('format', e.target.value)}>
+            <option value="SINGLE_ELIMINATION">Eliminación directa</option>
+            <option value="ROUND_ROBIN">Todos contra todos</option>
           </select>
         </label>
         <label className="fieldLabel">

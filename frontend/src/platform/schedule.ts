@@ -59,6 +59,15 @@ export function slotTimeLabel(slot: { startTime: string; endTime?: string | null
   return slot.endTime ? `${slot.startTime}–${slot.endTime}` : slot.startTime;
 }
 
+export function slotStatus(slot: SlotLike, nowTime: string) {
+  const now = minutes(nowTime);
+  const start = minutes(slot.startTime);
+  const end = slot.endTime ? minutes(slot.endTime) : start + 60;
+  if (now < start) return 'Próxima';
+  if (now < end) return 'En curso';
+  return 'Terminó';
+}
+
 export function currentTime(now = new Date()) {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
