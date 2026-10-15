@@ -1,8 +1,14 @@
 import { isNativeApp } from './native';
 
+/** Remote native shells need the same static cache as the web; bundled shells already have assets. */
+export function needsWebShellCache(native = isNativeApp(), href = location.href): boolean {
+  const url = new URL(href);
+  return !native || (url.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+}
+
 /** Cache only the public app shell and already loaded static assets. API responses are excluded. */
 async function prepareShell(route: string): Promise<void> {
-  if (isNativeApp() || !import.meta.env.PROD) return;
+  if (!needsWebShellCache() || !import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) throw new Error('El navegador no admite abrir la app sin conexión.');
   const registration = await new Promise<ServiceWorkerRegistration>((resolve, reject) => {
     const timer = window.setTimeout(() => reject(new Error('El modo sin conexión aún no está listo. Recarga la app.')), 12000);

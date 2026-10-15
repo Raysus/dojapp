@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { isDemoEmail } from '../platform/demo'
+import { needsWebShellCache } from '../platform/offlineShell'
 import { isNativeApp } from '../platform/native'
 import {
   entryBundleFrom,
@@ -123,7 +124,7 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
   }, [checkForUpdate])
 
   useEffect(() => {
-    if (isNativeApp() || !('serviceWorker' in navigator) || !import.meta.env.PROD) return
+    if (!needsWebShellCache() || !('serviceWorker' in navigator) || !import.meta.env.PROD) return
     const mark = (worker: ServiceWorker | null) => {
       worker?.addEventListener('statechange', () => {
         if (worker.state === 'installed' && navigator.serviceWorker.controller) {

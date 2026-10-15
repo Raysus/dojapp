@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { needsWebShellCache } from './offlineShell';
 const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
 async function prepare(route: string, assets: string[] = ['https://dojirapp.cl/assets/app.js']) {
   let handler!: (event: unknown) => void;
@@ -17,7 +18,7 @@ describe('offline shell route allowlist', () => {
   it('prepares the notices screen for offline reopening', async () => {
     const { reply, addAll } = await prepare('/avisos');
     expect(reply).toHaveBeenCalledWith({ ok: true });
-    expect(addAll).toHaveBeenCalledWith(['https://dojirapp.cl/assets/app.js', 'https://dojirapp.cl/avisos']);
+    expect(addAll).toHaveBeenCalledWith(['https://dojirapp.cl/assets/app.js', 'https://dojirapp.cl/avisos', 'https://dojirapp.cl/']);
   });
   it('preserves attendance preparation', async () => {
     expect((await prepare('/dojos/d1/attendance')).reply).toHaveBeenCalledWith({ ok: true });
@@ -28,4 +29,13 @@ describe('offline shell route allowlist', () => {
     }
     expect((await prepare('/avisos', ['https://other.invalid/assets/app.js'])).reply).toHaveBeenCalledWith({ ok: false });
   });
+});
+
+describe('native and web shell preparation', () => {
+  it('prepares remote native HTTPS shells', () => { expect(needsWebShellCache(true, 'https://dojirapp.cl/avisos')).toBe(true); });
+  it('uses packaged assets for bundled native shells', () => {
+    expect(needsWebShellCache(true, 'https://localhost/avisos')).toBe(false);
+    expect(needsWebShellCache(true, 'capacitor://localhost/avisos')).toBe(false);
+  });
+  it('preserves web shell preparation', () => { expect(needsWebShellCache(false, 'https://dojirapp.cl/avisos')).toBe(true); });
 });

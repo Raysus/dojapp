@@ -147,7 +147,7 @@ jobs:
     name: Deploy Dojirapp
     needs: [test-backend, test-frontend, mobile-android]
     if: |
-      always() &&
+      always() && !cancelled() &&
       needs.test-backend.result == 'success' &&
       needs.test-frontend.result == 'success' &&
       (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))

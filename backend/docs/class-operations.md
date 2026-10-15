@@ -16,7 +16,9 @@ al volver a la app y cada 30 segundos mientras está visible. Los envíos pendie
 se muestran separados de los recibidos por la escuela. Las cancelaciones de avisos
 recibidos requieren conexión. La copia queda separada por cuenta, escuela y alumno;
 no contiene el resto de los datos del panel familiar. Reabrir la pantalla sin señal
-requiere prepararla antes y mantener vigente la sesión existente.
+requiere prepararla antes y mantener vigente la sesión existente. Las instalaciones
+que cargan el sitio HTTPS preparan también la entrada de la app; las instalaciones
+con archivos incluidos en el paquete usan esos mismos archivos locales.
 
 Cada envío usa un identificador estable y un recibo persistente en el servidor. El
 recibo está vinculado a la cuenta, escuela, alumno y contenido del envío. Reintentar
