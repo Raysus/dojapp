@@ -6,6 +6,7 @@ import DojoAttendance from './DojoAttendance';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { getAttendanceForDate, markAttendance } from '../services/professor.service';
 import { getDojoSchedule } from '../services/schedule.service';
+import { getClassPlan } from '../services/lessonPlans.service';
 import {
   listPendingAttendanceDrafts, loadAttendanceDraft, saveAttendanceDraft,
   saveAttendanceRoster, saveScheduleCache,
@@ -14,7 +15,7 @@ import {
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: vi.fn(), getNetworkErrorMessage: () => null }));
 vi.mock('../services/professor.service', () => ({ getAttendanceForDate: vi.fn(), markAttendance: vi.fn() }));
 vi.mock('../services/schedule.service', () => ({ getDojoSchedule: vi.fn() }));
-vi.mock('../services/lessonPlans.service', () => ({ getClassPlan: vi.fn(async () => null) }));
+vi.mock('../services/lessonPlans.service', () => ({ getClassPlan: vi.fn() }));
 vi.mock('../components/lessonPlan/ClassPlanPanel', () => ({ default: () => null }));
 
 const slots = [{ id: 'kids', dojoId: 'd1', weekday: 2, startTime: '18:00', endTime: null, name: 'Infantil', studentIds: ['ana'], rosterConfigured: true }];
@@ -35,6 +36,7 @@ describe('offline attendance queue', () => {
     vi.mocked(getAttendanceForDate).mockResolvedValue([{ userId: 'ana', name: 'Ana', date: '2026-09-29', present: false }]);
     vi.mocked(markAttendance).mockReset().mockResolvedValue([]);
     vi.mocked(getDojoSchedule).mockResolvedValue(slots);
+    vi.mocked(getClassPlan).mockImplementation(async (_, day, slotId = '') => ({ date: day, slotId, classMinutes: 60, plan: null, history: [] }));
     await saveScheduleCache('d1', slots);
     await saveAttendanceRoster('d1', [{ userId: 'ana', name: 'Ana' }]);
   });
@@ -94,5 +96,31 @@ describe('offline attendance queue', () => {
     expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ userId: 'ana', present: true })]);
     await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
     expect(within(screen.getByRole('button', { name: /Ana\s*Presente/ })).getByText('Presente')).toBeInTheDocument();
+  });
+
+  it('prepares different class rosters and reopens their confirmed states without a connection', async () => {
+    vi.mocked(useNetworkStatus).mockReturnValue(true);
+    vi.mocked(getDojoSchedule).mockResolvedValue([...slots, {
+      ...slots[0], id: 'adults', name: 'Adultos', studentIds: ['bruno'], startTime: '19:00',
+    }]);
+    vi.mocked(getAttendanceForDate).mockImplementation(async (_, day, slotId) => slotId === 'adults'
+      ? [{ userId: 'bruno', name: 'Bruno', date: day!, present: false }]
+      : [{ userId: 'ana', name: 'Ana', date: day!, present: true }]);
+    const view = renderPage();
+    await screen.findByRole('button', { name: /Ana\s*Presente/ });
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-09-29' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Preparar jornada sin conexión' }));
+    expect(await screen.findByText(/Disponible sin conexión · 2 clases/)).toBeInTheDocument();
+    vi.mocked(useNetworkStatus).mockReturnValue(false);
+    view.rerender(<MemoryRouter initialEntries={['/dojos/d1/attendance']}>
+      <Routes><Route path="/dojos/:dojoId/attendance" element={<DojoAttendance />} /></Routes>
+    </MemoryRouter>);
+    await userEvent.selectOptions(screen.getByLabelText('Clase'), 'adults');
+    expect(await screen.findByRole('button', { name: /Bruno\s*Ausente/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ana\s*Presente/ })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Clase'), 'kids');
+    expect(await screen.findByRole('button', { name: /Ana\s*Presente/ })).toBeInTheDocument();
+    expect(markAttendance).not.toHaveBeenCalled();
+    expect(await listPendingAttendanceDrafts('d1')).toEqual([]);
   });
 });

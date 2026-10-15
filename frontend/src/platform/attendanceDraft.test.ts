@@ -3,6 +3,9 @@ import {
   loadAttendanceDraft,
   listPendingAttendanceDrafts,
   clearSyncedAttendanceDraft,
+  loadAttendanceSession,
+  saveAttendanceSession,
+  rememberSyncedAttendance,
   loadAttendanceRoster,
   loadScheduleCache,
   saveAttendanceDraft,
@@ -75,6 +78,24 @@ describe('attendance roster', () => {
     await expect(loadAttendanceDraft('dojo-1', original.date)).resolves.toEqual(newer);
     await expect(clearSyncedAttendanceDraft(newer)).resolves.toBe(true);
     await expect(listPendingAttendanceDrafts('dojo-1')).resolves.toEqual([]);
+  });
+
+  it('keeps confirmed states and safety data in their own date and class after syncing', async () => {
+    await saveAttendanceSession({
+      dojoId: 'dojo-1', date: '2026-09-29', slotId: 'kids', savedAt: '2026-09-29T10:00:00.000Z',
+      items: [{ userId: 'a', name: 'Ana', present: false, medicalNotes: 'Asma' }],
+    });
+    const synced = {
+      dojoId: 'dojo-1', date: '2026-09-29', slotId: 'kids', updatedAt: '', pendingSync: true,
+      items: [{ userId: 'a', name: 'Ana', present: true, late: true }],
+    };
+    await saveAttendanceDraft(synced);
+    await rememberSyncedAttendance(synced);
+    await clearSyncedAttendanceDraft(synced);
+    expect((await loadAttendanceSession('dojo-1', '2026-09-29', 'kids'))?.items[0])
+      .toMatchObject({ present: true, late: true, medicalNotes: 'Asma' });
+    await expect(loadAttendanceSession('dojo-1', '2026-09-29', 'adults')).resolves.toBeNull();
+    await expect(loadAttendanceSession('dojo-1', '2026-09-30', 'kids')).resolves.toBeNull();
   });
 
   it('caches the weekly schedule for offline use', async () => {

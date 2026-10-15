@@ -9,9 +9,12 @@ import {
   listPendingAttendanceDrafts,
   loadAttendanceDraft,
   loadAttendanceRoster,
+  loadAttendanceSession,
   loadScheduleCache,
   saveAttendanceDraft,
   saveAttendanceRoster,
+  saveAttendanceSession,
+  rememberSyncedAttendance,
   saveScheduleCache,
   type CachedClassSlot,
   type AttendanceDraft,
@@ -39,6 +42,7 @@ import EmptyState from '../components/ui/EmptyState';
 import TatamiBoard from '../components/TatamiBoard';
 import TatamiPinDialog from '../components/TatamiPinDialog';
 import ClassPlanPanel from '../components/lessonPlan/ClassPlanPanel';
+import AttendanceOfflinePreparation from '../components/AttendanceOfflinePreparation';
 import { cacheClassPlan, cachedClassPlan } from '../platform/lessonPlan';
 import { getClassPlan, type ClassPlan } from '../services/lessonPlans.service';
 import { IconDojo, IconUser } from '../components/icons';
@@ -115,6 +119,7 @@ export default function DojoAttendance() {
   const [slots, setSlots] = useState<CachedClassSlot[]>([]);
   const [scheduleReady, setScheduleReady] = useState(false);
   const [slotId, setSlotId] = useState('');
+  const [cacheRevision, setCacheRevision] = useState(0);
   const attendanceRevision = useRef(0);
   const syncInProgress = useRef(false);
   const activeSelection = useRef('');
@@ -178,7 +183,8 @@ export default function DojoAttendance() {
     if (!dojoId || !scheduleReady) return;
     let alive = true;
     void (async () => {
-      const cached = cachedClassPlan(dojoId, date, slotId);
+      const session = await loadAttendanceSession(dojoId, date, slotId).catch(() => null);
+      const cached = session?.classPlan !== undefined ? session.classPlan : cachedClassPlan(dojoId, date, slotId);
       if (alive) setClassPlanValue(cached);
       if (!online) return;
       try {
@@ -192,7 +198,7 @@ export default function DojoAttendance() {
     return () => {
       alive = false;
     };
-  }, [dojoId, date, slotId, online, scheduleReady]);
+  }, [dojoId, date, slotId, online, scheduleReady, cacheRevision]);
   const slotsToday = useMemo(() => slotsForDate(slots, date), [slots, date]);
   const slotsOtherDays = useMemo(
     () => slots.filter(s => !slotsToday.some(t => t.id === s.id)),
@@ -246,10 +252,14 @@ export default function DojoAttendance() {
         const slot = slotId || undefined;
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date, slot) : null;
         const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
-        const safety = new Map((roster ?? []).map(row => [row.userId, row]));
+        const session = dojoId ? await loadAttendanceSession(dojoId, date, slotId) : null;
+        const safety = new Map([...(roster ?? []), ...(session?.items ?? [])].map(row => [row.userId, row]));
+        const cachedSlot = slots.find(s => s.id === slotId);
+        const fallbackRoster = roster?.filter(row => !cachedSlot?.rosterConfigured || cachedSlot.studentIds?.includes(row.userId));
         const remember = async (rows: AttendanceRow[]) => {
-          if (!dojoId || !rows.length) return;
-          await saveAttendanceRoster(dojoId, rows);
+          if (!dojoId) return;
+          await saveAttendanceSession({ dojoId, date, slotId, items: rows, savedAt: new Date().toISOString() });
+          if (!slotId) await saveAttendanceRoster(dojoId, rows);
         };
 
         if (draft?.pendingSync && draft.items.length) {
@@ -257,7 +267,6 @@ export default function DojoAttendance() {
           const rows = toRows(draft.items, safety);
           setItems(rows);
           setPendingSync(true);
-          await remember(rows);
           return;
         }
 
@@ -267,12 +276,16 @@ export default function DojoAttendance() {
             const rows = toRows(draft.items, safety);
             setItems(rows);
             setPendingSync(!!draft.pendingSync);
-            await remember(rows);
             return;
           }
           if (!mounted) return;
-          if (roster?.length) {
-            setItems(toRows(roster));
+          if (session) {
+            setItems(toRows(session.items));
+            setPendingSync(false);
+            return;
+          }
+          if (fallbackRoster?.length) {
+            setItems(toRows(fallbackRoster));
             setPendingSync(false);
             return;
           }
@@ -288,20 +301,34 @@ export default function DojoAttendance() {
         const rows = toRows(data);
         setItems(rows);
         setPendingSync(false);
-        await remember(rows);
+        try {
+          await remember(rows);
+        } catch {
+          if (mounted) setError('La lista está actualizada, pero no se pudo guardar su copia sin conexión en este dispositivo.');
+        }
       } catch (e) {
         if (!mounted) return;
         const draft = dojoId ? await loadAttendanceDraft(dojoId, date, slotId || undefined) : null;
         const roster = dojoId ? await loadAttendanceRoster(dojoId) : null;
-        const safety = new Map((roster ?? []).map(row => [row.userId, row]));
+        const session = dojoId ? await loadAttendanceSession(dojoId, date, slotId) : null;
+        if (!mounted) return;
+        const safety = new Map([...(roster ?? []), ...(session?.items ?? [])].map(row => [row.userId, row]));
         if (draft?.items?.length) {
           setItems(toRows(draft.items, safety));
           setPendingSync(!!draft.pendingSync);
           setError('Usando borrador local (no se pudo cargar del servidor).');
           return;
         }
-        if (roster?.length) {
-          setItems(toRows(roster));
+        if (session) {
+          setItems(toRows(session.items));
+          setPendingSync(false);
+          setError('Sin conexión con el servidor. Mostrando la copia guardada de esta fecha y clase.');
+          return;
+        }
+        const cachedSlot = slots.find(s => s.id === slotId);
+        const fallbackRoster = roster?.filter(row => !cachedSlot?.rosterConfigured || cachedSlot.studentIds?.includes(row.userId));
+        if (fallbackRoster?.length) {
+          setItems(toRows(fallbackRoster));
           setPendingSync(false);
           setError('Sin conexión con el servidor. La lista es la última que quedó en el teléfono.');
           return;
@@ -315,7 +342,7 @@ export default function DojoAttendance() {
     return () => {
       mounted = false;
     };
-  }, [dojoId, date, online, slotId, scheduleReady]);
+  }, [dojoId, date, online, slotId, scheduleReady, slots, cacheRevision]);
 
   const syncPendingDrafts = useCallback(async () => {
     if (!online || !dojoId || syncInProgress.current) return;
@@ -360,6 +387,7 @@ export default function DojoAttendance() {
             }
             throw e;
           }
+          await rememberSyncedAttendance(latest);
           if (!await clearSyncedAttendanceDraft(latest)) continue;
           if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
             setPendingSync(false);
@@ -647,6 +675,18 @@ export default function DojoAttendance() {
           </p>
         ) : null}
       </div>
+
+      {dojoId ? (
+        <AttendanceOfflinePreparation
+          dojoId={dojoId}
+          date={date}
+          online={online}
+          onPrepared={day => {
+            setSlots(day.slots);
+            setCacheRevision(revision => revision + 1);
+          }}
+        />
+      ) : null}
 
       {pendingDrafts.length ? (
         <section className="card" aria-labelledby="attendance-outbox-title">

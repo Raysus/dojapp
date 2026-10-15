@@ -1,5 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import type { ClassPlan } from '../services/lessonPlans.service';
+
+export const ATTENDANCE_DRAFTS_CHANGED = 'dojirapp:attendance-drafts-changed';
 
 export type AttendanceDraftItem = { userId: string; name: string; present: boolean; late?: boolean };
 
@@ -107,11 +110,13 @@ export async function saveAttendanceDraft(draft: AttendanceDraft): Promise<void>
   const key = draftKey(draft.dojoId, draft.date, draft.slotId);
   const value = JSON.stringify(draft);
   await writeDraft(key, () => setRaw(key, value));
+  window.dispatchEvent(new Event(ATTENDANCE_DRAFTS_CHANGED));
 }
 
 export async function clearAttendanceDraft(dojoId: string, date: string, slotId?: string): Promise<void> {
   const key = draftKey(dojoId, date, slotId);
   await writeDraft(key, () => removeRaw(key));
+  window.dispatchEvent(new Event(ATTENDANCE_DRAFTS_CHANGED));
 }
 
 /** Acknowledges only the exact snapshot accepted by the server, preserving later edits. */
@@ -121,6 +126,7 @@ export async function clearSyncedAttendanceDraft(draft: AttendanceDraft): Promis
   return writeDraft(key, async () => {
     if (await getRaw(key) !== expected) return false;
     await removeRaw(key);
+    window.dispatchEvent(new Event(ATTENDANCE_DRAFTS_CHANGED));
     return true;
   });
 }
@@ -133,6 +139,81 @@ export type AttendanceRosterStudent = {
   emergencyName?: string | null;
   emergencyPhone?: string | null;
 };
+
+export type CachedAttendanceRow = AttendanceRosterStudent & {
+  present: boolean;
+  late?: boolean;
+  regular?: boolean;
+};
+
+export type AttendanceSessionCache = {
+  dojoId: string;
+  date: string;
+  slotId: string;
+  items: CachedAttendanceRow[];
+  savedAt: string;
+  classPlan?: ClassPlan | null;
+};
+
+export type PreparedAttendanceDay = {
+  dojoId: string;
+  date: string;
+  savedAt: string;
+  slots: CachedClassSlot[];
+  sessions: AttendanceSessionCache[];
+};
+
+const sessionKey = (dojoId: string, date: string, slotId: string) =>
+  `attendance_session:${dojoId}:${date}:${slotId}`;
+const preparedDayKey = (dojoId: string, date: string) => `attendance_prepared:${dojoId}:${date}`;
+
+export async function savePreparedAttendanceDay(day: PreparedAttendanceDay): Promise<void> {
+  // One write: a failed preparation cannot publish a partially downloaded day.
+  await setRaw(preparedDayKey(day.dojoId, day.date), JSON.stringify(day));
+}
+
+export async function loadPreparedAttendanceDay(dojoId: string, date: string): Promise<PreparedAttendanceDay | null> {
+  const raw = await getRaw(preparedDayKey(dojoId, date));
+  if (!raw) return null;
+  try {
+    const day = JSON.parse(raw) as PreparedAttendanceDay;
+    return day?.dojoId === dojoId && day.date === date && Array.isArray(day.sessions) && Array.isArray(day.slots)
+      ? day : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadAttendanceSession(dojoId: string, date: string, slotId = ''): Promise<AttendanceSessionCache | null> {
+  const prepared = (await loadPreparedAttendanceDay(dojoId, date))?.sessions.find(session => session.slotId === slotId) ?? null;
+  const raw = await getRaw(sessionKey(dojoId, date, slotId));
+  try {
+    const session = raw ? JSON.parse(raw) as AttendanceSessionCache : null;
+    if (!session || session.dojoId !== dojoId || session.date !== date || session.slotId !== slotId || !Array.isArray(session.items)) return prepared;
+    return prepared && prepared.savedAt > session.savedAt ? prepared : session;
+  } catch {
+    return prepared;
+  }
+}
+
+export async function saveAttendanceSession(session: AttendanceSessionCache): Promise<void> {
+  const previous = await loadAttendanceSession(session.dojoId, session.date, session.slotId);
+  await setRaw(sessionKey(session.dojoId, session.date, session.slotId), JSON.stringify({
+    ...session,
+    classPlan: session.classPlan === undefined ? previous?.classPlan : session.classPlan,
+  }));
+}
+
+export async function rememberSyncedAttendance(draft: AttendanceDraft): Promise<void> {
+  const previous = await loadAttendanceSession(draft.dojoId, draft.date, draft.slotId);
+  const roster = await loadAttendanceRoster(draft.dojoId);
+  const safety = new Map([...(roster ?? []), ...(previous?.items ?? [])].map(item => [item.userId, item]));
+  await saveAttendanceSession({
+    dojoId: draft.dojoId, date: draft.date, slotId: draft.slotId ?? '',
+    items: draft.items.map(item => ({ ...safety.get(item.userId), ...item })),
+    savedAt: new Date().toISOString(),
+  });
+}
 
 function rosterKey(dojoId: string) {
   return `attendance_roster:${dojoId}`;
