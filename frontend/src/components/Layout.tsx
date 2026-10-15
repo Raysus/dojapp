@@ -11,6 +11,7 @@ import { isPhoneShell } from '../platform/native';
 import BiometricGate from './BiometricGate';
 import DemoBanner from './DemoBanner';
 import NativePushBridge from './NativePushBridge';
+import ClassRequestsSyncNotice from './ClassRequestsSyncNotice';
 import PendingAttendanceNotice from './PendingAttendanceNotice';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useCompactViewport } from '../hooks/useCompactViewport';
@@ -55,6 +56,7 @@ export default function Layout() {
             <NativePushBridge />
             <DemoBanner />
             <PendingAttendanceNotice />
+            <ClassRequestsSyncNotice />
             {shell}
           </MobileAppProvider>
         </ProcessorAgreementGate>

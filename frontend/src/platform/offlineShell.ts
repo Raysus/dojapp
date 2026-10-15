@@ -1,7 +1,7 @@
 import { isNativeApp } from './native';
 
 /** Cache only the public app shell and already loaded static assets. API responses are excluded. */
-export async function prepareAttendanceShell(dojoId: string): Promise<void> {
+async function prepareShell(route: string): Promise<void> {
   if (isNativeApp() || !import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) throw new Error('El navegador no admite abrir la app sin conexión.');
   const registration = await new Promise<ServiceWorkerRegistration>((resolve, reject) => {
@@ -35,6 +35,9 @@ export async function prepareAttendanceShell(dojoId: string): Promise<void> {
       else reject(new Error('No se pudieron descargar los archivos de la app.'));
     };
     registration.active!.postMessage({ type: 'PREPARE_ATTENDANCE_SHELL',
-      route: `/dojos/${encodeURIComponent(dojoId)}/attendance`, assets }, [channel.port2]);
+      route, assets }, [channel.port2]);
   });
 }
+
+export const prepareAttendanceShell = (dojoId: string) => prepareShell(`/dojos/${encodeURIComponent(dojoId)}/attendance`);
+export const prepareClassRequestsShell = () => prepareShell('/avisos');

@@ -10,7 +10,7 @@ describe('ScheduleService', () => {
   const prisma = {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
-    absenceNotice: { groupBy: jest.fn(), count: jest.fn() },
+    absenceNotice: { groupBy: jest.fn(), count: jest.fn(), findMany: jest.fn() },
     user: { findUnique: jest.fn() },
     dojoMembership: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
     classSlot: {
@@ -40,6 +40,7 @@ describe('ScheduleService', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
     prisma.$transaction.mockImplementation(callback => callback(prisma))
+    prisma.absenceNotice.findMany.mockResolvedValue([])
     prisma.absenceNotice.groupBy.mockResolvedValue([])
     prisma.absenceNotice.count.mockResolvedValue(0)
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })

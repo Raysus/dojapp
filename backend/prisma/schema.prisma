@@ -168,6 +168,7 @@ model User {
   attendances              Attendance[]              @relation("AttendanceStudent")
   attendancesTakenBy       Attendance[]              @relation("AttendanceTakenBy")
   absenceNotices           AbsenceNotice[]           @relation("AbsenceStudent")
+  classRequestSubmissions ClassRequestSubmission[]
   absenceNoticesCreated    AbsenceNotice[]           @relation("AbsenceCreatedBy")
   absenceNoticesReviewed   AbsenceNotice[]           @relation("AbsenceReviewedBy")
   studentContents          StudentContent[]
@@ -648,6 +649,8 @@ model AbsenceNotice {
   makeupDate DateTime? @db.Date
   makeupSlotId String?
   makeupStatus MakeupStatus @default(NONE)
+  makeupQueuedAt DateTime?
+  submissions ClassRequestSubmission[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
@@ -657,6 +660,19 @@ model AbsenceNotice {
   @@unique([dojoId, studentId, date, slotId])
   @@index([dojoId, date])
   @@index([dojoId, makeupDate, makeupSlotId, makeupStatus])
+}
+
+model ClassRequestSubmission {
+  id String @id
+  actorId String
+  dojoId String
+  studentId String
+  payloadHash String
+  noticeId String
+  createdAt DateTime @default(now())
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  notice AbsenceNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  @@index([noticeId])
 }
 
 model StudentProfile {

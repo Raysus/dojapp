@@ -133,3 +133,29 @@ npm run android:release
 | `npm run build:apk` | Build web + sync + APK debug |
 | `npm run android:release` | APK release firmada |
 | `npm run android:keystore` | Crear keystore local |
+
+
+## Despliegues coordinados de Dojirapp
+
+El push a `main` activa las pruebas y el despliegue de GitHub. Usa ese flujo como
+vía habitual y espera su resultado antes de lanzar un despliegue manual.
+
+`./scripts/deploy-dojirapp.sh` sube primero a una carpeta temporal independiente.
+El servidor usa `flock` para mantener un solo proceso durante sincronización,
+construcción, reinicio y comprobaciones de disponibilidad. Las huellas del contenido
+permiten omitir una versión idéntica ya saludable. Si solo cambia el archivo de
+la app para descarga, se reconstruye la web y se mantiene la API en ejecución.
+Los archivos `.env` del servidor se conservan y nunca se incluyen en el envío.
+
+El éxito se registra después de comprobar web, API y versión ejecutada. Se espera
+hasta tres minutos para que finalicen las migraciones y el arranque. Un fallo no
+actualiza las marcas de éxito, de modo que se puede volver a intentar.
+
+Prueba local del mecanismo, sin servidor ni Docker real:
+
+```bash
+./scripts/test-deploy-dojirapp.sh
+```
+
+Comprueba ejecución simultánea, omisión de duplicados, actualización de solo web,
+preservación de `.env`, rechazo de archivos incompletos y fallo de disponibilidad.

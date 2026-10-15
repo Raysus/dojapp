@@ -1,3 +1,4 @@
+import FamilyClassRequestsCard from './FamilyClassRequestsCard';
 import { useState, type FormEvent } from 'react';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { slotsForDate, slotTimeLabel } from '../platform/schedule';
@@ -9,7 +10,7 @@ const STATUS = { PENDING: 'Por revisar', JUSTIFIED: 'Justificada', REJECTED: 'Re
 const MAKEUP = { NONE: '', REQUESTED: 'Recuperación solicitada', CONFIRMED: 'Recuperación confirmada', WAITLISTED: 'Recuperación en espera de cupo', CANCELLED: 'Recuperación cancelada' };
 const dateLabel = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CL');
 
-export default function ClassRequestsCard({ dojoId, studentId, slots = [], staff = false, onChanged }: {
+function OnlineClassRequestsCard({ dojoId, studentId, slots = [], staff = false, onChanged }: {
   dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void;
 }) {
   const online = useNetworkStatus();
@@ -59,7 +60,7 @@ export default function ClassRequestsCard({ dojoId, studentId, slots = [], staff
             {slotsForDate(slots, form.makeupDate).map(slot => <option key={slot.id} value={slot.id}>{slot.name} · {slotTimeLabel(slot)}</option>)}
           </select></label> : null}
           <button className="button" type="submit" disabled={busy}>Enviar aviso al instructor</button>
-        </form> : <p className="muted">Los cupos consideran alumnos asignados y recuperaciones confirmadas. Las solicitudes en espera se pueden revisar cuando se libere un lugar.</p>}
+        </form> : <p className="muted">Los cupos consideran alumnos asignados y recuperaciones confirmadas. Las recuperaciones justificadas en espera avanzan automáticamente por orden cuando se libera un lugar.</p>}
         {busy ? <p role="status">Actualizando solicitudes…</p> : null}
         <ul className="content-list">{requests.map(request => <li key={request.id} className="stack" style={{ padding: 12 }}>
           <strong>{staff ? `${request.student.name} · ` : ''}{dateLabel(request.date)} · {className(request.slotId)}</strong>
@@ -81,4 +82,8 @@ export default function ClassRequestsCard({ dojoId, studentId, slots = [], staff
       {message ? <p role="status">{message}</p> : null}
     </section>
   );
+}
+
+export default function ClassRequestsCard(props: { dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void }) {
+  return props.staff ? <OnlineClassRequestsCard {...props} /> : <FamilyClassRequestsCard {...props} />;
 }

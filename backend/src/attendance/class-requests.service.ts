@@ -1,17 +1,18 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, Prisma } from '@prisma/client'
+import { createHash } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { parseDay } from '../finance/finance.util'
 import { PrismaService } from '../prisma/prisma.service'
 import { nowInChile } from '../schedule/schedule.util'
 import { CreateAbsenceNoticeDto, ReviewAbsenceNoticeDto } from './dto/class-request.dto'
+import { lockMakeupSlot, promoteSlotMakeups } from './makeup-capacity'
 
 function noticeDay(value: string) {
   const day = parseDay(value)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== value) throw new BadRequestException('La fecha no es válida')
   return day
 }
-
 const include = { student: { select: { name: true } }, createdBy: { select: { name: true } }, reviewedBy: { select: { name: true } } }
 
 @Injectable()
@@ -24,18 +25,15 @@ export class ClassRequestsService {
     const link = await this.prisma.guardianLink.findUnique({ where: { guardianId_studentId_dojoId: { guardianId: actorId, studentId, dojoId } } })
     if (!link) throw new ForbiddenException('No estás vinculado a este alumno en esta escuela')
   }
-
   async mine(dojoId: string, actorId: string, studentId = actorId) {
     await this.assertFamily(dojoId, studentId, actorId)
     return this.prisma.absenceNotice.findMany({ where: { dojoId, studentId }, include, orderBy: { date: 'desc' }, take: 60 })
   }
-
   async list(dojoId: string, actorId: string) {
     await this.authz.assertInstructorInDojo(actorId, dojoId)
     return this.prisma.absenceNotice.findMany({ where: { dojoId }, include, orderBy: [{ status: 'asc' }, { date: 'desc' }], take: 150 })
   }
-
-  private async slot(dojoId: string, slotId: string, date: Date, tx: Prisma.TransactionClient = this.prisma) {
+  private async slot(dojoId: string, slotId: string, date: Date, tx: Prisma.TransactionClient) {
     const slot = await tx.classSlot.findFirst({ where: { id: slotId, dojoId, archivedAt: null } })
     if (!slot) throw new BadRequestException('La clase ya no está disponible')
     if (slot.weekday !== (date.getUTCDay() || 7)) throw new BadRequestException('La clase no corresponde al día elegido')
@@ -48,75 +46,95 @@ export class ClassRequestsService {
     const date = noticeDay(dto.date)
     const reason = dto.reason.trim()
     if (reason.length < 3) throw new BadRequestException('Explica el motivo de la ausencia')
-    if (dto.slotId) {
-      const slot = await this.slot(dojoId, dto.slotId, date)
-      if (slot.rosterConfigured && !slot.studentIds.includes(studentId)) throw new BadRequestException('El alumno no está asignado a esa clase')
-    }
     if (Boolean(dto.makeupDate) !== Boolean(dto.makeupSlotId)) throw new BadRequestException('Elige fecha y clase de recuperación')
     const makeupDate = dto.makeupDate ? noticeDay(dto.makeupDate) : null
-    if (makeupDate) {
-      if (makeupDate < date || dto.makeupDate! < nowInChile().date) throw new BadRequestException('La recuperación debe ser posterior a la ausencia y no puede estar en el pasado')
-      if (dto.date === dto.makeupDate && (dto.slotId ?? '') === dto.makeupSlotId) throw new BadRequestException('Elige otra sesión para recuperar')
-      await this.slot(dojoId, dto.makeupSlotId!, makeupDate)
-    }
-    try {
-      return await this.prisma.absenceNotice.create({ data: {
-        dojoId, studentId, createdById: actorId, date, slotId: dto.slotId ?? '', reason,
-        makeupDate, makeupSlotId: dto.makeupSlotId || null, makeupStatus: makeupDate ? 'REQUESTED' : 'NONE',
-      }, include })
-    } catch (err) {
-      if ((err as { code?: string }).code === 'P2002') {
-        const restored = await this.prisma.absenceNotice.updateMany({ where: { dojoId, studentId, date, slotId: dto.slotId ?? '', status: 'CANCELLED' }, data: {
-          reason, createdById: actorId, status: 'PENDING', reviewedById: null, reviewNote: null,
-          makeupDate, makeupSlotId: dto.makeupSlotId || null, makeupStatus: makeupDate ? 'REQUESTED' : 'NONE',
-        } })
-        if (!restored.count) throw new ConflictException('Ya existe un aviso para ese alumno y sesión')
-        return this.prisma.absenceNotice.findUnique({ where: { dojoId_studentId_date_slotId: { dojoId, studentId, date, slotId: dto.slotId ?? '' } }, include })
+    const slotId = dto.slotId ?? ''
+    const payloadHash = createHash('sha256').update(JSON.stringify({ dojoId, studentId, date: dto.date, slotId, reason,
+      makeupDate: dto.makeupDate ?? null, makeupSlotId: dto.makeupSlotId || null,
+    })).digest('hex')
+    return this.prisma.$transaction(async tx => {
+      if (dto.clientRequestId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.clientRequestId}, 0))`
+        const receipt = await tx.classRequestSubmission.findUnique({ where: { id: dto.clientRequestId } })
+        if (receipt) {
+          if (receipt.actorId !== actorId || receipt.dojoId !== dojoId || receipt.studentId !== studentId || receipt.payloadHash !== payloadHash) throw new ConflictException('Este envío ya fue usado para otro aviso')
+          // A lost response may be retried after review or cancellation. Return its current state, never reopen it.
+          return tx.absenceNotice.findUniqueOrThrow({ where: { id: receipt.noticeId }, include })
+        }
       }
-      throw err
-    }
+      const key = JSON.stringify([dojoId, studentId, dto.date, slotId])
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
+      if (slotId) {
+        const slot = await this.slot(dojoId, slotId, date, tx)
+        if (slot.rosterConfigured && !slot.studentIds.includes(studentId)) throw new BadRequestException('El alumno no está asignado a esa clase')
+      }
+      if (makeupDate) {
+        if (makeupDate < date || dto.makeupDate! < nowInChile().date) throw new BadRequestException('La recuperación debe ser posterior a la ausencia y no puede estar en el pasado')
+        if (dto.date === dto.makeupDate && slotId === dto.makeupSlotId) throw new BadRequestException('Elige otra sesión para recuperar')
+        await this.slot(dojoId, dto.makeupSlotId!, makeupDate, tx)
+      }
+      const where = { dojoId_studentId_date_slotId: { dojoId, studentId, date, slotId } }
+      const existing = await tx.absenceNotice.findUnique({ where })
+      const data = { reason, createdById: actorId, status: 'PENDING' as const, reviewedById: null, reviewNote: null,
+        makeupDate, makeupSlotId: dto.makeupSlotId || null, makeupStatus: makeupDate ? 'REQUESTED' as const : 'NONE' as const, makeupQueuedAt: null }
+      let saved
+      if (existing) {
+        const restored = await tx.absenceNotice.updateMany({ where: { id: existing.id, status: 'CANCELLED' }, data })
+        if (!restored.count) throw new ConflictException('Ya existe un aviso para ese alumno y sesión')
+        saved = await tx.absenceNotice.findUniqueOrThrow({ where, include })
+      } else {
+        saved = await tx.absenceNotice.create({ data: { dojoId, studentId, date, slotId, ...data }, include })
+      }
+      if (dto.clientRequestId) await tx.classRequestSubmission.create({ data: { id: dto.clientRequestId, actorId, dojoId, studentId, payloadHash, noticeId: saved.id } })
+      return saved
+    })
   }
 
-  async cancel(dojoId: string, id: string, actorId: string) {
-    const notice = await this.prisma.absenceNotice.findFirst({ where: { id, dojoId } })
+  private async lockedNotice(tx: Prisma.TransactionClient, dojoId: string, id: string, expectedSlot: string | null) {
+    await lockMakeupSlot(tx, dojoId, expectedSlot)
+    await tx.$queryRaw`SELECT "id" FROM "AbsenceNotice" WHERE "id" = ${id} AND "dojoId" = ${dojoId} FOR UPDATE`
+    const notice = await tx.absenceNotice.findFirst({ where: { id, dojoId }, include })
     if (!notice) throw new NotFoundException('El aviso no existe')
-    await this.assertFamily(dojoId, notice.studentId, actorId)
-    return this.prisma.absenceNotice.update({ where: { id }, data: { status: 'CANCELLED', makeupStatus: 'CANCELLED' }, include })
+    if (notice.makeupSlotId !== expectedSlot) throw new ConflictException('El aviso cambió. Actualiza la lista y vuelve a intentarlo.')
+    return notice
   }
-
+  async cancel(dojoId: string, id: string, actorId: string) {
+    const reference = await this.prisma.absenceNotice.findFirst({ where: { id, dojoId } })
+    if (!reference) throw new NotFoundException('El aviso no existe')
+    await this.assertFamily(dojoId, reference.studentId, actorId)
+    return this.prisma.$transaction(async tx => {
+      const notice = await this.lockedNotice(tx, dojoId, id, reference.makeupSlotId)
+      const updated = await tx.absenceNotice.update({ where: { id }, data: { status: 'CANCELLED', makeupStatus: 'CANCELLED', makeupQueuedAt: null }, include })
+      if (notice.makeupSlotId) await promoteSlotMakeups(tx, dojoId, notice.makeupSlotId, actorId)
+      return updated
+    })
+  }
   async review(dojoId: string, id: string, actorId: string, dto: ReviewAbsenceNoticeDto) {
     await this.authz.assertInstructorInDojo(actorId, dojoId)
+    const reference = await this.prisma.absenceNotice.findFirst({ where: { id, dojoId } })
+    if (!reference) throw new NotFoundException('El aviso no existe')
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "id" FROM "AbsenceNotice" WHERE "id" = ${id} AND "dojoId" = ${dojoId} FOR UPDATE`
-      const notice = await tx.absenceNotice.findFirst({ where: { id, dojoId }, include })
-      if (!notice) throw new NotFoundException('El aviso no existe')
+      const notice = await this.lockedNotice(tx, dojoId, id, reference.makeupSlotId)
       if (notice.status === 'CANCELLED') throw new BadRequestException('Este aviso fue cancelado por la familia')
       await this.authz.assertStudentInDojo(notice.studentId, dojoId)
-      let makeupStatus: 'NONE' | 'CANCELLED' | 'CONFIRMED' | 'WAITLISTED' = notice.makeupDate ? 'CANCELLED' : 'NONE'
-      if (dto.status === 'JUSTIFIED' && notice.makeupDate && notice.makeupSlotId) {
-        if (notice.makeupDate.toISOString().slice(0, 10) < nowInChile().date) throw new BadRequestException('La fecha de recuperación ya pasó')
-        await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${notice.makeupSlotId} AND "dojoId" = ${dojoId} FOR UPDATE`
-        const slot = await this.slot(dojoId, notice.makeupSlotId, notice.makeupDate, tx)
-        const members = await tx.dojoMembership.findMany({ where: { dojoId, role: DojoRole.STUDENT,
-          ...(slot.rosterConfigured ? { userId: { in: slot.studentIds } } : {}),
-        }, select: { userId: true } })
-        const regulars = new Set(members.map(row => row.userId))
-        const absent = await tx.absenceNotice.findMany({ where: { dojoId, date: notice.makeupDate, slotId: slot.id, status: 'JUSTIFIED' }, select: { studentId: true } })
-        if (absent.some(row => row.studentId === notice.studentId)) throw new BadRequestException('El alumno tiene una ausencia justificada en la sesión de recuperación')
-        const already = await tx.absenceNotice.findFirst({ where: { dojoId, studentId: notice.studentId,
-          makeupDate: notice.makeupDate, makeupSlotId: slot.id, makeupStatus: 'CONFIRMED', id: { not: id },
-        } })
-        if (already) throw new ConflictException('El alumno ya tiene una recuperación confirmada en esa sesión')
-        const extras = await tx.absenceNotice.count({ where: { dojoId, makeupDate: notice.makeupDate, makeupSlotId: slot.id,
-          makeupStatus: 'CONFIRMED', id: { not: id }, studentId: { notIn: [...regulars] },
-        } })
-        makeupStatus = slot.capacity == null || regulars.has(notice.studentId) || regulars.size + extras < slot.capacity ? 'CONFIRMED' : 'WAITLISTED'
+      const wantsMakeup = dto.status === 'JUSTIFIED' && notice.makeupDate && notice.makeupSlotId
+      if (wantsMakeup) {
+        if (notice.makeupDate!.toISOString().slice(0, 10) < nowInChile().date) throw new BadRequestException('La fecha de recuperación ya pasó')
+        await this.slot(dojoId, notice.makeupSlotId!, notice.makeupDate!, tx)
+        const absent = await tx.absenceNotice.findFirst({ where: { dojoId, studentId: notice.studentId, date: notice.makeupDate!, slotId: { in: ['', notice.makeupSlotId!] }, status: 'JUSTIFIED', id: { not: id } } })
+        if (absent || (notice.date.toISOString().slice(0, 10) === notice.makeupDate!.toISOString().slice(0, 10) && !notice.slotId)) throw new BadRequestException('El alumno tiene una ausencia justificada en la sesión de recuperación')
+        const duplicate = await tx.absenceNotice.findFirst({ where: { dojoId, studentId: notice.studentId, makeupDate: notice.makeupDate!, makeupSlotId: notice.makeupSlotId!, makeupStatus: 'CONFIRMED', id: { not: id } } })
+        if (duplicate) throw new ConflictException('El alumno ya tiene una recuperación confirmada en esa sesión')
       }
-      const updated = await tx.absenceNotice.update({ where: { id }, data: {
-        status: dto.status, reviewedById: actorId, reviewNote: dto.note === undefined ? notice.reviewNote : dto.note?.trim() || null, makeupStatus,
-      }, include })
+      await tx.absenceNotice.update({ where: { id }, data: { status: dto.status, reviewedById: actorId,
+        reviewNote: dto.note === undefined ? notice.reviewNote : dto.note?.trim() || null,
+        makeupStatus: wantsMakeup ? notice.makeupStatus === 'CONFIRMED' ? 'CONFIRMED' : 'WAITLISTED' : notice.makeupDate ? 'CANCELLED' : 'NONE',
+        makeupQueuedAt: wantsMakeup ? notice.makeupQueuedAt ?? new Date() : null,
+      } })
+      if (notice.makeupSlotId) await promoteSlotMakeups(tx, dojoId, notice.makeupSlotId, actorId)
+      const updated = await tx.absenceNotice.findUniqueOrThrow({ where: { id }, include })
       await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'ABSENCE_NOTICE', entityId: id, action: 'ABSENCE_REVIEWED',
-        summary: `${notice.student.name} · Ausencia ${notice.date.toISOString().slice(0, 10)}: ${dto.status === 'JUSTIFIED' ? 'justificada' : 'rechazada'}${notice.makeupDate ? ` · Recuperación: ${makeupStatus === 'CONFIRMED' ? 'confirmada' : makeupStatus === 'WAITLISTED' ? 'en espera' : 'cancelada'}` : ''}`.slice(0, 400),
+        summary: `${notice.student.name} · Ausencia ${notice.date.toISOString().slice(0, 10)}: ${dto.status === 'JUSTIFIED' ? 'justificada' : 'rechazada'}${notice.makeupDate ? ` · Recuperación: ${updated.makeupStatus === 'CONFIRMED' ? 'confirmada' : updated.makeupStatus === 'WAITLISTED' ? 'en espera' : 'cancelada'}` : ''}`.slice(0, 400),
       } })
       return updated
     })

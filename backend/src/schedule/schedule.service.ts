@@ -1,3 +1,4 @@
+import { promoteSlotMakeups } from '../attendance/makeup-capacity'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { DojoRole, UserRole } from '@prisma/client'
 import { AuthorizationService } from '../authorization/authorization.service'
@@ -145,6 +146,7 @@ export class ScheduleService {
         if (data.capacity != null) {
           const extra = await tx.absenceNotice.groupBy({ by: ['makeupDate'], where: {
             dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) }, studentId: { notIn: data.studentIds },
+            student: { dojoMemberships: { some: { dojoId, role: DojoRole.STUDENT } } },
           }, _count: { _all: true } })
           if (extra.some(group => group._count._all + (data.studentIds?.length ?? 0) > data.capacity!)) {
             throw new BadRequestException('Hay recuperaciones confirmadas que excederían el cupo. Reubícalas antes de reducirlo.')
@@ -157,6 +159,7 @@ export class ScheduleService {
       this.assertTimes(data.startTime ?? existing.startTime, data.endTime !== undefined ? data.endTime : existing.endTime)
 
       const row = await tx.classSlot.update({ where: { id: slotId }, data })
+      await promoteSlotMakeups(tx, dojoId, slotId, userId)
       return toPublic(row)
     })
   }

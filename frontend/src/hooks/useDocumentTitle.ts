@@ -4,6 +4,7 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 
 const TITLES: Array<{ match: RegExp | string; title: string }> = [
+  { match: '/avisos', title: 'Avisos y recuperaciones' },
   { match: '/privacy', title: 'Privacidad' },
   { match: '/privacidad', title: 'Privacidad' },
   { match: '/terminos', title: 'Términos' },

@@ -53,6 +53,7 @@ const DojoTournaments = lazy(() => import('./pages/DojoTournaments'));
 const DojoTournament = lazy(() => import('./pages/DojoTournament'));
 const DojoBudo = lazy(() => import('./pages/DojoBudo'));
 const DojoLessonPlans = lazy(() => import('./pages/DojoLessonPlans'));
+const ClassRequestsPage = lazy(() => import('./pages/ClassRequestsPage'));
 const FamilyPage = lazy(() => import('./pages/FamilyPage'));
 const DiplomaPage = lazy(() => import('./pages/DiplomaPage'));
 
@@ -183,6 +184,7 @@ export default function App() {
       />
 
       <Route element={<Layout />}>
+        <Route path="/avisos" element={<AuthGuard><LazyPage><ClassRequestsPage /></LazyPage></AuthGuard>} />
         <Route
           path="/admin"
           element={

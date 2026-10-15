@@ -15,6 +15,22 @@ jobs:
   test-backend:
     name: Test API
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     defaults:
       run:
         working-directory: backend
@@ -28,6 +44,10 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm test -- --runInBand
+      - name: Verify real PostgreSQL class operations
+        run: npx tsx scripts/qa-class-operations.ts
+      - name: Verify deployment serialization
+        run: ../scripts/test-deploy-dojirapp.sh
 
   test-frontend:
     name: Test web

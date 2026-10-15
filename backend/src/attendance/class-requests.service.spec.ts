@@ -3,26 +3,52 @@ import { AuthorizationService } from '../authorization/authorization.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { ClassRequestsService } from './class-requests.service'
 
+// Stateful delegates let retries observe review/cancellation and FIFO promotion.
 describe('ClassRequestsService', () => {
-  const prisma = {
-    guardianLink: { findUnique: jest.fn() },
-    absenceNotice: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+  type Row = Record<string, any>
+  let rows: Row[]
+  let receipts: Row[]
+  let slot: Row
+  const prisma = { guardianLink: { findUnique: jest.fn() },
+    absenceNotice: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
     classSlot: { findFirst: jest.fn() }, dojoMembership: { findMany: jest.fn() },
-    auditEvent: { create: jest.fn() }, $queryRaw: jest.fn(), $transaction: jest.fn(),
+    auditEvent: { create: jest.fn() }, $queryRaw: jest.fn(), $executeRaw: jest.fn(), $transaction: jest.fn(),
   }
   const authz = { assertStudentInDojo: jest.fn(), assertInstructorInDojo: jest.fn() }
   let service: ClassRequestsService
-  const notice = { id: 'n1', dojoId: 'd1', studentId: 's1', date: new Date('2099-10-19'), slotId: '', student: { name: 'Ana' },
-    status: 'PENDING', makeupDate: new Date('2099-10-20'), makeupSlotId: 'slot', reviewNote: 'Conservar nota' }
+  const matches = (row: Row, where: Row): boolean => Object.entries(where).every(([key, value]) => {
+    if (value && typeof value === 'object' && !(value instanceof Date)) {
+      if ('in' in value) return value.in.includes(row[key])
+      if ('not' in value) return row[key] !== value.not
+      if ('gte' in value) return row[key] >= value.gte
+    }
+    return value instanceof Date ? row[key]?.toISOString().slice(0, 10) === value.toISOString().slice(0, 10) : row[key] === value
+  })
+  const find = (where: Row) => rows.find(row => matches(row, where.dojoId_studentId_date_slotId ?? where))
   beforeEach(() => {
     jest.resetAllMocks()
+    rows = [{ id: 'n1', dojoId: 'd1', studentId: 's1', date: new Date('2099-10-19'), slotId: '', student: { name: 'Ana' }, status: 'PENDING', makeupStatus: 'REQUESTED', makeupQueuedAt: null,
+      makeupDate: new Date('2099-10-20'), makeupSlotId: 'slot', reviewNote: 'Conservar nota', createdAt: new Date('2099-01-01') }]
+    receipts = []
+    slot = { id: 'slot', dojoId: 'd1', name: 'Infantil', weekday: 2, capacity: 2, rosterConfigured: true, studentIds: ['s2'], archivedAt: null }
     prisma.$transaction.mockImplementation(callback => callback(prisma))
-    prisma.absenceNotice.findFirst.mockResolvedValueOnce(notice).mockResolvedValue(null)
-    prisma.absenceNotice.findMany.mockResolvedValue([])
-    prisma.absenceNotice.count.mockResolvedValue(0)
-    prisma.absenceNotice.update.mockImplementation(async ({ data }) => ({ ...notice, ...data }))
-    prisma.classSlot.findFirst.mockResolvedValue({ id: 'slot', weekday: 2, capacity: 2, rosterConfigured: true, studentIds: ['s2'] })
-    prisma.dojoMembership.findMany.mockResolvedValue([{ userId: 's2' }])
+    prisma.classSlot.findFirst.mockImplementation(async ({ where }) => slot.id === where.id && slot.dojoId === where.dojoId && !slot.archivedAt ? slot : null)
+    prisma.dojoMembership.findMany.mockResolvedValue(['s1', 's2', 's3', 's4'].map(userId => ({ userId })))
+    prisma.absenceNotice.findUnique.mockImplementation(async ({ where }) => find(where) ?? null)
+    prisma.absenceNotice.findUniqueOrThrow.mockImplementation(async ({ where }) => { const row = find(where); if (!row) throw new Error('not found'); return { ...row } })
+    prisma.absenceNotice.findFirst.mockImplementation(async ({ where }) => find(where) ?? null)
+    prisma.absenceNotice.findMany.mockImplementation(async ({ where, distinct, orderBy }) => {
+      let result = rows.filter(row => matches(row, where))
+      if (orderBy) result = result.sort((a, b) => (a.makeupQueuedAt?.getTime() ?? 0) - (b.makeupQueuedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+      if (distinct) result = result.filter((row, i, all) => all.findIndex(other => distinct.every((key: string) => String(other[key]) === String(row[key]))) === i)
+      return result
+    })
+    prisma.absenceNotice.update.mockImplementation(async ({ where, data }) => { const row = find(where)!; Object.assign(row, data); return { ...row } })
+    prisma.absenceNotice.updateMany.mockImplementation(async ({ where, data }) => { const result = rows.filter(row => matches(row, where)); for (const row of result) Object.assign(row, data); return { count: result.length } })
+    prisma.absenceNotice.create.mockImplementation(async ({ data }) => { const row = { id: `n${rows.length + 1}`, createdAt: new Date(), student: { name: 'Alumno' }, ...data }; rows.push(row); return row })
+    prisma.classRequestSubmission.findUnique.mockImplementation(async ({ where }) => receipts.find(row => row.id === where.id) ?? null)
+    prisma.classRequestSubmission.create.mockImplementation(async ({ data }) => { receipts.push(data); return data })
     service = new ClassRequestsService(prisma as unknown as PrismaService, authz as unknown as AuthorizationService)
   })
   it('rejects unrelated guardians before reading student notices', async () => {
@@ -43,32 +69,67 @@ describe('ClassRequestsService', () => {
   it('confirms a makeup under the session lock without marking attendance', async () => {
     const result = await service.review('d1', 'n1', 'prof', { status: 'JUSTIFIED' })
     expect(result).toMatchObject({ status: 'JUSTIFIED', makeupStatus: 'CONFIRMED', reviewNote: 'Conservar nota' })
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2)
+    expect(prisma.$queryRaw.mock.calls[0][0].join('')).toContain('ClassSlot')
     expect(authz.assertInstructorInDojo).toHaveBeenCalledWith('prof', 'd1')
-    expect(prisma.auditEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ actorId: 'prof', action: 'ABSENCE_REVIEWED' }) }))
+    expect(prisma.auditEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ actorId: 'prof', action: 'MAKEUP_PROMOTED' }) }))
   })
-  it('waitlists when assigned places and other makeups fill the class', async () => {
-    prisma.absenceNotice.count.mockResolvedValue(1)
+  it('waitlists when assigned places fill the class', async () => {
+    slot.capacity = 1
     const result = await service.review('d1', 'n1', 'prof', { status: 'JUSTIFIED' })
     expect(result.makeupStatus).toBe('WAITLISTED')
   })
   it('rejects a second confirmed makeup for the same session', async () => {
-    prisma.absenceNotice.findFirst.mockReset().mockResolvedValueOnce(notice).mockResolvedValue({ id: 'other' })
+    rows.push({ ...rows[0], id: 'other', status: 'JUSTIFIED', makeupStatus: 'CONFIRMED' })
     await expect(service.review('d1', 'n1', 'prof', { status: 'JUSTIFIED' })).rejects.toBeInstanceOf(ConflictException)
     expect(prisma.absenceNotice.update).not.toHaveBeenCalled()
   })
   it('cannot approve a family cancellation', async () => {
-    prisma.absenceNotice.findFirst.mockReset().mockResolvedValue({ ...notice, status: 'CANCELLED' })
+    rows[0].status = 'CANCELLED'
     await expect(service.review('d1', 'n1', 'prof', { status: 'JUSTIFIED' })).rejects.toBeInstanceOf(BadRequestException)
   })
   it('releases a cancelled makeup only after checking the family link', async () => {
     await service.cancel('d1', 'n1', 's1')
-    expect(prisma.absenceNotice.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'CANCELLED', makeupStatus: 'CANCELLED' } }))
+    expect(rows[0]).toMatchObject({ status: 'CANCELLED', makeupStatus: 'CANCELLED', makeupQueuedAt: null })
   })
   it('allows a cancelled notice to be submitted again for review', async () => {
-    prisma.absenceNotice.create.mockRejectedValue({ code: 'P2002' })
-    prisma.absenceNotice.updateMany.mockResolvedValue({ count: 1 })
+    rows[0].status = 'CANCELLED'
     await service.create('d1', 's1', { date: '2099-10-19', reason: 'Motivo corregido' })
-    expect(prisma.absenceNotice.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'CANCELLED' }), data: expect.objectContaining({ status: 'PENDING', reviewedById: null }) }))
+    expect(rows[0]).toMatchObject({ status: 'PENDING', reviewedById: null, makeupQueuedAt: null })
+  })
+  it('retries a lost response without duplicating or reopening a cancelled notice', async () => {
+    const input = { date: '2099-10-18', reason: 'Viaje', clientRequestId: 'request-uuid' }
+    const first = await service.create('d1', 's1', input)
+    await service.cancel('d1', first.id, 's1')
+    const retry = await service.create('d1', 's1', input)
+    expect(retry).toMatchObject({ id: first.id, status: 'CANCELLED' })
+    expect(prisma.absenceNotice.create).toHaveBeenCalledTimes(1)
+    expect(prisma.classRequestSubmission.create).toHaveBeenCalledTimes(1)
+  })
+  it('binds an idempotency receipt to its account and exact payload', async () => {
+    const input = { date: '2099-10-18', reason: 'Viaje', clientRequestId: 'request-uuid' }
+    await service.create('d1', 's1', input)
+    await expect(service.create('d1', 's1', { ...input, reason: 'Otro motivo' })).rejects.toBeInstanceOf(ConflictException)
+    prisma.guardianLink.findUnique.mockResolvedValue({ id: 'link' })
+    await expect(service.create('d1', 'parent', { ...input, studentId: 's1' })).rejects.toBeInstanceOf(ConflictException)
+  })
+  it('revalidates membership on receipt replay', async () => {
+    const input = { date: '2099-10-18', reason: 'Viaje', clientRequestId: 'request-uuid' }
+    await service.create('d1', 's1', input)
+    authz.assertStudentInDojo.mockRejectedValueOnce(new ForbiddenException())
+    await expect(service.create('d1', 's1', input)).rejects.toBeInstanceOf(ForbiddenException)
+  })
+  it('promotes earlier justified requests first, then promotes the next after cancellation', async () => {
+    rows.push({ ...rows[0], id: 'older', studentId: 's3', student: { name: 'Beto' }, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED', makeupQueuedAt: new Date('2026-01-01') })
+    await service.review('d1', 'n1', 'prof', { status: 'JUSTIFIED' })
+    expect(rows.find(row => row.id === 'older')!.makeupStatus).toBe('CONFIRMED')
+    expect(rows[0].makeupStatus).toBe('WAITLISTED')
+    await service.cancel('d1', 'older', 's3')
+    expect(rows[0].makeupStatus).toBe('CONFIRMED')
+  })
+  it('does not promote pending, rejected or inactive students', async () => {
+    rows.push({ ...rows[0], id: 'pending', studentId: 's3', status: 'PENDING', makeupStatus: 'WAITLISTED' },
+      { ...rows[0], id: 'inactive', studentId: 'removed', status: 'JUSTIFIED', makeupStatus: 'WAITLISTED' })
+    await service.cancel('d1', 'n1', 's1')
+    expect(rows.filter(row => row.makeupStatus === 'CONFIRMED')).toHaveLength(0)
   })
 })

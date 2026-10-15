@@ -10,7 +10,19 @@ la resolución de conflictos sin conexión siguen vigentes.
 ## Avisos y recuperaciones
 
 El alumno o un apoderado vinculado a ese alumno y escuela puede registrar y cancelar
-avisos con conexión. El instructor revisa su justificación y confirma la recuperación.
+avisos. La pantalla `/avisos` permite preparar una copia por cuenta y guardar nuevos
+avisos sin conexión. Se reintentan con esa misma cuenta abierta al recuperar la señal,
+al volver a la app y cada 30 segundos mientras está visible. Los envíos pendientes
+se muestran separados de los recibidos por la escuela. Las cancelaciones de avisos
+recibidos requieren conexión. La copia queda separada por cuenta, escuela y alumno;
+no contiene el resto de los datos del panel familiar. Reabrir la pantalla sin señal
+requiere prepararla antes y mantener vigente la sesión existente.
+
+Cada envío usa un identificador estable y un recibo persistente en el servidor. El
+recibo está vinculado a la cuenta, escuela, alumno y contenido del envío. Reintentar
+una respuesta perdida devuelve el aviso actual sin duplicarlo ni reabrir uno cancelado.
+El servidor vuelve a comprobar los permisos antes de aceptar incluso los reintentos.
+El instructor revisa su justificación y confirma la recuperación.
 La justificación nunca marca presencia ni modifica el avance técnico.
 
 Una recuperación confirmada agrega al alumno a la lista de esa sesión. Las listas
@@ -19,8 +31,12 @@ deben descargar otra vez para recibir cambios posteriores.
 
 El cupo reserva los lugares de los alumnos asignados y las recuperaciones confirmadas.
 Una ausencia justificada no libera automáticamente el lugar del alumno asignado.
-Las recuperaciones sin cupo quedan en espera: el instructor usa «Revisar cupo» cuando
-se libere un lugar. No se envían correos ni notificaciones push de estos avisos.
+Las recuperaciones justificadas sin cupo quedan en espera. Se promueven por orden
+de entrada a la espera al cancelar una reserva o aumentar el cupo; una revisión cada
+minuto cubre también cambios de integrantes. Solo se promueven alumnos que siguen
+perteneciendo a la escuela y que no tengan una ausencia justificada en esa sesión.
+El cambio se registra en Actividad y no modifica la asistencia. «Revisar cupo» sigue
+disponible para el instructor. No se envían correos ni notificaciones push de estos avisos.
 
 Un aviso cancelado se puede enviar de nuevo y vuelve al estado pendiente de revisión.
 Los avisos del alumno se incluyen en su exportación de datos.
@@ -50,3 +66,12 @@ un combate sin dos participantes o sin tatami. La exportación CSV incluye tatam
 La mesa y «Mis llamados de torneo» se actualizan cada 15 segundos mientras están
 abiertos y visibles. Los llamados del alumno están limitados a sus inscripciones.
 Los cambios de operación y los resultados se coordinan bloqueando el torneo.
+
+## Validación
+
+`npx tsx scripts/qa-class-operations.ts`, desde backend, crea una base PostgreSQL
+local temporal, aplica todas las migraciones y valida reintentos simultáneos,
+permisos reales, cancelación concurrente, FIFO, ampliación/reducción de cupo y la
+revisión periódica. La elimina al terminar; no acepta destinos remotos. Se ejecuta
+también en CI con PostgreSQL temporal. Las pruebas de cola, almacenamiento nativo,
+reapertura y límites del service worker están en la suite de frontend.

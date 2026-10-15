@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Called through SSH after uploading into an isolated staging directory.
+set -euo pipefail
+stage=$1
+release=$2
+api_hash=$3
+web_hash=$4
+compose_dir=${5:-/opt/dozai}
+[[ "$(dirname -- "$stage")" == "$compose_dir/.dojirapp-incoming" && "$(basename -- "$stage")" =~ ^stage\.[a-zA-Z0-9]+$ ]] || { echo 'Invalid staging directory' >&2; exit 1; }
+[[ -d "$stage" && ! -L "$stage" ]] || exit 1
+trap 'rm -rf -- "$stage"' EXIT
+
+source_hash() {
+  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+    --exclude=node_modules --exclude=dist --exclude=.git --exclude=android --exclude=ios \
+    --exclude=coverage --exclude='*.log' --exclude=.env -C "$1" -cf - . | sha256sum | cut -d' ' -f1
+}
+[[ "$(source_hash "$stage/backend")" == "$api_hash" && "$(source_hash "$stage/frontend")" == "$web_hash" ]] || { echo 'Upload does not match source fingerprints' >&2; exit 1; }
+
+cd "$compose_dir"
+echo '→ waiting for deployment lock'
+exec 9> .dojirapp-deploy.lock
+flock -w 1800 9 || { echo 'Another deployment still holds the lock' >&2; exit 1; }
+services=()
+running() { [[ -n "$(docker compose ps --status running -q "$1")" ]]; }
+if [[ "$(head -1 .dojirapp-api-deploy 2>/dev/null || true)" != "$api_hash" ]] || ! running dojirapp-api; then services+=(dojirapp-api); fi
+if [[ "$(head -1 .dojirapp-web-deploy 2>/dev/null || true)" != "$web_hash" ]] || ! running dojirapp-web; then services+=(dojirapp-web); fi
+health() {
+  curl -fsS -k -m 10 --resolve dojirapp.cl:443:127.0.0.1 https://dojirapp.cl/api/health >/dev/null &&
+    curl -fsS -k -m 10 --resolve dojirapp.cl:443:127.0.0.1 https://dojirapp.cl/ -o /dev/null
+}
+if [[ ${#services[@]} == 0 ]]; then
+  if health; then echo "OK: identical version $release already running; no build or restart"; exit 0; fi
+  services=(dojirapp-api dojirapp-web)
+fi
+
+# The active source tree is touched only while holding the same lock as build and restart.
+mkdir -p dojirapp/backend dojirapp/frontend
+for part in backend frontend; do
+  rsync -a --delete --exclude=.env --exclude='*.log' "$stage/$part/" "dojirapp/$part/"
+done
+echo "→ building ${services[*]} ($release)"
+docker compose build "${services[@]}"
+docker compose up -d "${services[@]}"
+echo '→ waiting for API and web readiness'
+ready=false
+for ((attempt=0; attempt<36; attempt++)); do
+  if health; then ready=true; break; fi
+  sleep 5
+done
+[[ "$ready" == true ]] || { echo 'API or web did not become ready' >&2; exit 1; }
+actual_release=$(docker compose exec -T dojirapp-api cat RELEASE)
+[[ "$actual_release" == "$release" ]] || { echo 'Running API does not match requested release' >&2; exit 1; }
+for service in "${services[@]}"; do
+  if [[ "$service" == dojirapp-api ]]; then marker=.dojirapp-api-deploy; fingerprint=$api_hash; else marker=.dojirapp-web-deploy; fingerprint=$web_hash; fi
+  printf '%s\n%s\n' "$fingerprint" "$release" > "$marker.tmp"
+  mv "$marker.tmp" "$marker"
+done
+docker compose ps dojirapp-api dojirapp-web
+echo "OK: $release"
