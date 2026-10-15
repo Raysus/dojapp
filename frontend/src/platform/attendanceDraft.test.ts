@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   loadAttendanceDraft,
   listPendingAttendanceDrafts,
+  clearSyncedAttendanceDraft,
   loadAttendanceRoster,
   loadScheduleCache,
   saveAttendanceDraft,
@@ -57,6 +58,23 @@ describe('attendance roster', () => {
       draft('2026-09-29', 'kids'),
       draft('2026-09-30', 'adults'),
     ]);
+  });
+
+  it('preserves edits saved while an older snapshot is being acknowledged', async () => {
+    const original = {
+      dojoId: 'dojo-1', date: '2026-09-29', updatedAt: '2026-09-29T18:00:00.000Z', pendingSync: true,
+      items: [{ userId: 'a', name: 'Ana', present: false }],
+    };
+    const newer = { ...original, items: [{ ...original.items[0], present: true }] };
+    await saveAttendanceDraft(original);
+    const [, cleared] = await Promise.all([
+      saveAttendanceDraft(newer),
+      clearSyncedAttendanceDraft(original),
+    ]);
+    expect(cleared).toBe(false);
+    await expect(loadAttendanceDraft('dojo-1', original.date)).resolves.toEqual(newer);
+    await expect(clearSyncedAttendanceDraft(newer)).resolves.toBe(true);
+    await expect(listPendingAttendanceDrafts('dojo-1')).resolves.toEqual([]);
   });
 
   it('caches the weekly schedule for offline use', async () => {

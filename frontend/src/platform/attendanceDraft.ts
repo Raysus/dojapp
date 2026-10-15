@@ -21,6 +21,18 @@ function draftKey(dojoId: string, date: string, slotId?: string) {
   return slotId ? `attendance_draft:${dojoId}:${date}:${slotId}` : `attendance_draft:${dojoId}:${date}`;
 }
 
+const draftWrites = new Map<string, Promise<unknown>>();
+
+function writeDraft<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  const previous = draftWrites.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(operation);
+  draftWrites.set(key, next);
+  void next.finally(() => {
+    if (draftWrites.get(key) === next) draftWrites.delete(key);
+  }).catch(() => undefined);
+  return next;
+}
+
 async function getRaw(key: string): Promise<string | null> {
   if (Capacitor.isNativePlatform()) {
     const { value } = await Preferences.get({ key });
@@ -92,11 +104,25 @@ export async function listPendingAttendanceDrafts(dojoId: string): Promise<Atten
 }
 
 export async function saveAttendanceDraft(draft: AttendanceDraft): Promise<void> {
-  await setRaw(draftKey(draft.dojoId, draft.date, draft.slotId), JSON.stringify(draft));
+  const key = draftKey(draft.dojoId, draft.date, draft.slotId);
+  const value = JSON.stringify(draft);
+  await writeDraft(key, () => setRaw(key, value));
 }
 
 export async function clearAttendanceDraft(dojoId: string, date: string, slotId?: string): Promise<void> {
-  await removeRaw(draftKey(dojoId, date, slotId));
+  const key = draftKey(dojoId, date, slotId);
+  await writeDraft(key, () => removeRaw(key));
+}
+
+/** Acknowledges only the exact snapshot accepted by the server, preserving later edits. */
+export async function clearSyncedAttendanceDraft(draft: AttendanceDraft): Promise<boolean> {
+  const key = draftKey(draft.dojoId, draft.date, draft.slotId);
+  const expected = JSON.stringify(draft);
+  return writeDraft(key, async () => {
+    if (await getRaw(key) !== expected) return false;
+    await removeRaw(key);
+    return true;
+  });
 }
 
 /** Safety data travels with the roster so the tatami shows it without internet. */

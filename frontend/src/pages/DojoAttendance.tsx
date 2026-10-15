@@ -5,6 +5,7 @@ import { getAttendanceForDate, markAttendance } from '../services/professor.serv
 import { getDojoSchedule } from '../services/schedule.service';
 import {
   clearAttendanceDraft,
+  clearSyncedAttendanceDraft,
   listPendingAttendanceDrafts,
   loadAttendanceDraft,
   loadAttendanceRoster,
@@ -116,6 +117,8 @@ export default function DojoAttendance() {
   const [slotId, setSlotId] = useState('');
   const attendanceRevision = useRef(0);
   const syncInProgress = useRef(false);
+  const activeSelection = useRef('');
+  activeSelection.current = `${dojoId}:${date}:${slotId}`;
   const [pendingDrafts, setPendingDrafts] = useState<AttendanceDraft[]>([]);
   const [syncingDraftKey, setSyncingDraftKey] = useState<string | null>(null);
   const requestedSlot = useRef(searchParams.get('slot'));
@@ -148,7 +151,7 @@ export default function DojoAttendance() {
     slotPickedFor.current = date;
     const requested = requestedSlot.current;
     requestedSlot.current = null;
-    if (requested && slots.some(s => s.id === requested)) {
+    if (requested !== null && (requested === '' || slots.some(s => s.id === requested))) {
       setSlotId(requested);
       return;
     }
@@ -342,15 +345,23 @@ export default function DojoAttendance() {
               await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
               setDemoReadOnly(true);
               setError('La escuela de ejemplo no admite cambios. Se descartó el borrador local.');
+              if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
+                setPendingSync(false);
+                try {
+                  const fresh = await getAttendanceForDate(dojoId, latest.date, latest.slotId);
+                  if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
+                    setItems(toRows(fresh));
+                  }
+                } catch {
+                  // Keep the visible roster while reporting the demo restriction.
+                }
+              }
               break;
             }
             throw e;
           }
-          const newest = await loadAttendanceDraft(dojoId, latest.date, latest.slotId);
-          if (!newest?.pendingSync) break;
-          if (newest.updatedAt !== latest.updatedAt) continue;
-          await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
-          if (latest.date === date && (latest.slotId ?? '') === slotId) {
+          if (!await clearSyncedAttendanceDraft(latest)) continue;
+          if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
             setPendingSync(false);
             setSaved(true);
           }
@@ -365,7 +376,7 @@ export default function DojoAttendance() {
       setSaving(false);
       await refreshPendingDrafts();
     }
-  }, [online, dojoId, date, slotId, refreshPendingDrafts]);
+  }, [online, dojoId, refreshPendingDrafts]);
 
   const pendingSignature = pendingDrafts.map(draft => `${draft.date}:${draft.slotId ?? ''}:${draft.updatedAt}`).join('|');
   useEffect(() => {
@@ -390,8 +401,12 @@ export default function DojoAttendance() {
       items: draftItems(next),
       updatedAt: new Date(Date.now() + attendanceRevision.current).toISOString(),
       pendingSync: true,
-    }).then(refreshPendingDrafts);
-    setPendingSync(true);
+    }).then(async () => {
+      setPendingSync(true);
+      await refreshPendingDrafts();
+    }).catch(() => {
+      setError('No se pudo guardar el borrador en este dispositivo. Mantén la lista abierta e intenta de nuevo.');
+    });
   };
 
   const cycle = (userId: string) => {
@@ -434,47 +449,13 @@ export default function DojoAttendance() {
         pendingSync: true,
       });
       await refreshPendingDrafts();
-
-      if (!online) {
-        setPendingSync(true);
-        setSaved(false);
-        setError(null);
-        return;
-      }
-
-      await markAttendance(
-        dojoId,
-        items.map(i => ({
-          userId: i.userId,
-          present: i.present,
-          late: i.late,
-          date,
-          slotId,
-        })),
-      );
-      await clearAttendanceDraft(dojoId, date, slotId || undefined);
-      await refreshPendingDrafts();
-      setPendingSync(false);
-      setSaved(true);
-    } catch (e) {
-      const response = (e as { response?: { status?: number; data?: unknown } }).response;
-      if (response?.status === 403 && isDemoBlock(response.data)) {
-        await clearAttendanceDraft(dojoId, date, slotId || undefined);
-        setPendingSync(false);
-        setDemoReadOnly(true);
-        try {
-          const fresh = await getAttendanceForDate(dojoId, date, slotId);
-          setItems(toRows(fresh));
-        } catch {
-          // Keep the roster while reporting that the demo is read-only.
-        }
-        setError('La escuela de ejemplo no admite cambios. Se descartó este borrador local.');
-        return;
-      }
       setPendingSync(true);
+      setSaved(false);
+      if (online) await syncPendingDrafts();
+    } catch (e) {
       setError(
         getNetworkErrorMessage(e) ??
-          'No se pudo guardar en el servidor. El borrador quedó guardado en este dispositivo.',
+          'No se pudo guardar el borrador en este dispositivo. Mantén la lista abierta e intenta de nuevo.',
       );
     } finally {
       setSaving(false);
@@ -685,7 +666,9 @@ export default function DojoAttendance() {
           </div>
           <ul className="content-list" style={{ marginTop: 12 }}>
             {pendingDrafts.map(draft => {
-              const className = slots.find(slot => slot.id === draft.slotId)?.name ?? 'Lista del día';
+              const className = draft.slotId
+                ? slots.find(slot => slot.id === draft.slotId)?.name ?? 'Clase archivada'
+                : 'Lista del día';
               const key = `${draft.date}:${draft.slotId ?? ''}`;
               const updated = new Date(draft.updatedAt);
               const updatedLabel = Number.isNaN(updated.getTime())
@@ -705,7 +688,7 @@ export default function DojoAttendance() {
                       onClick={() => {
                         if (draft.date === date) setSlotId(draft.slotId ?? '');
                         else {
-                          requestedSlot.current = draft.slotId ?? null;
+                          requestedSlot.current = draft.slotId ?? '';
                           slotPickedFor.current = null;
                           setDate(draft.date);
                         }
