@@ -12,8 +12,10 @@ export const saveClosureDraft = (draft: ClosureDraft) => {
 };
 export async function clearAcceptedClosureDraft(draft: ClosureDraft) {
   const key = closureDraftKey(draft.actorId, draft.dojoId, draft.input.date, draft.input.slotId);
-  await operationLock(key, async () => {
-    if (JSON.stringify(await readOperation<ClosureDraft>(key)) === JSON.stringify(draft)) await removeOperation(key);
+  return operationLock(key, async () => {
+    if (JSON.stringify(await readOperation<ClosureDraft>(key)) !== JSON.stringify(draft)) return false;
+    await removeOperation(key);
+    return true;
   });
 }
 export async function listClosureDrafts(actorId: string) {

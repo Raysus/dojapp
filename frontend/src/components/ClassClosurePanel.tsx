@@ -74,6 +74,19 @@ function ClosureForm({ actorId, dojoId, date, slotId, online, pendingAttendance,
       }
     } finally { setBusy(false); }
   };
+  const discard = async () => {
+    if (!draft || busy || !window.confirm('¿Descartar este borrador local? El cierre recibido por la escuela se conserva.')) return;
+    setBusy(true);
+    try {
+      await savingLocal.current;
+      if (!await clearAcceptedClosureDraft(draft)) {
+        setError('El borrador cambió en otra pestaña. Vuelve a abrir esta clase antes de descartarlo.');
+        return;
+      }
+      setDraft(null); setConflict(false); setError(null); setMessage('Borrador local descartado.');
+    } catch { setError('No se pudo descartar el borrador. Sigue disponible en este dispositivo.'); }
+    finally { setBusy(false); }
+  };
   return <section className="card stack" aria-labelledby="class-closure-title">
     <h3 id="class-closure-title">Cierre de clase</h3>
     <p>{summary.present}/{summary.total} presentes · {summary.late} tarde · {summary.absent} ausentes · {summary.justifiedAbsent} ausencias justificadas</p>
@@ -87,7 +100,8 @@ function ClosureForm({ actorId, dojoId, date, slotId, online, pendingAttendance,
     <label>Observación de la clase<textarea className="input" rows={2} maxLength={1000} value={input.notes} disabled={!ready || busy || disabled} onChange={e => change('notes', e.target.value)} /></label>
     {draft ? <p role="status">{savedRequestId === draft.input.requestId ? 'Borrador guardado en este dispositivo · Pendiente de confirmar con la escuela.' : 'Guardando borrador en este dispositivo…'}</p> : null}
     {conflict && current ? <div className="alert" role="alert"><strong>Cierre recibido en otro dispositivo</strong><p style={{ whiteSpace: 'pre-wrap' }}>{current.worked}</p><p style={{ whiteSpace: 'pre-wrap' }}>Próxima clase: {current.nextClass}</p><p style={{ whiteSpace: 'pre-wrap' }}>{current.notes}</p><button type="button" className="button secondary" disabled={busy} onClick={() => { void persist({ actorId, dojoId, input: { ...input, expectedVersion: current.version, requestId: crypto.randomUUID() }, updatedAt: new Date().toISOString() }); setConflict(false); setError(null); }}>Revisé el cierre recibido: preparar mi revisión</button></div> : null}
-    <button className="button" type="button" disabled={!ready || !online || busy || pendingAttendance || disabled || conflict || !input.worked.trim()} onClick={() => void save()}>{busy ? 'Confirmando cierre…' : !online ? 'Borrador local · Esperando conexión' : current ? 'Confirmar revisión del cierre' : 'Confirmar cierre de clase'}</button>
+    <button className="button" type="button" disabled={!ready || !online || busy || pendingAttendance || disabled || conflict || !input.worked.trim() || Boolean(current && !draft)} onClick={() => void save()}>{busy ? 'Confirmando cierre…' : !online ? 'Borrador local · Esperando conexión' : current ? 'Confirmar revisión del cierre' : 'Confirmar cierre de clase'}</button>
+    {draft ? <button className="button secondary" type="button" disabled={busy || disabled} onClick={() => void discard()}>Descartar borrador local del cierre</button> : null}
     {error ? <p className="alert error" role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
     <p className="muted">Visible solo para instructores de la escuela. El resumen refleja el momento del cierre; una corrección posterior de asistencia requiere revisar este cierre.</p>
   </section>;

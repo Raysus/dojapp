@@ -30,6 +30,17 @@ describe('class closure form', () => {
     fireEvent.change(screen.getByLabelText('Contenido trabajado'), { target: { value: 'Kihon' } });
     expect(screen.getByRole('button', { name: 'Confirmar cierre de clase' })).toBeDisabled();
   });
+  it('discards only the local draft without changing a received closure', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<ClassClosurePanel {...props} online={false} />);
+    await waitFor(() => expect(screen.getByLabelText('Contenido trabajado')).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Contenido trabajado'), { target: { value: 'Borrador' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar borrador local del cierre' }));
+    expect(await screen.findByText('Borrador local descartado.')).toBeInTheDocument();
+    expect(await loadClosureDraft('prof', 'dojo', props.date, 'kids')).toBeNull();
+    expect(saveClassClosure).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
   it('clears only a server-confirmed draft and shows the received revision', async () => {
     render(<ClassClosurePanel {...props} />);
     await waitFor(() => expect(screen.getByLabelText('Contenido trabajado')).toBeEnabled());
