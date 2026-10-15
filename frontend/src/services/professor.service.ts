@@ -49,6 +49,7 @@ export type AttendanceForDate = Array<{
   late?: boolean;
   note?: string | null;
   regular?: boolean;
+  version?: number | null;
   medicalNotes?: string | null;
   emergencyName?: string | null;
   emergencyPhone?: string | null;
@@ -109,10 +110,11 @@ export async function markAttendance(
     note?: string | null;
     date?: string;
     slotId?: string;
+    expectedVersion?: number | null;
   }>,
 ) {
   const res = await api.post(`/dojos/${dojoId}/attendance`, items);
-  return res.data;
+  return res.data as Array<{ userId: string; present: boolean; late: boolean; version: number }>;
 }
 
 export async function getAttendanceByClass(dojoId: string) {

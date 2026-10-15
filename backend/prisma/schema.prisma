@@ -567,6 +567,7 @@ model Attendance {
   present Boolean
   late    Boolean  @default(false)
   note    String?
+  version Int      @default(0)
 
   /**
    * ClassSlot id, or "" for attendance taken without a schedule (one list per day).

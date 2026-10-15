@@ -27,5 +27,6 @@ vi.mock('@capacitor/preferences', () => ({
     get: vi.fn(async () => ({ value: null })),
     set: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
+    keys: vi.fn(async () => ({ keys: [] as string[] })),
   },
 }));

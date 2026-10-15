@@ -6,6 +6,7 @@ import {
   loadAttendanceSession,
   saveAttendanceSession,
   rememberSyncedAttendance,
+  rebaseAttendanceDraft,
   loadAttendanceRoster,
   loadScheduleCache,
   saveAttendanceDraft,
@@ -96,6 +97,17 @@ describe('attendance roster', () => {
       .toMatchObject({ present: true, late: true, medicalNotes: 'Asma' });
     await expect(loadAttendanceSession('dojo-1', '2026-09-29', 'adults')).resolves.toBeNull();
     await expect(loadAttendanceSession('dojo-1', '2026-09-30', 'kids')).resolves.toBeNull();
+  });
+
+  it('rebases a later local edit onto its own successful upload without changing that edit', async () => {
+    const original = { dojoId: 'dojo-1', date: '2026-09-29', updatedAt: 'a', pendingSync: true,
+      items: [{ userId: 'a', name: 'Ana', present: true, late: false, version: 1 }] };
+    const newer = { ...original, updatedAt: 'b', items: [{ ...original.items[0], late: true }] };
+    await saveAttendanceDraft(newer);
+    await rebaseAttendanceDraft(original, [{ ...original.items[0], version: 2 }]);
+    expect((await loadAttendanceDraft('dojo-1', original.date))?.items[0]).toMatchObject({
+      present: true, late: true, version: 2, baseline: { present: true, late: false },
+    });
   });
 
   it('caches the weekly schedule for offline use', async () => {

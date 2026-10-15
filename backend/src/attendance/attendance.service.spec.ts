@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing'
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, ConflictException } from '@nestjs/common'
 import { AttendanceService } from './attendance.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from '../authorization/authorization.service'
@@ -7,7 +7,7 @@ import { AuthorizationService } from '../authorization/authorization.service'
 describe('AttendanceService', () => {
   let service: AttendanceService
   const prisma = {
-    attendance: { upsert: jest.fn(), findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn() },
+    attendance: { upsert: jest.fn(), findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn(), findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     dojoMembership: { findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
     classSlot: { count: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
@@ -19,7 +19,8 @@ describe('AttendanceService', () => {
     jest.resetAllMocks()
     prisma.classSlot.findFirst.mockResolvedValue(null)
     prisma.classSlot.findMany.mockResolvedValue([])
-    prisma.$transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops as Promise<unknown>[]))
+    prisma.$transaction.mockImplementation(async (ops: unknown) => typeof ops === 'function'
+      ? ops(prisma) : Promise.all(ops as Promise<unknown>[]))
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AttendanceService,
@@ -51,6 +52,50 @@ describe('AttendanceService', () => {
         update: expect.objectContaining({ present: true, late: true }),
       }),
     )
+  })
+
+  it('updates only the expected version and returns the confirmed version', async () => {
+    prisma.attendance.findUnique.mockResolvedValueOnce({ version: 3, present: false, late: false })
+      .mockResolvedValueOnce({ version: 4, present: true, late: false })
+    prisma.attendance.updateMany.mockResolvedValue({ count: 1 })
+    const saved = await service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
+      items: [{ userId: 's1', present: true, expectedVersion: 3 }] })
+    expect(prisma.attendance.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ userId: 's1', version: 3 }),
+      data: expect.objectContaining({ version: { increment: 1 } }),
+    }))
+    expect(saved[0]).toMatchObject({ version: 4 })
+  })
+
+  it('rejects an older copy without overwriting another instructor’s record', async () => {
+    prisma.attendance.findUnique.mockResolvedValue({ version: 4, present: true, late: true })
+    await expect(service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
+      items: [{ userId: 's1', present: false, expectedVersion: 3 }] })).rejects.toBeInstanceOf(ConflictException)
+    expect(prisma.attendance.updateMany).not.toHaveBeenCalled()
+    expect(prisma.attendance.upsert).not.toHaveBeenCalled()
+  })
+
+  it('accepts an identical retry after a response was lost', async () => {
+    prisma.attendance.findUnique.mockResolvedValue({ version: 4, present: true, late: false, note: 'Conservar nota' })
+    const saved = await service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
+      items: [{ userId: 's1', present: true, late: false, expectedVersion: 3 }] })
+    expect(saved[0]).toMatchObject({ version: 4, note: 'Conservar nota' })
+    expect(prisma.attendance.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('detects a concurrent update between reading and writing', async () => {
+    prisma.attendance.findUnique.mockResolvedValueOnce({ version: 3, present: false, late: false })
+      .mockResolvedValueOnce({ version: 4, present: true, late: true })
+    prisma.attendance.updateMany.mockResolvedValue({ count: 0 })
+    await expect(service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
+      items: [{ userId: 's1', present: true, expectedVersion: 3 }] })).rejects.toBeInstanceOf(ConflictException)
+  })
+
+  it('turns simultaneous creation into a conflict in the batch transaction', async () => {
+    prisma.attendance.findUnique.mockResolvedValue(null)
+    prisma.attendance.create.mockRejectedValue({ code: 'P2002' })
+    await expect(service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
+      items: [{ userId: 's1', present: true, expectedVersion: null }] })).rejects.toBeInstanceOf(ConflictException)
   })
 
   it('stores attendance per class of the schedule', async () => {

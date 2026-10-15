@@ -62,8 +62,8 @@ describe('offline attendance queue', () => {
       <Routes><Route path="/dojos/:dojoId/attendance" element={<DojoAttendance />} /></Routes>
     </MemoryRouter>);
     await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(2), { timeout: 2500 });
-    expect(markAttendance).toHaveBeenNthCalledWith(1, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-29', slotId: 'kids' }]);
-    expect(markAttendance).toHaveBeenNthCalledWith(2, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-30', slotId: '' }]);
+    expect(markAttendance).toHaveBeenNthCalledWith(1, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-29', slotId: 'kids', expectedVersion: null }]);
+    expect(markAttendance).toHaveBeenNthCalledWith(2, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-30', slotId: '', expectedVersion: null }]);
     await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
   });
 
@@ -122,5 +122,39 @@ describe('offline attendance queue', () => {
     expect(await screen.findByRole('button', { name: /Ana\s*Presente/ })).toBeInTheDocument();
     expect(markAttendance).not.toHaveBeenCalled();
     expect(await listPendingAttendanceDrafts('d1')).toEqual([]);
+  });
+
+  it('requires a choice before sending a record changed by another device', async () => {
+    vi.mocked(useNetworkStatus).mockReturnValue(true);
+    let changed = false;
+    vi.mocked(getAttendanceForDate).mockImplementation(async () => [{
+      userId: 'ana', name: 'Ana', date: '2026-09-29', present: changed, late: changed, version: changed ? 2 : 1,
+    }]);
+    vi.mocked(markAttendance).mockImplementationOnce(async () => {
+      changed = true;
+      throw { response: { status: 409, data: { code: 'ATTENDANCE_CONFLICT' } } };
+    }).mockResolvedValue([{ userId: 'ana', present: true, late: true, version: 3 }]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /Ana\s*Ausente/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar asistencia' }));
+    expect(await screen.findByText('Revisar cambios de otro dispositivo')).toBeInTheDocument();
+    expect(markAttendance).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Guardar revisión y sincronizar' })).toBeDisabled();
+    await userEvent.click(screen.getByLabelText('Otro dispositivo: Tarde'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar revisión y sincronizar' }));
+    await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(2));
+    expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ present: true, late: true, expectedVersion: 2 })]);
+    await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
+  });
+
+  it('restores pending marks after closing and reopening attendance without a connection', async () => {
+    const first = renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /Ana\s*Ausente/ }));
+    await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toHaveLength(1));
+    first.unmount();
+    renderPage();
+    expect(await screen.findByRole('button', { name: /Ana\s*Presente/ })).toBeInTheDocument();
+    expect(markAttendance).not.toHaveBeenCalled();
+    expect(getAttendanceForDate).not.toHaveBeenCalled();
   });
 });

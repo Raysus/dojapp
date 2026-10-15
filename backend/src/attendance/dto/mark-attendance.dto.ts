@@ -1,6 +1,11 @@
-import { IsBoolean, IsOptional, IsUUID, IsDateString, IsString, MaxLength } from 'class-validator'
+import { IsBoolean, IsOptional, IsUUID, IsDateString, IsString, MaxLength, IsInt, Min } from 'class-validator'
 
 export class MarkAttendanceDto {
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    expectedVersion?: number | null
+
     @IsUUID()
     userId: string
 

@@ -6,6 +6,7 @@ import { slotsForDate } from '../platform/schedule';
 import { getAttendanceForDate } from './professor.service';
 import { getClassPlan } from './lessonPlans.service';
 import { getDojoSchedule } from './schedule.service';
+import { prepareAttendanceShell } from '../platform/offlineShell';
 
 /** Downloads through the same authorized read endpoints used by attendance. Never creates drafts. */
 export async function prepareAttendanceDay(dojoId: string, date: string): Promise<PreparedAttendanceDay> {
@@ -19,6 +20,7 @@ export async function prepareAttendanceDay(dojoId: string, date: string): Promis
     return { dojoId, date, slotId, items, classPlan, savedAt: '' };
   }));
   const savedAt = new Date().toISOString();
+  await prepareAttendanceShell(dojoId);
   const day: PreparedAttendanceDay = {
     dojoId, date, slots, savedAt,
     sessions: sessions.map(session => ({ ...session, savedAt })),

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { startOfDay, endOfDay, subDays } from 'date-fns'
@@ -29,6 +29,7 @@ type AttendanceItem = {
   note?: string | null
   date?: Date
   slotId?: string | null
+  expectedVersion?: number | null
 }
 
 @Injectable()
@@ -61,6 +62,10 @@ export class AttendanceService {
 
     for (const item of items) {
       await this.authz.assertStudentInDojo(item.userId, dojoId)
+      if (item.expectedVersion !== undefined && item.expectedVersion !== null &&
+        (!Number.isSafeInteger(item.expectedVersion) || item.expectedVersion < 0)) {
+        throw new BadRequestException('Versión de asistencia inválida')
+      }
     }
     await this.assertSlotsInDojo(
       dojoId,
@@ -81,6 +86,50 @@ export class AttendanceService {
       }
     }
 
+    if (items.some(item => item.expectedVersion !== undefined)) {
+      const conflict = () => new ConflictException({
+        code: 'ATTENDANCE_CONFLICT',
+        message: 'Otro dispositivo cambió la asistencia. Revisa ambos registros antes de sincronizar.',
+      })
+      try {
+        return await this.prisma.$transaction(async tx => {
+          const saved: Awaited<ReturnType<typeof tx.attendance.findUnique>>[] = []
+          for (const item of items) {
+            const key = { dojoId, userId: item.userId, date: startOfDay(item.date ?? new Date()), slotId: item.slotId ?? '' }
+            const where = { dojoId_userId_date_slotId: key }
+            const current = await tx.attendance.findUnique({ where })
+            const data = { present: Boolean(item.present || item.late), late: Boolean(item.late), takenById,
+              ...(item.note !== undefined ? { note: item.note } : {}) }
+            const identical = (row: typeof current) => row && row.present === data.present && row.late === data.late &&
+              (item.note === undefined || row.note === item.note)
+
+            if (item.expectedVersion !== undefined && (current?.version ?? null) !== item.expectedVersion) {
+              if (identical(current)) { saved.push(current); continue }
+              throw conflict()
+            }
+            if (!current) {
+              saved.push(await tx.attendance.create({ data: { ...key, ...data, version: 1 } }))
+              continue
+            }
+            const result = await tx.attendance.updateMany({
+              where: { ...key, version: current.version }, data: { ...data, version: { increment: 1 } },
+            })
+            if (result.count !== 1) {
+              const newer = await tx.attendance.findUnique({ where })
+              if (identical(newer)) { saved.push(newer); continue }
+              throw conflict()
+            }
+            saved.push(await tx.attendance.findUnique({ where }))
+          }
+          return saved
+        })
+      } catch (err) {
+        // Concurrent creation of the same previously absent record must roll back the entire batch.
+        if ((err as { code?: string }).code === 'P2002') throw conflict()
+        throw err
+      }
+    }
+
     return this.prisma.$transaction(
       items.map((item) => {
         const day = startOfDay(item.date ?? new Date())
@@ -97,12 +146,14 @@ export class AttendanceService {
             },
           },
           update: {
+            version: { increment: 1 },
             present: isPresent,
             late: isLate,
-            note: item.note ?? null,
+            ...(item.note !== undefined ? { note: item.note } : {}),
             takenById,
           },
           create: {
+            version: 1,
             dojoId,
             userId: item.userId,
             present: isPresent,
@@ -142,7 +193,7 @@ export class AttendanceService {
           slotId,
           date: { gte: startOfDay(day), lte: endOfDay(day) },
         },
-        select: { userId: true, present: true, late: true, note: true },
+        select: { userId: true, present: true, late: true, note: true, version: true },
       }),
       this.prisma.studentProfile.findMany({
         where: { dojoId },
@@ -180,6 +231,7 @@ export class AttendanceService {
         present: rec?.present ?? false,
         late: rec?.late ?? false,
         note: rec?.note ?? null,
+        version: rec?.version ?? null,
         regular: regularIds.has(m.userId),
         medicalNotes: profile?.medicalNotes ?? null,
         emergencyName: profile?.emergencyName ?? m.user.emergencyName ?? null,

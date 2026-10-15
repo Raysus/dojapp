@@ -74,6 +74,8 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cached = await caches.match(request)
           if (cached) return cached
+          const canonical = await caches.match(url.origin + url.pathname)
+          if (canonical) return canonical
           const offline = await caches.match('/offline.html')
           if (offline) return offline
           return new Response('Sin conexión', {
@@ -134,6 +136,21 @@ self.addEventListener('notificationclick', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting()
+  if (event.data?.type !== 'PREPARE_ATTENDANCE_SHELL') return
+  const port = event.ports[0]
+  event.waitUntil((async () => {
+    try {
+      const route = new URL(event.data.route, self.location.origin)
+      if (route.origin !== self.location.origin || !/^\\/dojos\\/[^/]+\\/attendance$/.test(route.pathname) || route.search) throw new Error('route')
+      const urls = (event.data.assets ?? []).map(value => new URL(value, self.location.origin))
+      if (urls.some(url => url.origin !== self.location.origin || !url.pathname.startsWith('/assets/'))) throw new Error('asset')
+      const cache = await caches.open(CACHE)
+      await cache.addAll([...urls.map(url => url.href), route.href])
+      port?.postMessage({ ok: true })
+    } catch {
+      port?.postMessage({ ok: false })
+    }
+  })())
 })
 `
 

@@ -4,7 +4,12 @@ import type { ClassPlan } from '../services/lessonPlans.service';
 
 export const ATTENDANCE_DRAFTS_CHANGED = 'dojirapp:attendance-drafts-changed';
 
-export type AttendanceDraftItem = { userId: string; name: string; present: boolean; late?: boolean };
+export type AttendanceBaseline = { present: boolean; late?: boolean };
+export type AttendanceDraftItem = {
+  userId: string; name: string; present: boolean; late?: boolean;
+  version?: number | null;
+  baseline?: AttendanceBaseline;
+};
 
 export type AttendanceDraft = {
   dojoId: string;
@@ -131,6 +136,35 @@ export async function clearSyncedAttendanceDraft(draft: AttendanceDraft): Promis
   });
 }
 
+export async function replaceAttendanceDraft(original: AttendanceDraft, next: AttendanceDraft): Promise<boolean> {
+  const key = draftKey(original.dojoId, original.date, original.slotId);
+  return writeDraft(key, async () => {
+    if (await getRaw(key) !== JSON.stringify(original)) return false;
+    await setRaw(key, JSON.stringify(next));
+    window.dispatchEvent(new Event(ATTENDANCE_DRAFTS_CHANGED));
+    return true;
+  });
+}
+
+/** Rebase only later local edits against a successful upload from this same queue. */
+export async function rebaseAttendanceDraft(original: AttendanceDraft, confirmed: AttendanceDraftItem[]): Promise<void> {
+  const key = draftKey(original.dojoId, original.date, original.slotId);
+  await writeDraft(key, async () => {
+    const raw = await getRaw(key);
+    if (!raw || raw === JSON.stringify(original)) return;
+    const newer = JSON.parse(raw) as AttendanceDraft;
+    const byId = new Map(confirmed.map(row => [row.userId, row]));
+    const originalById = new Map(original.items.map(row => [row.userId, row]));
+    newer.items = newer.items.map(row => {
+      const saved = byId.get(row.userId);
+      return saved && row.version === originalById.get(row.userId)?.version
+        ? { ...row, version: saved.version, baseline: { present: saved.present, late: saved.late } } : row;
+    });
+    await setRaw(key, JSON.stringify(newer));
+    window.dispatchEvent(new Event(ATTENDANCE_DRAFTS_CHANGED));
+  });
+}
+
 /** Safety data travels with the roster so the tatami shows it without internet. */
 export type AttendanceRosterStudent = {
   userId: string;
@@ -144,6 +178,8 @@ export type CachedAttendanceRow = AttendanceRosterStudent & {
   present: boolean;
   late?: boolean;
   regular?: boolean;
+  version?: number | null;
+  baseline?: AttendanceBaseline;
 };
 
 export type AttendanceSessionCache = {

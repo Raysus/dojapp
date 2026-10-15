@@ -51,6 +51,7 @@ export class AttendanceController {
             takenById,
             items: items.map((item) => ({
                 userId: item.userId,
+                expectedVersion: item.expectedVersion,
                 present: item.present,
                 late: item.late,
                 note: item.note,

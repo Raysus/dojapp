@@ -15,10 +15,15 @@ import {
   saveAttendanceRoster,
   saveAttendanceSession,
   rememberSyncedAttendance,
+  rebaseAttendanceDraft,
+  replaceAttendanceDraft,
   saveScheduleCache,
   type CachedClassSlot,
   type AttendanceDraft,
+  type AttendanceDraftItem,
+  type AttendanceBaseline,
 } from '../platform/attendanceDraft';
+import { reviewAttendance, type AttendanceReview } from '../platform/attendanceConflict';
 import {
   currentTime,
   pickDefaultSlot,
@@ -43,6 +48,7 @@ import TatamiBoard from '../components/TatamiBoard';
 import TatamiPinDialog from '../components/TatamiPinDialog';
 import ClassPlanPanel from '../components/lessonPlan/ClassPlanPanel';
 import AttendanceOfflinePreparation from '../components/AttendanceOfflinePreparation';
+import AttendanceConflictReview from '../components/AttendanceConflictReview';
 import { cacheClassPlan, cachedClassPlan } from '../platform/lessonPlan';
 import { getClassPlan, type ClassPlan } from '../services/lessonPlans.service';
 import { IconDojo, IconUser } from '../components/icons';
@@ -52,13 +58,15 @@ type Safety = {
   emergencyName?: string | null;
   emergencyPhone?: string | null;
 };
-type AttendanceRow = Safety & { userId: string; name: string; present: boolean; late: boolean };
+type AttendanceRow = Safety & AttendanceDraftItem & { late: boolean };
 type NamedRow = Safety & {
   userId: string;
   name: string;
   present?: boolean;
   late?: boolean;
   regular?: boolean;
+  version?: number | null;
+  baseline?: AttendanceBaseline;
 };
 
 function toISODate(d: Date) {
@@ -80,6 +88,8 @@ function toRows(items: NamedRow[], safetyById?: Map<string, Safety>): Attendance
       name: item.name,
       present: Boolean(item.present) || Boolean(item.late),
       late: Boolean(item.late),
+      version: item.version,
+      baseline: item.baseline ?? (item.version !== undefined ? { present: Boolean(item.present || item.late), late: Boolean(item.late) } : undefined),
       medicalNotes: item.medicalNotes ?? safety?.medicalNotes ?? null,
       emergencyName: item.emergencyName ?? safety?.emergencyName ?? null,
       emergencyPhone: item.emergencyPhone ?? safety?.emergencyPhone ?? null,
@@ -88,7 +98,7 @@ function toRows(items: NamedRow[], safetyById?: Map<string, Safety>): Attendance
 }
 
 function draftItems(items: AttendanceRow[]) {
-  return items.map(({ userId, name, present, late }) => ({ userId, name, present, late }));
+  return items.map(({ userId, name, present, late, version, baseline }) => ({ userId, name, present, late, version, baseline }));
 }
 
 function rowClass(item: AttendanceRow) {
@@ -122,6 +132,8 @@ export default function DojoAttendance() {
   const [cacheRevision, setCacheRevision] = useState(0);
   const attendanceRevision = useRef(0);
   const syncInProgress = useRef(false);
+  const [conflictReview, setConflictReview] = useState<{ draft: AttendanceDraft; review: AttendanceReview } | null>(null);
+  const blockedReview = useRef(false);
   const activeSelection = useRef('');
   activeSelection.current = `${dojoId}:${date}:${slotId}`;
   const [pendingDrafts, setPendingDrafts] = useState<AttendanceDraft[]>([]);
@@ -345,7 +357,7 @@ export default function DojoAttendance() {
   }, [dojoId, date, online, slotId, scheduleReady, slots, cacheRevision]);
 
   const syncPendingDrafts = useCallback(async () => {
-    if (!online || !dojoId || syncInProgress.current) return;
+    if (!online || !dojoId || syncInProgress.current || blockedReview.current) return;
     syncInProgress.current = true;
     setSaving(true);
     setError(null);
@@ -356,18 +368,45 @@ export default function DojoAttendance() {
         setSyncingDraftKey(key);
         // If a draft changes during upload, retry its newest snapshot once before moving on.
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const latest = await loadAttendanceDraft(dojoId, draft.date, draft.slotId);
+          let latest = await loadAttendanceDraft(dojoId, draft.date, draft.slotId);
           if (!latest?.pendingSync || !latest.items.length) break;
+          const reconcile = async () => {
+            const remote = await getAttendanceForDate(dojoId, latest!.date, latest!.slotId);
+            const review = reviewAttendance(latest!.items, remote);
+            if (review.conflicts.length) {
+              blockedReview.current = true;
+              setConflictReview({ draft: latest!, review });
+              setError('Hay cambios de otro dispositivo que necesitan revisión. Tus borradores siguen guardados.');
+              return false;
+            }
+            const updated = { ...latest!, items: review.items };
+            if (!await replaceAttendanceDraft(latest!, updated)) return false;
+            latest = updated;
+            return true;
+          };
+          if (latest.items.some(item => item.version === undefined) && !await reconcile()) return;
+          const upload = latest;
+          let confirmedItems: AttendanceDraftItem[];
           try {
-            await markAttendance(dojoId, latest.items.map(item => ({
+            const savedRows = await markAttendance(dojoId, upload.items.map(item => ({
               userId: item.userId,
               present: item.present,
               late: item.late,
-              date: latest.date,
-              slotId: latest.slotId ?? '',
+              date: upload.date,
+              slotId: upload.slotId ?? '',
+              expectedVersion: item.version ?? null,
             })));
+            const savedById = new Map(savedRows.map(row => [row.userId, row]));
+            confirmedItems = latest.items.map(item => {
+              const savedRow = savedById.get(item.userId);
+              return savedRow ? { ...item, version: savedRow.version, baseline: { present: savedRow.present, late: savedRow.late } } : item;
+            });
           } catch (e) {
             const response = (e as { response?: { status?: number; data?: unknown } }).response;
+            if (response?.status === 409) {
+              if (!await reconcile()) return;
+              continue;
+            }
             if (response?.status === 403 && isDemoBlock(response.data)) {
               await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
               setDemoReadOnly(true);
@@ -387,7 +426,15 @@ export default function DojoAttendance() {
             }
             throw e;
           }
-          await rememberSyncedAttendance(latest);
+          await rememberSyncedAttendance({ ...latest, items: confirmedItems });
+          await rebaseAttendanceDraft(latest, confirmedItems);
+          if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
+            const confirmedById = new Map(confirmedItems.map(row => [row.userId, row]));
+            setItems(previous => previous.map(row => {
+              const confirmed = confirmedById.get(row.userId);
+              return confirmed ? { ...row, version: confirmed.version, baseline: confirmed.baseline } : row;
+            }));
+          }
           if (!await clearSyncedAttendanceDraft(latest)) continue;
           if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
             setPendingSync(false);
@@ -405,6 +452,29 @@ export default function DojoAttendance() {
       await refreshPendingDrafts();
     }
   }, [online, dojoId, refreshPendingDrafts]);
+
+  const resolveConflict = async (resolved: AttendanceDraftItem[]) => {
+    if (!conflictReview) return;
+    setSaving(true);
+    try {
+      const next = { ...conflictReview.draft, items: resolved, updatedAt: new Date().toISOString() };
+      if (!await replaceAttendanceDraft(conflictReview.draft, next)) {
+        setError('La copia local cambió durante la revisión. Vuelve a sincronizar para revisar su última versión.');
+      } else {
+        if (!resolved.length) await clearSyncedAttendanceDraft(next);
+        setCacheRevision(value => value + 1);
+        setError(null);
+      }
+      setConflictReview(null);
+      blockedReview.current = false;
+      await refreshPendingDrafts();
+      await syncPendingDrafts();
+    } catch {
+      setError('No se pudo guardar la revisión. Las copias siguen disponibles.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const pendingSignature = pendingDrafts.map(draft => `${draft.date}:${draft.slotId ?? ''}:${draft.updatedAt}`).join('|');
   useEffect(() => {
@@ -438,7 +508,7 @@ export default function DojoAttendance() {
   };
 
   const cycle = (userId: string) => {
-    if (demoReadOnly) return;
+    if (demoReadOnly || blockedReview.current) return;
     setSaved(false);
     setItems(prev => {
       const next = prev.map(i =>
@@ -450,7 +520,7 @@ export default function DojoAttendance() {
   };
 
   const mark = (userId: string, status: 'present' | 'absent' | 'late') => {
-    if (demoReadOnly) return;
+    if (demoReadOnly || blockedReview.current) return;
     setSaved(false);
     setItems(prev => {
       const next = prev.map(i =>
@@ -462,7 +532,7 @@ export default function DojoAttendance() {
   };
 
   const save = async () => {
-    if (!dojoId) return;
+    if (!dojoId || blockedReview.current) return;
     attendanceRevision.current += 1;
     try {
       setSaving(true);
@@ -565,7 +635,7 @@ export default function DojoAttendance() {
             setPinMode('exit');
           }}
           classPlan={classPlan}
-          readOnly={demoReadOnly}
+          readOnly={demoReadOnly || Boolean(conflictReview)}
         />
         {pinDialog}
       </>
@@ -639,7 +709,7 @@ export default function DojoAttendance() {
             accent="success"
           />
           <div className="attendanceActions">
-            <button className="button" type="button" onClick={() => void save()} disabled={saving || loading || demoReadOnly}>
+            <button className="button" type="button" onClick={() => void save()} disabled={saving || loading || demoReadOnly || Boolean(conflictReview)}>
               {saving
                 ? 'Guardando…'
                 : !online
@@ -688,6 +758,12 @@ export default function DojoAttendance() {
         />
       ) : null}
 
+      {conflictReview ? <AttendanceConflictReview
+        key={`${conflictReview.draft.date}:${conflictReview.draft.slotId}:${conflictReview.draft.updatedAt}`}
+        review={conflictReview.review} date={conflictReview.draft.date} busy={saving}
+        onResolve={resolved => void resolveConflict(resolved)}
+      /> : null}
+
       {pendingDrafts.length ? (
         <section className="card" aria-labelledby="attendance-outbox-title">
           <div className="row between" style={{ gap: 12, flexWrap: 'wrap' }}>
@@ -699,7 +775,7 @@ export default function DojoAttendance() {
               className="button secondary"
               type="button"
               onClick={() => void syncPendingDrafts()}
-              disabled={!online || saving}
+              disabled={!online || saving || Boolean(conflictReview)}
             >
               {syncingDraftKey ? 'Sincronizando…' : online ? 'Sincronizar ahora' : 'Esperando conexión'}
             </button>
@@ -791,7 +867,7 @@ export default function DojoAttendance() {
                   type="button"
                   className="attendanceRow"
                   onClick={() => cycle(i.userId)}
-                  disabled={demoReadOnly}
+                  disabled={demoReadOnly || Boolean(conflictReview)}
                 >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}
