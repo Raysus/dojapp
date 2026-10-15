@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getNetworkErrorMessage, useNetworkStatus } from '../hooks/useNetworkStatus';
 import { getAttendanceForDate, markAttendance } from '../services/professor.service';
 import { getDojoSchedule } from '../services/schedule.service';
 import {
   clearAttendanceDraft,
+  listPendingAttendanceDrafts,
   loadAttendanceDraft,
   loadAttendanceRoster,
   loadScheduleCache,
@@ -12,6 +13,7 @@ import {
   saveAttendanceRoster,
   saveScheduleCache,
   type CachedClassSlot,
+  type AttendanceDraft,
 } from '../platform/attendanceDraft';
 import {
   currentTime,
@@ -112,6 +114,10 @@ export default function DojoAttendance() {
   const [slots, setSlots] = useState<CachedClassSlot[]>([]);
   const [scheduleReady, setScheduleReady] = useState(false);
   const [slotId, setSlotId] = useState('');
+  const attendanceRevision = useRef(0);
+  const syncInProgress = useRef(false);
+  const [pendingDrafts, setPendingDrafts] = useState<AttendanceDraft[]>([]);
+  const [syncingDraftKey, setSyncingDraftKey] = useState<string | null>(null);
   const requestedSlot = useRef(searchParams.get('slot'));
   const slotPickedFor = useRef<string | null>(null);
 
@@ -155,6 +161,15 @@ export default function DojoAttendance() {
 
   const currentSlot = slots.find(s => s.id === slotId) ?? null;
   const [classPlan, setClassPlanValue] = useState<ClassPlan | null>(null);
+
+  const refreshPendingDrafts = useCallback(async () => {
+    if (!dojoId) return;
+    setPendingDrafts(await listPendingAttendanceDrafts(dojoId));
+  }, [dojoId]);
+
+  useEffect(() => {
+    void refreshPendingDrafts();
+  }, [refreshPendingDrafts]);
 
   useEffect(() => {
     if (!dojoId || !scheduleReady) return;
@@ -299,51 +314,65 @@ export default function DojoAttendance() {
     };
   }, [dojoId, date, online, slotId, scheduleReady]);
 
-  useEffect(() => {
-    if (!online || !pendingSync || !dojoId || !items.length) return;
-    let cancelled = false;
-    async function flush() {
-      try {
-        setSaving(true);
-        await markAttendance(
-          dojoId!,
-          items.map(i => ({
-            userId: i.userId,
-            present: i.present,
-            late: i.late,
-            date,
-            slotId,
-          })),
-        );
-        if (cancelled) return;
-        await clearAttendanceDraft(dojoId!, date, slotId || undefined);
-        setPendingSync(false);
-        setSaved(true);
-        setError(null);
-      } catch (e) {
-        const response = (e as { response?: { status?: number; data?: unknown } }).response;
-        if (response?.status === 403 && isDemoBlock(response.data)) {
-          await clearAttendanceDraft(dojoId!, date, slotId || undefined);
-          if (cancelled) return;
-          setDemoReadOnly(true);
-          setPendingSync(false);
-          setError('La escuela de ejemplo no admite cambios. Se descartó este borrador local.');
+  const syncPendingDrafts = useCallback(async () => {
+    if (!online || !dojoId || syncInProgress.current) return;
+    syncInProgress.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const queued = await listPendingAttendanceDrafts(dojoId);
+      for (const draft of queued) {
+        const key = `${draft.date}:${draft.slotId ?? ''}`;
+        setSyncingDraftKey(key);
+        // If a draft changes during upload, retry its newest snapshot once before moving on.
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const latest = await loadAttendanceDraft(dojoId, draft.date, draft.slotId);
+          if (!latest?.pendingSync || !latest.items.length) break;
           try {
-            const fresh = await getAttendanceForDate(dojoId!, date, slotId);
-            if (!cancelled) setItems(toRows(fresh));
-          } catch {
-            // Keep the visible roster; no unpersisted attendance draft remains.
+            await markAttendance(dojoId, latest.items.map(item => ({
+              userId: item.userId,
+              present: item.present,
+              late: item.late,
+              date: latest.date,
+              slotId: latest.slotId ?? '',
+            })));
+          } catch (e) {
+            const response = (e as { response?: { status?: number; data?: unknown } }).response;
+            if (response?.status === 403 && isDemoBlock(response.data)) {
+              await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
+              setDemoReadOnly(true);
+              setError('La escuela de ejemplo no admite cambios. Se descartó el borrador local.');
+              break;
+            }
+            throw e;
           }
+          const newest = await loadAttendanceDraft(dojoId, latest.date, latest.slotId);
+          if (!newest?.pendingSync) break;
+          if (newest.updatedAt !== latest.updatedAt) continue;
+          await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
+          if (latest.date === date && (latest.slotId ?? '') === slotId) {
+            setPendingSync(false);
+            setSaved(true);
+          }
+          break;
         }
-      } finally {
-        if (!cancelled) setSaving(false);
       }
+    } catch (e) {
+      setError(getNetworkErrorMessage(e) ?? 'No se pudo sincronizar toda la asistencia pendiente. Se conservaron los borradores.');
+    } finally {
+      setSyncingDraftKey(null);
+      syncInProgress.current = false;
+      setSaving(false);
+      await refreshPendingDrafts();
     }
-    void flush();
-    return () => {
-      cancelled = true;
-    };
-  }, [online, pendingSync, dojoId, date, slotId, items]);
+  }, [online, dojoId, date, slotId, refreshPendingDrafts]);
+
+  const pendingSignature = pendingDrafts.map(draft => `${draft.date}:${draft.slotId ?? ''}:${draft.updatedAt}`).join('|');
+  useEffect(() => {
+    if (!online || !pendingDrafts.length) return;
+    const timer = window.setTimeout(() => void syncPendingDrafts(), 700);
+    return () => window.clearTimeout(timer);
+  }, [online, pendingDrafts.length, pendingSignature, syncPendingDrafts]);
 
   const presentCount = useMemo(
     () => items.filter(i => i.present || i.late).length,
@@ -353,14 +382,15 @@ export default function DojoAttendance() {
 
   const persistDraft = (next: AttendanceRow[]) => {
     if (!dojoId) return;
+    attendanceRevision.current += 1;
     void saveAttendanceDraft({
       dojoId,
       date,
       slotId: slotId || undefined,
       items: draftItems(next),
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(Date.now() + attendanceRevision.current).toISOString(),
       pendingSync: true,
-    });
+    }).then(refreshPendingDrafts);
     setPendingSync(true);
   };
 
@@ -390,6 +420,7 @@ export default function DojoAttendance() {
 
   const save = async () => {
     if (!dojoId) return;
+    attendanceRevision.current += 1;
     try {
       setSaving(true);
       setError(null);
@@ -399,9 +430,10 @@ export default function DojoAttendance() {
         date,
         slotId: slotId || undefined,
         items: draftItems(items),
-        updatedAt: new Date().toISOString(),
+        updatedAt: new Date(Date.now() + attendanceRevision.current).toISOString(),
         pendingSync: true,
       });
+      await refreshPendingDrafts();
 
       if (!online) {
         setPendingSync(true);
@@ -421,6 +453,7 @@ export default function DojoAttendance() {
         })),
       );
       await clearAttendanceDraft(dojoId, date, slotId || undefined);
+      await refreshPendingDrafts();
       setPendingSync(false);
       setSaved(true);
     } catch (e) {
@@ -633,6 +666,60 @@ export default function DojoAttendance() {
           </p>
         ) : null}
       </div>
+
+      {pendingDrafts.length ? (
+        <section className="card" aria-labelledby="attendance-outbox-title">
+          <div className="row between" style={{ gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h3 id="attendance-outbox-title">Asistencias pendientes ({pendingDrafts.length})</h3>
+              <p className="muted">Quedan guardadas en este dispositivo hasta confirmar la sincronización.</p>
+            </div>
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => void syncPendingDrafts()}
+              disabled={!online || saving}
+            >
+              {syncingDraftKey ? 'Sincronizando…' : online ? 'Sincronizar ahora' : 'Esperando conexión'}
+            </button>
+          </div>
+          <ul className="content-list" style={{ marginTop: 12 }}>
+            {pendingDrafts.map(draft => {
+              const className = slots.find(slot => slot.id === draft.slotId)?.name ?? 'Lista del día';
+              const key = `${draft.date}:${draft.slotId ?? ''}`;
+              const updated = new Date(draft.updatedAt);
+              const updatedLabel = Number.isNaN(updated.getTime())
+                ? 'Hora desconocida'
+                : updated.toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
+              return (
+                <li key={key} className="row between" style={{ gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <strong>{new Date(`${draft.date}T12:00:00`).toLocaleDateString('es-CL')} · {className}</strong>
+                    <div className="muted">{draft.items.length} alumnos · Guardado {updatedLabel}</div>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="pill">{syncingDraftKey === key ? 'Sincronizando' : 'Pendiente'}</span>
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => {
+                        if (draft.date === date) setSlotId(draft.slotId ?? '');
+                        else {
+                          requestedSlot.current = draft.slotId ?? null;
+                          slotPickedFor.current = null;
+                          setDate(draft.date);
+                        }
+                      }}
+                    >
+                      Abrir lista
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {dojoId && scheduleReady ? (
         <ClassPlanPanel

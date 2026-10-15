@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   loadAttendanceDraft,
+  listPendingAttendanceDrafts,
   loadAttendanceRoster,
   loadScheduleCache,
   saveAttendanceDraft,
@@ -40,6 +41,22 @@ describe('attendance roster', () => {
     expect((await loadAttendanceDraft('dojo-1', '2026-09-29', 'kids'))?.items[0].userId).toBe('a');
     expect((await loadAttendanceDraft('dojo-1', '2026-09-29'))?.items[0].userId).toBe('b');
     expect(await loadAttendanceDraft('dojo-1', '2026-09-29', 'adults')).toBeNull();
+  });
+
+  it('lists pending drafts across dates and classes for only the selected dojo', async () => {
+    const draft = (date: string, slotId?: string, pendingSync = true) => ({
+      dojoId: 'dojo-1', date, slotId, updatedAt: `${date}T18:00:00.000Z`, pendingSync,
+      items: [{ userId: 'a', name: 'Ana', present: true }],
+    });
+    await saveAttendanceDraft(draft('2026-09-30', 'adults'));
+    await saveAttendanceDraft(draft('2026-09-29', 'kids'));
+    await saveAttendanceDraft(draft('2026-09-28', undefined, false));
+    await saveAttendanceDraft({ ...draft('2026-09-27'), dojoId: 'dojo-2' });
+
+    await expect(listPendingAttendanceDrafts('dojo-1')).resolves.toEqual([
+      draft('2026-09-29', 'kids'),
+      draft('2026-09-30', 'adults'),
+    ]);
   });
 
   it('caches the weekly schedule for offline use', async () => {

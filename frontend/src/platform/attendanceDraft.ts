@@ -13,6 +13,10 @@ export type AttendanceDraft = {
   pendingSync: boolean;
 };
 
+function draftPrefix(dojoId: string) {
+  return `attendance_draft:${dojoId}:`;
+}
+
 function draftKey(dojoId: string, date: string, slotId?: string) {
   return slotId ? `attendance_draft:${dojoId}:${date}:${slotId}` : `attendance_draft:${dojoId}:${date}`;
 }
@@ -53,6 +57,38 @@ export async function loadAttendanceDraft(
   } catch {
     return null;
   }
+}
+
+/** Lists unsynced attendance across dates and classes for the current dojo. */
+export async function listPendingAttendanceDrafts(dojoId: string): Promise<AttendanceDraft[]> {
+  let keys: string[];
+  if (Capacitor.isNativePlatform()) {
+    const result = await Preferences.keys();
+    keys = result.keys.filter(key => key.startsWith(draftPrefix(dojoId)));
+  } else {
+    keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .filter((key): key is string => key?.startsWith(draftPrefix(dojoId)) ?? false);
+  }
+
+  const drafts = await Promise.all(keys.map(async key => {
+    const raw = await getRaw(key);
+    if (!raw) return null;
+    try {
+      const value = JSON.parse(raw) as AttendanceDraft;
+      if (
+        value?.dojoId !== dojoId ||
+        !value.pendingSync ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value.date) ||
+        !Array.isArray(value.items) ||
+        !value.items.length
+      ) return null;
+      return value;
+    } catch {
+      return null;
+    }
+  }));
+  return drafts.filter((draft): draft is AttendanceDraft => Boolean(draft))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.slotId ?? '').localeCompare(b.slotId ?? ''));
 }
 
 export async function saveAttendanceDraft(draft: AttendanceDraft): Promise<void> {
