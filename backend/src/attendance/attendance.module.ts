@@ -1,3 +1,5 @@
+import { ClassClosureController } from './class-closure.controller'
+import { ClassClosureService } from './class-closure.service'
 import { MakeupPromotionService } from './makeup-promotion.service'
 import { Module } from '@nestjs/common'
 import { AttendanceController } from './attendance.controller'
@@ -9,8 +11,8 @@ import { ClassRequestsService } from './class-requests.service'
 
 @Module({
   imports: [PrismaModule, AuthorizationModule],
-  controllers: [AttendanceController, ClassRequestsController],
-  providers: [AttendanceService, ClassRequestsService, MakeupPromotionService],
+  controllers: [AttendanceController, ClassRequestsController, ClassClosureController],
+  providers: [AttendanceService, ClassRequestsService, MakeupPromotionService, ClassClosureService],
   exports: [AttendanceService],
 })
 export class AttendanceModule {}

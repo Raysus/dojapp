@@ -20,6 +20,7 @@ import {
   shiftDay,
   staffDuesNotice,
   wantsFeeReminder,
+  makeupNotice,
   type PushMessage,
 } from './push.rules'
 import { sendFcm } from './push.fcm'
@@ -67,6 +68,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   private timers: NodeJS.Timeout[] = []
   private publicKey: string | null = null
   private ready = false
+  private makeupRunning = false
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -77,6 +79,11 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     first.unref()
     every.unref()
     this.timers.push(first, every)
+    const makeups = setInterval(() => void this.runMakeupNotifications(), 60_000)
+    const firstMakeups = setTimeout(() => void this.runMakeupNotifications(), 10_000)
+    makeups.unref()
+    firstMakeups.unref()
+    this.timers.push(makeups, firstMakeups)
   }
 
   onModuleDestroy() {
@@ -194,6 +201,51 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     } catch (err) {
       this.logger.warn(`Reminder tick failed: ${(err as Error).message}`)
     }
+  }
+
+  /** A leased durable outbox also covers promotions made by the scheduler and roster changes. */
+  async runMakeupNotifications(now = new Date()) {
+    if (this.makeupRunning) return
+    this.makeupRunning = true
+    try {
+      const candidates = await this.prisma.makeupNotification.findMany({
+        where: { processedAt: null, nextAttemptAt: { lte: now } }, orderBy: { createdAt: 'asc' }, take: 30,
+      })
+      for (const event of candidates) {
+        const claim = await this.prisma.makeupNotification.updateMany({ where: { id: event.id, processedAt: null, nextAttemptAt: { lte: now } },
+          data: { nextAttemptAt: new Date(now.getTime() + 5 * 60_000), attempts: { increment: 1 } } })
+        if (!claim.count) continue
+        try {
+          const notice = await this.prisma.absenceNotice.findUnique({ where: { id: event.noticeId }, include: { dojo: { select: { name: true } }, student: { select: { name: true } } } })
+          // Ignore superseded reservations, and re-check membership/links at delivery time.
+          if (notice && notice.makeupNoticeVersion === event.version && notice.makeupStatus === event.state && notice.makeupDate?.getTime() === event.makeupDate.getTime() && notice.makeupSlotId === event.makeupSlotId &&
+            await this.prisma.dojoMembership.findUnique({ where: { userId_dojoId: { dojoId: notice.dojoId, userId: notice.studentId } } }).then(row => row?.role === DojoRole.STUDENT)) {
+            const [slot, links] = await Promise.all([
+              this.prisma.classSlot.findFirst({ where: { id: event.makeupSlotId, dojoId: notice.dojoId } }),
+              this.prisma.guardianLink.findMany({ where: { studentId: notice.studentId, dojoId: notice.dojoId }, select: { guardianId: true } }),
+            ])
+            const audience = await this.audience([notice.studentId, ...links.map(link => link.guardianId)])
+            if (!(await this.ensureKeys())) throw new Error('Push no disponible')
+            let failed = false
+            for (const userId of new Set([notice.studentId, ...links.map(link => link.guardianId)])) {
+              if (!allowsNotice(audience.prefs.get(userId) ?? null, 'class')) continue
+              const message = makeupNotice({ state: event.state, dojoName: notice.dojo.name,
+                date: event.makeupDate.toISOString().slice(0, 10), className: slot?.name ?? 'Clase', time: slot?.startTime ?? '',
+                childName: userId === notice.studentId ? undefined : notice.student.name })
+              if (!await this.deliver(userId, `makeup:${event.id}:${userId}`, message, audience.devices.get(userId) ?? [])) failed = true
+            }
+            if (failed) throw new Error('Envío pendiente')
+          }
+          await this.prisma.makeupNotification.update({ where: { id: event.id }, data: { processedAt: new Date() } })
+        } catch {
+          // Bounded backoff; no reasons, names or push tokens enter logs.
+          await this.prisma.makeupNotification.updateMany({ where: { id: event.id, processedAt: null }, data: {
+            nextAttemptAt: new Date(now.getTime() + Math.min(60, 2 ** Math.min(event.attempts, 6)) * 60_000),
+          } })
+        }
+      }
+    } catch { this.logger.warn('No se pudo procesar la cola de avisos de recuperaciones') }
+    finally { this.makeupRunning = false }
   }
 
   private async remindClasses(day: string, slot: 'eve' | 'day') {
@@ -359,8 +411,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async deliver(userId: string, dedupeKey: string, message: PushMessage, devices: DeviceRow[]) {
-    if (!devices.length) return
-    if (!(await this.claim(dedupeKey, userId))) return
+    if (!devices.length) return true
+    if (!(await this.claim(dedupeKey, userId))) return true
     let sent = 0
     for (const device of devices) {
       if (device.kind === 'fcm') {
@@ -378,6 +430,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       if (await this.sendWeb(device, message)) sent += 1
     }
     if (sent === 0) await this.release(dedupeKey)
+    return sent > 0
   }
 
   private async claim(dedupeKey: string, userId: string) {

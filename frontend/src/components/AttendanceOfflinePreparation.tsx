@@ -1,3 +1,5 @@
+import { useAuth } from '../auth/AuthContext';
+import { slotTimeLabel } from '../platform/schedule';
 import { useEffect, useRef, useState } from 'react';
 import { loadPreparedAttendanceDay, type PreparedAttendanceDay } from '../platform/attendanceDraft';
 import { prepareAttendanceDay } from '../services/offlineAttendance.service';
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export default function AttendanceOfflinePreparation({ dojoId, date, online, onPrepared }: Props) {
+  const { user } = useAuth();
   const [day, setDay] = useState<PreparedAttendanceDay | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +38,7 @@ export default function AttendanceOfflinePreparation({ dojoId, date, online, onP
     setBusy(true);
     setError(null);
     try {
-      const prepared = await prepareAttendanceDay(dojoId, date);
+      const prepared = await prepareAttendanceDay(dojoId, date, user?.sub);
       if (selection.current === target) {
         setDay(prepared);
         onPrepared(prepared);
@@ -52,12 +55,16 @@ export default function AttendanceOfflinePreparation({ dojoId, date, online, onP
   return (
     <section className="card" aria-labelledby="offline-day-title">
       <h3 id="offline-day-title">Jornada sin conexión</h3>
-      <p className="muted">Descarga las listas y los planes de todas las clases de la fecha seleccionada en este dispositivo.</p>
+      <p className="muted">Descarga horarios, listas con recuperaciones confirmadas, planes y cierres de las clases de esta fecha. La copia no recibe cambios hasta actualizarla.</p>
       <p role="status">
         {day
           ? `Disponible sin conexión · ${day.sessions.filter(session => session.slotId).length} clases y lista del día · Descargado ${new Date(day.savedAt).toLocaleString('es-CL')}`
           : 'Esta jornada aún no está preparada completa para trabajar sin señal.'}
       </p>
+      {day ? <ul className="content-list">{day.sessions.map(session => {
+        const slot = day.slots.find(item => item.id === session.slotId);
+        return <li key={session.slotId}><strong>{slot ? `${slot.name} · ${slotTimeLabel(slot)}` : 'Lista del día'}</strong><p className="muted">{session.items.length} alumnos · {session.items.filter(row => row.makeup).length} recuperaciones · {session.classPlan?.plan?.title ?? 'Sin plan asignado'}</p><span className="pill">Descargado</span></li>;
+      })}</ul> : null}
       <button className="button secondary" type="button" onClick={() => void prepare()} disabled={!online || busy}>
         {busy ? 'Preparando jornada…' : day ? 'Actualizar jornada descargada' : 'Preparar jornada sin conexión'}
       </button>

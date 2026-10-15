@@ -1,3 +1,4 @@
+import { queueMakeupNotification } from './makeup-notification'
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
@@ -105,6 +106,7 @@ export class ClassRequestsService {
     return this.prisma.$transaction(async tx => {
       const notice = await this.lockedNotice(tx, dojoId, id, reference.makeupSlotId)
       const updated = await tx.absenceNotice.update({ where: { id }, data: { status: 'CANCELLED', makeupStatus: 'CANCELLED', makeupQueuedAt: null }, include })
+      await queueMakeupNotification(tx, notice, updated)
       if (notice.makeupSlotId) await promoteSlotMakeups(tx, dojoId, notice.makeupSlotId, actorId)
       return updated
     })
@@ -133,6 +135,8 @@ export class ClassRequestsService {
       } })
       if (notice.makeupSlotId) await promoteSlotMakeups(tx, dojoId, notice.makeupSlotId, actorId)
       const updated = await tx.absenceNotice.findUniqueOrThrow({ where: { id }, include })
+      // Confirmation is already enqueued by FIFO promotion; other reviewed changes are queued here.
+      if (updated.makeupStatus !== 'CONFIRMED') await queueMakeupNotification(tx, notice, updated)
       await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'ABSENCE_NOTICE', entityId: id, action: 'ABSENCE_REVIEWED',
         summary: `${notice.student.name} · Ausencia ${notice.date.toISOString().slice(0, 10)}: ${dto.status === 'JUSTIFIED' ? 'justificada' : 'rechazada'}${notice.makeupDate ? ` · Recuperación: ${updated.makeupStatus === 'CONFIRMED' ? 'confirmada' : updated.makeupStatus === 'WAITLISTED' ? 'en espera' : 'cancelada'}` : ''}`.slice(0, 400),
       } })

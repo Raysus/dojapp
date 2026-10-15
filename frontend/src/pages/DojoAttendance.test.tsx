@@ -12,6 +12,11 @@ import {
   saveAttendanceRoster, saveScheduleCache,
 } from '../platform/attendanceDraft';
 
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { sub: 'prof', role: 'PROFESSOR' } }) }));
+vi.mock('../services/operationSession', () => ({ currentOperationActor: () => 'prof', operationToken: async () => 'test-token' }));
+vi.mock('../services/operationSchools.service', () => ({ refreshOperationSchools: async () => [{ id: 'd1', name: 'Escuela' }], cachedOperationSchools: async () => [] }));
+vi.mock('../services/classClosure.service', () => ({ getClassClosure: async () => ({ current: null, previous: null }) }));
+vi.mock('../components/ClassClosurePanel', () => ({ default: () => null }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: vi.fn(), getNetworkErrorMessage: () => null }));
 vi.mock('../services/professor.service', () => ({ getAttendanceForDate: vi.fn(), markAttendance: vi.fn() }));
 vi.mock('../services/schedule.service', () => ({ getDojoSchedule: vi.fn() }));
@@ -62,8 +67,8 @@ describe('offline attendance queue', () => {
       <Routes><Route path="/dojos/:dojoId/attendance" element={<DojoAttendance />} /></Routes>
     </MemoryRouter>);
     await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(2), { timeout: 2500 });
-    expect(markAttendance).toHaveBeenNthCalledWith(1, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-29', slotId: 'kids', expectedVersion: null }]);
-    expect(markAttendance).toHaveBeenNthCalledWith(2, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-30', slotId: '', expectedVersion: null }]);
+    expect(markAttendance).toHaveBeenNthCalledWith(1, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-29', slotId: 'kids', expectedVersion: null }], 'test-token');
+    expect(markAttendance).toHaveBeenNthCalledWith(2, 'd1', [{ userId: 'ana', present: true, late: undefined, date: '2026-09-30', slotId: '', expectedVersion: null }], 'test-token');
     await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
   });
 
@@ -93,7 +98,7 @@ describe('offline attendance queue', () => {
     await waitFor(async () => expect((await loadAttendanceDraft('d1', date, slot || undefined))?.items[0].present).toBe(true));
     finishUpload!();
     await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(2));
-    expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ userId: 'ana', present: true })]);
+    expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ userId: 'ana', present: true })], 'test-token');
     await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
     expect(within(screen.getByRole('button', { name: /Ana\s*Presente/ })).getByText('Presente')).toBeInTheDocument();
   });
@@ -143,7 +148,7 @@ describe('offline attendance queue', () => {
     await userEvent.click(screen.getByLabelText('Otro dispositivo: Tarde'));
     await userEvent.click(screen.getByRole('button', { name: 'Guardar revisión y sincronizar' }));
     await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(2));
-    expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ present: true, late: true, expectedVersion: 2 })]);
+    expect(markAttendance).toHaveBeenLastCalledWith('d1', [expect.objectContaining({ present: true, late: true, expectedVersion: 2 })], 'test-token');
     await waitFor(async () => expect(await listPendingAttendanceDrafts('d1')).toEqual([]));
   });
 

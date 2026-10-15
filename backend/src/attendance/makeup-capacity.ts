@@ -1,3 +1,4 @@
+import { queueMakeupNotification } from './makeup-notification'
 import { DojoRole, Prisma } from '@prisma/client'
 import { nowInChile } from '../schedule/schedule.util'
 
@@ -30,6 +31,7 @@ export async function promoteMakeups(tx: Prisma.TransactionClient, dojoId: strin
     if (!assigned.has(notice.studentId) && slot.capacity != null && occupied >= slot.capacity) continue
     const promoted = await tx.absenceNotice.updateMany({ where: { id: notice.id, dojoId, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED' }, data: { makeupStatus: 'CONFIRMED' } })
     if (!promoted.count) continue
+    await queueMakeupNotification(tx, notice, { ...notice, makeupStatus: 'CONFIRMED' })
     if (!assigned.has(notice.studentId)) occupied++
     booked.add(notice.studentId)
     await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'ABSENCE_NOTICE', entityId: notice.id, action: 'MAKEUP_PROMOTED',

@@ -47,3 +47,5 @@ async function prepareShell(route: string): Promise<void> {
 
 export const prepareAttendanceShell = (dojoId: string) => prepareShell(`/dojos/${encodeURIComponent(dojoId)}/attendance`);
 export const prepareClassRequestsShell = () => prepareShell('/avisos');
+
+export const prepareSyncCenterShell = () => prepareShell('/sincronizacion');

@@ -20,6 +20,7 @@ describe('offline shell route allowlist', () => {
     expect(reply).toHaveBeenCalledWith({ ok: true });
     expect(addAll).toHaveBeenCalledWith(['https://dojirapp.cl/assets/app.js', 'https://dojirapp.cl/avisos', 'https://dojirapp.cl/']);
   });
+  it('prepares the synchronization center without caching APIs', async () => { expect((await prepare('/sincronizacion')).reply).toHaveBeenCalledWith({ ok: true }); });
   it('preserves attendance preparation', async () => {
     expect((await prepare('/dojos/d1/attendance')).reply).toHaveBeenCalledWith({ ok: true });
   });

@@ -211,6 +211,7 @@ model User {
   guardians                GuardianLink[]            @relation("GuardianLinkStudent")
   guardianLinksMade        GuardianLink[]            @relation("GuardianLinkBy")
   lessonPlans              LessonPlan[]
+  classClosures            ClassClosure[]
 }
 
 model RefreshToken {
@@ -348,6 +349,7 @@ model Dojo {
   guardianLinks            GuardianLink[]
   lessonPlans              LessonPlan[]
   classPlanDays            ClassPlanDay[]
+  classClosures            ClassClosure[]
   contents                 Content[]
   feePlans                 FeePlan[]
   feeAgreements            FeeAgreement[]
@@ -650,7 +652,9 @@ model AbsenceNotice {
   makeupSlotId String?
   makeupStatus MakeupStatus @default(NONE)
   makeupQueuedAt DateTime?
+  makeupNoticeVersion Int @default(0)
   submissions ClassRequestSubmission[]
+  notifications MakeupNotification[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
@@ -1538,4 +1542,42 @@ model AppError {
   resolvedAt  DateTime?
 
   @@index([lastSeenAt])
+}
+
+/// Durable outbox. Contains scheduling metadata only; reasons never enter push payloads.
+model MakeupNotification {
+  id String @id @default(uuid())
+  noticeId String
+  state MakeupStatus
+  version Int
+  makeupDate DateTime @db.Date
+  makeupSlotId String
+  createdAt DateTime @default(now())
+  nextAttemptAt DateTime @default(now())
+  attempts Int @default(0)
+  processedAt DateTime?
+  notice AbsenceNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  @@index([processedAt, nextAttemptAt])
+  @@index([noticeId])
+}
+
+/// Instructor-only snapshot. Attendance remains editable and keeps its own history.
+model ClassClosure {
+  id String @id @default(uuid())
+  dojoId String
+  slotId String @default("")
+  date DateTime @db.Date
+  worked String
+  nextClass String
+  notes String
+  summary Json
+  planTitle String?
+  version Int @default(1)
+  requestId String
+  payloadHash String
+  closedById String?
+  closedAt DateTime @default(now())
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  closedBy User? @relation(fields: [closedById], references: [id], onDelete: SetNull)
+  @@unique([dojoId, slotId, date])
 }

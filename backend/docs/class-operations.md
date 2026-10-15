@@ -38,10 +38,52 @@ de entrada a la espera al cancelar una reserva o aumentar el cupo; una revisión
 minuto cubre también cambios de integrantes. Solo se promueven alumnos que siguen
 perteneciendo a la escuela y que no tengan una ausencia justificada en esa sesión.
 El cambio se registra en Actividad y no modifica la asistencia. «Revisar cupo» sigue
-disponible para el instructor. No se envían correos ni notificaciones push de estos avisos.
+disponible para el instructor. Los cambios de recuperación (confirmación, espera y cancelación) generan eventos
+persistentes en la misma transacción. Un proceso cada minuto los envía por push al
+alumno y sus apoderados actualmente vinculados, según su preferencia de clases y
+recuperaciones. No se incluyen motivos de ausencia ni observaciones en el mensaje.
+Cada cambio tiene una versión: los estados superados se descartan. Los fallos de
+entrega se reintentan con espera progresiva y deduplicación por destinatario. Requiere
+que el usuario haya activado notificaciones en su dispositivo; no envía correos.
 
 Un aviso cancelado se puede enviar de nuevo y vuelve al estado pendiente de revisión.
 Los avisos del alumno se incluyen en su exportación de datos.
+
+## Preparación de jornada y sincronización
+
+«Preparar jornada sin conexión» descarga horarios, listas (incluidas recuperaciones
+confirmadas), planes y cierres actuales/anteriores para la fecha elegida. Presenta
+el detalle por clase y la hora de descarga. No publica una jornada nueva si falla
+alguna descarga, ni reemplaza las asistencias locales pendientes. Prepara también
+la apertura de Asistencia y `/sincronizacion`; las respuestas API no se guardan en
+el service worker. Es necesario mantener la sesión vigente y actualizar la copia
+con conexión para recibir cambios posteriores.
+
+El Centro de sincronización muestra listas pendientes, errores y conflictos, avisos
+pendientes y recibidos, borradores de cierre y jornadas descargadas. Los datos nuevos
+se separan por cuenta. Las escuelas del instructor se descargan desde sus pertenencias
+vigentes; los envíos siguen comprobando los permisos en el servidor. El centro y la
+pantalla Asistencia comparten el mismo envío con exclusión entre pestañas donde el
+navegador lo permite. El token de escritura queda fijado a la cuenta que comenzó el
+envío. Las confirmaciones de asistencia en el centro corresponden a este dispositivo.
+Los conflictos se resuelven explícitamente desde la lista, conservando ambas versiones.
+
+## Cierre de clase
+
+Disponible solo para instructores de la escuela, desde Asistencia. Registra contenido
+trabajado, pendientes y una observación breve. Al escribir guarda un borrador local
+por cuenta, escuela, fecha y clase, incluso sin conexión. El centro enlaza estos
+borradores. Para confirmar se requiere conexión y que la lista completa haya llegado
+al servidor; los cierres no se envían automáticamente.
+
+El servidor calcula el resumen desde los registros recibidos: presentes, ausentes,
+tardanzas, justificaciones y recuperaciones utilizadas. Conserva el título del plan,
+autor, fecha y número de revisión, con una entrada en Actividad sin los textos libres.
+Un identificador estable evita duplicados al perderse una respuesta. Las revisiones
+requieren la versión conocida; un conflicto muestra el cierre recibido y exige una
+revisión explícita. Los pendientes se muestran al abrir la siguiente clase del mismo
+horario. El cierre no bloquea correcciones posteriores de asistencia: su resumen es
+una copia del momento de confirmación y se actualiza confirmando otra revisión.
 
 ## Cupos
 
@@ -74,6 +116,7 @@ Los cambios de operación y los resultados se coordinan bloqueando el torneo.
 `npx tsx scripts/qa-class-operations.ts`, desde backend, crea una base PostgreSQL
 local temporal, aplica todas las migraciones y valida reintentos simultáneos,
 permisos reales, cancelación concurrente, FIFO, ampliación/reducción de cupo y la
-revisión periódica. La elimina al terminar; no acepta destinos remotos. Se ejecuta
+revisión periódica, la cola persistente de notificaciones y cierres concurrentes con
+reintentos, historial, resúmenes y permisos reales. La elimina al terminar; no acepta destinos remotos. Se ejecuta
 también en CI con PostgreSQL temporal. Las pruebas de cola, almacenamiento nativo,
 reapertura y límites del service worker están en la suite de frontend.

@@ -23,7 +23,7 @@ describe('offline app shell', () => {
     handlers.message({ data: { type: 'PREPARE_ATTENDANCE_SHELL', route: '/dojos/d1/attendance', assets: ['https://dojirapp.cl/assets/app.js'] },
       ports: [{ postMessage: reply }], waitUntil: (task: Promise<unknown>) => { finished = task; } });
     await finished;
-    expect(cache.addAll).toHaveBeenCalledWith(['https://dojirapp.cl/assets/app.js', 'https://dojirapp.cl/dojos/d1/attendance']);
+    expect(cache.addAll).toHaveBeenCalledWith(['https://dojirapp.cl/assets/app.js', 'https://dojirapp.cl/dojos/d1/attendance', 'https://dojirapp.cl/']);
     expect(reply).toHaveBeenCalledWith({ ok: true });
   });
 

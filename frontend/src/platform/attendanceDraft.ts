@@ -33,7 +33,10 @@ const draftWrites = new Map<string, Promise<unknown>>();
 
 function writeDraft<T>(key: string, operation: () => Promise<T>): Promise<T> {
   const previous = draftWrites.get(key) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(operation);
+  const next = previous.catch(() => undefined).then(async () => {
+    if (navigator.locks) return await navigator.locks.request(`dojirapp:draft:${key}`, async () => await operation());
+    return await operation();
+  });
   draftWrites.set(key, next);
   void next.finally(() => {
     if (draftWrites.get(key) === next) draftWrites.delete(key);

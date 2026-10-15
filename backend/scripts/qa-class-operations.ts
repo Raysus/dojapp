@@ -9,6 +9,7 @@ import { PermissionsService } from '../src/authorization/permissions.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { ClassRequestsService } from '../src/attendance/class-requests.service'
 import { MakeupPromotionService } from '../src/attendance/makeup-promotion.service'
+import { ClassClosureService } from '../src/attendance/class-closure.service'
 import { ScheduleService } from '../src/schedule/schedule.service'
 
 async function main() {
@@ -67,6 +68,37 @@ async function main() {
     await assert.rejects(() => requests.mine(dojo.id, students[3].id, students[0].id))
     await assert.rejects(() => requests.review(dojo.id, notices[3].id, students[0].id, { status: 'JUSTIFIED' }))
     console.log('OK real membership checks reject unrelated students and non-staff reviewers')
+    const notifications = await db.makeupNotification.findMany()
+    assert.ok(notifications.some(event => event.state === 'CONFIRMED'))
+    assert.ok(notifications.some(event => event.state === 'WAITLISTED'))
+    assert.ok(notifications.some(event => event.state === 'CANCELLED'))
+    for (const notice of await db.absenceNotice.findMany()) {
+      assert.equal(notifications.filter(event => event.noticeId === notice.id).length, notice.makeupNoticeVersion)
+    }
+    console.log('OK durable makeup events track manual and automatic changes without attendance mutations')
+    const closures = new ClassClosureService(prisma, authz)
+    const closureInput = { date: '2026-09-29', slotId: '', worked: 'Kihon QA', nextClass: 'Kata QA', notes: '', requestId: randomUUID(), expectedVersion: null }
+    await assert.rejects(() => closures.save(dojo.id, professor.id, closureInput))
+    await db.attendance.createMany({ data: students.map((student, i) => ({ dojoId: dojo.id, userId: student.id, takenById: professor.id, date: new Date(closureInput.date), slotId: '', present: i < 2, late: i === 1 })) })
+    const closed = await Promise.all([closures.save(dojo.id, professor.id, closureInput), closures.save(dojo.id, professor.id, closureInput)])
+    assert.equal(closed[0].id, closed[1].id)
+    assert.equal(closed[0].version, 1)
+    assert.deepEqual(closed[0].summary, { total: 4, present: 2, late: 1, absent: 2, justifiedAbsent: 0, makeupExpected: 0, makeupPresent: 0 })
+    assert.equal(await db.auditEvent.count({ where: { action: 'CLASS_CLOSED' } }), 1)
+    await assert.rejects(() => closures.save(dojo.id, professor.id, { ...closureInput, worked: 'Changed payload' }))
+    await assert.rejects(() => closures.save(dojo.id, professor.id, { ...closureInput, requestId: randomUUID() }))
+    const revised = await closures.save(dojo.id, professor.id, { ...closureInput, worked: 'Kihon revisado QA', expectedVersion: 1, requestId: randomUUID() })
+    assert.equal(revised.version, 2)
+    assert.equal(await db.auditEvent.count({ where: { action: 'CLASS_CLOSURE_REVISED' } }), 1)
+    const following = await closures.get(dojo.id, professor.id, '2026-09-30')
+    assert.equal(following.previous?.nextClass, 'Kata QA')
+    assert.equal((await db.attendance.count()), 4)
+    await assert.rejects(() => closures.save(dojo.id, students[0].id, closureInput))
+    await assert.rejects(() => closures.get(dojo.id, students[0].id, closureInput.date))
+    await assert.rejects(() => closures.save(dojo.id, professor.id, { ...closureInput, date: '2026-02-30' }))
+    await assert.rejects(() => closures.save(dojo.id, professor.id, { ...closureInput, date: '2099-10-20' }))
+    console.log('OK class closure receipts, concurrent retries, snapshots, revisions, history and real permissions')
+
   } finally {
     await db?.$disconnect()
     if (created) await admin.$executeRawUnsafe(`DROP DATABASE "${database}" WITH (FORCE)`)

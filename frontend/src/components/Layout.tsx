@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import MobileLayout from './MobileLayout';
 import NetworkBanner from './NetworkBanner';
@@ -57,10 +57,17 @@ export default function Layout() {
             <DemoBanner />
             <PendingAttendanceNotice />
             <ClassRequestsSyncNotice />
+            <SyncCenterLink />
             {shell}
           </MobileAppProvider>
         </ProcessorAgreementGate>
       </PasswordChangeGate>
     </BiometricGate>
   );
+}
+
+function SyncCenterLink() {
+  const { user } = useAuth();
+  if (!user || user.role === 'ADMIN') return null;
+  return <div className="networkBanner"><Link className="link" to="/sincronizacion">Centro de sincronización</Link></div>;
 }

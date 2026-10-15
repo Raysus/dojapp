@@ -1,3 +1,5 @@
+import axios from 'axios';
+import { getApiBaseUrl } from '../platform/env';
 import { api } from '../api/axios';
 import type { ExamScores } from '../types/student';
 
@@ -114,8 +116,11 @@ export async function markAttendance(
     slotId?: string;
     expectedVersion?: number | null;
   }>,
+  accessToken?: string,
 ) {
-  const res = await api.post(`/dojos/${dojoId}/attendance`, items);
+  const res = accessToken
+    ? await axios.post(`${getApiBaseUrl()}/dojos/${dojoId}/attendance`, items, { headers: { Authorization: `Bearer ${accessToken}` } })
+    : await api.post(`/dojos/${dojoId}/attendance`, items);
   return res.data as Array<{ userId: string; present: boolean; late: boolean; version: number }>;
 }
 

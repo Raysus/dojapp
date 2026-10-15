@@ -13,6 +13,7 @@ describe('ClassRequestsService', () => {
     absenceNotice: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
     classSlot: { findFirst: jest.fn() }, dojoMembership: { findMany: jest.fn() },
+    makeupNotification: { create: jest.fn() },
     auditEvent: { create: jest.fn() }, $queryRaw: jest.fn(), $executeRaw: jest.fn(), $transaction: jest.fn(),
   }
   const authz = { assertStudentInDojo: jest.fn(), assertInstructorInDojo: jest.fn() }
@@ -35,16 +36,16 @@ describe('ClassRequestsService', () => {
     prisma.$transaction.mockImplementation(callback => callback(prisma))
     prisma.classSlot.findFirst.mockImplementation(async ({ where }) => slot.id === where.id && slot.dojoId === where.dojoId && !slot.archivedAt ? slot : null)
     prisma.dojoMembership.findMany.mockResolvedValue(['s1', 's2', 's3', 's4'].map(userId => ({ userId })))
-    prisma.absenceNotice.findUnique.mockImplementation(async ({ where }) => find(where) ?? null)
+    prisma.absenceNotice.findUnique.mockImplementation(async ({ where }) => { const row = find(where); return row ? { ...row } : null })
     prisma.absenceNotice.findUniqueOrThrow.mockImplementation(async ({ where }) => { const row = find(where); if (!row) throw new Error('not found'); return { ...row } })
-    prisma.absenceNotice.findFirst.mockImplementation(async ({ where }) => find(where) ?? null)
+    prisma.absenceNotice.findFirst.mockImplementation(async ({ where }) => { const row = find(where); return row ? { ...row } : null })
     prisma.absenceNotice.findMany.mockImplementation(async ({ where, distinct, orderBy }) => {
       let result = rows.filter(row => matches(row, where))
       if (orderBy) result = result.sort((a, b) => (a.makeupQueuedAt?.getTime() ?? 0) - (b.makeupQueuedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
       if (distinct) result = result.filter((row, i, all) => all.findIndex(other => distinct.every((key: string) => String(other[key]) === String(row[key]))) === i)
-      return result
+      return result.map(row => ({ ...row }))
     })
-    prisma.absenceNotice.update.mockImplementation(async ({ where, data }) => { const row = find(where)!; Object.assign(row, data); return { ...row } })
+    prisma.absenceNotice.update.mockImplementation(async ({ where, data }) => { const row = find(where)!; Object.assign(row, { ...data, ...(data.makeupNoticeVersion ? { makeupNoticeVersion: (row.makeupNoticeVersion ?? 0) + 1 } : {}) }); return { ...row } })
     prisma.absenceNotice.updateMany.mockImplementation(async ({ where, data }) => { const result = rows.filter(row => matches(row, where)); for (const row of result) Object.assign(row, data); return { count: result.length } })
     prisma.absenceNotice.create.mockImplementation(async ({ data }) => { const row = { id: `n${rows.length + 1}`, createdAt: new Date(), student: { name: 'Alumno' }, ...data }; rows.push(row); return row })
     prisma.classRequestSubmission.findUnique.mockImplementation(async ({ where }) => receipts.find(row => row.id === where.id) ?? null)

@@ -9,6 +9,12 @@ export type PushMessage = {
 
 export type ClassSlot = 'eve' | 'day'
 
+export function makeupNotice(input: { state: string; dojoName: string; date: string; className: string; time: string; childName?: string }): PushMessage {
+  const state = input.state === 'CONFIRMED' ? 'confirmada' : input.state === 'WAITLISTED' ? 'en espera' : 'cancelada'
+  return { title: `Recuperación ${state}`,
+    body: [input.childName, input.dojoName, input.date, input.className, input.time].filter(Boolean).join(' · '), url: '/avisos' }
+}
+
 export function chileHour(now = new Date()): number {
   const hour = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'America/Santiago',

@@ -1,12 +1,15 @@
+import { useAuth } from '../auth/AuthContext';
+import { syncAttendanceDrafts } from '../services/attendanceSync.service';
+import ClassClosurePanel from '../components/ClassClosurePanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getNetworkErrorMessage, useNetworkStatus } from '../hooks/useNetworkStatus';
-import { getAttendanceForDate, markAttendance } from '../services/professor.service';
+import { getAttendanceForDate } from '../services/professor.service';
 import { getDojoSchedule } from '../services/schedule.service';
 import {
-  clearAttendanceDraft,
   clearSyncedAttendanceDraft,
   listPendingAttendanceDrafts,
+  ATTENDANCE_DRAFTS_CHANGED,
   loadAttendanceDraft,
   loadAttendanceRoster,
   loadAttendanceSession,
@@ -14,8 +17,6 @@ import {
   saveAttendanceDraft,
   saveAttendanceRoster,
   saveAttendanceSession,
-  rememberSyncedAttendance,
-  rebaseAttendanceDraft,
   replaceAttendanceDraft,
   saveScheduleCache,
   type CachedClassSlot,
@@ -23,7 +24,7 @@ import {
   type AttendanceDraftItem,
   type AttendanceBaseline,
 } from '../platform/attendanceDraft';
-import { reviewAttendance, type AttendanceReview } from '../platform/attendanceConflict';
+import { type AttendanceReview } from '../platform/attendanceConflict';
 import {
   currentTime,
   pickDefaultSlot,
@@ -37,7 +38,6 @@ import {
   setAttendanceStatus,
 } from '../platform/attendanceMark';
 import { isNativeApp } from '../platform/native';
-import { isDemoBlock } from '../platform/demo';
 import { readTatamiPin, saveTatamiPin, tatamiPinMatches } from '../platform/tatamiPin';
 import { schoolBack } from '../platform/routes';
 import PageHeader from '../components/ui/PageHeader';
@@ -113,12 +113,17 @@ function rowClass(item: AttendanceRow) {
 }
 
 export default function DojoAttendance() {
+  const { user } = useAuth();
+  return <AttendanceScreen key={user?.sub} actorId={user?.sub ?? ''} />;
+}
+
+function AttendanceScreen({ actorId }: { actorId: string }) {
   const { dojoId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tatami = searchParams.get('tatami') === '1';
   const online = useNetworkStatus();
-  const [date, setDate] = useState<string>(() => toISODate(new Date()));
+  const [date, setDate] = useState<string>(() => /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('date') ?? '') ? searchParams.get('date')! : toISODate(new Date()));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -193,7 +198,11 @@ export default function DojoAttendance() {
   }, [dojoId]);
 
   useEffect(() => {
-    void refreshPendingDrafts();
+    const refresh = () => { void refreshPendingDrafts(); };
+    refresh();
+    window.addEventListener(ATTENDANCE_DRAFTS_CHANGED, refresh);
+    window.addEventListener('storage', refresh);
+    return () => { window.removeEventListener(ATTENDANCE_DRAFTS_CHANGED, refresh); window.removeEventListener('storage', refresh); };
   }, [refreshPendingDrafts]);
 
   useEffect(() => {
@@ -366,88 +375,28 @@ export default function DojoAttendance() {
     syncInProgress.current = true;
     setSaving(true);
     setError(null);
+    setSyncingDraftKey('all');
     try {
-      const queued = await listPendingAttendanceDrafts(dojoId);
-      for (const draft of queued) {
-        const key = `${draft.date}:${draft.slotId ?? ''}`;
-        setSyncingDraftKey(key);
-        // If a draft changes during upload, retry its newest snapshot once before moving on.
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          let latest = await loadAttendanceDraft(dojoId, draft.date, draft.slotId);
-          if (!latest?.pendingSync || !latest.items.length) break;
-          const reconcile = async () => {
-            const remote = await getAttendanceForDate(dojoId, latest!.date, latest!.slotId);
-            const review = reviewAttendance(latest!.items, remote);
-            if (review.conflicts.length) {
-              blockedReview.current = true;
-              setConflictReview({ draft: latest!, review });
-              setError('Hay cambios de otro dispositivo que necesitan revisión. Tus borradores siguen guardados.');
-              return false;
-            }
-            const updated = { ...latest!, items: review.items };
-            if (!await replaceAttendanceDraft(latest!, updated)) return false;
-            latest = updated;
-            return true;
-          };
-          if (latest.items.some(item => item.version === undefined) && !await reconcile()) return;
-          const upload = latest;
-          let confirmedItems: AttendanceDraftItem[];
-          try {
-            const savedRows = await markAttendance(dojoId, upload.items.map(item => ({
-              userId: item.userId,
-              present: item.present,
-              late: item.late,
-              date: upload.date,
-              slotId: upload.slotId ?? '',
-              expectedVersion: item.version ?? null,
-            })));
-            const savedById = new Map(savedRows.map(row => [row.userId, row]));
-            confirmedItems = latest.items.map(item => {
-              const savedRow = savedById.get(item.userId);
-              return savedRow ? { ...item, version: savedRow.version, baseline: { present: savedRow.present, late: savedRow.late } } : item;
-            });
-          } catch (e) {
-            const response = (e as { response?: { status?: number; data?: unknown } }).response;
-            if (response?.status === 409) {
-              if (!await reconcile()) return;
-              continue;
-            }
-            if (response?.status === 403 && isDemoBlock(response.data)) {
-              await clearAttendanceDraft(dojoId, latest.date, latest.slotId);
-              setDemoReadOnly(true);
-              setError('La escuela de ejemplo no admite cambios. Se descartó el borrador local.');
-              if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
-                setPendingSync(false);
-                try {
-                  const fresh = await getAttendanceForDate(dojoId, latest.date, latest.slotId);
-                  if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
-                    setItems(toRows(fresh));
-                  }
-                } catch {
-                  // Keep the visible roster while reporting the demo restriction.
-                }
-              }
-              break;
-            }
-            throw e;
-          }
-          await rememberSyncedAttendance({ ...latest, items: confirmedItems });
-          await rebaseAttendanceDraft(latest, confirmedItems);
-          if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
-            const confirmedById = new Map(confirmedItems.map(row => [row.userId, row]));
-            setItems(previous => previous.map(row => {
-              const confirmed = confirmedById.get(row.userId);
-              return confirmed ? { ...row, version: confirmed.version, baseline: confirmed.baseline } : row;
-            }));
-          }
-          if (!await clearSyncedAttendanceDraft(latest)) continue;
-          if (activeSelection.current === `${dojoId}:${latest.date}:${latest.slotId ?? ''}`) {
-            setPendingSync(false);
-            setSaved(true);
-          }
-          break;
-        }
+      const result = await syncAttendanceDrafts(actorId, dojoId);
+      if (result.conflict) {
+        blockedReview.current = true;
+        setConflictReview(result.conflict);
+        setError('Hay cambios de otro dispositivo que necesitan revisión. Tus borradores siguen guardados.');
+      } else if (result.error) setError(result.error);
+      if (result.demoReadOnly) {
+        setDemoReadOnly(true);
+        setError('La escuela de ejemplo no admite cambios. Se descartó el borrador local.');
       }
+      for (const received of result.accepted) {
+        const selection = `${dojoId}:${received.date}:${received.slotId ?? ''}`;
+        if (activeSelection.current !== selection) continue;
+        const newer = await loadAttendanceDraft(dojoId, received.date, received.slotId);
+        if (activeSelection.current !== selection) continue;
+        setItems(previous => toRows(newer?.pendingSync ? newer.items : received.items, new Map(previous.map(row => [row.userId, row]))));
+        setPendingSync(Boolean(newer?.pendingSync));
+        setSaved(!newer?.pendingSync);
+      }
+      if (result.demoReadOnly) setCacheRevision(value => value + 1);
     } catch (e) {
       setError(getNetworkErrorMessage(e) ?? 'No se pudo sincronizar toda la asistencia pendiente. Se conservaron los borradores.');
     } finally {
@@ -456,7 +405,7 @@ export default function DojoAttendance() {
       setSaving(false);
       await refreshPendingDrafts();
     }
-  }, [online, dojoId, refreshPendingDrafts]);
+  }, [online, dojoId, actorId, refreshPendingDrafts]);
 
   const resolveConflict = async (resolved: AttendanceDraftItem[]) => {
     if (!conflictReview) return;
@@ -751,6 +700,8 @@ export default function DojoAttendance() {
         ) : null}
       </div>
 
+      <Link className="link" to="/sincronizacion">Abrir centro de sincronización</Link>
+
       {dojoId ? (
         <ClassRequestsCard key={dojoId} dojoId={dojoId} slots={slots} staff onChanged={() => setCacheRevision(value => value + 1)} />
       ) : null}
@@ -843,6 +794,8 @@ export default function DojoAttendance() {
         />
       ) : null}
 
+
+
       {loading ? (
         <LoadingCard message="Cargando alumnos…" />
       ) : items.length === 0 ? (
@@ -897,6 +850,14 @@ export default function DojoAttendance() {
           </ul>
         </div>
       )}
+      {dojoId && scheduleReady && !loading ? <ClassClosurePanel
+        dojoId={dojoId} date={date} slotId={slotId} online={online}
+        pendingAttendance={pendingSync || pendingDrafts.some(draft => draft.date === date && (draft.slotId ?? '') === slotId)}
+        summary={{ total: items.length, present: presentCount, absent: items.length - presentCount, late: lateCount,
+          justifiedAbsent: items.filter(row => row.justified && !row.present && !row.late).length,
+          makeupExpected: items.filter(row => row.makeup).length, makeupPresent: items.filter(row => row.makeup && (row.present || row.late)).length }}
+        planTitle={classPlan?.plan?.title} disabled={demoReadOnly || Boolean(conflictReview)}
+      /> : null}
       {pinDialog}
     </div>
   );

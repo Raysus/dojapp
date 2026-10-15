@@ -116,11 +116,11 @@ self.addEventListener('message', (event) => {
   event.waitUntil((async () => {
     try {
       const route = new URL(event.data.route, self.location.origin)
-      if (route.origin !== self.location.origin || !(route.pathname === '/avisos' || /^\/dojos\/[^/]+\/attendance$/.test(route.pathname)) || route.search) throw new Error('route')
+      if (route.origin !== self.location.origin || !(route.pathname === '/avisos' || route.pathname === '/sincronizacion' || /^\/dojos\/[^/]+\/attendance$/.test(route.pathname)) || route.search) throw new Error('route')
       const urls = (event.data.assets ?? []).map(value => new URL(value, self.location.origin))
       if (urls.some(url => url.origin !== self.location.origin || !url.pathname.startsWith('/assets/'))) throw new Error('asset')
       const cache = await caches.open(CACHE)
-      await cache.addAll([...urls.map(url => url.href), route.href, ...(route.pathname === '/avisos' ? [self.location.origin + '/'] : [])])
+      await cache.addAll([...urls.map(url => url.href), route.href, self.location.origin + '/'])
       port?.postMessage({ ok: true })
     } catch {
       port?.postMessage({ ok: false })
