@@ -1,3 +1,4 @@
+import { allocateRoster } from './schedule.util'
 import { nextClass, nowInChile } from './schedule.util'
 
 describe('schedule utils', () => {
@@ -27,5 +28,15 @@ describe('schedule utils', () => {
 
   it('returns null without schedule', () => {
     expect(nextClass([], tuesdayEvening)).toBeNull()
+  })
+})
+
+
+describe('class capacity allocation', () => {
+  it('keeps the waiting order and promotes the first student when a place opens', () => {
+    expect(allocateRoster(['a', 'b', 'c'], ['c', 'b', 'd'], 1)).toEqual({ studentIds: ['b'], waitlistStudentIds: ['c', 'd'], rosterConfigured: true })
+  })
+  it('deduplicates and admits the whole group when capacity is removed', () => {
+    expect(allocateRoster(['a', 'b'], ['b', 'a', 'b', 'c'], null)).toEqual({ studentIds: ['a', 'b', 'c'], waitlistStudentIds: [], rosterConfigured: true })
   })
 })

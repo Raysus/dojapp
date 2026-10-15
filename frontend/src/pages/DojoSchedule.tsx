@@ -18,7 +18,7 @@ import {
 import { apiErrorMessage } from '../utils/apiError';
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service';
 
-const emptyForm = { weekday: 1, name: '', startTime: '19:00', endTime: '20:30' };
+const emptyForm = { weekday: 1, name: '', startTime: '19:00', endTime: '20:30', capacity: '' };
 
 const NAME_IDEAS = ['Niños', 'Infantil', 'Juvenil', 'Adultos', 'Principiantes', 'Avanzados', 'Competencia', 'Kata', 'Kumite'];
 
@@ -80,6 +80,7 @@ export default function DojoSchedule() {
       name: form.name.trim(),
       startTime: form.startTime,
       endTime: form.endTime || null,
+      capacity: form.capacity ? Number(form.capacity) : null,
     };
     try {
       if (editingId) {
@@ -108,12 +109,13 @@ export default function DojoSchedule() {
       name: slot.name,
       startTime: slot.startTime,
       endTime: slot.endTime ?? '',
+      capacity: slot.capacity?.toString() ?? '',
     });
   };
 
   const onRoster = (slot: ClassSlot) => {
     setRosterSlotId(current => current === slot.id ? null : slot.id);
-    setSelectedStudentIds(new Set(slot.rosterConfigured ? slot.studentIds : students.map(student => student.id)));
+    setSelectedStudentIds(new Set(slot.rosterConfigured ? [...slot.studentIds, ...(slot.waitlistStudentIds ?? [])] : students.map(student => student.id)));
     setError(null);
     setNotice(null);
   };
@@ -125,7 +127,7 @@ export default function DojoSchedule() {
     try {
       const updated = await updateClassSlot(dojoId, slot.id, { studentIds: [...selectedStudentIds] });
       replaceSlots(slots.map(row => row.id === slot.id ? updated : row));
-      setNotice(`Lista de «${slot.name}» guardada: ${selectedStudentIds.size} alumnos.`);
+      setNotice(`Lista de «${slot.name}» guardada: ${updated.studentIds.length} asignados y ${updated.waitlistStudentIds?.length ?? 0} en espera.`);
       setRosterSlotId(null);
     } catch (err) {
       setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo guardar la lista de la clase.');
@@ -204,6 +206,10 @@ export default function DojoSchedule() {
                 ))}
               </datalist>
             </label>
+            <label className="fieldLabel">Cupo máximo (vacío: sin límite)
+              <input className="input" type="number" min={1} max={1000} value={form.capacity}
+                onChange={e => setForm(prev => ({ ...prev, capacity: e.target.value }))} />
+            </label>
             <label className="fieldLabel">
               Inicio
               <input
@@ -266,7 +272,7 @@ export default function DojoSchedule() {
                       <div>
                         <strong>{slot.name}</strong>
                         <span className="muted">{slotTimeLabel(slot)}</span>
-                        <small className="muted">{slot.rosterConfigured ? `${slot.studentIds.length} alumnos asignados` : 'Toda la escuela'}</small>
+                        <small className="muted">{slot.rosterConfigured ? `${slot.studentIds.length}${slot.capacity ? `/${slot.capacity}` : ''} alumnos asignados` : 'Toda la escuela'} · {slot.waitlistStudentIds?.length ?? 0} en espera</small>
                       </div>
                       <div className="scheduleSlotActions">
                         <button className="button ghost small" type="button" onClick={() => onRoster(slot)}>
@@ -295,7 +301,7 @@ export default function DojoSchedule() {
                       <li key={`${slot.id}-roster`} className="scheduleRoster">
                         <div>
                           <strong>Alumnos de {slot.name}</strong>
-                          <p className="muted">Solo estas personas aparecerán al pasar lista en este horario. Si necesitas sumar un alumno nuevo, vuelve a editar esta lista.</p>
+                          <p className="muted">Los alumnos asignados conservan su lugar. Si se supera el cupo, los restantes quedan en espera y avanzan en orden cuando se libera un lugar.</p>
                         </div>
                         <ul className="pickList">
                           {students.map(student => (
@@ -311,6 +317,7 @@ export default function DojoSchedule() {
                                   })}
                                 />
                                 <span>{student.name ?? 'Alumno sin nombre'}</span>
+                                {slot.waitlistStudentIds?.includes(student.id) ? <span className="pill">En espera</span> : null}
                                 {student.grade ? <span className="muted"> · {student.grade.name}</span> : null}
                               </label>
                             </li>

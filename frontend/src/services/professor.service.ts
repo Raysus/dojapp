@@ -49,6 +49,8 @@ export type AttendanceForDate = Array<{
   late?: boolean;
   note?: string | null;
   regular?: boolean;
+  justified?: boolean;
+  makeup?: boolean;
   version?: number | null;
   medicalNotes?: string | null;
   emergencyName?: string | null;

@@ -212,3 +212,10 @@ export class GenerateBracketDto {
   @IsBoolean()
   force?: boolean
 }
+
+export class MatchOperationDto {
+  @IsOptional() @IsString() @MaxLength(30) tatami?: string | null
+  @IsOptional() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) scheduledTime?: string | null
+  @IsOptional() @IsInt() @Min(1) @Max(120) durationMinutes?: number
+  @IsOptional() @IsIn(['PENDING', 'CALLED', 'IN_PROGRESS']) operationStatus?: 'PENDING' | 'CALLED' | 'IN_PROGRESS'
+}

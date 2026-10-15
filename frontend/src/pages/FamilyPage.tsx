@@ -21,6 +21,7 @@ import {
 } from '../components/icons';
 import { initialsOf } from '../components/initials';
 import { useAuth } from '../auth/AuthContext';
+import ClassRequestsCard from '../components/ClassRequestsCard';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { CONSENT_CATALOG } from '../legal/consents';
 import { medalsText } from '../platform/tournament';
@@ -299,6 +300,7 @@ function ChildDojoDetail({
   return (
     <section className="stack" style={{ gap: 10 }}>
       <SectionTitle>{showDojo ? dojo.dojoName : 'En la escuela'}</SectionTitle>
+      <ClassRequestsCard key={`${child.studentId}:${dojo.dojoId}`} dojoId={dojo.dojoId} studentId={child.studentId} slots={dojo.schedule?.slots ?? []} />
       <div className="actionList">
         {!stats ? (
           <div className="emptyHint">El sensei aún no le asigna grado en esta escuela.</div>

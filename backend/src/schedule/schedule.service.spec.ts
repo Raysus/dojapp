@@ -8,6 +8,9 @@ import { ScheduleService } from './schedule.service'
 describe('ScheduleService', () => {
   let service: ScheduleService
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    absenceNotice: { groupBy: jest.fn(), count: jest.fn() },
     user: { findUnique: jest.fn() },
     dojoMembership: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
     classSlot: {
@@ -28,12 +31,17 @@ describe('ScheduleService', () => {
     name: 'Adultos',
     studentIds: [],
     rosterConfigured: false,
+    capacity: null,
+    waitlistStudentIds: [],
     archivedAt: null,
     createdAt: new Date(),
   }
 
   beforeEach(async () => {
     jest.resetAllMocks()
+    prisma.$transaction.mockImplementation(callback => callback(prisma))
+    prisma.absenceNotice.groupBy.mockResolvedValue([])
+    prisma.absenceNotice.count.mockResolvedValue(0)
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -60,7 +68,7 @@ describe('ScheduleService', () => {
       DojoRole.INSTRUCTOR,
     ])
     expect(prisma.classSlot.create).toHaveBeenCalledWith({
-      data: { dojoId: 'dojo-1', weekday: 2, startTime: '19:00', endTime: '20:30', name: 'Adultos' },
+      data: { dojoId: 'dojo-1', weekday: 2, startTime: '19:00', endTime: '20:30', name: 'Adultos', capacity: null, rosterConfigured: false },
     })
     expect(created).toEqual({
       id: 'slot-1',
@@ -71,6 +79,8 @@ describe('ScheduleService', () => {
       name: 'Adultos',
       studentIds: [],
       rosterConfigured: false,
+      capacity: null,
+      waitlistStudentIds: [],
     })
   })
 
@@ -88,7 +98,7 @@ describe('ScheduleService', () => {
     })
     expect(prisma.classSlot.update).toHaveBeenCalledWith({
       where: { id: 'slot-1' },
-      data: { studentIds: ['student-1', 'student-2'], rosterConfigured: true },
+      data: { studentIds: ['student-1', 'student-2'], rosterConfigured: true, capacity: null, waitlistStudentIds: [] },
     })
     expect(updated.studentIds).toEqual(['student-1', 'student-2'])
   })
@@ -139,10 +149,25 @@ describe('ScheduleService', () => {
 
   it('does not expose a class roster to student members', async () => {
     prisma.dojoMembership.findFirst.mockResolvedValue({ role: DojoRole.STUDENT })
-    prisma.classSlot.findMany.mockResolvedValue([slot])
+    prisma.classSlot.findMany.mockResolvedValue([{ ...slot, studentIds: ['private'], waitlistStudentIds: ['private-wait'] }])
 
     const rows = await service.listForDojo('dojo-1', 'student-1')
 
     expect(rows[0].studentIds).toEqual([])
+    expect(rows[0].waitlistStudentIds).toEqual([])
   })
+  it('refuses a capacity reduction that would displace a confirmed makeup', async () => {
+    prisma.classSlot.findFirst.mockResolvedValue({ ...slot, rosterConfigured: true, studentIds: ['s1'] })
+    prisma.dojoMembership.count.mockResolvedValue(1)
+    prisma.absenceNotice.groupBy.mockResolvedValue([{ _count: { _all: 1 } }])
+    await expect(service.update('dojo-1', 'slot-1', 'prof-1', { capacity: 1 })).rejects.toBeInstanceOf(BadRequestException)
+    expect(prisma.classSlot.update).not.toHaveBeenCalled()
+  })
+  it('protects confirmed makeups when archiving the target class', async () => {
+    prisma.classSlot.findFirst.mockResolvedValue(slot)
+    prisma.absenceNotice.count.mockResolvedValue(1)
+    await expect(service.archive('dojo-1', 'slot-1', 'prof-1')).rejects.toBeInstanceOf(BadRequestException)
+    expect(prisma.classSlot.update).not.toHaveBeenCalled()
+  })
+
 })

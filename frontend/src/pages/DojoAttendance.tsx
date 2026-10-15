@@ -49,12 +49,15 @@ import TatamiPinDialog from '../components/TatamiPinDialog';
 import ClassPlanPanel from '../components/lessonPlan/ClassPlanPanel';
 import AttendanceOfflinePreparation from '../components/AttendanceOfflinePreparation';
 import AttendanceConflictReview from '../components/AttendanceConflictReview';
+import ClassRequestsCard from '../components/ClassRequestsCard';
 import { cacheClassPlan, cachedClassPlan } from '../platform/lessonPlan';
 import { getClassPlan, type ClassPlan } from '../services/lessonPlans.service';
 import { IconDojo, IconUser } from '../components/icons';
 
 type Safety = {
   medicalNotes?: string | null;
+  justified?: boolean;
+  makeup?: boolean;
   emergencyName?: string | null;
   emergencyPhone?: string | null;
 };
@@ -88,6 +91,8 @@ function toRows(items: NamedRow[], safetyById?: Map<string, Safety>): Attendance
       name: item.name,
       present: Boolean(item.present) || Boolean(item.late),
       late: Boolean(item.late),
+      justified: item.justified ?? safety?.justified,
+      makeup: item.makeup ?? safety?.makeup,
       version: item.version,
       baseline: item.baseline ?? (item.version !== undefined ? { present: Boolean(item.present || item.late), late: Boolean(item.late) } : undefined),
       medicalNotes: item.medicalNotes ?? safety?.medicalNotes ?? null,
@@ -747,6 +752,10 @@ export default function DojoAttendance() {
       </div>
 
       {dojoId ? (
+        <ClassRequestsCard key={dojoId} dojoId={dojoId} slots={slots} staff onChanged={() => setCacheRevision(value => value + 1)} />
+      ) : null}
+
+      {dojoId ? (
         <AttendanceOfflinePreparation
           dojoId={dojoId}
           date={date}
@@ -871,6 +880,8 @@ export default function DojoAttendance() {
                 >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}
+                    {i.justified ? <span className="pill">Ausencia justificada</span> : null}
+                    {i.makeup ? <span className="pill">Recuperación</span> : null}
                     {i.medicalNotes ? (
                       <span className="pill healthPill" title={i.medicalNotes}>
                         Salud

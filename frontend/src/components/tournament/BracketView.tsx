@@ -28,7 +28,7 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
         const aka = match.akaEntryId ? byId.get(match.akaEntryId)?.name ?? '' : ''
         const ao = match.aoEntryId ? byId.get(match.aoEntryId)?.name ?? '' : ''
         const winner = match.winnerEntryId ? byId.get(match.winnerEntryId)?.name ?? '' : ''
-        return [String(++boutNumber), category.format === 'ROUND_ROBIN' ? `Fecha ${round.round}` : round.label, category.name, category.discipline, aka, ao, winner, '', '']
+        return [String(++boutNumber), category.format === 'ROUND_ROBIN' ? `Fecha ${round.round}` : round.label, category.name, category.discipline, aka, ao, winner, match.tatami ?? '', match.scheduledTime ?? '']
       })),
     ]
     const csv = `\uFEFF${rows.map(row => row.map(safe).join(';')).join('\r\n')}`

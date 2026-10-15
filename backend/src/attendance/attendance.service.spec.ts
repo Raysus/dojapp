@@ -7,6 +7,9 @@ import { AuthorizationService } from '../authorization/authorization.service'
 describe('AttendanceService', () => {
   let service: AttendanceService
   const prisma = {
+    absenceNotice: { findMany: jest.fn(), count: jest.fn() },
+    user: { findUnique: jest.fn() },
+    auditEvent: { create: jest.fn() },
     attendance: { upsert: jest.fn(), findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn(), findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     dojoMembership: { findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
@@ -17,6 +20,9 @@ describe('AttendanceService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks()
+    prisma.absenceNotice.findMany.mockResolvedValue([])
+    prisma.absenceNotice.count.mockResolvedValue(0)
+    prisma.user.findUnique.mockResolvedValue({ name: 'Ana' })
     prisma.classSlot.findFirst.mockResolvedValue(null)
     prisma.classSlot.findMany.mockResolvedValue([])
     prisma.$transaction.mockImplementation(async (ops: unknown) => typeof ops === 'function'
@@ -56,7 +62,7 @@ describe('AttendanceService', () => {
 
   it('updates only the expected version and returns the confirmed version', async () => {
     prisma.attendance.findUnique.mockResolvedValueOnce({ version: 3, present: false, late: false })
-      .mockResolvedValueOnce({ version: 4, present: true, late: false })
+      .mockResolvedValueOnce({ id: 'a1', dojoId: 'dojo-1', userId: 's1', date: new Date('2026-10-15'), version: 4, present: true, late: false })
     prisma.attendance.updateMany.mockResolvedValue({ count: 1 })
     const saved = await service.markAttendanceBatch({ dojoId: 'dojo-1', takenById: 'p',
       items: [{ userId: 's1', present: true, expectedVersion: 3 }] })
@@ -65,6 +71,9 @@ describe('AttendanceService', () => {
       data: expect.objectContaining({ version: { increment: 1 } }),
     }))
     expect(saved[0]).toMatchObject({ version: 4 })
+    expect(prisma.auditEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      actorId: 'p', dojoId: 'dojo-1', action: 'ATTENDANCE_CORRECTED', summary: expect.stringContaining('Ausente → Presente'),
+    }) })
   })
 
   it('rejects an older copy without overwriting another instructor’s record', async () => {
@@ -203,4 +212,18 @@ describe('AttendanceService', () => {
       attendancePercentage: 100,
     })
   })
+  it('includes only confirmed makeup students beyond the configured roster', async () => {
+    prisma.classSlot.count.mockResolvedValue(1)
+    prisma.classSlot.findFirst.mockResolvedValue({ studentIds: ['s1'], rosterConfigured: true })
+    prisma.dojoMembership.findMany.mockResolvedValue(['s1', 's2', 's3'].map(userId => ({ userId, user: { id: userId, name: userId } })))
+    prisma.attendance.findMany.mockResolvedValue([])
+    prisma.studentProfile.findMany.mockResolvedValue([])
+    prisma.attendance.groupBy.mockResolvedValue([])
+    prisma.absenceNotice.findMany.mockResolvedValueOnce([{ studentId: 's1' }]).mockResolvedValueOnce([{ studentId: 's2' }])
+    const rows = await service.getAttendanceForDate('dojo-1', 'prof', '2099-10-20', 'slot')
+    expect(rows.map(row => row.userId)).toEqual(['s1', 's2'])
+    expect(rows[0]).toMatchObject({ justified: true, present: false })
+    expect(rows[1]).toMatchObject({ makeup: true, present: false })
+  })
+
 })

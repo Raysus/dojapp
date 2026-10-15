@@ -385,6 +385,13 @@ export class UsersService {
             grade: { select: { name: true, order: true } },
           },
         },
+        absenceNotices: {
+          orderBy: { date: 'desc' },
+          take: 500,
+          select: { date: true, slotId: true, reason: true, status: true, reviewNote: true,
+            makeupDate: true, makeupSlotId: true, makeupStatus: true, createdAt: true,
+            dojo: { select: { id: true, name: true } } },
+        },
         attendances: {
           orderBy: { date: 'desc' },
           take: 500,
@@ -512,6 +519,7 @@ export class UsersService {
       memberships: user.dojoMemberships,
       grades: user.studentGrades,
       attendance: user.attendances,
+      absenceNotices: user.absenceNotices,
       completedContent: user.studentContents,
       examCalls: user.examCalls,
       promotions: user.gradePromotions,

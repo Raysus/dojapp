@@ -39,7 +39,18 @@ export type TournamentMatch = {
   winnerEntryId: string | null
   akaScore: string | null
   aoScore: string | null
+  tatami?: string | null
+  scheduledTime?: string | null
+  durationMinutes?: number
+  operationStatus?: string
 }
+
+export type MatchOperationInput = { tatami?: string | null; scheduledTime?: string | null; durationMinutes?: number; operationStatus?: 'PENDING' | 'CALLED' | 'IN_PROGRESS' }
+export async function operateMatch(dojoId: string, tournamentId: string, matchId: string, data: MatchOperationInput) {
+  return (await api.patch<TournamentDetail>(`/dojos/${dojoId}/tournaments/${tournamentId}/matches/${matchId}/operation`, data)).data
+}
+export type TournamentCall = { id: string; tournament: string; category: string; dojoName: string; date: string; tatami: string | null; status: string; scheduledTime: string | null }
+export async function getMyTournamentCalls() { return (await api.get<TournamentCall[]>('/students/me/tournaments/calls')).data }
 
 export type TournamentEntry = {
   id: string

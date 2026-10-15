@@ -167,6 +167,9 @@ model User {
 
   attendances              Attendance[]              @relation("AttendanceStudent")
   attendancesTakenBy       Attendance[]              @relation("AttendanceTakenBy")
+  absenceNotices           AbsenceNotice[]           @relation("AbsenceStudent")
+  absenceNoticesCreated    AbsenceNotice[]           @relation("AbsenceCreatedBy")
+  absenceNoticesReviewed   AbsenceNotice[]           @relation("AbsenceReviewedBy")
   studentContents          StudentContent[]
   studentGrades            StudentGrade[]
   studentProgressSnapshots StudentProgressSnapshot[]
@@ -315,6 +318,7 @@ model Dojo {
 
   memberships              DojoMembership[]
   attendances              Attendance[]
+  absenceNotices           AbsenceNotice[]
   studentGrades            StudentGrade[]
   studentProgressSnapshots StudentProgressSnapshot[]
   examCalls                ExamCall[]
@@ -601,6 +605,8 @@ model ClassSlot {
   /// Empty when no students have been added; rosterConfigured distinguishes empty from all-students legacy.
   studentIds       String[]  @default([])
   rosterConfigured Boolean   @default(false)
+  capacity         Int?
+  waitlistStudentIds String[] @default([])
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())
 
@@ -613,6 +619,46 @@ model ClassSlot {
  * Sensei's file on a student in one dojo. Health and emergency data are shown on the tatami;
  * privateNotes are for staff only.
  */
+enum AbsenceReviewStatus {
+  PENDING
+  JUSTIFIED
+  REJECTED
+  CANCELLED
+}
+
+enum MakeupStatus {
+  NONE
+  REQUESTED
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+model AbsenceNotice {
+  id String @id @default(uuid())
+  dojoId String
+  studentId String
+  createdById String?
+  reviewedById String?
+  date DateTime @db.Date
+  slotId String @default("")
+  reason String
+  status AbsenceReviewStatus @default(PENDING)
+  reviewNote String?
+  makeupDate DateTime? @db.Date
+  makeupSlotId String?
+  makeupStatus MakeupStatus @default(NONE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student User @relation("AbsenceStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("AbsenceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy User? @relation("AbsenceReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  @@unique([dojoId, studentId, date, slotId])
+  @@index([dojoId, date])
+  @@index([dojoId, makeupDate, makeupSlotId, makeupStatus])
+}
+
 model StudentProfile {
   userId         String
   dojoId         String
@@ -1182,6 +1228,10 @@ model TournamentMatch {
   winnerEntryId String?
   akaScore      String?
   aoScore       String?
+  tatami        String?
+  scheduledTime String?
+  durationMinutes Int @default(5)
+  operationStatus String @default("PENDING")
   updatedAt     DateTime @updatedAt
 
   category TournamentCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)

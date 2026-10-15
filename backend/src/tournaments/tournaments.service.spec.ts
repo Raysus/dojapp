@@ -35,7 +35,9 @@ describe('TournamentsService', () => {
     dojoMembership: { findMany: jest.fn() },
     studentGrade: { findMany: jest.fn() },
     user: { findMany: jest.fn() },
-    $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
+    $queryRaw: jest.fn(),
+    auditEvent: { create: jest.fn() },
+    $transaction: jest.fn(),
   }
   const authz = {
     assertInstructorInDojo: jest.fn(),
@@ -63,6 +65,7 @@ describe('TournamentsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    prisma.$transaction.mockImplementation(async ops => typeof ops === 'function' ? ops(prisma) : Promise.all(ops))
     prisma.tournament.findFirst.mockResolvedValue(tournament)
     prisma.tournamentCategory.findMany.mockResolvedValue([])
     prisma.tournamentEntry.findMany.mockResolvedValue([])
@@ -165,7 +168,7 @@ describe('TournamentsService', () => {
 
     expect(prisma.tournamentMatch.update).toHaveBeenCalledWith({
       where: { id: 'm3' },
-      data: { akaEntryId: 'a', aoEntryId: 'd', winnerEntryId: 'd', akaScore: '1', aoScore: '3' },
+      data: { akaEntryId: 'a', aoEntryId: 'd', winnerEntryId: 'd', akaScore: '1', aoScore: '3', operationStatus: 'FINISHED' },
     })
     expect(prisma.tournamentEntry.update).toHaveBeenCalledWith({ where: { id: 'd' }, data: { place: 1 } })
     expect(prisma.tournamentEntry.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { place: 2 } })
@@ -213,4 +216,20 @@ describe('TournamentsService', () => {
     expect(out.medals).toEqual({ gold: 1, silver: 0, bronze: 1 })
     expect(out.results[0]).toMatchObject({ title: 'Copa', date: '2026-10-18', category: 'Kata infantil', place: 1 })
   })
+  it('scopes live student calls to their own entries', async () => {
+    prisma.tournamentEntry.findMany.mockResolvedValue([{ id: 'own-entry' }])
+    prisma.tournamentMatch.findMany.mockResolvedValue([])
+    await service.myCalls('student')
+    expect(prisma.tournamentEntry.findMany).toHaveBeenCalledWith({ where: { userId: 'student' }, select: { id: true } })
+    expect(prisma.tournamentMatch.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      OR: [{ akaEntryId: { in: ['own-entry'] } }, { aoEntryId: { in: ['own-entry'] } }],
+      operationStatus: { in: ['CALLED', 'IN_PROGRESS'] }, winnerEntryId: null,
+    }) }))
+  })
+  it('checks school authorization before entering live operation', async () => {
+    authz.assertInstructorInDojo.mockRejectedValueOnce(new Error('forbidden'))
+    await expect(service.operateMatch('d1', 't1', 'm1', 'stranger', { operationStatus: 'CALLED' })).rejects.toThrow('forbidden')
+    expect(prisma.$transaction).not.toHaveBeenCalled()
+  })
+
 })

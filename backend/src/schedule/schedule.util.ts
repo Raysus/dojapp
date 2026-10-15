@@ -1,5 +1,13 @@
 export const WEEKDAY_LABELS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 
+/** Existing students retain their place; the waiting list is promoted in its saved order. */
+export function allocateRoster(previous: string[], requested: string[], capacity: number | null) {
+  const selected = new Set(requested)
+  const ordered = [...new Set([...previous.filter(id => selected.has(id)), ...requested])]
+  return { studentIds: capacity == null ? ordered : ordered.slice(0, capacity),
+    waitlistStudentIds: capacity == null ? [] : ordered.slice(capacity), rosterConfigured: true }
+}
+
 const SHORT_TO_WEEKDAY: Record<string, number> = {
   Mon: 1,
   Tue: 2,

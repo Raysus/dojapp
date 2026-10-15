@@ -10,10 +10,13 @@ import {
   CategoryDto,
   CreateTournamentDto,
   MatchResultDto,
+  MatchOperationDto,
   UpdateEntryDto,
   UpdateTournamentDto,
 } from './dto/tournaments.dto'
 import { BracketMatch, buildBracket, buildRoundRobin, placements, setRoundRobinWinner, setWinner, shuffled, suggestCategory } from './tournaments.logic'
+import { assertMatchOperation } from './tournament-operations'
+import { nowInChile } from '../schedule/schedule.util'
 
 const day = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -275,63 +278,68 @@ export class TournamentsService {
 
   async setMatchResult(dojoId: string, id: string, matchId: string, requesterId: string, dto: MatchResultDto) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
-    const match = await this.prisma.tournamentMatch.findFirst({
-      where: { id: matchId, category: { tournamentId: id, tournament: { dojoId } } },
-    })
-    if (!match) throw new NotFoundException('Combate no encontrado')
-    const category = await this.category(dojoId, id, match.categoryId)
+    await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Tournament" WHERE "id" = ${id} AND "dojoId" = ${dojoId} FOR UPDATE`
+      const match = await tx.tournamentMatch.findFirst({
+        where: { id: matchId, category: { tournamentId: id, tournament: { dojoId } } },
+      })
+      if (!match) throw new NotFoundException('Combate no encontrado')
+      const category = await this.category(dojoId, id, match.categoryId)
 
-    const [rows, entries] = await Promise.all([
-      this.prisma.tournamentMatch.findMany({ where: { categoryId: match.categoryId } }),
-      this.prisma.tournamentEntry.findMany({ where: { categoryId: match.categoryId }, select: { id: true, place: true } }),
-    ])
+      const [rows, entries] = await Promise.all([
+        tx.tournamentMatch.findMany({ where: { categoryId: match.categoryId } }),
+        tx.tournamentEntry.findMany({ where: { categoryId: match.categoryId }, select: { id: true, place: true } }),
+      ])
 
-    let next = rows.map(toBracket)
-    if (dto.winnerEntryId !== undefined) {
-      try {
-        next = category.format === TournamentFormat.ROUND_ROBIN
-          ? setRoundRobinWinner(next, match.round, match.slot, dto.winnerEntryId || null)
-          : setWinner(next, match.round, match.slot, dto.winnerEntryId || null)
-      } catch (err) {
-        throw new BadRequestException(
-          (err as Error).message === 'bye' ? 'Este competidor pasa directo a la siguiente ronda' : 'Ese competidor no está en este combate',
-        )
-      }
-    }
-
-    const ops: Prisma.PrismaPromise<unknown>[] = []
-    for (const row of rows) {
-      const after = next.find(m => m.round === row.round && m.slot === row.slot)!
-      const fightersChanged = after.aka !== row.akaEntryId || after.ao !== row.aoEntryId
-      const scores =
-        row.id === matchId
-          ? {
-              ...(dto.akaScore !== undefined ? { akaScore: emptyToNull(dto.akaScore) } : {}),
-              ...(dto.aoScore !== undefined ? { aoScore: emptyToNull(dto.aoScore) } : {}),
-            }
-          : fightersChanged
-            ? { akaScore: null, aoScore: null }
-            : {}
-      if (fightersChanged || after.winner !== row.winnerEntryId || Object.keys(scores).length) {
-        ops.push(
-          this.prisma.tournamentMatch.update({
-            where: { id: row.id },
-            data: { akaEntryId: after.aka, aoEntryId: after.ao, winnerEntryId: after.winner, ...scores },
-          }),
-        )
-      }
-    }
-
-    if (category.format !== TournamentFormat.ROUND_ROBIN) {
-      const places = placements(next)
-      for (const entry of entries) {
-        const place = places.get(entry.id) ?? null
-        if (place !== entry.place) {
-          ops.push(this.prisma.tournamentEntry.update({ where: { id: entry.id }, data: { place } }))
+      let next = rows.map(toBracket)
+      if (dto.winnerEntryId !== undefined) {
+        try {
+          next = category.format === TournamentFormat.ROUND_ROBIN
+            ? setRoundRobinWinner(next, match.round, match.slot, dto.winnerEntryId || null)
+            : setWinner(next, match.round, match.slot, dto.winnerEntryId || null)
+        } catch (err) {
+          throw new BadRequestException(
+            (err as Error).message === 'bye' ? 'Este competidor pasa directo a la siguiente ronda' : 'Ese competidor no está en este combate',
+          )
         }
       }
-    }
-    if (ops.length) await this.prisma.$transaction(ops)
+
+      const ops: Prisma.PrismaPromise<unknown>[] = []
+      for (const row of rows) {
+        const after = next.find(m => m.round === row.round && m.slot === row.slot)!
+        const fightersChanged = after.aka !== row.akaEntryId || after.ao !== row.aoEntryId
+        const scores =
+          row.id === matchId
+            ? {
+                ...(dto.akaScore !== undefined ? { akaScore: emptyToNull(dto.akaScore) } : {}),
+                ...(dto.aoScore !== undefined ? { aoScore: emptyToNull(dto.aoScore) } : {}),
+              }
+            : fightersChanged
+              ? { akaScore: null, aoScore: null }
+              : {}
+        if (fightersChanged || after.winner !== row.winnerEntryId || Object.keys(scores).length) {
+          ops.push(
+            tx.tournamentMatch.update({
+              where: { id: row.id },
+              data: { akaEntryId: after.aka, aoEntryId: after.ao, winnerEntryId: after.winner, ...scores,
+                ...(fightersChanged || after.winner !== row.winnerEntryId ? { operationStatus: after.winner ? 'FINISHED' : 'PENDING' } : {}),
+              },
+            }),
+          )
+        }
+      }
+
+      if (category.format !== TournamentFormat.ROUND_ROBIN) {
+        const places = placements(next)
+        for (const entry of entries) {
+          const place = places.get(entry.id) ?? null
+          if (place !== entry.place) {
+            ops.push(tx.tournamentEntry.update({ where: { id: entry.id }, data: { place } }))
+          }
+        }
+      }
+      if (ops.length) await Promise.all(ops)
+    })
     return this.readDetail(dojoId, id)
   }
 
@@ -343,6 +351,50 @@ export class TournamentsService {
 
   myResults(userId: string) {
     return this.results({ userId })
+  }
+
+  async operateMatch(dojoId: string, id: string, matchId: string, actorId: string, dto: MatchOperationDto) {
+    await this.authz.assertInstructorInDojo(actorId, dojoId)
+    await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Tournament" WHERE "id" = ${id} AND "dojoId" = ${dojoId} FOR UPDATE`
+      const tournament = await tx.tournament.findFirst({ where: { id, dojoId } })
+      if (!tournament) throw new NotFoundException('El torneo no existe')
+      if (!tournament.hosted) throw new BadRequestException('La operación de tatamis está disponible para torneos organizados por la escuela')
+      const matches = await tx.tournamentMatch.findMany({ where: { category: { tournamentId: id } } })
+      const match = matches.find(row => row.id === matchId)
+      if (!match) throw new NotFoundException('El combate no pertenece a este torneo')
+      if (match.winnerEntryId && dto.operationStatus !== undefined) throw new BadRequestException('Este combate ya terminó. Corrige el resultado desde su llave si corresponde.')
+      const candidate = { ...match,
+        ...(dto.tatami !== undefined ? { tatami: emptyToNull(dto.tatami) } : {}),
+        ...(dto.scheduledTime !== undefined ? { scheduledTime: dto.scheduledTime || null } : {}),
+        ...(dto.durationMinutes != null ? { durationMinutes: dto.durationMinutes } : {}),
+        operationStatus: match.winnerEntryId ? 'FINISHED' : dto.operationStatus ?? match.operationStatus,
+      }
+      const entries = await tx.tournamentEntry.findMany({ where: { tournamentId: id } })
+      assertMatchOperation(candidate, matches, entries)
+      await tx.tournamentMatch.update({ where: { id: matchId }, data: {
+        tatami: candidate.tatami, scheduledTime: candidate.scheduledTime, durationMinutes: candidate.durationMinutes, operationStatus: candidate.operationStatus,
+      } })
+      await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'TOURNAMENT_MATCH', entityId: matchId,
+        action: 'MATCH_OPERATION', summary: `${tournament.title} · Tatami ${candidate.tatami ?? 'sin asignar'} · ${candidate.scheduledTime ?? 'Sin hora'} · ${candidate.operationStatus}`.slice(0, 400),
+      } })
+    })
+    return this.readDetail(dojoId, id)
+  }
+
+  async myCalls(userId: string) {
+    const entries = await this.prisma.tournamentEntry.findMany({ where: { userId }, select: { id: true } })
+    if (!entries.length) return []
+    const ids = entries.map(entry => entry.id)
+    const matches = await this.prisma.tournamentMatch.findMany({ where: {
+      winnerEntryId: null, operationStatus: { in: ['CALLED', 'IN_PROGRESS'] },
+      OR: [{ akaEntryId: { in: ids } }, { aoEntryId: { in: ids } }],
+      category: { tournament: { date: { gte: new Date(nowInChile().date) } } },
+    }, include: { category: { include: { tournament: { select: { title: true, date: true, dojo: { select: { name: true } } } } } } } })
+    return matches.map(match => ({ id: match.id, category: match.category.name, tournament: match.category.tournament.title,
+      date: day(match.category.tournament.date), dojoName: match.category.tournament.dojo.name, tatami: match.tatami,
+      status: match.operationStatus, scheduledTime: match.scheduledTime,
+    }))
   }
 
   private async results(where: { userId: string; tournament?: { dojoId: string } }) {
@@ -423,6 +475,10 @@ export class TournamentsService {
           winnerEntryId: m.winnerEntryId,
           akaScore: m.akaScore,
           aoScore: m.aoScore,
+          tatami: m.tatami,
+          scheduledTime: m.scheduledTime,
+          durationMinutes: m.durationMinutes,
+          operationStatus: m.winnerEntryId ? 'FINISHED' : m.operationStatus,
         })),
       })),
       entries: entries.map(e => {

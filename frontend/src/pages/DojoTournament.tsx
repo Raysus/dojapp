@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import BracketView from '../components/tournament/BracketView';
 import CategoryForm from '../components/tournament/CategoryForm';
 import EntriesPanel from '../components/tournament/EntriesPanel';
+import TournamentLivePanel from '../components/tournament/TournamentLivePanel';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
@@ -19,11 +20,12 @@ import {
   removeEntry,
   setMatchResult,
   updateEntry,
+  operateMatch,
   type TournamentDetail,
 } from '../services/tournaments.service';
 import { apiErrorMessage } from '../utils/apiError';
 
-type Tab = 'entries' | 'categories' | 'medals';
+type Tab = 'entries' | 'categories' | 'medals' | 'live';
 
 export default function DojoTournament() {
   const { dojoId = '', tournamentId = '' } = useParams();
@@ -95,6 +97,7 @@ export default function DojoTournament() {
     { id: 'entries', label: `Inscritos (${detail.entries.length})` },
     { id: 'categories', label: detail.hosted ? 'Categorías y llaves' : `Categorías (${detail.categories.length})` },
     { id: 'medals', label: 'Medallero' },
+    ...(detail.hosted ? [{ id: 'live' as const, label: 'Mesa en vivo' }] : []),
   ];
 
   return (
@@ -153,6 +156,12 @@ export default function DojoTournament() {
           }}
         />
       ) : null}
+
+      {tab === 'live' ? <TournamentLivePanel detail={detail} busy={busy}
+        onOperate={(matchId, input) => run(() => operateMatch(dojoId, tournamentId, matchId, input), 'No se pudo actualizar la mesa.')}
+        onWinner={(matchId, winnerEntryId) => run(() => setMatchResult(dojoId, tournamentId, matchId, { winnerEntryId }), 'No se pudo guardar el resultado.')}
+        onRefresh={() => { void run(() => getTournament(dojoId, tournamentId), 'No se pudo actualizar el torneo.'); }}
+      /> : null}
 
       {tab === 'categories' ? (
         <>

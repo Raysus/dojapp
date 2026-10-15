@@ -4,7 +4,7 @@ import { AuthorizationService } from '../authorization/authorization.service'
 import { emptyToNull } from '../events/events.util'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateClassSlotDto, UpdateClassSlotDto } from './dto/schedule.dto'
-import { nextClass } from './schedule.util'
+import { allocateRoster, nextClass, nowInChile } from './schedule.util'
 
 export type PublicClassSlot = {
   id: string
@@ -15,6 +15,8 @@ export type PublicClassSlot = {
   name: string
   studentIds: string[]
   rosterConfigured: boolean
+  capacity?: number | null
+  waitlistStudentIds?: string[]
 }
 
 type SlotRow = PublicClassSlot & { archivedAt: Date | null; createdAt: Date }
@@ -29,6 +31,8 @@ function toPublic(row: SlotRow, includeRoster = true): PublicClassSlot {
     name: row.name,
     studentIds: includeRoster ? row.studentIds : [],
     rosterConfigured: row.rosterConfigured,
+    capacity: row.capacity ?? null,
+    waitlistStudentIds: includeRoster ? row.waitlistStudentIds ?? [] : [],
   }
 }
 
@@ -98,6 +102,8 @@ export class ScheduleService {
         startTime: dto.startTime,
         endTime: emptyToNull(dto.endTime),
         name,
+        capacity: dto.capacity ?? null,
+        rosterConfigured: dto.capacity != null,
       },
     })
     return toPublic(row)
@@ -105,48 +111,71 @@ export class ScheduleService {
 
   async update(dojoId: string, slotId: string, userId: string, dto: UpdateClassSlotDto) {
     await this.assertStaff(userId, dojoId)
-    const existing = await this.prisma.classSlot.findFirst({
-      where: { id: slotId, dojoId, archivedAt: null },
-    })
-    if (!existing) throw new NotFoundException('La clase no existe')
-
-    const data: Partial<Pick<SlotRow, 'weekday' | 'startTime' | 'endTime' | 'name' | 'studentIds' | 'rosterConfigured'>> = {}
-    if (dto.weekday != null) data.weekday = dto.weekday
-    if (dto.startTime != null) data.startTime = dto.startTime
-    if (dto.endTime !== undefined) data.endTime = emptyToNull(dto.endTime)
-    if (dto.name != null) {
-      const name = dto.name.trim()
-      if (!name) throw new BadRequestException('Ponle nombre a la clase')
-      data.name = name
-    }
-    if (dto.studentIds !== undefined) {
-      const studentIds = [...new Set(dto.studentIds)]
-      const count = await this.prisma.dojoMembership.count({
-        where: { dojoId, role: DojoRole.STUDENT, userId: { in: studentIds } },
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${slotId} AND "dojoId" = ${dojoId} FOR UPDATE`
+      const existing = await tx.classSlot.findFirst({
+        where: { id: slotId, dojoId, archivedAt: null },
       })
-      if (count !== studentIds.length) {
-        throw new BadRequestException('La lista contiene personas que no son alumnos de esta escuela')
-      }
-      data.studentIds = studentIds
-      data.rosterConfigured = true
-    }
-    this.assertTimes(data.startTime ?? existing.startTime, data.endTime !== undefined ? data.endTime : existing.endTime)
+      if (!existing) throw new NotFoundException('La clase no existe')
 
-    const row = await this.prisma.classSlot.update({ where: { id: slotId }, data })
-    return toPublic(row)
+      const data: Partial<Pick<SlotRow, 'weekday' | 'startTime' | 'endTime' | 'name' | 'studentIds' | 'rosterConfigured' | 'capacity' | 'waitlistStudentIds'>> = {}
+      if (dto.capacity !== undefined) data.capacity = dto.capacity
+      if (dto.weekday != null) data.weekday = dto.weekday
+      if (dto.startTime != null) data.startTime = dto.startTime
+      if (dto.endTime !== undefined) data.endTime = emptyToNull(dto.endTime)
+      if (dto.name != null) {
+        const name = dto.name.trim()
+        if (!name) throw new BadRequestException('Ponle nombre a la clase')
+        data.name = name
+      }
+      if (dto.studentIds !== undefined || dto.capacity !== undefined) {
+        const previous = [...existing.studentIds, ...(existing.waitlistStudentIds ?? [])]
+        const requested = dto.studentIds ?? (existing.rosterConfigured ? previous :
+          (await tx.dojoMembership.findMany({ where: { dojoId, role: DojoRole.STUDENT }, select: { userId: true }, orderBy: { user: { name: 'asc' } } })).map(row => row.userId))
+        const studentIds = [...new Set(requested)]
+        const count = await tx.dojoMembership.count({
+          where: { dojoId, role: DojoRole.STUDENT, userId: { in: studentIds } },
+        })
+        if (count !== studentIds.length) {
+          throw new BadRequestException('La lista contiene personas que no son alumnos de esta escuela')
+        }
+        const capacity = dto.capacity !== undefined ? dto.capacity : existing.capacity ?? null
+        data.capacity = capacity
+        Object.assign(data, allocateRoster(previous, studentIds, capacity))
+        if (data.capacity != null) {
+          const extra = await tx.absenceNotice.groupBy({ by: ['makeupDate'], where: {
+            dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) }, studentId: { notIn: data.studentIds },
+          }, _count: { _all: true } })
+          if (extra.some(group => group._count._all + (data.studentIds?.length ?? 0) > data.capacity!)) {
+            throw new BadRequestException('Hay recuperaciones confirmadas que excederían el cupo. Reubícalas antes de reducirlo.')
+          }
+        }
+      }
+      if (dto.weekday != null && dto.weekday !== existing.weekday && await tx.absenceNotice.count({ where: {
+        dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) },
+      } })) throw new BadRequestException('Hay recuperaciones confirmadas. Reubícalas antes de cambiar el día de la clase.')
+      this.assertTimes(data.startTime ?? existing.startTime, data.endTime !== undefined ? data.endTime : existing.endTime)
+
+      const row = await tx.classSlot.update({ where: { id: slotId }, data })
+      return toPublic(row)
+    })
   }
 
   /** Archive instead of delete: past attendance keeps pointing at the class. */
   async archive(dojoId: string, slotId: string, userId: string) {
     await this.assertStaff(userId, dojoId)
-    const existing = await this.prisma.classSlot.findFirst({
-      where: { id: slotId, dojoId, archivedAt: null },
-      select: { id: true },
-    })
-    if (!existing) throw new NotFoundException('La clase no existe')
-    await this.prisma.classSlot.update({
-      where: { id: slotId },
-      data: { archivedAt: new Date() },
+    await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${slotId} AND "dojoId" = ${dojoId} FOR UPDATE`
+      const existing = await tx.classSlot.findFirst({
+        where: { id: slotId, dojoId, archivedAt: null },
+        select: { id: true },
+      })
+      if (!existing) throw new NotFoundException('La clase no existe')
+      if (await tx.absenceNotice.count({ where: { dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) } } })) throw new BadRequestException('Hay recuperaciones confirmadas. Reubícalas antes de archivar la clase.')
+      await tx.classSlot.update({
+        where: { id: slotId },
+        data: { archivedAt: new Date() },
+      })
     })
     return { ok: true }
   }

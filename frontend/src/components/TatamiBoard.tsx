@@ -8,6 +8,8 @@ type TatamiRow = {
   present: boolean;
   late: boolean;
   medicalNotes?: string | null;
+  justified?: boolean;
+  makeup?: boolean;
   emergencyName?: string | null;
   emergencyPhone?: string | null;
 };
@@ -90,6 +92,8 @@ export default function TatamiBoard({
             <li key={item.userId} className="tatamiCard">
               <div className="tatamiNameRow">
                 <p className="tatamiName">{item.name}</p>
+                {item.justified ? <span className="pill">Ausencia justificada</span> : null}
+                {item.makeup ? <span className="pill">Recuperación</span> : null}
                 {hasSafety ? (
                   <button
                     type="button"

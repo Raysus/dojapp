@@ -10,6 +10,7 @@ import {
   CreateTournamentDto,
   GenerateBracketDto,
   MatchResultDto,
+  MatchOperationDto,
   UpdateEntryDto,
   UpdateTournamentDto,
 } from './dto/tournaments.dto'
@@ -139,6 +140,13 @@ export class TournamentsController {
   studentResults(@Param('dojoId') dojoId: string, @Param('studentId') studentId: string, @Req() req) {
     return this.tournaments.studentResults(dojoId, studentId, req.user.sub)
   }
+
+  @Patch('tournaments/:id/matches/:matchId/operation')
+  @DojoRoles(...STAFF)
+  operation(@Param('dojoId') dojoId: string, @Param('id') id: string, @Param('matchId') matchId: string,
+    @Body() dto: MatchOperationDto, @Req() req) {
+    return this.tournaments.operateMatch(dojoId, id, matchId, req.user.sub, dto)
+  }
 }
 
 @Controller('students/me/tournaments')
@@ -151,4 +159,8 @@ export class MyTournamentsController {
   mine(@Req() req) {
     return this.tournaments.myResults(req.user.sub)
   }
+
+  @Get('calls')
+  @Roles(UserRole.STUDENT)
+  calls(@Req() req) { return this.tournaments.myCalls(req.user.sub) }
 }

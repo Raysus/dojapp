@@ -38,7 +38,7 @@ export default function DojoActivity() {
     <div className="stack">
       <PageHeader
         title="Actividad"
-        subtitle="Quién cambió la caja, las fichas y el equipo. Se guarda dos años."
+        subtitle="Correcciones de asistencia y cambios en caja, fichas y equipo. Se guarda quién hizo el cambio y cuándo."
         back={schoolBack(dojoId)}
       />
       {error ? <div className="alert error">{error}</div> : null}

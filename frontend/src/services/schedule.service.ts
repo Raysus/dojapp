@@ -9,9 +9,12 @@ export type ClassSlot = {
   name: string;
   studentIds: string[];
   rosterConfigured: boolean;
+  capacity?: number | null;
+  waitlistStudentIds?: string[];
 };
 
 export type ClassSlotInput = {
+  capacity?: number | null;
   weekday: number;
   startTime: string;
   endTime?: string | null;

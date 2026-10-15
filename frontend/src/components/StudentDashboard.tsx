@@ -38,6 +38,8 @@ import {
 import StripeDots from './StripeDots';
 import MyBudoCard from './MyBudoCard';
 import MyFeeCard from './MyFeeCard';
+import ClassRequestsCard from './ClassRequestsCard';
+import MyTournamentCalls from './tournament/MyTournamentCalls';
 import { pendingDue } from '../platform/fees';
 import { ActionRow, SectionTabs, SectionTitle, Tile, TileGroup } from './AppUi';
 
@@ -415,17 +417,21 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
   ));
   if (!withSlots.length && !events.length && !feeCards.length) {
     return (
-      <EmptyState
+      <div className="stack"><MyTournamentCalls /><EmptyState
         icon={<IconCalendar />}
         title="Sin horario publicado"
         description="Cuando tu escuela publique el horario o un evento, lo verás aquí."
-      />
+      /></div>
     );
   }
   return (
     <>
+      <MyTournamentCalls />
       {withSlots.length ? (
-        withSlots.map(block => <ScheduleCard key={block.dojoId} block={block} showDojo={multi} />)
+        withSlots.map(block => <div className="stack" key={block.dojoId}>
+          <ScheduleCard block={block} showDojo={multi} />
+          <ClassRequestsCard dojoId={block.dojoId} studentId={studentId} slots={block.slots} />
+        </div>)
       ) : (
         <p className="emptyHint">Tu escuela aún no publica el horario semanal.</p>
       )}

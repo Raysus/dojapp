@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { startOfDay, endOfDay, subDays } from 'date-fns'
-import { DojoRole } from '@prisma/client'
+import { DojoRole, Prisma } from '@prisma/client'
 import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness'
 import { summarizeAttendance } from '../common/attendance-stats'
 
@@ -78,11 +78,14 @@ export class AttendanceService {
         select: { id: true, studentIds: true, rosterConfigured: true },
       })
       const byId = new Map(slots.map(slot => [slot.id, slot]))
-      if (scheduled.some(item => {
+      for (const item of scheduled) {
         const slot = byId.get(item.slotId!)
-        return slot?.rosterConfigured && !slot.studentIds.includes(item.userId)
-      })) {
-        throw new BadRequestException('El alumno no está asignado a este horario')
+        if (slot?.rosterConfigured && !slot.studentIds.includes(item.userId)) {
+          const makeup = await this.prisma.absenceNotice.count({ where: {
+            dojoId, studentId: item.userId, makeupSlotId: item.slotId!, makeupDate: startOfDay(item.date ?? new Date()), makeupStatus: 'CONFIRMED',
+          } })
+          if (!makeup) throw new BadRequestException('El alumno no está asignado a este horario ni tiene una recuperación confirmada')
+        }
       }
     }
 
@@ -119,7 +122,9 @@ export class AttendanceService {
               if (identical(newer)) { saved.push(newer); continue }
               throw conflict()
             }
-            saved.push(await tx.attendance.findUnique({ where }))
+            const updated = await tx.attendance.findUnique({ where })
+            await this.auditCorrection(tx, current, updated, takenById)
+            saved.push(updated)
           }
           return saved
         })
@@ -130,13 +135,16 @@ export class AttendanceService {
       }
     }
 
-    return this.prisma.$transaction(
-      items.map((item) => {
+    return this.prisma.$transaction(async tx => {
+      const saved = [] as Awaited<ReturnType<typeof tx.attendance.upsert>>[]
+      for (const item of items) {
         const day = startOfDay(item.date ?? new Date())
         const slotId = item.slotId ?? ''
         const isLate = Boolean(item.late)
         const isPresent = item.present || isLate
-        return this.prisma.attendance.upsert({
+        const where = { dojoId_userId_date_slotId: { dojoId, userId: item.userId, date: day, slotId } }
+        const previous = await tx.attendance.findUnique({ where })
+        const updated = await tx.attendance.upsert({
           where: {
             dojoId_userId_date_slotId: {
               dojoId,
@@ -164,8 +172,26 @@ export class AttendanceService {
             slotId,
           },
         })
-      }),
-    )
+        await this.auditCorrection(tx, previous, updated, takenById)
+        saved.push(updated)
+      }
+      return saved
+    })
+  }
+
+  private async auditCorrection(
+    tx: Prisma.TransactionClient,
+    previous: { present: boolean; late: boolean; note?: string | null } | null,
+    next: { id: string; dojoId: string; userId: string; date: Date; present: boolean; late: boolean; note?: string | null } | null,
+    actorId: string,
+  ) {
+    if (!previous || !next || (previous.present === next.present && previous.late === next.late && previous.note === next.note)) return
+    const student = await tx.user.findUnique({ where: { id: next.userId }, select: { name: true } })
+    const label = (row: { present: boolean; late: boolean }) => row.late ? 'Tarde' : row.present ? 'Presente' : 'Ausente'
+    await tx.auditEvent.create({ data: {
+      dojoId: next.dojoId, actorId, entity: 'ATTENDANCE', entityId: next.id, action: 'ATTENDANCE_CORRECTED',
+      summary: `${next.date.toISOString().slice(0, 10)} · ${student?.name ?? 'Alumno'}: ${label(previous)} → ${label(next)}${previous.note !== next.note ? ' · Observación actualizada' : ''}`.slice(0, 400),
+    } })
   }
 
   async getAttendanceForDate(
@@ -179,7 +205,7 @@ export class AttendanceService {
 
     const day = startOfDay(date ? new Date(date) : new Date())
 
-    const [memberships, records, profiles, regulars, configuredRoster] = await Promise.all([
+    const [memberships, records, profiles, regulars, configuredRoster, absences, makeups] = await Promise.all([
       this.prisma.dojoMembership.findMany({
         where: { dojoId, role: DojoRole.STUDENT },
         include: {
@@ -213,6 +239,8 @@ export class AttendanceService {
       slotId
         ? this.prisma.classSlot.findFirst({ where: { id: slotId, dojoId }, select: { studentIds: true, rosterConfigured: true } })
         : Promise.resolve(null),
+      this.prisma.absenceNotice.findMany({ where: { dojoId, date: day, slotId: slotId ? { in: ['', slotId] } : '', status: 'JUSTIFIED' }, select: { studentId: true } }),
+      slotId ? this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: day, makeupSlotId: slotId, makeupStatus: 'CONFIRMED' }, select: { studentId: true } }) : Promise.resolve([]),
     ])
 
     const byUserId = new Map(records.map(r => [r.userId, r]))
@@ -220,6 +248,9 @@ export class AttendanceService {
     const regularIds = new Set(regulars.map(r => r.userId))
 
     const rosterIds = configuredRoster?.rosterConfigured ? new Set(configuredRoster.studentIds) : null
+    for (const makeup of makeups) rosterIds?.add(makeup.studentId)
+    const absentIds = new Set(absences.map(row => row.studentId))
+    const makeupIds = new Set(makeups.map(row => row.studentId))
     return memberships.filter(m => !rosterIds || rosterIds.has(m.userId)).map(m => {
       const rec = byUserId.get(m.userId)
       const profile = profileByUser.get(m.userId)
@@ -232,6 +263,8 @@ export class AttendanceService {
         late: rec?.late ?? false,
         note: rec?.note ?? null,
         version: rec?.version ?? null,
+        justified: absentIds.has(m.userId),
+        makeup: makeupIds.has(m.userId),
         regular: regularIds.has(m.userId),
         medicalNotes: profile?.medicalNotes ?? null,
         emergencyName: profile?.emergencyName ?? m.user.emergencyName ?? null,

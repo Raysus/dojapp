@@ -178,6 +178,8 @@ export type CachedAttendanceRow = AttendanceRosterStudent & {
   present: boolean;
   late?: boolean;
   regular?: boolean;
+  justified?: boolean;
+  makeup?: boolean;
   version?: number | null;
   baseline?: AttendanceBaseline;
 };
