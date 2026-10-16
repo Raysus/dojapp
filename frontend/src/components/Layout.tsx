@@ -43,6 +43,7 @@ export default function Layout() {
         <NetworkBanner />
         <Header />
         <main className="appMain">
+          <SyncCenterShortcut />
           <Outlet />
         </main>
       </div>
@@ -58,7 +59,6 @@ export default function Layout() {
             <DemoBanner />
             <PendingAttendanceNotice />
             <ClassRequestsSyncNotice />
-            <SyncCenterShortcut />
             {shell}
           </MobileAppProvider>
         </ProcessorAgreementGate>

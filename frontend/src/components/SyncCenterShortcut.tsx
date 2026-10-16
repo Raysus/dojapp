@@ -6,5 +6,5 @@ export default function SyncCenterShortcut() {
   const { pathname, search } = useLocation();
   const tatami = /\/attendance$/.test(pathname) && new URLSearchParams(search).get('tatami') === '1';
   if (!user || user.role === 'ADMIN' || tatami) return null;
-  return <div className="networkBanner"><Link className="link" to="/sincronizacion">Centro de sincronización</Link></div>;
+  return <nav aria-label="Sincronización" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}><Link className="link" to="/sincronizacion">Centro de sincronización</Link></nav>;
 }
