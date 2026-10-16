@@ -31,6 +31,7 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
             ) : (
               <Link to="/#contenido">Material</Link>
             )}
+            {current === 'inicio' ? <><a href="#roles">Familias</a><a href="#cobros">Cobros</a></> : null}
             {current === 'inicio' ? (
               <a href="#planes">Planes</a>
             ) : (

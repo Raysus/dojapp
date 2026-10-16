@@ -13,7 +13,7 @@ export const PAGES = [
     route: '/',
     title: 'Dojirapp · Tu escuela en una app',
     description:
-      'La app para llevar tu escuela de artes marciales: asistencia, exámenes, material y mensualidades. Con cuenta para el profesor, el alumno y el apoderado.',
+      'Gestiona tu escuela de artes marciales: inscripciones, portal para apoderados, asistencia sin conexión, exámenes y cobros por escuela.',
     priority: '1.0',
   },
   {
@@ -87,7 +87,7 @@ export const PAGES = [
     route: '/autorizaciones',
     title: 'Autorizaciones y consentimientos · Dojirapp',
     description:
-      'Textos de las autorizaciones que firman alumnos y apoderados en Dojirapp: imagen, grabación, avisos, torneos y declaración de riesgos.',
+      'Autorizaciones de participación en el dojo, lesiones y riesgos de la práctica, y fotografía y uso de imagen. Requisitos y respuestas de alumnos y apoderados.',
     priority: '0.3',
   },
   {

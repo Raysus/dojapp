@@ -1120,3 +1120,86 @@ span.landingPreview-row {
     transform: none;
   }
 }
+
+.landing #inscripciones,
+.landing #sin-conexion,
+.landing #cobros {
+  scroll-margin-top: 88px;
+}
+
+.landingFlow,
+.landingConsentGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landingFlow li {
+  border-top: 2px solid var(--landing-gold);
+  padding: 20px 16px;
+  background: rgba(224, 180, 90, 0.04);
+}
+
+.landingFlow-number,
+.landingEyebrow {
+  display: block;
+  margin: 0 0 12px;
+  color: var(--landing-gold);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+}
+
+.landingFlow h3 {
+  margin-bottom: 12px;
+  font-size: 1.15rem;
+  color: var(--landing-gi);
+}
+
+.landingFlow p,
+.landingSplit-card p,
+.landingCallout p,
+.landingNote {
+  color: #c5ccc8;
+  line-height: 1.65;
+}
+
+.landingSplit-card p + p { margin-top: 14px; }
+.landingSplit-card .landingEyebrow { color: var(--landing-gold); }
+.landingNote { margin-top: 24px; max-width: 80ch; font-size: 0.92rem; }
+.landingNote a { color: var(--landing-gold); }
+
+.landingCallout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid rgba(224, 180, 90, 0.3);
+  border-radius: var(--radius);
+  background: rgba(224, 180, 90, 0.05);
+}
+.landingCallout > svg { flex-shrink: 0; width: 24px; height: 24px; color: var(--landing-gold); }
+.landingCallout h3 { color: var(--landing-gi); font-size: 1.15rem; margin: 0 0 8px; }
+.landingCallout p { margin: 0; }
+
+.landingConsentGrid .landingSplit-card { margin: 0; }
+.landingBadge {
+  display: inline-block;
+  border: 1px solid rgba(224, 180, 90, 0.5);
+  color: var(--landing-gold);
+  padding: 5px 10px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.landingBadge--optional { color: var(--landing-gi); border-color: rgba(243, 239, 230, 0.4); }
+
+@media (max-width: 860px) {
+  .landingFlow,
+  .landingConsentGrid { grid-template-columns: 1fr; }
+}

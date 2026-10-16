@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
 import { LEGAL } from '../legal/constants'
+import { CONSENT_CATALOG } from '../legal/consents'
 import { IconCheck, IconDojo, IconSettings, IconUser } from '../components/icons'
 import { DemoButton } from '../components/DemoAccess'
 import '../styles/landing.css'
@@ -65,54 +66,54 @@ const CONTENT_TYPES: { title: string; kind: ContentKind; mark: string; text: str
 const STUDENT_NEEDS = [
   {
     icon: <IconDojo />,
-    title: 'Su material',
-    text: 'Videos y apuntes de su grado y los anteriores.',
+    title: 'Su material y sus clases',
+    text: 'Videos, apuntes, horario y actividades según su escuela y grado.',
   },
   {
     icon: <IconCheck />,
-    title: 'Su avance',
-    text: 'Clases, historial y lo que le falta para el próximo grado.',
+    title: 'Su recorrido',
+    text: 'Asistencia, historial de grados, diplomas, torneos y libreta de budo.',
   },
   {
     icon: <IconUser />,
-    title: 'El aviso de examen',
-    text: 'Le llega apenas lo convocas, con el grado al que postula.',
+    title: 'Acceso según su edad',
+    text: 'Puede tener acceso propio o compartido con su apoderado. En menores, el adulto responsable gestiona los pagos y las autorizaciones.',
   },
 ]
 
 const GUARDIAN_NEEDS = [
   {
-    icon: <IconUser />,
-    title: 'Sigue a sus hijos',
-    text: 'Grado, asistencia y mensualidad de cada uno.',
+    icon: <IconDojo />,
+    title: 'La misma información del alumno',
+    text: 'Material por grado, horarios, clases, eventos, exámenes y progreso de cada hijo desde Mi familia.',
   },
   {
-    icon: <IconDojo />,
-    title: 'Se entera del examen',
-    text: 'Recibe el aviso cuando convocas a su hijo.',
+    icon: <IconUser />,
+    title: 'Pagos a cargo del adulto',
+    text: 'El apoderado responsable gestiona mensualidades, matrículas y exámenes, con el estado y la referencia de cada pago.',
   },
   {
     icon: <IconCheck />,
-    title: 'Firma sin papeles',
-    text: 'Imagen, torneos y avisos desde el teléfono, con registro de quién firmó y cuándo.',
+    title: 'Autorizaciones y avisos',
+    text: 'Responde por el menor, actualiza el permiso de imagen y recibe avisos de clases, recuperaciones y exámenes.',
   },
 ]
 
 const SENSEI_NEEDS = [
   {
     icon: <IconUser />,
-    title: 'Pasa lista',
-    text: 'Presente, ausente o tarde. También sin señal.',
+    title: 'Organiza la jornada',
+    text: 'Prepara listas y planes, pasa asistencia en modo tatami y revisa lo pendiente de sincronizar.',
   },
   {
     icon: <IconSettings />,
-    title: 'Toma examen',
-    text: 'Ve quién cumple, convoca y evalúa con tu pauta.',
+    title: 'Acompaña el avance',
+    text: 'Define requisitos por grado, convoca a examen, registra evaluaciones y entrega diplomas verificables.',
   },
   {
     icon: <IconDojo />,
-    title: 'Comparte material',
-    text: 'Sube un video o un apunte y elige el grado.',
+    title: 'Administra su escuela',
+    text: 'Revisa inscripciones, configura los perfiles y conecta los medios de cobro desde su propia cuenta.',
   },
 ]
 
@@ -125,193 +126,214 @@ const INSTRUCTOR_NEEDS = [
   {
     icon: <IconUser />,
     title: 'Pasa lista y toma examen',
-    text: 'Desde su propio teléfono.',
+    text: 'Trabaja con su propia cuenta y los permisos de instructor de la escuela.',
   },
-  {
-    icon: <IconCheck />,
-    title: 'No ocupa cupo',
-    text: 'No cuenta en el límite de alumnos del plan.',
-  },
+  { icon: <IconCheck />, title: 'No ocupa cupo', text: 'No cuenta en el límite de alumnos del plan.' },
 ]
 
 const PILLARS = [
   {
     icon: <IconUser />,
-    title: 'Alumnos',
-    text: 'Grado, contacto de emergencia y datos de salud, a mano en clase.',
+    title: 'Alumnos y perfiles',
+    text: 'Ficha, grado, contacto de emergencia y acceso propio, compartido o gestionado por un adulto.',
   },
   {
     icon: <IconCheck />,
-    title: 'Asistencia',
-    text: 'Lista en segundos, también sin señal.',
+    title: 'Asistencia y recuperaciones',
+    text: 'Presente, ausente o tarde, avisos de ausencia y seguimiento de las recuperaciones de clase.',
   },
   {
     icon: <IconDojo />,
     title: 'Requisitos por grado',
-    text: 'Tiempo, clases y edad mínima. Ves quién cumple y cuánto le falta al resto.',
+    text: 'Define tiempo, clases y edad mínima, según el arte marcial de tu escuela.',
   },
   {
     icon: <IconSettings />,
     title: 'Examen y diploma',
-    text: 'Convoca, evalúa con tu pauta y entrega un diploma verificable en línea.',
+    text: 'Convoca, registra la evaluación y entrega un diploma verificable en línea.',
   },
   {
     icon: <IconUser />,
     title: 'Seguimiento',
-    text: 'Quién dejó de venir y cómo van los nuevos, con WhatsApp a un toque.',
+    text: 'Detecta quién dejó de venir y acompaña a los nuevos alumnos, con contacto por WhatsApp a un toque.',
   },
   {
     icon: <IconCheck />,
-    title: 'Familias',
-    text: 'Cada apoderado con su cuenta: avance, avisos de examen y autorizaciones.',
+    title: 'Portal familiar completo',
+    text: 'Cada apoderado ve la información de sus hijos y el adulto responsable gestiona pagos y autorizaciones.',
   },
   {
     icon: <IconSettings />,
-    title: 'Material',
-    text: 'Videos, PDF, textos y enlaces. Cada alumno ve lo de su grado.',
+    title: 'Material por grado',
+    text: 'Videos, PDF, textos y enlaces para alumnos y apoderados, con acceso según el grado.',
   },
   {
     icon: <IconDojo />,
-    title: 'Planes de clase',
-    text: 'Arma clases por bloques y reutilízalas. Se ven sin señal.',
-  },
-  {
-    icon: <IconDojo />,
-    title: 'Torneos',
-    text: 'Inscripciones, categorías, llaves y medallas en el historial del alumno.',
+    title: 'Torneos y libreta de budo',
+    text: 'Categorías, llaves, resultados y medallas, junto con los seminarios y cursos del alumno.',
   },
   {
     icon: <IconSettings />,
-    title: 'Libreta de budo',
-    text: 'Seminarios y cursos de cada alumno, aunque cambie de escuela dentro de su organización.',
-  },
-  {
-    icon: <IconDojo />,
-    title: 'Eventos',
-    text: 'Seminarios, encuentros y fechas de examen en el inicio de cada alumno.',
-  },
-  {
-    icon: <IconDojo />,
-    title: 'Estadísticas',
-    text: 'Asistencia y avance de la escuela de un vistazo.',
-  },
-  {
-    icon: <IconSettings />,
-    title: 'Mensualidades',
-    text: 'Planes, convenios y aviso antes del vencimiento. El pago llega directo a ti.',
+    title: 'Caja y cobros',
+    text: 'Mensualidades con planes y convenios, matrículas, exámenes y registro de lo pagado.',
   },
 ]
 
 const PRIVACY_FEATURES = [
   {
     icon: <IconCheck />,
-    title: 'Autorizaciones',
-    text: 'Imagen, videos, avisos y torneos, con respuesta y fecha guardadas.',
+    title: 'Cada respuesta queda registrada',
+    text: 'Con el texto aceptado, la fecha y la persona que respondió. El adulto autorizado firma por el menor.',
   },
   {
     icon: <IconUser />,
-    title: 'Menores de edad',
-    text: 'El apoderado firma por su hijo y sabes a quién no puedes fotografiar.',
+    title: 'Accesos según la responsabilidad',
+    text: 'Cuentas por persona, permisos por escuela y verificación en dos pasos para configurar los cobros.',
   },
   {
     icon: <IconSettings />,
-    title: 'Derechos sobre sus datos',
-    text: 'Cada persona descarga sus datos y puede pedir corregirlos o borrarlos.',
+    title: 'Información y derechos',
+    text: 'Cada persona puede descargar sus datos y solicitar su corrección o eliminación. La ficha de salud reúne lo necesario para adaptar la práctica.',
+  },
+]
+
+const ENROLLMENT_STEPS = [
+  {
+    n: '01',
+    title: 'Comparte el enlace o QR',
+    text: 'Abres las inscripciones de tu escuela y compartes su formulario con las familias.',
   },
   {
-    icon: <IconDojo />,
-    title: 'Reglas claras',
-    text: 'Los datos son de tu escuela. Dojirapp los cuida por encargo, con un acuerdo que aceptas al empezar.',
+    n: '02',
+    title: 'La familia completa y confirma',
+    text: 'Estudiante o apoderado completa los datos, responde las autorizaciones y verifica su correo.',
   },
   {
-    icon: <IconCheck />,
-    title: 'Seguridad',
-    text: 'Conexión cifrada, verificación en dos pasos y respaldos cifrados semanales.',
+    n: '03',
+    title: 'Tú revisas la solicitud',
+    text: 'Apruebas la incorporación y el grado. El perfil y el vínculo familiar quedan asociados a la escuela.',
+  },
+]
+
+const OFFLINE_STEPS = [
+  {
+    n: '01',
+    title: 'Antes de salir',
+    text: 'Con conexión, prepara la jornada en el dispositivo que usarás: listas, horarios y planes de clase.',
   },
   {
-    icon: <IconSettings />,
-    title: 'Solo lo necesario',
-    text: 'La ficha de salud es opcional y solo la ve quien enseña. Lo que ya no hace falta se borra solo.',
+    n: '02',
+    title: 'Durante la clase',
+    text: 'Pasa lista en modo tatami, consulta los planes preparados y guarda el borrador del cierre aunque se corte la señal.',
+  },
+  {
+    n: '03',
+    title: 'Al volver la conexión',
+    text: 'Revisa envíos pendientes y conflictos en Sincronización. Confirma el cierre de clase cuando estés en línea.',
   },
 ]
 
 const STEPS = [
   {
     n: '01',
-    title: 'Nos escribes',
-    text: 'Desde Planes o a contacto@dojirapp.cl, y te habilitamos la cuenta.',
+    title: 'Creas tu escuela',
+    text: 'Abre tu cuenta desde Crear mi escuela y elige un plan. Puedes comenzar con Hajime, sin costo.',
   },
   {
     n: '02',
-    title: 'Cargas tu escuela',
-    text: 'Tu arte marcial, tus grados y tu lista de alumnos. Después invitas a los apoderados.',
+    title: 'Preparas e invitas',
+    text: 'Configura tu arte, grados y horario. Agrega alumnos o comparte el formulario de inscripción con las familias.',
   },
   {
     n: '03',
-    title: 'Pasas la primera lista',
-    text: 'Empieza por la asistencia y suma lo demás cuando quieras.',
+    title: 'Empiezas a dar clase',
+    text: 'Prepara la jornada, pasa lista y comparte el material. Conecta los cobros cuando tu escuela lo necesite.',
   },
 ]
 
 const FAQS = [
   {
     q: '¿Qué es Dojirapp?',
-    a: 'Una app para llevar tu escuela de artes marciales: alumnos, asistencia, exámenes, material y mensualidades. Alumnos y apoderados entran con su propia cuenta.',
+    a: 'Una app para gestionar tu escuela de artes marciales: inscripciones, alumnos, familias, clases, exámenes, material y cobros. Los niños pueden tener su perfil gestionado por un apoderado.',
   },
   {
     q: '¿Sirve para mi arte marcial?',
     a: 'Sí. Cargas tus cintas con su numeración (kyu, dan, gup) o nombras los niveles como prefieras.',
   },
   {
-    q: '¿Funciona si en el dojo no hay señal?',
-    a: 'Sí. La lista se guarda en el teléfono y se envía al volver la conexión. Los planes de clase también se ven sin señal.',
+    q: '¿Qué puedo hacer sin conexión?',
+    a: 'Prepara antes la jornada en el dispositivo que usarás. Podrás pasar asistencia, consultar planes preparados y guardar borradores de cierre. Al volver la conexión, revisa lo pendiente en Sincronización. Las inscripciones, los pagos y la confirmación del cierre requieren internet.',
+  },
+  {
+    q: '¿Cómo se inscriben los alumnos nuevos?',
+    a: 'El profesor habilita el formulario de su escuela y comparte su enlace o QR. La familia completa los datos y las autorizaciones, verifica el correo y espera la revisión del profesor. Las autorizaciones obligatorias deben estar aceptadas para incorporarse y participar.',
+  },
+  {
+    q: '¿Los niños necesitan correo o celular propio?',
+    a: 'Pueden tener un perfil gestionado desde la cuenta de su apoderado, sin correo propio. También existe acceso compartido para quienes entren junto a su adulto responsable. El profesor configura el modo de acceso de cada alumno.',
+  },
+  {
+    q: '¿Qué ve un apoderado?',
+    a: 'La misma información del alumno vinculada a su escuela y grado: material, horarios, actividades, asistencia, progreso, exámenes, diplomas, torneos y libreta de budo. Puede seguir a varios hijos desde Mi familia y no ocupa un cupo de alumno.',
+  },
+  {
+    q: '¿Quién paga cuando el alumno es menor?',
+    a: 'El apoderado designado como responsable gestiona los pagos. La deuda sigue asociada al alumno, y los demás apoderados vinculados pueden consultar su estado. El alumno menor no inicia sus propios cobros.',
+  },
+  {
+    q: '¿Cómo activo los pagos de mi escuela?',
+    a: 'Desde Mensualidades. Con Mercado Pago, inicias sesión en el proveedor y autorizas la conexión. Para Tuu Pago Online, un asistente te guía para solicitar habilitación, ingresar los datos entregados por Tuu y revisar antes de activar. Se requiere verificación en dos pasos. También puedes registrar transferencias o efectivo en Caja.',
+  },
+  {
+    q: '¿Puedo cobrar matrículas y exámenes?',
+    a: 'Sí. En Caja creas un ingreso de inscripción o examen, lo asocias al alumno y lo dejas pendiente. El alumno adulto o el apoderado responsable podrá pagarlo con los medios que la escuela tenga habilitados. Puedes consultar el estado y la referencia del pago.',
+  },
+  {
+    q: '¿Tuu se activa automáticamente?',
+    a: 'Tuu debe habilitar Pago Online y entregarte las credenciales de tu comercio. El profesor puede configurarlas por sí mismo y guardar sin activar. Guardar los datos no comprueba un pago: Tuu debe confirmar su resultado. Las pruebas no abonan dinero ni pagan deudas. Los cobros automáticos están disponibles mediante Mercado Pago.',
+  },
+  {
+    q: '¿Qué autorizaciones se piden?',
+    a: 'Son tres: participación en el dojo y lesiones y riesgos de la práctica, ambas obligatorias; fotografía y uso de imagen, opcional. El permiso de imagen se puede aceptar, rechazar o retirar en cualquier momento sin afectar la participación.',
   },
   {
     q: '¿Cómo funcionan los exámenes?',
-    a: 'Defines qué pide cada grado y la app te muestra quién cumple. Lo convocas, lo evalúas con tu pauta y, si aprueba, recibe un diploma con folio verificable en línea.',
+    a: 'Defines los requisitos de cada grado, convocas, registras la evaluación y, si el alumno aprueba, entregas un diploma con folio verificable en línea. Las estadísticas de preparación para rendir están disponibles según el plan.',
   },
   {
-    q: '¿Los apoderados pueden entrar?',
-    a: 'Sí, los invitas desde la ficha del alumno. Ven el avance, la asistencia y la mensualidad de cada hijo, y firman las autorizaciones. No ocupan cupo.',
-  },
-  {
-    q: '¿Dojirapp cobra las mensualidades?',
-    a: 'Si quieres, sí: conectas tu cuenta de Mercado Pago y las familias pagan desde la app; el dinero llega a tu cuenta, descontada la comisión de Mercado Pago y un 1,5% de Dojirapp. Si prefieres transferencia o efectivo, marcas lo pagado.',
-  },
-  {
-    q: '¿El alumno ve todo el material?',
-    a: 'No. Ve el material general y el de su grado y los anteriores. Lo demás no aparece hasta que llegue a ese grado o se lo habilites.',
+    q: '¿El alumno y su apoderado ven todo el material?',
+    a: 'Ven el material general, el de su grado y los anteriores, según su escuela. El material de grados superiores permanece reservado hasta que corresponda o el profesor lo habilite.',
   },
   {
     q: '¿Y si un alumno también ayuda a enseñar?',
-    a: 'Lo dejas como instructor: pasa lista, publica material y toma exámenes, sin ocupar cupo.',
+    a: 'Puede tener el rol de instructor para trabajar con material y herramientas de clase desde su propia cuenta, sin ocupar cupo de alumno.',
   },
   {
     q: '¿Qué cambia entre un plan y otro?',
-    a: 'Cuántos alumnos puedes tener. Honbu suma quién está listo para rendir y Red permite varias sedes. Hajime es gratis.',
+    a: 'El cupo de alumnos y algunas herramientas. Hajime permite empezar gratis; Honbu suma estadísticas de preparación para examen y Red permite gestionar varias sedes. Consulta el detalle de cada plan.',
   },
   {
     q: '¿Puedo probarla antes?',
-    a: 'Sí. Recorre la escuela de ejemplo o pide el plan Hajime, que es gratis.',
+    a: 'Sí. Recorre la escuela de ejemplo o crea tu escuela con el plan Hajime, sin costo.',
   },
   {
-    q: '¿Cumple con la nueva ley de datos personales?',
-    a: 'Sí: autorizaciones con registro, derechos sobre los datos, acuerdo de tratamiento con la escuela y cuidado de los menores.',
+    q: '¿Cómo se cuidan los datos de las familias?',
+    a: 'Con permisos por escuela y rol, registro de las autorizaciones, conexión cifrada y herramientas para descargar los datos o solicitar su corrección o eliminación. El adulto autorizado gestiona los permisos del menor.',
   },
   {
-    q: '¿Cómo empiezo?',
-    a: 'Escríbenos desde Planes o a contacto@dojirapp.cl con el nombre de tu escuela.',
+    q: 'Soy apoderado, ¿dónde inscribo a mi hijo?',
+    a: 'Pide el enlace o QR de inscripción a tu escuela. Cada escuela tiene su propio formulario y revisa sus solicitudes. Si ya tienes acceso, entra a tu cuenta para abrir Mi familia.',
   },
 ]
 
 const SHARED_FEATURES = [
-  'Lista de alumnos con su ficha',
-  'Asistencia por clase, también sin señal',
+  'Alumnos y perfiles gestionados por apoderados',
+  'Formulario de inscripción y autorizaciones',
+  'Asistencia y jornada preparada sin conexión',
   'Requisitos por grado, examen y diploma',
-  'Material por grado: videos, PDF y más',
-  'Cuenta para los apoderados',
+  'Material, horarios y progreso para las familias',
   'Torneos, eventos y libreta de budo',
-  'Mensualidades con planes y convenios',
+  'Mensualidades, matrículas y exámenes',
 ]
 
 const FALLBACK_PLANS: PublicBillingPlan[] = [
@@ -375,7 +397,7 @@ export default function LandingPage() {
   const [gradeOrder, setGradeOrder] = useState(2)
   const [peekChoice, setPeekChoice] = useState<{ key: string; title: string } | null>(null)
   const [releasedEarly, setReleasedEarly] = useState(false)
-  const [role, setRole] = useState<'alumno' | 'apoderado' | 'instructor' | 'sensei'>('alumno')
+  const [role, setRole] = useState<'alumno' | 'apoderado' | 'instructor' | 'sensei'>('apoderado')
   const [step, setStep] = useState(STEPS[0].n)
   const [typeTitle, setTypeTitle] = useState(CONTENT_TYPES[0].title)
   const rank = RANK_SYSTEMS.find(item => item.id === rankId) ?? RANK_SYSTEMS[0]
@@ -433,17 +455,17 @@ export default function LandingPage() {
                   <span>Más tatami.</span>
                 </h1>
                 <p className="landingLead">
-                  Lista, exámenes y mensualidades desde el teléfono. Tus alumnos ven su avance y los
-                  apoderados siguen a sus hijos.
+                  Inscripciones, clases, exámenes y cobros en un solo lugar. Las familias ven el material
+                  y el avance de sus hijos; tú organizas la jornada, incluso cuando se corta la señal.
                 </p>
                 <div className="landingPills" aria-label="Qué incluye">
-                  <a href="#dojo">Alumnos</a>
-                  <a href="#dojo">Asistencia</a>
+                  <a href="#inscripciones">Inscripciones</a>
+                  <a href="#sin-conexion">Jornada sin conexión</a>
                   <a href="#dojo">Examen</a>
                   <a href="#contenido">Material</a>
                   <a href="#dojo">Torneos</a>
                   <a href="#roles">Familias</a>
-                  <a href="#dojo">Mensualidades</a>
+                  <a href="#cobros">Cobros</a>
                 </div>
                 <div className="landingActions">
                   <a className="button landingBtn-strike" href="#planes">
@@ -453,7 +475,7 @@ export default function LandingPage() {
                 </div>
                 <a className="landingLaw" href="#datos">
                   <IconCheck />
-                  Al día con la Ley 21.719 de protección de datos personales
+                  Participación, lesiones e imagen: autorizaciones claras
                 </a>
               </div>
 
@@ -488,7 +510,8 @@ export default function LandingPage() {
             <p className="kicker">Qué incluye</p>
             <h2 className="landingH2">Lo que hoy llevas en cuadernos y grupos</h2>
             <p className="landingIntro">
-              Tú enseñas. Dojirapp lleva el resto.
+              Desde la primera inscripción hasta el cierre de la clase: la información de tu escuela y
+              sus familias, conectada.
             </p>
             <div className="landingFeatures">
               {PILLARS.map(item => (
@@ -504,13 +527,24 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="landingSection landingSection--ink" id="inscripciones" aria-labelledby="inscripciones-title">
+          <div className="landingInner">
+            <p className="kicker">La primera clase empieza aquí</p>
+            <h2 className="landingH2" id="inscripciones-title">Inscripciones abiertas a las familias</h2>
+            <p className="landingIntro">Un formulario propio de tu escuela, con las autorizaciones a la vista desde el inicio. Tú revisas quién se incorpora.</p>
+            <ol className="landingFlow" aria-label="Proceso de inscripción">{ENROLLMENT_STEPS.map(item => <li key={item.n}><span className="landingFlow-number">{item.n}</span><h3>{item.title}</h3><p>{item.text}</p></li>)}</ol>
+            <div className="landingCallout"><IconUser /><div><h3>Un niño puede entrenar con un perfil gestionado por su apoderado</h3><p>El profesor elige acceso gestionado, compartido o independiente según corresponda. La familia utiliza su propia cuenta para acompañar al alumno.</p></div></div>
+            <p className="landingNote">Para inscribir a tu hijo, pide el enlace o QR a tu escuela. Si ya tienes acceso, <Link to="/login">entra a Mi familia</Link>.</p>
+          </div>
+        </section>
+
         <section className="landingSection landingSection--ink" id="contenido">
           <div className="landingInner">
             <p className="kicker">Material</p>
             <h2 className="landingH2">Cada alumno ve lo de su grado</h2>
             <p className="landingIntro">
-              Cada material va asociado a un grado. Lo de grados superiores queda oculto hasta que el alumno
-              llegue.
+              Alumnos y apoderados consultan el material correspondiente a la escuela y al grado del alumno.
+              Tú decides qué publicar y cuándo habilitarlo.
             </p>
             <div className="landingTypes" role="tablist" aria-label="Tipos de contenido">
               {CONTENT_TYPES.map(item => (
@@ -617,10 +651,20 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="landingSection" id="sin-conexion" aria-labelledby="offline-title">
+          <div className="landingInner">
+            <p className="kicker">La jornada real del dojo</p>
+            <h2 className="landingH2" id="offline-title">Prepara la clase. Sigue aunque se corte la señal.</h2>
+            <p className="landingIntro">Las listas y los planes preparados quedan disponibles en el dispositivo que llevarás a clase. Un centro de sincronización reúne lo que falta por enviar o revisar.</p>
+            <ol className="landingFlow" aria-label="Preparación y sincronización de la jornada">{OFFLINE_STEPS.map(item => <li key={item.n}><span className="landingFlow-number">{item.n}</span><h3>{item.title}</h3><p>{item.text}</p></li>)}</ol>
+            <p className="landingNote">Prepara la jornada con conexión antes de salir. Los cobros en línea, las inscripciones y la confirmación del cierre necesitan internet.</p>
+          </div>
+        </section>
+
         <section className="landingSection landingSection--ink" id="roles">
           <div className="landingInner">
             <p className="kicker">Para cada uno</p>
-            <h2 className="landingH2">Cada persona entra a lo suyo</h2>
+            <h2 className="landingH2">El profesor enseña. La familia también participa.</h2>
             <div
               className="landingRoleSwitch"
               role="tablist"
@@ -665,9 +709,9 @@ export default function LandingPage() {
             </div>
             <p className="landingIntro">
               {role === 'alumno'
-                ? 'Su avance, sus clases y su material.'
+                ? 'Su avance, sus clases y su material, con acceso propio o compartido según su perfil.'
                 : role === 'apoderado'
-                  ? 'Una cuenta para seguir a todos sus hijos, aunque estén en escuelas distintas.'
+                  ? 'Una cuenta para ver la información de cada hijo. Los niños pueden participar sin tener correo o celular propio.'
                   : role === 'instructor'
                     ? 'Entrena y ayuda a enseñar, con las herramientas de clase del profesor.'
                     : 'Toda la escuela desde el teléfono.'}
@@ -683,6 +727,20 @@ export default function LandingPage() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="landingSection" id="cobros" aria-labelledby="cobros-title">
+          <div className="landingInner">
+            <p className="kicker">Cobros a tu cuenta</p>
+            <h2 className="landingH2" id="cobros-title">Cada profesor conecta los pagos de su escuela</h2>
+            <p className="landingIntro">Mensualidades, matrículas y exámenes asociados al alumno. Cuando es menor de edad, los gestiona su apoderado responsable.</p>
+            <div className="landingSplit">
+              <article className="landingSplit-card landingSplit-card--gold"><p className="landingEyebrow">Conexión sencilla</p><h3>Mercado Pago</h3><p>Desde Mensualidades, entras a tu cuenta de Mercado Pago y autorizas a Dojirapp. El dinero llega a la cuenta que conectas para tu escuela.</p><p>Las comisiones se informan en la configuración. También puedes ofrecer el cobro automático de mensualidades.</p></article>
+              <article className="landingSplit-card"><p className="landingEyebrow">Asistente paso a paso</p><h3>Tuu Pago Online</h3><p>Solicitas la habilitación a Tuu, ingresas los datos que te entrega y revisas antes de activar. Puedes guardar la configuración y habilitar los cobros más adelante.</p><p>Tuu debe habilitar tu comercio y entregar sus credenciales. Las simulaciones no pagan deudas; los pagos reales se registran cuando Tuu los confirma.</p></article>
+            </div>
+            <div className="landingCallout"><IconCheck /><div><h3>La familia ve el estado; tú lo revisas en Caja</h3><p>Los pagos en línea confirmados guardan su referencia. También puedes registrar pagos por transferencia o efectivo. Configurar los cobros requiere la verificación en dos pasos del profesor.</p></div></div>
+            <p className="landingNote">Conecta los medios que necesite tu escuela. Las condiciones de Tuu dependen de su contrato con el comercio; los cobros en línea necesitan conexión.</p>
           </div>
         </section>
 
@@ -715,9 +773,11 @@ export default function LandingPage() {
             <p className="kicker">Planes</p>
             <h2 className="landingH2">Elige según cuántos alumnos tienes</h2>
             <p className="landingIntro">
-              Lo que cambia es cuántos alumnos puedes tener. Valores mensuales.
+              Cupo de alumnos, estadísticas de preparación para examen y gestión de sedes según el plan.
+              Los valores publicados son mensuales.
             </p>
 
+            <p className="landingNote">La gestión diaria incluye inscripciones, portal familiar, autorizaciones y jornada preparada sin conexión. Los pagos en línea requieren configurar el proveedor de cada escuela.</p>
             <div className="plan-grid landingPlans">
               {plans.map(plan => (
                 <article
@@ -760,12 +820,13 @@ export default function LandingPage() {
 
         <section className="landingSection landingSection--ink" id="datos">
           <div className="landingInner">
-            <p className="kicker">Ley 21.719</p>
-            <h2 className="landingH2">Al día con la nueva ley de datos</h2>
+            <p className="kicker">Privacidad y autorizaciones</p>
+            <h2 className="landingH2">Tres autorizaciones, desde la inscripción</h2>
             <p className="landingIntro">
-              Dojirapp ya trae lo que pide la nueva ley de protección de datos personales, también para
-              los menores de edad.
+              Participación y lesiones son obligatorias para incorporarse y participar en el dojo.
+              El permiso de fotografía y uso de imagen es opcional y se puede cambiar en cualquier momento.
             </p>
+            <div className="landingConsentGrid">{CONSENT_CATALOG.map(consent => <article key={consent.kind} className="landingSplit-card"><span className={`landingBadge${consent.required ? '' : ' landingBadge--optional'}`}>{consent.required ? 'Obligatoria' : 'Opcional · modificable'}</span><h3>{consent.title}</h3><p>{consent.summary}</p></article>)}</div>
             <div className="landingFeatures">
               {PRIVACY_FEATURES.map(item => (
                 <article key={item.title} className="landingFeature">
@@ -789,7 +850,7 @@ export default function LandingPage() {
         <section className="landingCta">
           <div className="landingInner">
             <h2 className="landingH2">¿Tu escuela todavía vive en el grupo de WhatsApp?</h2>
-            <p>Créala en un minuto y empieza gratis. Si te ayudamos a pasarla, escríbenos.</p>
+            <p>Crea tu escuela y empieza con Hajime, sin costo. Invita a las familias, prepara tu primera clase y suma los cobros cuando los necesites.</p>
             <div className="landingActions">
               <Link className="button landingBtn-strike" to="/crear-escuela">
                 Crear mi escuela
@@ -810,6 +871,10 @@ export default function LandingPage() {
             </span>
             <nav>
               <a href="#dojo">Cómo funciona</a>
+              <a href="#inscripciones">Inscripciones</a>
+              <a href="#sin-conexion">Sin conexión</a>
+              <a href="#roles">Familias</a>
+              <a href="#cobros">Cobros</a>
               <Link to="/planes">Planes</Link>
               <Link to="/ayuda">Ayuda</Link>
               <Link to="/soporte">Soporte</Link>
