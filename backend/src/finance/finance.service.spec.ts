@@ -10,6 +10,8 @@ import { FinanceService } from './finance.service'
 describe('FinanceService', () => {
   let service: FinanceService
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     user: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn(), findMany: jest.fn() },
     ledgerEntry: {
@@ -31,6 +33,7 @@ describe('FinanceService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks()
+    prisma.$transaction.mockImplementation(fn => fn(prisma))
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })
     authz.assertDojoRole.mockResolvedValue({ role: DojoRole.PROFESSOR })
     prisma.feeCheckout.count.mockResolvedValue(0)
@@ -141,7 +144,7 @@ describe('FinanceService', () => {
 
     beforeEach(() => {
       prisma.ledgerEntry.findFirst.mockResolvedValue(paidOnline)
-      prisma.feeCheckout.count.mockResolvedValue(1)
+      prisma.feeCheckout.count.mockImplementation(({ where }) => Promise.resolve(where.provider === 'TUU' ? 0 : 1))
     })
 
     it('only the professor can reopen it or change the amount', async () => {

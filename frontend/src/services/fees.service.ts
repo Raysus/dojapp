@@ -54,6 +54,9 @@ export type MyFee = {
   amountCents: number | null;
   dueDay: number;
   onlinePayment?: boolean;
+  paymentProviders?: Array<'MERCADOPAGO' | 'TUU'>;
+  tuuTestMode?: boolean;
+  autoPayAvailable?: boolean;
   autoPay?: {
     id: string;
     status: "PENDING" | "AUTHORIZED";
@@ -61,7 +64,8 @@ export type MyFee = {
   } | null;
   dues: Array<{
     id: string
-    period: string
+    period: string | null
+    receipt?: { reference: string; provider: string; paidAt: string } | null
     label: string
     amountCents: number
     status: LedgerStatus
@@ -137,6 +141,10 @@ export type PaymentAccount = {
 }
 
 export type FeeCheckoutResult = {
+  provider?: 'MERCADOPAGO' | 'TUU';
+  testMode?: boolean;
+  reference?: string;
+  title?: string;
   familyReturn?: { studentId: string; dojoId: string } | null;
   status: "PENDING" | "PAID" | "FAILED";
   paymentStatus: string | null;
@@ -156,8 +164,8 @@ export async function disconnectPaymentAccount(dojoId: string) {
   return (await api.delete<PaymentAccount>(`/dojos/${dojoId}/payments/account`)).data
 }
 
-export async function startFeeCheckout(entryId: string) {
-  return (await api.post<{ url: string }>(`/payments/fees/${entryId}/checkout`)).data
+export async function startFeeCheckout(entryId: string, provider: 'MERCADOPAGO' | 'TUU' = 'MERCADOPAGO', phone?: string) {
+  return (await api.post<{ url: string }>(`/payments/fees/${entryId}/checkout`, { provider, ...(phone ? { phone } : {}) })).data
 }
 
 export async function startFeeMandate(dojoId: string, studentId: string) {
@@ -180,4 +188,14 @@ export async function syncFeeMandate(mandateId: string) {
 
 export async function syncFeeCheckout(checkoutId: string) {
   return (await api.post<FeeCheckoutResult>(`/payments/checkouts/${checkoutId}/sync`)).data
+}
+
+export type TuuAccount = {
+  account: { accountId: string; environment: 'sandbox' | 'production'; enabled: boolean; updatedAt: string } | null
+}
+export async function getTuuAccount(dojoId: string) {
+  return (await api.get<TuuAccount>(`/dojos/${dojoId}/payments/tuu`)).data
+}
+export async function configureTuuAccount(dojoId: string, body: { accountId: string; secret?: string; environment: 'sandbox' | 'production'; enabled: boolean }) {
+  return (await api.post<TuuAccount>(`/dojos/${dojoId}/payments/tuu`, body)).data
 }

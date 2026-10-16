@@ -441,10 +441,10 @@ export default function FamilyPage() {
                 <MyFeeCard
                   fee={dojo.fee}
                   studentId={selected.studentId}
-                  title={`Mensualidades de ${firstName(selected.name)}`}
+                  title={`Pagos de ${firstName(selected.name)}`}
                 />
               ) : (
-                <p>No hay mensualidades configuradas.</p>
+                <p>No hay cobros configurados.</p>
               )
             ) : null}
             {view === "firmas" && dojo.consents ? (

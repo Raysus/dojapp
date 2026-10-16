@@ -178,6 +178,12 @@ export class FinanceService {
     })
     if (!dojo) throw new NotFoundException('Dojo no existe')
 
+    if (dto.studentId) {
+      if (dto.kind !== LedgerKind.INCOME || !['inscripcion', 'examen'].includes(dto.category))
+        throw new BadRequestException('Asocia alumnos a cobros de inscripción o examen. Las mensualidades se generan desde Mensualidades.')
+      await this.authz.assertStudentInDojo(dto.studentId, dojoId)
+    }
+
     const occurredOn = parseDay(dto.occurredOn ?? todayKey())
     const dueOn = dto.dueOn ? parseDay(dto.dueOn) : null
     const paid = dto.paid === true
@@ -185,6 +191,7 @@ export class FinanceService {
     const row = await this.prisma.ledgerEntry.create({
       data: {
         kind: dto.kind,
+        studentId: dto.studentId,
         status: paid ? LedgerStatus.PAID : LedgerStatus.PENDING,
         category: dto.category,
         title: dto.title.trim(),
@@ -236,18 +243,26 @@ export class FinanceService {
           ? null
           : existing.paidOn
 
-    const row = await this.prisma.ledgerEntry.update({
-      where: { id: entryId },
-      data: {
-        status,
-        title: dto.title?.trim() ?? existing.title,
-        note: dto.note === undefined ? existing.note : dto.note.trim() || null,
-        amountCents: dto.amountCents ?? existing.amountCents,
-        occurredOn,
-        dueOn,
-        paidOn,
-      },
-      include: { dojo: { select: { id: true, name: true } } },
+    const row = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`
+      const current = await tx.ledgerEntry.findFirst({ where: { id: entryId, dojoId } })
+      if (!current || current.status !== existing.status || current.amountCents !== existing.amountCents)
+        throw new BadRequestException('El cobro cambió. Actualiza la página antes de editarlo.')
+      if (touchesMoney && await tx.feeCheckout.count({ where: { entryId, provider: 'TUU', status: PaymentStatus.PENDING, testMode: false } }))
+        throw new BadRequestException('Hay un pago Tuu pendiente. Confirma su resultado antes de modificar el monto o estado.')
+      return tx.ledgerEntry.update({
+        where: { id: entryId },
+        data: {
+          status,
+          title: dto.title?.trim() ?? existing.title,
+          note: dto.note === undefined ? existing.note : dto.note.trim() || null,
+          amountCents: dto.amountCents ?? existing.amountCents,
+          occurredOn,
+          dueOn,
+          paidOn,
+        },
+        include: { dojo: { select: { id: true, name: true } } },
+      })
     })
     this.audit.record({
       dojoId,
@@ -268,13 +283,15 @@ export class FinanceService {
       select: { id: true },
     })
     if (!existing) throw new NotFoundException('Movimiento no existe')
-    // Deleting the entry would also delete the record of the online payment and Dojirapp's share.
-    if (role !== UserRole.ADMIN && (await this.paidOnline(entryId))) {
-      throw new ForbiddenException(
-        'Esta mensualidad se pagó en línea y no se puede borrar. Si devuelves el pago desde Mercado Pago, se reabre sola.',
-      )
-    }
-    await this.prisma.ledgerEntry.delete({ where: { id: entryId } })
+    await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`
+      if (await tx.feeCheckout.count({ where: { entryId, provider: 'TUU' } }))
+        throw new BadRequestException('Este cobro tiene intentos Tuu y debe conservarse para conciliación; no se puede borrar.')
+      // Retain the existing restriction for settled Mercado Pago payments.
+      if (role !== UserRole.ADMIN && await tx.feeCheckout.count({ where: { entryId, status: PaymentStatus.PAID, testMode: false } }))
+        throw new ForbiddenException('Esta mensualidad se pagó en línea y no se puede borrar. Revisa la devolución y conciliación con el proveedor de pago.')
+      await tx.ledgerEntry.delete({ where: { id: entryId } })
+    })
     this.audit.record({
       dojoId,
       actorId: userId,
@@ -287,7 +304,7 @@ export class FinanceService {
   }
 
   private async paidOnline(entryId: string) {
-    const count = await this.prisma.feeCheckout.count({ where: { entryId, status: PaymentStatus.PAID } })
+    const count = await this.prisma.feeCheckout.count({ where: { entryId, status: PaymentStatus.PAID, testMode: false } })
     return count > 0
   }
 

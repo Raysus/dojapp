@@ -1,3 +1,5 @@
+import { TuuPaymentsService } from './tuu-payments.service'
+import { TuuAccountDto, FeeCheckoutDto } from './tuu.dto'
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { DojoRole } from '@prisma/client'
@@ -17,12 +19,33 @@ type MercadoPagoNotification = {
 @Controller('dojos/:dojoId/payments')
 @UseGuards(JwtAuthGuard, DojoRoleGuard)
 export class DojoPaymentsController {
-  constructor(private readonly payments: FeePaymentsService) {}
+  constructor(private readonly payments: FeePaymentsService, private readonly tuu: TuuPaymentsService) {}
 
   @Get('account')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   account(@Param('dojoId') dojoId: string) {
     return this.payments.account(dojoId)
+  }
+
+  @Get('tuu')
+  @DojoRoles(DojoRole.PROFESSOR)
+  tuuAccount(@Param('dojoId') dojoId: string) { return this.tuu.account(dojoId) }
+
+  @Get('tuu/attempts')
+  @DojoRoles(DojoRole.PROFESSOR)
+  tuuAttempts(@Param('dojoId') dojoId: string) { return this.tuu.attempts(dojoId) }
+
+  @Post('tuu/attempts/:checkoutId/close-simulation')
+  @DojoRoles(DojoRole.PROFESSOR)
+  closeTuuSimulation(@Param('dojoId') dojoId: string, @Param('checkoutId') checkoutId: string, @Req() req) {
+    return this.tuu.closeSimulation(dojoId, checkoutId, req.user.sub)
+  }
+
+  @Post('tuu')
+  @DojoRoles(DojoRole.PROFESSOR)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  configureTuu(@Param('dojoId') dojoId: string, @Req() req, @Body() body: TuuAccountDto) {
+    return this.tuu.configure(dojoId, req.user.sub, body)
   }
 
   @Post('account/connect')
@@ -41,7 +64,7 @@ export class DojoPaymentsController {
 
 @Controller('payments')
 export class FeePaymentsController {
-  constructor(private readonly payments: FeePaymentsService) {}
+  constructor(private readonly payments: FeePaymentsService, private readonly tuu: TuuPaymentsService) {}
 
   @Public()
   @Get('mercadopago/oauth')
@@ -63,6 +86,12 @@ export class FeePaymentsController {
     const topic = query.type ?? query.topic ?? body?.type ?? body?.topic
     return this.payments.handleNotification(query.pago, topic, paymentId)
   }
+
+  @Public()
+  @Post('tuu/notifications')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  tuuNotification(@Body() body: unknown) { return this.tuu.callback(body) }
 
   @UseGuards(JwtAuthGuard)
   @Post('fees/:dojoId/:studentId/mandate')
@@ -88,7 +117,8 @@ export class FeePaymentsController {
   @UseGuards(JwtAuthGuard)
   @Post('fees/:entryId/checkout')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  checkout(@Param('entryId') entryId: string, @Req() req) {
+  checkout(@Param('entryId') entryId: string, @Req() req, @Body() body: FeeCheckoutDto) {
+    if (body?.provider === 'TUU') return this.tuu.startCheckout(entryId, req.user.sub, body.phone)
     return this.payments.startCheckout(entryId, req.user.sub)
   }
 

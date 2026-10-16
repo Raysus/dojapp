@@ -66,6 +66,11 @@ enum PaymentProvider {
   TRANSBANK
 }
 
+enum FeePaymentProvider {
+  MERCADOPAGO
+  TUU
+}
+
 enum PaymentStatus {
   PENDING
   PAID
@@ -338,6 +343,7 @@ model Dojo {
   subscription             DojoSubscription?
   billingCheckouts         BillingCheckout[]
   billingCharges           BillingCharge[]
+  tuuPaymentAccount        DojoTuuAccount?
   paymentAccount           DojoPaymentAccount?
   feeCheckouts             FeeCheckout[]
   feeMandates              FeeMandate[]
@@ -1510,6 +1516,13 @@ model DojoPaymentAccount {
 
 /// One attempt to pay a monthly fee online. The school receives the money; Dojirapp keeps feeCents.
 model FeeCheckout {
+  provider      FeePaymentProvider @default(MERCADOPAGO)
+  checkoutUrl   String?
+  testMode      Boolean @default(false)
+  tuuAccountId  String?
+  /// Encrypted credential snapshot: late callbacks survive account rotation/disconnection.
+  tuuSecret     String?
+  callbackAt    DateTime?
   id            String        @id @default(uuid())
   status        PaymentStatus @default(PENDING)
   entryId       String
@@ -1624,4 +1637,17 @@ model ClassClosure {
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
   closedBy User? @relation(fields: [closedById], references: [id], onDelete: SetNull)
   @@unique([dojoId, slotId, date])
+}
+
+/// School-owned Tuu Pago Online credentials. Never serialized to family clients.
+model DojoTuuAccount {
+  dojoId String @id
+  accountId String
+  secret String
+  environment String @default("production")
+  enabled Boolean @default(false)
+  connectedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
 }

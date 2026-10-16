@@ -84,7 +84,7 @@ export default function FeePaymentReturnPage() {
       Volver al inicio
     </Link>
   )
-  const header = <PageHeader title="Pago de mensualidad" back={{ to: home, label: 'Inicio' }} />
+  const header = <PageHeader title="Resultado del pago" back={{ to: home, label: 'Inicio' }} />
 
   if (mandateId) {
     return (
@@ -107,7 +107,7 @@ export default function FeePaymentReturnPage() {
         ) : mandate === 'CANCELLED' ? (
           <section className="card stack">
             <h3>No se autorizó el cobro</h3>
-            <p>No se cobró nada. Puedes intentarlo de nuevo desde tu mensualidad.</p>
+            <p>El proveedor no confirmó el pago. Si ves un cargo en tu banco, consulta a la escuela con la referencia antes de volver a pagar.</p>
             {back}
           </section>
         ) : null}
@@ -134,30 +134,36 @@ export default function FeePaymentReturnPage() {
     )
   }
 
-  const what = `la mensualidad${result.period ? ` de ${result.period}` : ''}`
+  const what = result.title || `la mensualidad${result.period ? ` de ${result.period}` : ''}`
+  const provider = result.provider === 'TUU' ? 'Tuu' : 'Mercado Pago'
 
   return (
     <div className="stack">
       {header}
       <section className="card stack">
-        {result.status === 'PAID' ? (
+        {result.testMode && result.status === 'PAID' ? (<><h3>Simulación completada</h3><p>Este intento era de prueba. No se abonó dinero a la escuela ni se marcó la deuda como pagada.</p></>) : result.status === 'PAID' ? (
           <>
             <h3>¡Pago recibido!</h3>
             <p>
-              Pagaste {what} ({formatClp(result.amountCents)}). La escuela ya la ve pagada.
+              Pagaste {what} ({formatClp(result.amountCents)}). La escuela recibió la confirmación del proveedor.
             </p>
           </>
         ) : result.status === 'PENDING' ? (
           <>
             <h3>Tu pago está en proceso</h3>
-            <p>Mercado Pago lo está revisando. Cuando se apruebe, {what} quedará pagada sola.</p>
+            <p>{provider} aún no ha confirmado el resultado. La escuela actualizará el cobro cuando llegue su notificación. Evita repetir el pago mientras esté pendiente.</p>
           </>
         ) : (
           <>
             <h3>El pago no se completó</h3>
-            <p>No se cobró nada. Puedes intentarlo de nuevo desde tu mensualidad.</p>
+            <p>El proveedor no confirmó el pago. Si ves un cargo en tu banco, consulta a la escuela con la referencia antes de volver a pagar.</p>
           </>
         )}
+        {result.reference ? <p className="muted">Referencia {provider}: {result.reference}</p> : null}
+        {result.paymentStatus === 'completed_requires_review' ? <div className="alert">El dinero fue confirmado, pero el cobro había cambiado. La escuela debe conciliar este pago; conserva la referencia.</div> : null}
+        {result.testMode ? <p className="muted">Ambiente de prueba · sin abono en Caja.</p> : null}
+        {result.status === 'PAID' && !result.testMode ? <p className="muted">Registro del pago en Dojirapp. Este comprobante no reemplaza una boleta o factura tributaria.</p> : null}
+        {result.status === 'PAID' ? <button className="button secondary" onClick={() => window.print()}>Imprimir comprobante</button> : null}
         {back}
       </section>
     </div>

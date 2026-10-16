@@ -303,8 +303,8 @@ function HomeSection({ data }: { data: DashboardData }) {
                 to={SECTION_PATH.clases}
                 icon={<IconWallet />}
                 tone={feeDue.overdue ? 'strike' : undefined}
-                title={`Mensualidad de ${feeDue.label} ${feeDue.overdue ? 'vencida' : 'por pagar'}`}
-                detail={`${formatClp(feeDue.amountCents)}${feeWithDue?.onlinePayment ? ' · págala con Mercado Pago' : ''}`}
+                title={`${feeDue.label} · ${feeDue.overdue ? 'vencido' : 'por pagar'}`}
+                detail={`${formatClp(feeDue.amountCents)}${feeWithDue?.onlinePayment ? ' · revisa las opciones de pago' : ''}`}
               />
             ) : null}
             {data.childCount ? (
@@ -442,7 +442,7 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
       key={`fee-${fee.dojoId}`}
       fee={fee}
       studentId={studentId}
-      title={data.fees.length > 1 ? `Mensualidad · ${fee.dojoName}` : 'Tu mensualidad'}
+      title={data.fees.length > 1 ? `Pagos · ${fee.dojoName}` : 'Tus pagos'}
     />
   ));
   if (!withSlots.length && !events.length && !feeCards.length) {

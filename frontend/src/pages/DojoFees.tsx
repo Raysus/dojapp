@@ -1,3 +1,4 @@
+import TuuFeesCard from '../components/TuuFeesCard'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatClp } from '../brand'
@@ -414,7 +415,7 @@ export default function DojoFees() {
         </section>
       ) : null}
 
-      {data.configured && dojoId ? <OnlineFeesCard dojoId={dojoId} /> : null}
+      {dojoId ? <><OnlineFeesCard dojoId={dojoId} /><TuuFeesCard dojoId={dojoId} /></> : null}
 
       {data.configured && data.students.length ? (
         <section className="stack">

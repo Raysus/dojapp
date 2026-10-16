@@ -63,6 +63,7 @@ export type FinanceSummary = {
 }
 
 export type CreateLedgerInput = {
+  studentId?: string
   kind: LedgerKind
   category: string
   title: string

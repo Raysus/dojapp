@@ -2,7 +2,7 @@ import { FamilyAccessService } from '../authorization/family-access.service';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DojoRole, LedgerStatus, PaymentStatus } from '@prisma/client';
+import { DojoRole, LedgerStatus, PaymentStatus, FeePaymentProvider, LedgerKind } from '@prisma/client';
 import { encryptSecret } from '../auth/mfa.service';
 import { MercadoPagoClient } from '../billing/mercadopago.client';
 import { MailService } from '../mail/mail.service';
@@ -14,6 +14,8 @@ import { createOAuthState, readOAuthState } from './oauth-state';
 describe('FeePaymentsService', () => {
   let service: FeePaymentsService
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     ledgerEntry: { findUnique: jest.fn(), update: jest.fn() },
     guardianLink: { findUnique: jest.fn() },
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
@@ -30,7 +32,8 @@ describe('FeePaymentsService', () => {
     feePlan: { findFirst: jest.fn() },
     dojoPaymentAccount: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
     feeCheckout: {
-      create: jest.fn(),
+      findFirst: jest.fn(),
+      count: jest.fn(),      create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
       findUnique: jest.fn(),
@@ -50,6 +53,8 @@ describe('FeePaymentsService', () => {
 
   const entry = {
     id: 'entry-1',
+    kind: LedgerKind.INCOME,
+    title: 'Mensualidad octubre 2026 · Martina',
     status: LedgerStatus.PENDING,
     amountCents: 30000,
     currency: 'CLP',
@@ -61,6 +66,12 @@ describe('FeePaymentsService', () => {
   }
   const checkout = {
     id: 'chk-1',
+    provider: FeePaymentProvider.MERCADOPAGO,
+    checkoutUrl: null,
+    testMode: false,
+    tuuAccountId: null,
+    tuuSecret: null,
+    callbackAt: null,
     status: PaymentStatus.PENDING,
     entryId: 'entry-1',
     dojoId: 'dojo-1',
@@ -85,6 +96,8 @@ describe('FeePaymentsService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(fn => fn(prisma));
+    prisma.feeCheckout.count.mockResolvedValue(0);
     prisma.user.findUniqueOrThrow.mockResolvedValue({
       accessMode: 'INDEPENDENT',
       birthDate: new Date('1990-01-01'),

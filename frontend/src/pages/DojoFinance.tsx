@@ -1,3 +1,4 @@
+import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatClp } from '../brand'
@@ -24,6 +25,7 @@ import {
 } from '../services/finance.service'
 
 const emptyForm = {
+  studentId: '',
   kind: 'INCOME' as LedgerKind,
   category: 'mensualidad',
   title: '',
@@ -61,6 +63,7 @@ export default function DojoFinance() {
   const [month, setMonth] = useState(currentMonth())
   const [kindFilter, setKindFilter] = useState<'' | LedgerKind>('')
   const [form, setForm] = useState(emptyForm)
+  const [students, setStudents] = useState<DojoStudentListItem[]>([])
   const [formOpen, setFormOpen] = useState(false)
 
   const categories = form.kind === 'INCOME' ? incomeCats : expenseCats
@@ -111,6 +114,7 @@ export default function DojoFinance() {
     try {
       await createFinanceEntry(dojoId, {
         kind: form.kind,
+        ...((form.kind === 'INCOME' && ['inscripcion', 'examen'].includes(form.category) && form.studentId) ? { studentId: form.studentId } : {}),
         category: form.category,
         title: form.title.trim(),
         amountCents,
@@ -171,6 +175,12 @@ export default function DojoFinance() {
     setError(null)
     setFormOpen(true)
   }
+  useEffect(() => {
+    if (!formOpen || !dojoId) return
+    let active = true
+    getStudentsByDojo(dojoId).then(rows => { if (active) setStudents(rows) }).catch(() => { if (active) setStudents([]) })
+    return () => { active = false }
+  }, [formOpen, dojoId])
   const closeForm = useCallback(() => setFormOpen(false), [])
 
   const header = (
@@ -448,6 +458,15 @@ export default function DojoFinance() {
                 ))}
               </select>
             </label>
+            {form.kind === 'INCOME' && ['inscripcion', 'examen'].includes(form.category) ? (
+              <label className="fieldLabel">Alumno del cobro (opcional)
+                <select className="input" value={form.studentId} onChange={e => setForm(prev => ({ ...prev, studentId: e.target.value }))}>
+                  <option value="">Sin alumno asociado</option>
+                  {students.map(student => <option key={student.id} value={student.id}>{student.name || 'Alumno'}</option>)}
+                </select>
+                <span className="muted">Al asociarlo, el alumno o su apoderado responsable lo verá en Pagos. Deja «Ya lo cobré» desmarcado para solicitar el pago.</span>
+              </label>
+            ) : null}
             <div className="formGrid">
               <label className="fieldLabel">
                 Fecha

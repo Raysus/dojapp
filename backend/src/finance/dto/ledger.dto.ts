@@ -1,7 +1,11 @@
 import { Type } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, IsUUID } from 'class-validator'
 
 export class CreateLedgerDto {
+  @IsOptional()
+  @IsUUID()
+  studentId?: string
+
   @IsIn(['INCOME', 'EXPENSE'])
   kind!: 'INCOME' | 'EXPENSE'
 

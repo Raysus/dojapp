@@ -36,10 +36,13 @@ export type MyFeeView = {
   agreement: { name: string; label: string } | null
   amountCents: number | null
   dueDay: number
-  /** The school takes this fee online with Mercado Pago. */
+  /** The school takes online payments through its enabled providers. */
   canPay?: boolean;
   canManageMandate?: boolean;
   onlinePayment: boolean;
+  paymentProviders?: Array<'MERCADOPAGO' | 'TUU'>;
+  tuuTestMode?: boolean;
+  autoPayAvailable?: boolean;
   autoPay: {
     id: string;
     status: 'PENDING' | 'AUTHORIZED';
@@ -47,7 +50,8 @@ export type MyFeeView = {
   } | null;
   dues: Array<{
     id: string
-    period: string
+    period: string | null
+    receipt?: { reference: string; provider: string; paidAt: Date } | null
     label: string
     amountCents: number
     status: LedgerStatus
@@ -343,17 +347,18 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
     const canPay = !guardianManaged(student);
     const dojoIds = memberships.map((m) => m.dojo.id);
 
-    const [plans, fees, dues, online, mandates] = await Promise.all([
+    const [plans, fees, dues, online, mandates, tuu] = await Promise.all([
       this.prisma.feePlan.findMany({ where: { dojoId: { in: dojoIds } }, select: { ...PLAN_SELECT, dojoId: true } }),
       this.prisma.studentFee.findMany({
         where: { userId: studentId, dojoId: { in: dojoIds } },
         include: { plan: true, agreement: true },
       }),
       this.prisma.ledgerEntry.findMany({
-        where: { studentId, dojoId: { in: dojoIds }, status: { not: LedgerStatus.CANCELLED } },
-        orderBy: { occurredOn: 'desc' },
-        take: RECENT_DUES * dojoIds.length,
-        select: { id: true, dojoId: true, period: true, amountCents: true, status: true, dueOn: true },
+        where: { studentId, kind: LedgerKind.INCOME, dojoId: { in: dojoIds }, status: { not: LedgerStatus.CANCELLED } },
+        orderBy: [{ status: 'asc' }, { occurredOn: 'desc' }],
+        select: { id: true, dojoId: true, period: true, title: true, amountCents: true, status: true, dueOn: true,
+          checkouts: { where: { status: 'PAID', testMode: false, paymentStatus: { not: 'completed_requires_review' } }, orderBy: { updatedAt: 'desc' }, take: 1,
+            select: { id: true, provider: true, updatedAt: true } } },
       }),
       isMarketplaceEnabled()
         ? this.prisma.dojoPaymentAccount.findMany({ where: { dojoId: { in: dojoIds } }, select: { dojoId: true } })
@@ -366,6 +371,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         },
         select: { id: true, dojoId: true, status: true, amountCents: true },
       }),
+      this.prisma.dojoTuuAccount.findMany({ where: { dojoId: { in: dojoIds }, enabled: true }, select: { dojoId: true, environment: true } }),
     ])
     const onlineDojos = new Set(online.map(o => o.dojoId))
     const today = todayKey()
@@ -375,7 +381,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
       const plan = fee?.plan ?? plans.find(p => p.dojoId === dojo.id && p.isDefault) ?? null
       const agreement = fee?.agreement ?? null
       const amount = monthlyAmount(plan?.amountCents ?? null, agreement)
-      if (amount == null) return []
+      if (amount == null && !dues.some(d => d.dojoId === dojo.id)) return []
       return [
         {
           dojoId: dojo.id,
@@ -384,7 +390,10 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
           agreement: agreement ? { name: agreement.name, label: agreementLabel(agreement) } : null,
           amountCents: amount,
           dueDay: dojo.feeDueDay,
-          onlinePayment: onlineDojos.has(dojo.id),
+          onlinePayment: onlineDojos.has(dojo.id) || tuu.some(t => t.dojoId === dojo.id),
+          autoPayAvailable: onlineDojos.has(dojo.id),
+          paymentProviders: [...(onlineDojos.has(dojo.id) ? ['MERCADOPAGO' as const] : []), ...(tuu.some(t => t.dojoId === dojo.id) ? ['TUU' as const] : [])],
+          tuuTestMode: tuu.some(t => t.dojoId === dojo.id && t.environment === 'sandbox'),
           canPay,
           canManageMandate: canPay,
           autoPay: (() => {
@@ -394,12 +403,13 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
               : null
           })(),
           dues: dues
-            .filter(d => d.dojoId === dojo.id && d.period)
-            .slice(0, RECENT_DUES)
+            .filter(d => d.dojoId === dojo.id)
+            .filter((d, _index, rows) => d.status === LedgerStatus.PENDING || rows.filter(r => r.status !== LedgerStatus.PENDING).indexOf(d) < RECENT_DUES)
             .map(d => ({
               id: d.id,
-              period: d.period!,
-              label: periodLabel(d.period!),
+              period: d.period,
+              label: d.period ? periodLabel(d.period) : d.title,
+              receipt: d.checkouts?.[0] ? { reference: d.checkouts[0].id, provider: d.checkouts[0].provider, paidAt: d.checkouts[0].updatedAt } : null,
               amountCents: d.amountCents,
               status: d.status,
               dueOn: d.dueOn ? dayKey(d.dueOn) : null,

@@ -50,7 +50,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
     <div className="card stack">
       <h3>{title}</h3>
       <div className="cashMove-main">
-        <span className="cashMove-title">{amount ? `${formatClp(amount)} al mes` : 'Sin cobro'}</span>
+        <span className="cashMove-title">{amount ? `${formatClp(amount)} al mes` : fee.dues.length ? 'Cobros de la escuela' : 'Sin cobro'}</span>
         <span className="muted cashMove-meta">
           {[fee.plan?.name, fee.agreement ? `${fee.agreement.name} (${fee.agreement.label})` : null]
             .filter(Boolean)
@@ -78,11 +78,12 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
                   <span className="pill">Pendiente</span>
                 )}
               </div>
+              {due.receipt ? <p className="muted" style={{ fontSize: 12 }}>Comprobante {due.receipt.provider === 'TUU' ? 'Tuu' : 'Mercado Pago'} · {due.receipt.reference} · {new Date(due.receipt.paidAt).toLocaleDateString('es-CL')}</p> : null}
               {fee.onlinePayment &&
               fee.canPay !== false &&
               due.status === "PENDING" ? (
                 <div className="cashMove-actions">
-                  <PayDueButton dueId={due.id} />
+                  {(fee.paymentProviders ?? ['MERCADOPAGO']).map(provider => <PayDueButton key={provider} dueId={due.id} provider={provider} testMode={provider === 'TUU' && fee.tuuTestMode} label={!fee.paymentProviders ? 'Pagar' : provider === 'TUU' ? (fee.tuuTestMode ? 'Simular con Tuu' : 'Pagar con Tuu') : 'Pagar con Mercado Pago'} />)}
                 </div>
               ) : null}
             </li>
@@ -96,7 +97,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
         </p>
       ) : null}
       {error ? <div className="alert error">{error}</div> : null}
-      {fee.onlinePayment &&
+      {(fee.autoPayAvailable ?? fee.onlinePayment) &&
       (fee.canPay !== false || (fee.canManageMandate && autoPay)) &&
       studentId &&
       amount > 0 ? (
@@ -124,7 +125,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
       ) : null}
       <p className="muted" style={{ fontSize: 13 }}>
         {fee.onlinePayment
-          ? 'Puedes pagar aquí con Mercado Pago o directo a la escuela. Si algo no cuadra, habla con tu profesor.'
+          ? 'Puedes pagar aquí con los proveedores habilitados o directo a la escuela. Conserva la referencia del pago. Si algo no cuadra, habla con tu profesor.'
           : 'El pago se hace directo a la escuela. Si algo no cuadra, habla con tu profesor.'}
       </p>
     </div>

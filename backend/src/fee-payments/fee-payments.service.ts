@@ -12,6 +12,7 @@ import {
   LedgerKind,
   LedgerStatus,
   PaymentStatus,
+  FeePaymentProvider,
   type FeeCheckout,
   type FeeMandate,
 } from '@prisma/client'
@@ -244,24 +245,35 @@ export class FeePaymentsService {
         amountCents: true,
         currency: true,
         period: true,
+        kind: true,
+        title: true,
         studentId: true,
         dojoId: true,
         student: { select: { name: true } },
         dojo: { select: { name: true } },
       },
     })
-    if (!entry?.studentId || !entry.period) throw new NotFoundException('Mensualidad no encontrada')
+    if (!entry?.studentId || entry.kind !== LedgerKind.INCOME) throw new NotFoundException('Cobro no encontrado')
     await this.assertCanPay(payerId, entry.studentId, entry.dojoId)
-    if (entry.status !== LedgerStatus.PENDING) throw new BadRequestException('Esta mensualidad ya no está pendiente')
-    if (entry.amountCents <= 0) throw new BadRequestException('Esta mensualidad no tiene monto')
+    if (entry.status !== LedgerStatus.PENDING) throw new BadRequestException('Este cobro ya no está pendiente')
+    if (entry.amountCents <= 0) throw new BadRequestException('Este cobro no tiene monto')
 
     const token = await this.sellerToken(entry.dojoId)
     await this.assertNoPaymentInProgress(entry.id, token)
     const payer = await this.prisma.user.findUnique({ where: { id: payerId }, select: { email: true } })
     const feeCents = marketplaceFee(entry.amountCents)
-    const checkout = await this.prisma.feeCheckout.create({
-      data: { entryId, dojoId: entry.dojoId, payerId, amountCents: entry.amountCents, feeCents },
+    const checkout = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`
+      const current = await tx.ledgerEntry.findUnique({ where: { id: entryId } })
+      if (!current || current.status !== LedgerStatus.PENDING || current.amountCents !== entry.amountCents)
+        throw new BadRequestException('El cobro cambió. Actualiza la página.')
+      const pending = await tx.feeCheckout.findFirst({ where: { entryId, status: PaymentStatus.PENDING, testMode: false }, orderBy: { createdAt: 'desc' } })
+      if (pending?.provider === FeePaymentProvider.TUU || (pending && !pending.preferenceId))
+        throw new BadRequestException('Ya hay un intento de pago pendiente. Espera su confirmación antes de pagar de nuevo.')
+      if (pending?.checkoutUrl && pending.payerId === payerId) return pending
+      return tx.feeCheckout.create({ data: { entryId, dojoId: entry.dojoId, payerId, amountCents: entry.amountCents, feeCents } })
     })
+    if (checkout.checkoutUrl) return { url: checkout.checkoutUrl }
     const back = `${appUrl()}/pago-mensualidad?pago=${checkout.id}`
 
     try {
@@ -269,7 +281,7 @@ export class FeePaymentsService {
         items: [
           {
             id: entry.id,
-            title: `Mensualidad ${periodLabel(entry.period)} · ${entry.student?.name ?? ''} · ${entry.dojo.name}`.slice(
+            title: `${entry.title || (entry.period ? `Mensualidad ${periodLabel(entry.period)}` : 'Cobro')} · ${entry.dojo.name}`.slice(
               0,
               250,
             ),
@@ -285,7 +297,7 @@ export class FeePaymentsService {
         back_urls: { success: back, pending: back, failure: back },
         auto_return: 'approved',
       })
-      await this.prisma.feeCheckout.update({ where: { id: checkout.id }, data: { preferenceId: preference.id } })
+      await this.prisma.feeCheckout.update({ where: { id: checkout.id }, data: { preferenceId: preference.id, checkoutUrl: preference.init_point } })
       return { url: preference.init_point }
     } catch (error) {
       await this.prisma.feeCheckout.update({ where: { id: checkout.id }, data: { status: PaymentStatus.FAILED } })
@@ -298,6 +310,7 @@ export class FeePaymentsService {
     const recent = await this.prisma.feeCheckout.findMany({
       where: {
         entryId,
+        provider: FeePaymentProvider.MERCADOPAGO,
         status: PaymentStatus.PENDING,
         preferenceId: { not: null },
         createdAt: { gte: new Date(Date.now() - IN_PROGRESS_WINDOW_MS) },
@@ -322,7 +335,7 @@ export class FeePaymentsService {
   async sync(checkoutId: string, userId: string) {
     const checkout = await this.prisma.feeCheckout.findUnique({
       where: { id: checkoutId },
-      include: { entry: { select: { studentId: true, period: true } } },
+      include: { entry: { select: { studentId: true, period: true, title: true } } },
     })
     if (!checkout) throw new NotFoundException('Pago no encontrado')
     if (checkout.payerId !== userId) {
@@ -330,7 +343,7 @@ export class FeePaymentsService {
     }
 
     let current: FeeCheckout = checkout
-    if (checkout.status === PaymentStatus.PENDING) {
+    if (checkout.provider !== FeePaymentProvider.TUU && checkout.status === PaymentStatus.PENDING) {
       const token = await this.sellerToken(checkout.dojoId)
       const payments = await this.mp.findPayments(token, checkout.id)
       const payment = payments.find(p => p.status === 'approved') ?? payments[0]
@@ -338,6 +351,10 @@ export class FeePaymentsService {
     }
     return {
       status: current.status,
+      provider: checkout.provider,
+      testMode: checkout.testMode,
+      reference: checkout.id,
+      title: checkout.entry.title,
       paymentStatus: current.paymentStatus,
       amountCents: current.amountCents,
       period: checkout.entry.period ? periodLabel(checkout.entry.period) : null,
@@ -352,7 +369,7 @@ export class FeePaymentsService {
   async handleNotification(checkoutId: string | undefined, topic: string | undefined, paymentId: string | undefined) {
     if (!checkoutId || !paymentId || (topic && topic !== 'payment')) return { ignored: true }
     const checkout = await this.prisma.feeCheckout.findUnique({ where: { id: checkoutId } })
-    if (!checkout) return { ignored: true }
+    if (!checkout || checkout.provider === FeePaymentProvider.TUU) return { ignored: true }
     const token = await this.sellerToken(checkout.dojoId)
     const payment = await this.mp.getPayment(token, paymentId)
     await this.applyPayment(checkout, payment)
@@ -360,6 +377,7 @@ export class FeePaymentsService {
   }
 
   async applyPayment(checkout: FeeCheckout, payment: MpPayment) {
+    if (checkout.provider === FeePaymentProvider.TUU) return null
     if (payment.external_reference !== checkout.id) {
       this.logger.warn(`Payment ${payment.id} does not belong to fee checkout ${checkout.id}`)
       return null
@@ -459,14 +477,14 @@ export class FeePaymentsService {
     })
     const start = currentDue?.status === LedgerStatus.PAID ? dueDate(nextMonth(chileMonth()), 5) : null
 
-    const mandate = await this.prisma.feeMandate.create({
-      data: {
-        dojoId,
-        studentId,
-        payerId,
-        amountCents: fee.amount,
-        currency: fee.currency,
-      },
+    const mandate = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`
+      const pendingTuu = await tx.feeCheckout.count({ where: {
+        dojoId, provider: FeePaymentProvider.TUU, status: PaymentStatus.PENDING, testMode: false,
+        entry: { studentId, period: { not: null } },
+      } })
+      if (pendingTuu) throw new BadRequestException('Hay un pago Tuu pendiente. Espera su confirmación antes de autorizar el cobro automático.')
+      return tx.feeMandate.create({ data: { dojoId, studentId, payerId, amountCents: fee.amount!, currency: fee.currency } })
     })
     const body = {
       reason: `Mensualidad · ${fee.studentName} · ${fee.dojoName}`.slice(0, 120),
