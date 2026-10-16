@@ -199,3 +199,20 @@ export async function getTuuAccount(dojoId: string) {
 export async function configureTuuAccount(dojoId: string, body: { accountId: string; secret?: string; environment: 'sandbox' | 'production'; enabled: boolean }) {
   return (await api.post<TuuAccount>(`/dojos/${dojoId}/payments/tuu`, body)).data
 }
+
+export type TuuAttempt = {
+  id: string
+  status: 'PENDING' | 'PAID' | 'FAILED'
+  paymentStatus: string | null
+  amountCents: number
+  testMode: boolean
+  createdAt: string
+  entry: { title: string }
+  payer: { name: string | null } | null
+}
+export async function getTuuAttempts(dojoId: string) {
+  return (await api.get<TuuAttempt[]>(`/dojos/${dojoId}/payments/tuu/attempts`)).data
+}
+export async function closeTuuSimulation(dojoId: string, checkoutId: string) {
+  return (await api.post<{ ok: boolean }>(`/dojos/${dojoId}/payments/tuu/attempts/${checkoutId}/close-simulation`)).data
+}

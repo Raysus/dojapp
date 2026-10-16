@@ -1,0 +1,53 @@
+.paymentSetupSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.paymentSetupSteps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  opacity: 0.65;
+}
+.paymentSetupSteps li[aria-current="step"] {
+  opacity: 1;
+  font-weight: 700;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.paymentSetupSteps li > span {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.paymentSetupStatus {
+  font-weight: 600;
+}
+.paymentSetupReview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+}
+.paymentSetupReview dt {
+  font-weight: 600;
+}
+.paymentSetupReview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .paymentSetupSteps {
+    grid-template-columns: 1fr;
+  }
+  .paymentSetupReview {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .paymentSetupReview dd {
+    margin-bottom: 8px;
+  }
+}

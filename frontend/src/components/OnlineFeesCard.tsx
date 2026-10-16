@@ -53,7 +53,7 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
   }
 
   const disconnect = async () => {
-    if (!window.confirm('¿Desconectar Mercado Pago? Las familias dejarán de ver el botón para pagar.')) return
+    if (!window.confirm('¿Desconectar Mercado Pago? Las familias dejarán de ver esta opción de pago.')) return
     setBusy(true)
     setError(null)
     try {
@@ -70,15 +70,15 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
 
   return (
     <section className="card stack">
-      <h3>Cobro en línea</h3>
+      <h3>Mercado Pago · conexión sencilla</h3>
       {returned ? <div className={`alert ${returned.tone}`}>{returned.text}</div> : null}
       {error ? <div className="alert error">{error}</div> : null}
       {state.account ? (
         <>
           <p>
             Conectada a Mercado Pago{state.account.nickname ? ` (${state.account.nickname})` : ''}. Los alumnos y
-            apoderados ven un botón para pagar cada mensualidad pendiente; el pago llega a tu cuenta y la mensualidad
-            queda pagada sola en la Caja.
+            apoderados responsables pueden pagar sus cobros pendientes; el dinero llega a tu cuenta y el pago
+            queda registrado en la Caja cuando Mercado Pago lo confirma.
           </p>
           <p className="muted">
             Mercado Pago descuenta su comisión y el {percent}% de Dojirapp de cada pago.
@@ -90,9 +90,14 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       ) : (
         <>
           <p>
-            Conecta la cuenta de Mercado Pago de la escuela y los alumnos y apoderados podrán pagar la mensualidad
-            desde la app, con tarjeta o saldo de Mercado Pago. El dinero llega directo a tu cuenta.
+            Conecta tú mismo la cuenta que recibirá los pagos de la escuela. Las familias podrán pagar
+            mensualidades, inscripciones y exámenes desde Dojirapp. El dinero llega directo a tu cuenta.
           </p>
+          <ol>
+            <li>Pulsa «Conectar Mercado Pago».</li>
+            <li>Inicia sesión en Mercado Pago con la cuenta de la escuela o de su titular.</li>
+            <li>Autoriza la conexión y vuelve a Dojirapp. No necesitas copiar claves.</li>
+          </ol>
           <p className="muted">
             De cada pago, Mercado Pago descuenta su comisión y Dojirapp el {percent}%. Si prefieres seguir cobrando
             por transferencia, no tienes que hacer nada. Para conectar, tu cuenta necesita la{' '}

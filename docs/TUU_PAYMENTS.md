@@ -4,11 +4,19 @@
 
 Cobro puntual de ingresos asociados a un alumno: mensualidad, inscripción/matrícula y examen. La escuela recibe el pago en su propia cuenta Tuu. Mercado Pago sigue disponible. No se implementó POS físico ni cobro automático recurrente Tuu; los mandatos siguen siendo de Mercado Pago.
 
-- Profesor → Mensualidades → Tuu Pago Online: configurar cuenta/ambiente/clave y habilitar. Requiere rol de profesor de la escuela y MFA activo. La configuración queda auditada y se notifica a los profesores.
+- Profesor → Mensualidades: Mercado Pago aparece como conexión sencilla por autorización. Tuu ofrece un asistente de tres pasos: solicitar habilitación, ingresar datos, revisar y activar. Permite guardar sin activar y deshabilitar nuevos pagos sin borrar la cuenta. Requiere rol de profesor de la escuela y MFA activo. La configuración queda auditada y se notifica a los profesores.
 - Profesor → Caja → Ingreso → categoría Inscripción o Examen: elegir alumno y desmarcar «Ya lo cobré» para solicitar el pago. La asignación se valida contra la escuela en el servidor. No genera automáticamente cobros al aprobar una inscripción o convocar a examen: el profesor define el importe.
 - Alumno independiente o apoderado responsable → Pagos: elegir proveedor, ingresar teléfono del pagador y continuar al checkout del proveedor. Menores y perfiles administrados/compartidos no pueden iniciar pagos por sí mismos. Otros apoderados mantienen consulta sin iniciar pagos.
 - Profesor → Mensualidades → consultar últimos intentos Tuu: referencia, monto, estado y ambiente; nunca claves ni enlaces de checkout del pagador.
 - Las familias conservan la referencia del intento y pueden imprimir el registro desde la pantalla de resultado. No es boleta/factura tributaria.
+
+## Asistente para el profesor
+
+El profesor puede completar la configuración por sí mismo. El primer paso enlaza al sitio de Tuu y a sus instrucciones oficiales para solicitar Pago Online. El segundo solicita las credenciales de prueba o producción entregadas por Tuu; no usa la API key de un POS. El tercero resume cuenta/modalidad, distingue datos guardados de conexión comprobada y exige confirmación explícita para habilitar simulaciones o cobros reales. También permite guardar los datos con los nuevos pagos deshabilitados.
+
+La clave permanece solo en memoria mientras el formulario está abierto; se limpia al cancelar, cambiar de escuela/ambiente o guardar. El navegador no recupera la clave guardada. La activación mantiene los controles existentes de profesor y MFA en el servidor. Guardar los datos no ejecuta ni valida un pago automáticamente; un pago se considera confirmado por el callback firmado.
+
+El listado de intentos tiene estados en español y muestra cuando todavía no hay intentos. La activación de Pago Online y la entrega de credenciales siguen dependiendo de Tuu. No se simula una autorización OAuth de Tuu.
 
 ## Credenciales y activación
 
@@ -51,3 +59,9 @@ Antes de habilitar cobros reales, es necesario que Tuu habilite el acceso y conf
 ## Persistencia
 
 Migración aditiva `20261022120000_tuu_payments`: enum específico `FeePaymentProvider`, campos adicionales en `FeeCheckout` con proveedor predeterminado Mercado Pago, y tabla `DojoTuuAccount`. No convierte cuentas ni historial existentes. Ninguna escuela tiene Tuu habilitado automáticamente después del despliegue.
+
+## Conservación del APK durante el despliegue
+
+Si GitHub no entrega un artefacto Android por falta de cuota, el despliegue conserva el APK publicado previamente e incluye esa copia en la imagen web. El manifiesto apunta a una URL con la referencia del despliegue para evitar errores 404 guardados por el CDN. La versión del APK conservado no se incrementa. Cuando CI entrega un APK nuevo, se publica ese archivo y se actualiza la copia de respaldo después de comprobar la salud del servicio.
+
+Las llamadas Docker que podrían leer la entrada estándar no consumen el script enviado por SSH; la comprobación de versión y la escritura de los marcadores de despliegue se ejecutan completas.

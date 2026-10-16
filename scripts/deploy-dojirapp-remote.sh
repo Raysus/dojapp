@@ -34,14 +34,34 @@ if [[ ${#services[@]} == 0 ]]; then
   services=(dojirapp-api dojirapp-web)
 fi
 
+# Preserve the published Android shell if CI cannot store/download its artifact.
+# Never consume the SSH script's stdin while invoking Docker.
+mobile_cache=.dojirapp-mobile-cache
+mkdir -p "$mobile_cache"
+if running dojirapp-web; then
+  if docker compose cp dojirapp-web:/usr/share/nginx/html/descargas/dojirapp.apk "$mobile_cache/dojirapp.apk.next" </dev/null >/dev/null 2>&1 && [[ -s "$mobile_cache/dojirapp.apk.next" ]]; then
+    mv "$mobile_cache/dojirapp.apk.next" "$mobile_cache/dojirapp.apk"
+  fi
+  rm -f "$mobile_cache/dojirapp.apk.next"
+fi
+
 # The active source tree is touched only while holding the same lock as build and restart.
 mkdir -p dojirapp/backend dojirapp/frontend
 for part in backend frontend; do
   rsync -a --delete --exclude=.env --exclude='*.log' "$stage/$part/" "dojirapp/$part/"
 done
+if [[ ! -s dojirapp/frontend/public/descargas/dojirapp.apk && -s "$mobile_cache/dojirapp.apk" ]]; then
+  mkdir -p dojirapp/frontend/public/descargas
+  cp "$mobile_cache/dojirapp.apk" dojirapp/frontend/public/descargas/dojirapp.apk
+  echo '→ keeping the previously published APK; no new Android artifact supplied'
+fi
 echo "→ building ${services[*]} ($release)"
-docker compose build "${services[@]}"
-docker compose up -d "${services[@]}"
+docker compose build "${services[@]}" </dev/null
+docker compose up -d "${services[@]}" </dev/null
+if [[ " ${services[*]} " == *" dojirapp-web "* && -s dojirapp/frontend/public/descargas/dojirapp.apk ]]; then
+  # A fresh URL avoids a cached CDN 404 from an earlier deployment without the APK.
+  docker compose exec -T --interactive=false dojirapp-web sed -i "s|\"/descargas/dojirapp.apk\"|\"/descargas/dojirapp.apk?release=$release\"|" /usr/share/nginx/html/mobile-release.json </dev/null
+fi
 echo '→ waiting for API and web readiness'
 ready=false
 for ((attempt=0; attempt<36; attempt++)); do
@@ -49,12 +69,16 @@ for ((attempt=0; attempt<36; attempt++)); do
   sleep 5
 done
 [[ "$ready" == true ]] || { echo 'API or web did not become ready' >&2; exit 1; }
-actual_release=$(docker compose exec -T dojirapp-api cat RELEASE)
+actual_release=$(docker compose exec -T --interactive=false dojirapp-api cat RELEASE </dev/null)
 [[ "$actual_release" == "$release" ]] || { echo 'Running API does not match requested release' >&2; exit 1; }
 for service in "${services[@]}"; do
   if [[ "$service" == dojirapp-api ]]; then marker=.dojirapp-api-deploy; fingerprint=$api_hash; else marker=.dojirapp-web-deploy; fingerprint=$web_hash; fi
   printf '%s\n%s\n' "$fingerprint" "$release" > "$marker.tmp"
   mv "$marker.tmp" "$marker"
 done
+if [[ -s dojirapp/frontend/public/descargas/dojirapp.apk ]]; then
+  cp dojirapp/frontend/public/descargas/dojirapp.apk "$mobile_cache/dojirapp.apk.next"
+  mv "$mobile_cache/dojirapp.apk.next" "$mobile_cache/dojirapp.apk"
+fi
 docker compose ps dojirapp-api dojirapp-web
 echo "OK: $release"
