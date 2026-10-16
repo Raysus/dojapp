@@ -1,94 +1,38 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import ConsentChoiceList from '../components/consents/ConsentChoiceList';
-import StripeDots from '../components/StripeDots';
-import { pendingDue } from '../platform/fees';
-import PayDueButton from '../components/PayDueButton';
-import { cancelFeeMandate, startFeeMandate } from '../services/fees.service';
-import { formatClp } from '../brand';
-import EmptyState from '../components/ui/EmptyState';
-import LoadingCard from '../components/ui/LoadingCard';
-import PageHeader from '../components/ui/PageHeader';
-import { ActionRow, SectionTabs, SectionTitle } from '../components/AppUi';
+import { medalsText } from "../platform/tournament";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import ConsentChoiceList from "../components/consents/ConsentChoiceList";
 import {
-  IconBelt,
-  IconClock,
-  IconFamily,
-  IconFlag,
-  IconMedal,
-  IconSignature,
-  IconWallet,
-} from '../components/icons';
-import { initialsOf } from '../components/initials';
-import { useAuth } from '../auth/AuthContext';
-import ClassRequestsCard from '../components/ClassRequestsCard';
-import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
-import { CONSENT_CATALOG } from '../legal/consents';
-import { medalsText } from '../platform/tournament';
-import type { MyConsentBlock } from '../services/consents.service';
+  MaterialSection,
+  ProgressSection,
+  ScheduleCard,
+  UpcomingEventsCard,
+} from "../components/StudentDashboard";
+import { BudoBookCard } from "../components/MyBudoCard";
+import MyFeeCard from "../components/MyFeeCard";
+import MyTournamentCalls from "../components/tournament/MyTournamentCalls";
+import ClassRequestsCard from "../components/ClassRequestsCard";
+import { SectionTabs } from "../components/AppUi";
+import LoadingCard from "../components/ui/LoadingCard";
+import PageHeader from "../components/ui/PageHeader";
+import EmptyState from "../components/ui/EmptyState";
+import { IconFamily } from "../components/icons";
+import { getNetworkErrorMessage } from "../hooks/useNetworkStatus";
+import { CONSENT_CATALOG } from "../legal/consents";
 import {
   getMyChildren,
   signChildConsents,
   type Child,
-  type ChildDojo,
-} from '../services/guardians.service';
-import { apiErrorMessage } from '../utils/apiError';
-import { changedDecisions, initialSelection, type ConsentSelection } from '../utils/consents';
-import { formatEventWhen } from '../utils/eventFormat';
-
+} from "../services/guardians.service";
+import type { MyConsentBlock } from "../services/consents.service";
+import {
+  changedDecisions,
+  initialSelection,
+  type ConsentSelection,
+} from "../utils/consents";
+import { apiErrorMessage } from "../utils/apiError";
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
-
-function AutoPayButton({
-  dojoId,
-  studentId,
-  autoPay,
-}: {
-  dojoId: string;
-  studentId: string;
-  autoPay: { status: 'PENDING' | 'AUTHORIZED' } | null;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [active, setActive] = useState(autoPay?.status === 'AUTHORIZED');
-  const [error, setError] = useState<string | null>(null);
-
-  const onClick = async () => {
-    setError(null);
-    if (active) {
-      if (!window.confirm('¿Cancelar el cobro automático de esta mensualidad?')) return;
-      setBusy(true);
-      try {
-        await cancelFeeMandate(dojoId, studentId);
-        setActive(false);
-      } catch (e) {
-        setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No se pudo cancelar.');
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    setBusy(true);
-    try {
-      const { url } = await startFeeMandate(dojoId, studentId);
-      window.location.assign(url);
-    } catch (e) {
-      setError(apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.');
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      {error ? <div className="alert error">{error}</div> : null}
-      <button className={active ? 'button ghost small' : 'button secondary small'} type="button" disabled={busy} onClick={() => void onClick()}>
-        {busy ? 'Espera…' : active ? 'Cancelar cobro automático' : 'Autorizar cobro automático'}
-      </button>
-    </>
-  );
-}
-
-const pendingOf = (child: Child) =>
-  child.dojos.reduce((acc, d) => acc + (d.consents?.pendingCount ?? 0), 0);
-
 function ChildConsents({
   studentId,
   childName,
@@ -125,8 +69,8 @@ function ChildConsents({
         if (!updated.pendingCount) setOpen(false);
       }
       setMessage({
-        kind: 'success',
-        text: 'Respuestas guardadas a tu nombre. Puedes cambiarlas cuando quieras.',
+        kind: "success",
+        text: "Respuestas guardadas a tu nombre. La participación requiere mantener aceptadas las dos autorizaciones obligatorias.",
       });
     } catch (err) {
       setMessage({
@@ -155,7 +99,15 @@ function ChildConsents({
           {block.pendingCount ? (
             <span className="pill pill-consent-PENDING">{block.pendingCount} por responder</span>
           ) : (
-            <span className="pill pill-consent-GRANTED">Al día</span>
+            <span className="pill pill-consent-GRANTED">
+              {block.consents.some(
+                (c) =>
+                  ["PARTICIPATION", "RISK_ACK"].includes(c.kind) &&
+                  c.state === "DENIED",
+              )
+                ? "Participación suspendida"
+                : "Al día"}
+            </span>
           )}
           <span className="familyConsents-chevron" aria-hidden="true">
             {open ? '▴' : '▾'}
@@ -164,6 +116,11 @@ function ChildConsents({
       </button>
       {open ? (
         <div className="stack" style={{ marginTop: 12 }}>
+          <p className="muted">
+            Participación y lesiones son obligatorias. El uso de imagen es
+            opcional y puedes cambiarlo en cualquier momento. Retirar una
+            obligatoria suspende la participación.
+          </p>
           <ConsentChoiceList
             idPrefix={`${studentId}-${block.dojoId}`}
             current={block.consents}
@@ -198,349 +155,315 @@ function ChildConsents({
   );
 }
 
-function ChildSummary({ child }: { child: Child }) {
-  const name = firstName(child.name);
-  const totalMedals = child.medals.gold + child.medals.silver + child.medals.bronze;
-  const medals = totalMedals ? medalsText(child.medals) : null;
-  const main = child.dojos.find(d => d.stats) ?? child.dojos[0] ?? null;
-  const stats = main?.stats ?? null;
-  const pending = pendingOf(child);
-  const multiDojo = child.dojos.length > 1;
-
-  return (
-    <>
-      <section className="heroCard" aria-label={`Resumen de ${name}`}>
-        <div className="row" style={{ alignItems: 'center' }}>
-          <span className="avatar large" aria-hidden="true">
-            {initialsOf(child.name)}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            {main ? <span className="heroKicker">{main.dojoName}</span> : null}
-            <h2 className="heroTitle">{child.name}</h2>
-            {child.relation || medals ? (
-              <p style={{ margin: '2px 0 0', fontSize: 13 }}>
-                {[child.relation ? `Eres su ${child.relation.toLowerCase()}` : null, medals]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        {stats ? (
-          <>
-            <div className="heroMeta">
-              <span className="heroChip">
-                <IconBelt /> {stats.grade}
-              </span>
-              {stats.stripes?.max ? (
-                <span className="heroChip">
-                  <StripeDots count={stats.stripes.count} max={stats.stripes.max} />
-                </span>
-              ) : null}
-            </div>
-            <div className="heroStats">
-              <div className="heroStat">
-                <span className="heroStatValue">{stats.attendance.percentage}%</span>
-                <span className="heroStatLabel">
-                  {stats.attendance.attendedClasses}/{stats.attendance.totalClasses} clases
-                </span>
-              </div>
-              <div className="heroStat">
-                <span className="heroStatValue">{stats.gradeHistory?.length ?? 0}</span>
-                <span className="heroStatLabel">Grados</span>
-              </div>
-              <div className="heroStat">
-                <span className="heroStatValue">{totalMedals}</span>
-                <span className="heroStatLabel">Medallas</span>
-              </div>
-            </div>
-          </>
-        ) : null}
-      </section>
-
-      {pending ? (
-        <ActionRow
-          to="/familia?ver=firmas"
-          icon={<IconSignature />}
-          tone="strike"
-          title={`Autorizaciones de ${name}`}
-          detail="Uso de imagen, avisos y torneos."
-          trailing={<span className="pill pill-consent-PENDING">{pending} por responder</span>}
-        />
-      ) : null}
-
-      {child.dojos.map(dojo => (
-        <ChildDojoDetail key={dojo.dojoId} child={child} dojo={dojo} showDojo={multiDojo} />
-      ))}
-    </>
-  );
-}
-
-function ChildDojoDetail({
-  child,
-  dojo,
-  showDojo,
-}: {
-  child: Child;
-  dojo: ChildDojo;
-  showDojo: boolean;
-}) {
-  const stats = dojo.stats;
-  const name = firstName(child.name);
-  const next = dojo.schedule?.next
-    ? {
-        slot: dojo.schedule.slots.find(s => s.id === dojo.schedule?.next?.slotId),
-        date: dojo.schedule.next.date,
-      }
-    : null;
-  const lastPromotion = stats?.gradeHistory?.[0];
-  const fee = dojo.fee;
-  const due = fee ? pendingDue(fee) : null;
-
-  return (
-    <section className="stack" style={{ gap: 10 }}>
-      <SectionTitle>{showDojo ? dojo.dojoName : 'En la escuela'}</SectionTitle>
-      <ClassRequestsCard key={`${child.studentId}:${dojo.dojoId}`} dojoId={dojo.dojoId} studentId={child.studentId} slots={dojo.schedule?.slots ?? []} />
-      <div className="actionList">
-        {!stats ? (
-          <div className="emptyHint">El sensei aún no le asigna grado en esta escuela.</div>
-        ) : stats.examCall?.called ? (
-          <div role="status">
-            <ActionRow
-              icon={<IconMedal />}
-              tone="gold"
-              title={`${name} rinde examen${
-                stats.examCall.targetGrade ? ` a ${stats.examCall.targetGrade}` : ''
-              }`}
-              detail={stats.examCall.notes || 'El sensei te avisará el día y la hora.'}
-            />
-          </div>
-        ) : stats.nextGrade ? (
-          <ActionRow
-            icon={<IconBelt />}
-            tone={stats.nextGrade.requirementsMet ? 'tatami' : 'default'}
-            title={`Siguiente grado: ${stats.nextGrade.name}`}
-            detail={
-              stats.nextGrade.requirementsMet
-                ? 'Cumple los requisitos para rendir.'
-                : `Le falta: ${stats.nextGrade.gaps.join(' · ').toLowerCase()}.`
-            }
-          />
-        ) : null}
-
-        {next?.slot ? (
-          <ActionRow
-            icon={<IconClock />}
-            title={`Próxima clase · ${formatEventWhen(next.date, next.slot.startTime)}`}
-            detail={next.slot.name}
-          />
-        ) : null}
-
-        {dojo.events.slice(0, 3).map(event => (
-          <ActionRow
-            key={event.id}
-            icon={<IconFlag />}
-            tone="tatami"
-            title={event.title}
-            detail={`${formatEventWhen(event.date, event.time)}${
-              event.place ? ` · ${event.place}` : ''
-            }`}
-          />
-        ))}
-
-        {fee ? (
-          <ActionRow
-            icon={<IconWallet />}
-            tone={due?.overdue ? 'strike' : 'default'}
-            title={
-              due
-                ? `Mensualidad de ${due.label} ${due.overdue ? 'vencida' : 'por pagar'} · ${formatClp(due.amountCents)}`
-                : fee.amountCents
-                  ? `Mensualidad · ${formatClp(fee.amountCents)} al mes`
-                  : 'Mensualidad · sin cobro'
-            }
-            detail={[
-              fee.plan?.name,
-              fee.agreement ? `${fee.agreement.name} (${fee.agreement.label})` : null,
-              fee.amountCents ? `se paga hasta el día ${fee.dueDay}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            trailing={due && fee.onlinePayment ? <PayDueButton dueId={due.id} /> : undefined}
-          />
-        ) : null}
-        {fee?.onlinePayment && fee.amountCents ? (
-          <AutoPayButton dojoId={fee.dojoId} studentId={child.studentId} autoPay={fee.autoPay ?? null} />
-        ) : null}
-
-        {lastPromotion ? (
-          <ActionRow
-            icon={<IconMedal />}
-            title={`Último grado: ${lastPromotion.toGrade}`}
-            detail={new Date(lastPromotion.promotedAt).toLocaleDateString('es-CL')}
-            trailing={
-              lastPromotion.certificateCode ? (
-                <Link
-                  className="button secondary small"
-                  to={`/diploma/${lastPromotion.certificateCode}`}
-                >
-                  Diploma
-                </Link>
-              ) : undefined
-            }
-          />
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
+const VIEWS = {
+  resumen: "Resumen",
+  material: "Material",
+  clases: "Clases",
+  progreso: "Progreso",
+  pagos: "Pagos",
+  firmas: "Autorizaciones",
+} as const;
+type View = keyof typeof VIEWS;
 export default function FamilyPage() {
   const { user } = useAuth();
-  const location = useLocation();
-  const view = new URLSearchParams(location.search).get('ver') === 'firmas' ? 'firmas' : 'resumen';
+  const [params, setParams] = useSearchParams();
+  const requestedView = params.get("ver") ?? "resumen";
+  const view: View =
+    requestedView in VIEWS ? (requestedView as View) : "resumen";
   const [children, setChildren] = useState<Child[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setChildren([]);
+    setError(null);
     getMyChildren()
-      .then(rows => alive && setChildren(rows))
-      .catch(
-        e =>
-          alive &&
-          setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar la información de tu familia.'),
-      )
-      .finally(() => alive && setLoading(false));
+      .then((rows) => {
+        if (alive) setChildren(rows);
+      })
+      .catch((e) => {
+        if (alive)
+          setError(
+            apiErrorMessage(e) ??
+              getNetworkErrorMessage(e) ??
+              "No se pudo cargar la información de tu familia.",
+          );
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
     return () => {
       alive = false;
     };
-  }, []);
-
-  const replaceConsents = (studentId: string, block: MyConsentBlock) =>
-    setChildren(prev =>
-      prev.map(child =>
+  }, [user?.sub, revision]);
+  const selected =
+    children.find((c) => c.studentId === params.get("hijo")) ?? children[0];
+  const dojo =
+    selected?.dojos.find((d) => d.dojoId === params.get("dojo")) ??
+    selected?.dojos[0];
+  const familyUrl = (nextView: View) =>
+    `/familia?${new URLSearchParams({ hijo: selected?.studentId ?? "", dojo: dojo?.dojoId ?? "", ver: nextView })}`;
+  const choose = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    next.set(key, value);
+    if (key === "hijo") next.delete("dojo");
+    setParams(next);
+  };
+  const replaceConsents = (studentId: string, block: MyConsentBlock) => {
+    const required = block.consents.filter(
+      (c) => c.kind === "PARTICIPATION" || c.kind === "RISK_ACK",
+    );
+    const participation =
+      required.length === 2 && required.every((c) => c.state === "GRANTED")
+        ? "ACTIVE"
+        : required.some((c) => c.state === "DENIED")
+          ? "SUSPENDED"
+          : "PENDING_CONSENTS";
+    setChildren((rows) =>
+      rows.map((child) =>
         child.studentId !== studentId
           ? child
           : {
               ...child,
-              dojos: child.dojos.map(d =>
-                d.dojoId === block.dojoId ? { ...d, consents: block } : d,
+              dojos: child.dojos.map((d) =>
+                d.dojoId !== block.dojoId
+                  ? d
+                  : { ...d, consents: block, participation },
               ),
             },
       ),
     );
-
+  };
   if (loading) return <LoadingCard message="Cargando tu familia…" />;
-
-  const selected = children.find(c => c.studentId === selectedId) ?? children[0] ?? null;
-  const totalPending = children.reduce((acc, c) => acc + pendingOf(c), 0);
-  const ownHome =
-    user?.role === 'STUDENT'
-      ? { to: '/student', label: 'Mi entrenamiento' }
-      : user?.role === 'PROFESSOR'
-        ? { to: '/professor', label: 'Ir a mi escuela' }
-        : null;
-
   return (
     <div className="screen">
-      <div className="desktopOnly">
-        <PageHeader
-          title="Mi familia"
-          subtitle="El avance, las clases y los avisos de examen de tus hijos. Desde aquí respondes sus autorizaciones."
-          action={
-            ownHome ? (
-              <Link className="button secondary" to={ownHome.to}>
-                {ownHome.label}
-              </Link>
-            ) : undefined
-          }
-        />
-      </div>
-      <div className={ownHome ? undefined : 'desktopOnly'}>
-        <SectionTabs
-          label="Secciones de familia"
-          items={[
-            { to: '/familia', label: 'Resumen', active: view === 'resumen' },
-            {
-              to: '/familia?ver=firmas',
-              label: 'Firmas',
-              active: view === 'firmas',
-              badge: totalPending || undefined,
-            },
-          ]}
-        />
-      </div>
-
+      <PageHeader
+        title="Mi familia"
+        subtitle="Material, clases, progreso y pagos de tus hijos desde tu propia cuenta."
+        action={
+          user?.role === "STUDENT" ? (
+            <Link className="button secondary" to="/student">
+              Mi entrenamiento
+            </Link>
+          ) : user?.role === "PROFESSOR" ? (
+            <Link className="button secondary" to="/professor">
+              Mi escuela
+            </Link>
+          ) : undefined
+        }
+      />
       {error ? (
         <div className="alert error" role="alert">
           {error}
+          <button
+            className="button secondary"
+            onClick={() => setRevision((v) => v + 1)}
+          >
+            Reintentar
+          </button>
         </div>
       ) : null}
-
-      {!error && children.length === 0 ? (
+      {!error && !selected ? (
         <EmptyState
           icon={<IconFamily />}
           title="Aún no hay alumnos vinculados"
-          description="Pide al sensei que te agregue como apoderado/a desde la ficha de tu hijo o hija."
+          description="Pide a la escuela su enlace de inscripción o que te vincule como apoderado desde la ficha del alumno."
         />
       ) : null}
-
-      {view === 'resumen' && children.length > 1 ? (
-        <div className="childSwitcher" role="tablist" aria-label="Elegir hijo o hija">
-          {children.map(child => {
-            const active = child.studentId === selected?.studentId;
-            const pending = pendingOf(child);
-            return (
-              <button
-                key={child.studentId}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`childChip${active ? ' active' : ''}`}
-                onClick={() => setSelectedId(child.studentId)}
-              >
-                <span className="avatar" aria-hidden="true">
-                  {initialsOf(child.name)}
-                </span>
-                {firstName(child.name)}
-                {pending ? <span className="sectionTabBadge">{pending}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {view === 'resumen' && selected ? <ChildSummary child={selected} /> : null}
-
-      {view === 'firmas' && children.length ? (
+      {selected && dojo ? (
         <>
-          <p className="muted" style={{ fontSize: 14 }}>
-            Respondes a tu nombre como apoderado/a. Puedes cambiar cada respuesta cuando quieras.
-          </p>
-          {children.map(child => {
-            const blocks = child.dojos.filter(d => d.consents);
-            if (!blocks.length) return null;
-            return (
-              <section key={child.studentId} className="stack" style={{ gap: 10 }}>
-                <SectionTitle>{child.name}</SectionTitle>
-                {blocks.map(dojo => (
-                  <ChildConsents
-                    key={dojo.dojoId}
-                    studentId={child.studentId}
-                    childName={child.name}
-                    block={dojo.consents!}
-                    showDojo={blocks.length > 1}
-                    onSaved={block => replaceConsents(child.studentId, block)}
-                  />
+          <div className="card formGrid">
+            <label className="fieldLabel">
+              Alumno
+              <select
+                className="input"
+                value={selected.studentId}
+                onChange={(e) => choose("hijo", e.target.value)}
+              >
+                {children.map((child) => (
+                  <option key={child.studentId} value={child.studentId}>
+                    {child.name}
+                  </option>
                 ))}
-              </section>
-            );
-          })}
-          {!children.some(c => c.dojos.some(d => d.consents)) ? (
-            <div className="emptyHint">No hay autorizaciones que responder.</div>
+              </select>
+            </label>
+            <label className="fieldLabel">
+              Escuela
+              <select
+                className="input"
+                value={dojo.dojoId}
+                onChange={(e) => choose("dojo", e.target.value)}
+              >
+                {selected.dojos.map((d) => (
+                  <option key={d.dojoId} value={d.dojoId}>
+                    {d.dojoName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <SectionTabs
+            label="Secciones de familia"
+            items={(Object.keys(VIEWS) as View[]).map((key) => ({
+              to: familyUrl(key),
+              label: VIEWS[key],
+              active: key === view,
+              badge:
+                key === "firmas"
+                  ? dojo.consents?.pendingCount || undefined
+                  : undefined,
+            }))}
+          />
+          {dojo.participation !== "ACTIVE" ? (
+            <div className="alert" role="status">
+              <strong>
+                {dojo.participation === "SUSPENDED"
+                  ? "Participación suspendida"
+                  : "Autorizaciones obligatorias pendientes"}
+              </strong>
+              <p>
+                {selected.name} necesita las aceptaciones vigentes de
+                participación y lesiones para participar en el dojo.
+              </p>
+              <Link to={familyUrl("firmas")}>Revisar autorizaciones</Link>
+            </div>
+          ) : null}
+          <div
+            key={`${selected.studentId}:${dojo.dojoId}:${view}`}
+            className="stack"
+          >
+            {view === "resumen" ? (
+              <>
+                <section className="heroCard">
+                  <span className="heroKicker">{dojo.dojoName}</span>
+                  <h2>{selected.name}</h2>
+                  <p>{dojo.stats?.grade ?? "Grado pendiente de asignación"}</p>
+                  <p>
+                    {selected.relation
+                      ? `Eres su ${selected.relation.toLocaleLowerCase("es")} · `
+                      : ""}
+                    {medalsText(dojo.tournaments.medals)}
+                  </p>
+                  <p>
+                    {dojo.stats
+                      ? `${dojo.stats.attendance.attendedClasses}/${dojo.stats.attendance.totalClasses} clases`
+                      : ""}
+                  </p>
+                  <div className="heroStats">
+                    <div className="heroStat">
+                      <span className="heroStatValue">
+                        {dojo.stats?.attendance.percentage ?? 0}%
+                      </span>
+                      <span>Asistencia</span>
+                    </div>
+                    <div className="heroStat">
+                      <span className="heroStatValue">
+                        {dojo.contents?.contents.length ?? 0}
+                      </span>
+                      <span>Materiales</span>
+                    </div>
+                  </div>
+                  <div className="heroActions">
+                    <Link className="button gold" to={familyUrl("material")}>
+                      Ver material
+                    </Link>
+                    <Link className="button onInk" to={familyUrl("progreso")}>
+                      Ver progreso
+                    </Link>
+                  </div>
+                </section>
+                {dojo.stats?.examCall.called ? (
+                  <div className="card">
+                    <h3>
+                      Llamado a examen
+                      {dojo.stats.examCall.targetGrade
+                        ? ` · ${dojo.stats.examCall.targetGrade}`
+                        : ""}
+                    </h3>
+                    <p>
+                      {dojo.stats.examCall.notes ||
+                        "El profesor avisará fecha y hora."}
+                    </p>
+                  </div>
+                ) : null}
+                {dojo.schedule ? (
+                  <ScheduleCard block={dojo.schedule} showDojo={false} />
+                ) : null}
+                <UpcomingEventsCard
+                  events={dojo.events}
+                  title="Próximas actividades"
+                />
+              </>
+            ) : null}
+            {view === "material" ? (
+              <MaterialSection
+                studentId={selected.studentId}
+                data={{ items: dojo.contents ? [dojo.contents] : [] }}
+              />
+            ) : null}
+            {view === "clases" ? (
+              <>
+                <MyTournamentCalls
+                  studentId={selected.studentId}
+                  dojoId={dojo.dojoId}
+                />
+                {dojo.schedule ? (
+                  <ScheduleCard block={dojo.schedule} showDojo={false} />
+                ) : (
+                  <p>No hay horario publicado.</p>
+                )}
+                <ClassRequestsCard
+                  dojoId={dojo.dojoId}
+                  studentId={selected.studentId}
+                  slots={dojo.schedule?.slots ?? []}
+                />
+                <UpcomingEventsCard
+                  events={dojo.events}
+                  title="Próximas actividades"
+                />
+              </>
+            ) : null}
+            {view === "progreso" ? (
+              <ProgressSection
+                data={{
+                  stats: dojo.stats ? [dojo.stats] : [],
+                  statsWarning: null,
+                }}
+                book={
+                  <BudoBookCard results={dojo.tournaments} book={dojo.budo} />
+                }
+              />
+            ) : null}
+            {view === "pagos" ? (
+              dojo.fee ? (
+                <MyFeeCard
+                  fee={dojo.fee}
+                  studentId={selected.studentId}
+                  title={`Mensualidades de ${firstName(selected.name)}`}
+                />
+              ) : (
+                <p>No hay mensualidades configuradas.</p>
+              )
+            ) : null}
+            {view === "firmas" && dojo.consents ? (
+              <ChildConsents
+                studentId={selected.studentId}
+                childName={selected.name}
+                block={dojo.consents}
+                showDojo={false}
+                onSaved={(block) => replaceConsents(selected.studentId, block)}
+              />
+            ) : null}
+          </div>
+          {dojo.enrollmentUrl ? (
+            <Link
+              className="button secondary"
+              to={`${dojo.enrollmentUrl}?otroHijo=1`}
+            >
+              Inscribir otro hijo
+            </Link>
           ) : null}
         </>
       ) : null}

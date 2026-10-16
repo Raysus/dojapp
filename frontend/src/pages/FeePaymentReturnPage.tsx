@@ -12,13 +12,19 @@ const POLL_TIMES = 5
 
 /** Where Mercado Pago sends the family back after paying a monthly fee. */
 export default function FeePaymentReturnPage() {
-  const [params] = useSearchParams()
-  const { user } = useAuth()
-  const checkoutId = params.get('pago')
-  const mandateId = params.get('cobro')
-  const [result, setResult] = useState<FeeCheckoutResult | null>(null)
-  const [mandate, setMandate] = useState<'PENDING' | 'AUTHORIZED' | 'CANCELLED' | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const checkoutId = params.get("pago");
+  const mandateId = params.get("cobro");
+  const [result, setResult] = useState<FeeCheckoutResult | null>(null);
+  const [mandate, setMandate] = useState<
+    "PENDING" | "AUTHORIZED" | "CANCELLED" | null
+  >(null);
+  const [familyReturn, setFamilyReturn] = useState<{
+    studentId: string;
+    dojoId: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!checkoutId) return
@@ -26,11 +32,12 @@ export default function FeePaymentReturnPage() {
     let timer: ReturnType<typeof setTimeout> | undefined
     const check = async (attempt: number) => {
       try {
-        const next = await syncFeeCheckout(checkoutId)
-        if (!alive) return
-        setResult(next)
-        if (next.status === 'PENDING' && attempt < POLL_TIMES) {
-          timer = setTimeout(() => void check(attempt + 1), POLL_EVERY_MS)
+        const next = await syncFeeCheckout(checkoutId);
+        if (!alive) return;
+        setResult(next);
+        setFamilyReturn(next.familyReturn ?? null);
+        if (next.status === "PENDING" && attempt < POLL_TIMES) {
+          timer = setTimeout(() => void check(attempt + 1), POLL_EVERY_MS);
         }
       } catch (e) {
         if (alive) setError(getNetworkErrorMessage(e) ?? 'No pudimos revisar el pago.')
@@ -49,11 +56,12 @@ export default function FeePaymentReturnPage() {
     let timer: ReturnType<typeof setTimeout> | undefined
     const check = async (attempt: number) => {
       try {
-        const next = await syncFeeMandate(mandateId)
-        if (!alive) return
-        setMandate(next.status)
-        if (next.status === 'PENDING' && attempt < POLL_TIMES) {
-          timer = setTimeout(() => void check(attempt + 1), POLL_EVERY_MS)
+        const next = await syncFeeMandate(mandateId);
+        if (!alive) return;
+        setMandate(next.status);
+        setFamilyReturn(next.familyReturn ?? null);
+        if (next.status === "PENDING" && attempt < POLL_TIMES) {
+          timer = setTimeout(() => void check(attempt + 1), POLL_EVERY_MS);
         }
       } catch (e) {
         if (alive) setError(getNetworkErrorMessage(e) ?? 'No pudimos revisar la autorización.')
@@ -66,7 +74,11 @@ export default function FeePaymentReturnPage() {
     }
   }, [mandateId])
 
-  const home = user?.role === 'GUARDIAN' ? '/familia' : '/'
+  const home = familyReturn
+    ? `/familia?hijo=${familyReturn.studentId}&dojo=${familyReturn.dojoId}&ver=pagos`
+    : user?.role === "GUARDIAN"
+      ? "/familia?ver=pagos"
+      : "/";
   const back = (
     <Link className="button" to={home}>
       Volver al inicio

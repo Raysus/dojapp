@@ -1,10 +1,18 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common'
-import { PrismaService } from '../prisma/prisma.service'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { startOfDay, endOfDay, subDays } from 'date-fns'
-import { DojoRole, Prisma } from '@prisma/client'
-import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness'
-import { summarizeAttendance } from '../common/attendance-stats'
+import {
+  assertParticipation,
+  participationState,
+} from '../authorization/student-access';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { startOfDay, endOfDay, subDays } from 'date-fns';
+import { DojoRole, Prisma } from '@prisma/client';
+import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness';
+import { summarizeAttendance } from '../common/attendance-stats';
 
 /** A student who came to this class within this window is shown as a regular of the class. */
 const REGULAR_WINDOW_DAYS = 60
@@ -95,8 +103,16 @@ export class AttendanceService {
         message: 'Otro dispositivo cambió la asistencia. Revisa ambos registros antes de sincronizar.',
       })
       try {
-        return await this.prisma.$transaction(async tx => {
-          const saved: Awaited<ReturnType<typeof tx.attendance.findUnique>>[] = []
+        return await this.prisma.$transaction(async (tx) => {
+          await assertParticipation(
+            tx,
+            dojoId,
+            items
+              .filter((item) => item.present || item.late)
+              .map((item) => item.userId),
+          );
+          const saved: Awaited<ReturnType<typeof tx.attendance.findUnique>>[] =
+            [];
           for (const item of items) {
             const key = { dojoId, userId: item.userId, date: startOfDay(item.date ?? new Date()), slotId: item.slotId ?? '' }
             const where = { dojoId_userId_date_slotId: key }
@@ -135,8 +151,15 @@ export class AttendanceService {
       }
     }
 
-    return this.prisma.$transaction(async tx => {
-      const saved = [] as Awaited<ReturnType<typeof tx.attendance.upsert>>[]
+    return this.prisma.$transaction(async (tx) => {
+      await assertParticipation(
+        tx,
+        dojoId,
+        items
+          .filter((item) => item.present || item.late)
+          .map((item) => item.userId),
+      );
+      const saved = [] as Awaited<ReturnType<typeof tx.attendance.upsert>>[];
       for (const item of items) {
         const day = startOfDay(item.date ?? new Date())
         const slotId = item.slotId ?? ''
@@ -247,30 +270,43 @@ export class AttendanceService {
     const profileByUser = new Map(profiles.map(p => [p.userId, p]))
     const regularIds = new Set(regulars.map(r => r.userId))
 
-    const rosterIds = configuredRoster?.rosterConfigured ? new Set(configuredRoster.studentIds) : null
-    for (const makeup of makeups) rosterIds?.add(makeup.studentId)
-    const absentIds = new Set(absences.map(row => row.studentId))
-    const makeupIds = new Set(makeups.map(row => row.studentId))
-    return memberships.filter(m => !rosterIds || rosterIds.has(m.userId)).map(m => {
-      const rec = byUserId.get(m.userId)
-      const profile = profileByUser.get(m.userId)
-      return {
-        userId: m.userId,
-        name: m.user.name,
-        date: day.toISOString(),
-        slotId,
-        present: rec?.present ?? false,
-        late: rec?.late ?? false,
-        note: rec?.note ?? null,
-        version: rec?.version ?? null,
-        justified: absentIds.has(m.userId),
-        makeup: makeupIds.has(m.userId),
-        regular: regularIds.has(m.userId),
-        medicalNotes: profile?.medicalNotes ?? null,
-        emergencyName: profile?.emergencyName ?? m.user.emergencyName ?? null,
-        emergencyPhone: profile?.emergencyPhone ?? m.user.emergencyPhone ?? null,
-      }
-    })
+    const rosterIds = configuredRoster?.rosterConfigured
+      ? new Set(configuredRoster.studentIds)
+      : null;
+    for (const makeup of makeups) rosterIds?.add(makeup.studentId);
+    const absentIds = new Set(absences.map((row) => row.studentId));
+    const makeupIds = new Set(makeups.map((row) => row.studentId));
+    return Promise.all(
+      memberships
+        .filter((m) => !rosterIds || rosterIds.has(m.userId))
+        .map(async (m) => {
+          const rec = byUserId.get(m.userId);
+          const profile = profileByUser.get(m.userId);
+          return {
+            userId: m.userId,
+            participation: await participationState(
+              this.prisma,
+              dojoId,
+              m.userId,
+            ),
+            name: m.user.name,
+            date: day.toISOString(),
+            slotId,
+            present: rec?.present ?? false,
+            late: rec?.late ?? false,
+            note: rec?.note ?? null,
+            version: rec?.version ?? null,
+            justified: absentIds.has(m.userId),
+            makeup: makeupIds.has(m.userId),
+            regular: regularIds.has(m.userId),
+            medicalNotes: profile?.medicalNotes ?? null,
+            emergencyName:
+              profile?.emergencyName ?? m.user.emergencyName ?? null,
+            emergencyPhone:
+              profile?.emergencyPhone ?? m.user.emergencyPhone ?? null,
+          };
+        }),
+    );
   }
 
   async getAttendanceMetrics(dojoId: string, requestedById: string) {

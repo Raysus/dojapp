@@ -1,48 +1,49 @@
-import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
-import { PrismaModule } from './prisma/prisma.module'
-import { HealthModule } from './health/health.module'
-import { UsersModule } from './users/users.module'
-import { AuthModule } from './auth/auth.module'
-import { DojosModule } from './dojos/dojos.module'
-import { StudentsModule } from './students/students.module'
-import { ContentsModule } from './contents/contents.module'
-import { AuthorizationModule } from './authorization/authorization.module'
-import { APP_GUARD } from '@nestjs/core'
-import { RolesGuard } from './authorization/guards/roles.guard'
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard'
-import { AttendanceModule } from './attendance/attendance.module'
-import { MetricsModule } from './metrics/metrics.module'
-import { AdminModule } from './admin/admin.module'
-import { ExamCallsModule } from './exam-calls/exam-calls.module'
-import { CatalogModule } from './catalog/catalog.module'
-import { ShopModule } from './shop/shop.module'
-import { BillingModule } from './billing/billing.module'
-import { FinanceModule } from './finance/finance.module'
-import { EventsModule } from './events/events.module'
-import { PrivacyModule } from './privacy/privacy.module'
-import { ConsentsModule } from './consents/consents.module'
-import { MailModule } from './mail/mail.module'
-import { PushModule } from './push/push.module'
-import { ScheduleModule } from './schedule/schedule.module'
-import { ProfilesModule } from './profiles/profiles.module'
-import { FollowUpsModule } from './follow-ups/follow-ups.module'
-import { GradeRulesModule } from './grade-rules/grade-rules.module'
-import { TournamentsModule } from './tournaments/tournaments.module'
-import { BudoModule } from './budo/budo.module'
-import { GuardiansModule } from './guardians/guardians.module'
-import { LessonPlansModule } from './lesson-plans/lesson-plans.module'
-import { FeesModule } from './fees/fees.module'
-import { FeePaymentsModule } from './fee-payments/fee-payments.module'
-import { SignupModule } from './signup/signup.module'
-import { TeamModule } from './team/team.module'
-import { DemoModule } from './demo/demo.module'
-import { SchoolPageModule } from './school-page/school-page.module'
-import { DemoReadOnlyGuard } from './demo/demo-read-only.guard'
-import { ErrorLogModule } from './error-log/error-log.module'
-import { AuditModule } from './audit/audit.module'
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis'
+import { EnrollmentModule } from './enrollment/enrollment.module';
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { PrismaModule } from './prisma/prisma.module';
+import { HealthModule } from './health/health.module';
+import { UsersModule } from './users/users.module';
+import { AuthModule } from './auth/auth.module';
+import { DojosModule } from './dojos/dojos.module';
+import { StudentsModule } from './students/students.module';
+import { ContentsModule } from './contents/contents.module';
+import { AuthorizationModule } from './authorization/authorization.module';
+import { APP_GUARD } from '@nestjs/core';
+import { RolesGuard } from './authorization/guards/roles.guard';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { AttendanceModule } from './attendance/attendance.module';
+import { MetricsModule } from './metrics/metrics.module';
+import { AdminModule } from './admin/admin.module';
+import { ExamCallsModule } from './exam-calls/exam-calls.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { ShopModule } from './shop/shop.module';
+import { BillingModule } from './billing/billing.module';
+import { FinanceModule } from './finance/finance.module';
+import { EventsModule } from './events/events.module';
+import { PrivacyModule } from './privacy/privacy.module';
+import { ConsentsModule } from './consents/consents.module';
+import { MailModule } from './mail/mail.module';
+import { PushModule } from './push/push.module';
+import { ScheduleModule } from './schedule/schedule.module';
+import { ProfilesModule } from './profiles/profiles.module';
+import { FollowUpsModule } from './follow-ups/follow-ups.module';
+import { GradeRulesModule } from './grade-rules/grade-rules.module';
+import { TournamentsModule } from './tournaments/tournaments.module';
+import { BudoModule } from './budo/budo.module';
+import { GuardiansModule } from './guardians/guardians.module';
+import { LessonPlansModule } from './lesson-plans/lesson-plans.module';
+import { FeesModule } from './fees/fees.module';
+import { FeePaymentsModule } from './fee-payments/fee-payments.module';
+import { SignupModule } from './signup/signup.module';
+import { TeamModule } from './team/team.module';
+import { DemoModule } from './demo/demo.module';
+import { SchoolPageModule } from './school-page/school-page.module';
+import { DemoReadOnlyGuard } from './demo/demo-read-only.guard';
+import { ErrorLogModule } from './error-log/error-log.module';
+import { AuditModule } from './audit/audit.module';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 
 const redisUrl = process.env.REDIS_URL
 if (process.env.NODE_ENV === 'production' && !redisUrl) {
@@ -93,6 +94,7 @@ if (process.env.NODE_ENV === 'production' && !redisUrl) {
     TeamModule,
     DemoModule,
     SchoolPageModule,
+    EnrollmentModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.

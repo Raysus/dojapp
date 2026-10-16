@@ -4,6 +4,7 @@ import { FeesService } from './fees.service'
 
 describe('FeesService', () => {
   const prisma = {
+    user: { findUniqueOrThrow: jest.fn() },
     dojo: { findUnique: jest.fn(), updateMany: jest.fn() },
     feePlan: { findMany: jest.fn(), count: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
     feeAgreement: { findMany: jest.fn() },
@@ -33,11 +34,18 @@ describe('FeesService', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks()
-    service = new FeesService(prisma as never)
-    prisma.dojo.findUnique.mockResolvedValue({ feeDueDay: 10, organizationId: null })
-    prisma.feePlan.findMany.mockResolvedValue([general, twice])
-    prisma.feeAgreement.findMany.mockResolvedValue([siblings, scholarship])
+    jest.clearAllMocks();
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      accessMode: 'INDEPENDENT',
+      birthDate: new Date('1990-01-01'),
+    });
+    service = new FeesService(prisma as never);
+    prisma.dojo.findUnique.mockResolvedValue({
+      feeDueDay: 10,
+      organizationId: null,
+    });
+    prisma.feePlan.findMany.mockResolvedValue([general, twice]);
+    prisma.feeAgreement.findMany.mockResolvedValue([siblings, scholarship]);
     prisma.dojoMembership.findMany.mockResolvedValue([
       { user: { id: 'ana', name: 'Ana' } },
       { user: { id: 'beto', name: 'Beto' } },

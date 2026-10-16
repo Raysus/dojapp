@@ -109,11 +109,16 @@ const ROSTER_FILTERS: Array<{ key: RosterFilter; label: string }> = [
 ];
 
 const emptyStudentForm = {
-  name: '',
-  email: '',
-  rut: '',
-  password: '',
-  gradeId: '',
+  accessMode: "INDEPENDENT" as "MANAGED" | "SHARED" | "INDEPENDENT",
+  birthDate: "",
+  guardianName: "",
+  guardianEmail: "",
+  guardianRelation: "",
+  name: "",
+  email: "",
+  rut: "",
+  password: "",
+  gradeId: "",
   tutorOk: false,
 };
 
@@ -372,6 +377,17 @@ export default function ProfessorDashboard() {
         rut,
         password: studentForm.password || undefined,
         gradeId: studentForm.gradeId,
+        accessMode: studentForm.accessMode,
+        birthDate: studentForm.birthDate,
+        guardian:
+          studentForm.accessMode !== "INDEPENDENT"
+            ? {
+                name: studentForm.guardianName.trim(),
+                email: studentForm.guardianEmail.trim(),
+                relation: studentForm.guardianRelation.trim() || undefined,
+                password: studentForm.password || undefined,
+              }
+            : undefined,
       });
       setStudentForm({
         ...emptyStudentForm,
@@ -611,6 +627,14 @@ export default function ProfessorDashboard() {
 
   const studentActions = (
     <div className="formActions">
+      {leadsSchool ? (
+        <Link
+          className="button small secondary"
+          to={`${dojoBase}/inscripciones`}
+        >
+          Inscripciones
+        </Link>
+      ) : null}
       {grades.length > 0 && !selectedBilling?.atCap ? (
         <Link className="button small secondary" to={`${dojoBase}/importar-alumnos`}>
           Importar
@@ -753,7 +777,7 @@ export default function ProfessorDashboard() {
               title={`${consentPending} ${
                 consentPending === 1 ? 'alumno sin' : 'alumnos sin'
               } autorizaciones firmadas`}
-              detail="Uso de imagen, avisos y torneos."
+              detail="Participación, lesiones y uso de imagen."
             />
           ) : null}
           {calledCount ? (
@@ -1276,26 +1300,121 @@ export default function ProfessorDashboard() {
                 {formError}
               </div>
             ) : null}
+            <p className="muted">
+              La participación quedará pendiente hasta aceptar las
+              autorizaciones obligatorias. También puedes enviar el formulario
+              público de inscripción.
+            </p>
             <div className="formGrid">
+              <label className="fieldLabel">
+                Modalidad de acceso
+                <select
+                  className="input"
+                  value={studentForm.accessMode}
+                  onChange={(e) =>
+                    setStudentForm({
+                      ...studentForm,
+                      accessMode: e.target
+                        .value as typeof studentForm.accessMode,
+                    })
+                  }
+                >
+                  <option value="INDEPENDENT">Propio del alumno adulto</option>
+                  <option value="MANAGED">
+                    Gestionado por apoderado (sin correo del niño)
+                  </option>
+                  <option value="SHARED">Compartido con apoderado</option>
+                </select>
+              </label>
+              <label className="fieldLabel">
+                Fecha de nacimiento
+                <input
+                  className="input"
+                  type="date"
+                  required
+                  value={studentForm.birthDate}
+                  onChange={(e) =>
+                    setStudentForm({
+                      ...studentForm,
+                      birthDate: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              {studentForm.accessMode !== "INDEPENDENT" ? (
+                <>
+                  <label className="fieldLabel">
+                    Nombre del apoderado
+                    <input
+                      className="input"
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={studentForm.guardianName}
+                      onChange={(e) =>
+                        setStudentForm({
+                          ...studentForm,
+                          guardianName: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="fieldLabel">
+                    Correo del apoderado
+                    <input
+                      className="input"
+                      required
+                      type="email"
+                      value={studentForm.guardianEmail}
+                      onChange={(e) =>
+                        setStudentForm({
+                          ...studentForm,
+                          guardianEmail: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="fieldLabel">
+                    Relación
+                    <input
+                      className="input"
+                      maxLength={40}
+                      value={studentForm.guardianRelation}
+                      onChange={(e) =>
+                        setStudentForm({
+                          ...studentForm,
+                          guardianRelation: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              ) : null}
               <label className="fieldLabel">
                 Nombre
                 <input
                   className="input"
                   value={studentForm.name}
-                  onChange={e => setStudentForm({ ...studentForm, name: e.target.value })}
+                  onChange={(e) =>
+                    setStudentForm({ ...studentForm, name: e.target.value })
+                  }
                   required
                 />
               </label>
-              <label className="fieldLabel">
-                Email
-                <input
-                  className="input"
-                  type="email"
-                  value={studentForm.email}
-                  onChange={e => setStudentForm({ ...studentForm, email: e.target.value })}
-                  required
-                />
-              </label>
+              {studentForm.accessMode !== "MANAGED" ? (
+                <label className="fieldLabel">
+                  Correo propio del alumno
+                  <input
+                    className="input"
+                    type="email"
+                    value={studentForm.email}
+                    onChange={(e) =>
+                      setStudentForm({ ...studentForm, email: e.target.value })
+                    }
+                    required
+                  />
+                </label>
+              ) : null}
               <label className="fieldLabel">
                 RUT
                 <input
@@ -1317,7 +1436,11 @@ export default function ProfessorDashboard() {
                 </small>
               </label>
               <label className="fieldLabel">
-                Contraseña temporal (opcional)
+                Contraseña temporal{" "}
+                {studentForm.accessMode !== "INDEPENDENT"
+                  ? "del apoderado"
+                  : "del alumno"}{" "}
+                (opcional)
                 <input
                   className="input"
                   type="password"

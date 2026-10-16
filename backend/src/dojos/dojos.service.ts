@@ -1,3 +1,4 @@
+import { isManagedEmail } from '../authorization/student-access';
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
@@ -58,7 +59,7 @@ export class DojosService {
         });
 
         // Devolver lista plana de alumnos (User)
-        return memberships.map(m => m.user);
+        return memberships.map(m => ({ ...m.user, email: isManagedEmail(m.user.email) ? null : m.user.email }));
     }
 
 
@@ -115,7 +116,7 @@ export class DojosService {
         return students.map(({ user }) => ({
             id: user.id,
             name: user.name,
-            email: user.email,
+            email: isManagedEmail(user.email) ? null : user.email,
             grade: user.userStyles[0]?.grade ?? null,
         }));
     }

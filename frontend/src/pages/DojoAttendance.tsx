@@ -55,6 +55,7 @@ import { getClassPlan, type ClassPlan } from '../services/lessonPlans.service';
 import { IconDojo, IconUser } from '../components/icons';
 
 type Safety = {
+  participation?: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
   medicalNotes?: string | null;
   justified?: boolean;
   makeup?: boolean;
@@ -88,6 +89,7 @@ function toRows(items: NamedRow[], safetyById?: Map<string, Safety>): Attendance
     const safety = safetyById?.get(item.userId);
     return {
       userId: item.userId,
+      participation: item.participation ?? safety?.participation,
       name: item.name,
       present: Boolean(item.present) || Boolean(item.late),
       late: Boolean(item.late),
@@ -462,6 +464,9 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
   };
 
   const cycle = (userId: string) => {
+    const row = items.find((item) => item.userId === userId);
+    if (row?.participation && row.participation !== "ACTIVE" && !row.present)
+      return;
     if (demoReadOnly || blockedReview.current) return;
     setSaved(false);
     setItems(prev => {
@@ -473,7 +478,14 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
     });
   };
 
-  const mark = (userId: string, status: 'present' | 'absent' | 'late') => {
+  const mark = (userId: string, status: "present" | "absent" | "late") => {
+    const row = items.find((item) => item.userId === userId);
+    if (
+      status !== "absent" &&
+      row?.participation &&
+      row.participation !== "ACTIVE"
+    )
+      return;
     if (demoReadOnly || blockedReview.current) return;
     setSaved(false);
     setItems(prev => {
@@ -829,12 +841,29 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
                   type="button"
                   className="attendanceRow"
                   onClick={() => cycle(i.userId)}
-                  disabled={demoReadOnly || Boolean(conflictReview)}
+                  disabled={
+                    demoReadOnly ||
+                    Boolean(conflictReview) ||
+                    (i.participation != null &&
+                      i.participation !== "ACTIVE" &&
+                      !i.present)
+                  }
                 >
                   <span className="attendanceRow-name">
                     <IconUser aria-hidden /> {i.name}
-                    {i.justified ? <span className="pill">Ausencia justificada</span> : null}
-                    {i.makeup ? <span className="pill">Recuperación</span> : null}
+                    {i.participation && i.participation !== "ACTIVE" ? (
+                      <span className="pill">
+                        {i.participation === "SUSPENDED"
+                          ? "Participación suspendida"
+                          : "Faltan autorizaciones"}
+                      </span>
+                    ) : null}
+                    {i.justified ? (
+                      <span className="pill">Ausencia justificada</span>
+                    ) : null}
+                    {i.makeup ? (
+                      <span className="pill">Recuperación</span>
+                    ) : null}
                     {i.medicalNotes ? (
                       <span className="pill healthPill" title={i.medicalNotes}>
                         Salud

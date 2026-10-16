@@ -11,7 +11,7 @@ import { AuthorizationModule } from '../authorization/authorization.module';
     PrismaModule,
     AuthorizationModule,
   ],
-  controllers: [ContentsController, ContentOptionsController, DojoContentsController],
+  exports: [ContentsService, DojoContentsService],
   providers: [ContentsService, DojoContentsService],
 })
 export class ContentsModule { }

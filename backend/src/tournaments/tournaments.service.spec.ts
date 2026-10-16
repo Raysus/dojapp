@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { TournamentsService } from './tournaments.service'
+import { CONSENT_KINDS, CONSENT_VERSIONS } from '../consents/consents.catalog';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { TournamentsService } from './tournaments.service';
 
 describe('TournamentsService', () => {
   const tournament = {
@@ -14,8 +15,20 @@ describe('TournamentsService', () => {
     notes: '',
   }
   const prisma = {
-    tournament: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
-    tournamentCategory: { findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn(), create: jest.fn() },
+    consentRecord: { findMany: jest.fn() },
+    tournament: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    tournamentCategory: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+    },
     tournamentEntry: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -64,13 +77,33 @@ describe('TournamentsService', () => {
   })
 
   beforeEach(() => {
-    jest.clearAllMocks()
-    prisma.$transaction.mockImplementation(async ops => typeof ops === 'function' ? ops(prisma) : Promise.all(ops))
-    prisma.tournament.findFirst.mockResolvedValue(tournament)
-    prisma.tournamentCategory.findMany.mockResolvedValue([])
-    prisma.tournamentEntry.findMany.mockResolvedValue([])
-    service = new TournamentsService(prisma as unknown as PrismaService, authz as unknown as AuthorizationService)
-  })
+    jest.clearAllMocks();
+    prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }])
+    prisma.consentRecord.findMany.mockImplementation(({ where }) =>
+      Promise.resolve(
+        CONSENT_KINDS.map((kind) => ({
+          userId: where.userId,
+          kind,
+          granted: true,
+          version: CONSENT_VERSIONS[kind],
+          source: 'SELF',
+          signerName: null,
+          signerIsGuardian: false,
+          createdAt: new Date(),
+        })),
+      ),
+    );
+    prisma.$transaction.mockImplementation(async (ops) =>
+      typeof ops === 'function' ? ops(prisma) : Promise.all(ops),
+    );
+    prisma.tournament.findFirst.mockResolvedValue(tournament);
+    prisma.tournamentCategory.findMany.mockResolvedValue([]);
+    prisma.tournamentEntry.findMany.mockResolvedValue([]);
+    service = new TournamentsService(
+      prisma as unknown as PrismaService,
+      authz as unknown as AuthorizationService,
+    );
+  });
 
   it('registers students in the category that fits their age and grade', async () => {
     prisma.tournamentCategory.findMany.mockResolvedValueOnce([

@@ -1,4 +1,9 @@
-import { CONSENT_KINDS, CONSENT_VERSIONS, type ConsentKind } from './consents.catalog'
+import {
+  CONSENT_KINDS,
+  CONSENT_VERSIONS,
+  REQUIRED_CONSENTS,
+  type ConsentKind,
+} from './consents.catalog';
 
 export type ConsentRecordLike = {
   userId: string
@@ -100,9 +105,14 @@ export function summarizeConsents(students: ConsentStudent[], records: ConsentRe
       consents,
       pendingCount,
       deniedCount,
-      complete: pendingCount === 0,
-      canPublishImage: consents.IMAGE_PUBLIC.state === 'GRANTED',
-      canShareInternally: consents.IMAGE_INTERNAL.state === 'GRANTED',
+      complete:
+        pendingCount === 0 &&
+        REQUIRED_CONSENTS.every((kind) => consents[kind].state === 'GRANTED'),
+      canParticipate: REQUIRED_CONSENTS.every(
+        (kind) => consents[kind].state === 'GRANTED',
+      ),
+      canPublishImage: consents.IMAGE_USE.state === 'GRANTED',
+      canShareInternally: consents.IMAGE_USE.state === 'GRANTED',
       lastDecisionAt,
     }
   })

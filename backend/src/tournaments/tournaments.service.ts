@@ -1,10 +1,21 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, Prisma, TournamentFormat, TournamentMatch } from '@prisma/client'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { emptyToNull } from '../events/events.util'
-import { parseDay } from '../finance/finance.util'
-import { ageOn } from '../grade-rules/grade-rules.logic'
-import { PrismaService } from '../prisma/prisma.service'
+import { assertParticipation } from '../authorization/student-access';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  DojoRole,
+  Prisma,
+  TournamentFormat,
+  TournamentMatch,
+} from '@prisma/client';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { emptyToNull } from '../events/events.util';
+import { parseDay } from '../finance/finance.util';
+import { ageOn } from '../grade-rules/grade-rules.logic';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   AddEntriesDto,
   CategoryDto,
@@ -208,7 +219,15 @@ export class TournamentsService {
           weightKg: single ? (dto.weightKg ?? null) : null,
         })
       }
-      if (data.length) await this.prisma.tournamentEntry.createMany({ data })
+      if (data.length)
+        await this.prisma.$transaction(async (tx) => {
+          await assertParticipation(
+            tx,
+            dojoId,
+            data.map((item) => item.userId!).filter(Boolean),
+          );
+          await tx.tournamentEntry.createMany({ data });
+        });
     }
     return this.readDetail(dojoId, id)
   }
@@ -349,8 +368,11 @@ export class TournamentsService {
     return this.results({ userId: studentId, tournament: { dojoId } })
   }
 
-  myResults(userId: string) {
-    return this.results({ userId })
+  myResults(userId: string, dojoId?: string) {
+    return this.results({
+      userId,
+      ...(dojoId ? { tournament: { dojoId } } : {}),
+    });
   }
 
   async operateMatch(dojoId: string, id: string, matchId: string, actorId: string, dto: MatchOperationDto) {
@@ -382,19 +404,49 @@ export class TournamentsService {
     return this.readDetail(dojoId, id)
   }
 
-  async myCalls(userId: string) {
-    const entries = await this.prisma.tournamentEntry.findMany({ where: { userId }, select: { id: true } })
-    if (!entries.length) return []
-    const ids = entries.map(entry => entry.id)
-    const matches = await this.prisma.tournamentMatch.findMany({ where: {
-      winnerEntryId: null, operationStatus: { in: ['CALLED', 'IN_PROGRESS'] },
-      OR: [{ akaEntryId: { in: ids } }, { aoEntryId: { in: ids } }],
-      category: { tournament: { date: { gte: new Date(nowInChile().date) } } },
-    }, include: { category: { include: { tournament: { select: { title: true, date: true, dojo: { select: { name: true } } } } } } } })
-    return matches.map(match => ({ id: match.id, category: match.category.name, tournament: match.category.tournament.title,
-      date: day(match.category.tournament.date), dojoName: match.category.tournament.dojo.name, tatami: match.tatami,
-      status: match.operationStatus, scheduledTime: match.scheduledTime,
-    }))
+  async myCalls(userId: string, dojoId?: string) {
+    const entries = await this.prisma.tournamentEntry.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!entries.length) return [];
+    const ids = entries.map((entry) => entry.id);
+    const matches = await this.prisma.tournamentMatch.findMany({
+      where: {
+        winnerEntryId: null,
+        operationStatus: { in: ['CALLED', 'IN_PROGRESS'] },
+        OR: [{ akaEntryId: { in: ids } }, { aoEntryId: { in: ids } }],
+        category: {
+          tournament: {
+            ...(dojoId ? { dojoId } : {}),
+            date: { gte: new Date(nowInChile().date) },
+          },
+        },
+      },
+      include: {
+        category: {
+          include: {
+            tournament: {
+              select: {
+                title: true,
+                date: true,
+                dojo: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return matches.map((match) => ({
+      id: match.id,
+      category: match.category.name,
+      tournament: match.category.tournament.title,
+      date: day(match.category.tournament.date),
+      dojoName: match.category.tournament.dojo.name,
+      tatami: match.tatami,
+      status: match.operationStatus,
+      scheduledTime: match.scheduledTime,
+    }));
   }
 
   private async results(where: { userId: string; tournament?: { dojoId: string } }) {

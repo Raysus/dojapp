@@ -23,9 +23,19 @@ export default function MyBudoCard() {
     }
   }, [])
 
-  const tournaments = results?.results ?? []
-  const records = book?.records ?? []
-  if (!tournaments.length && !records.length) return null
+  return <BudoBookCard results={results} book={book} />;
+}
+
+export function BudoBookCard({
+  results,
+  book,
+}: {
+  results: TournamentResults | null;
+  book: BudoBook | null;
+}) {
+  const tournaments = results?.results ?? [];
+  const records = book?.records ?? [];
+  if (!tournaments.length && !records.length) return null;
 
   return (
     <div className="card" id="libreta">

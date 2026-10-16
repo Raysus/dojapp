@@ -416,7 +416,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
           userId: s.id,
           dojoId,
           kind,
-          granted: kind === 'IMAGE_PUBLIC' ? !minor : true,
+          granted: kind === 'IMAGE_USE' ? !minor : true,
           version: CONSENT_VERSIONS[kind],
           source: byGuardian ? CONSENT_SOURCE.GUARDIAN : minor ? CONSENT_SOURCE.STAFF : CONSENT_SOURCE.SELF,
           recordedById: byGuardian ? guardian.id : minor ? professor.id : s.id,

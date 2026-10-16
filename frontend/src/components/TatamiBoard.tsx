@@ -3,6 +3,7 @@ import { BLOCK_LABEL, fitText, timeline } from '../platform/lessonPlan';
 import type { ClassPlan } from '../services/lessonPlans.service';
 
 type TatamiRow = {
+  participation?: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
   userId: string;
   name: string;
   present: boolean;
@@ -92,8 +93,17 @@ export default function TatamiBoard({
             <li key={item.userId} className="tatamiCard">
               <div className="tatamiNameRow">
                 <p className="tatamiName">{item.name}</p>
-                {item.justified ? <span className="pill">Ausencia justificada</span> : null}
-                {item.makeup ? <span className="pill">Recuperación</span> : null}
+                {item.participation && item.participation !== "ACTIVE" ? (
+                  <span className="pill">
+                    Faltan autorizaciones obligatorias
+                  </span>
+                ) : null}
+                {item.justified ? (
+                  <span className="pill">Ausencia justificada</span>
+                ) : null}
+                {item.makeup ? (
+                  <span className="pill">Recuperación</span>
+                ) : null}
                 {hasSafety ? (
                   <button
                     type="button"
@@ -109,7 +119,11 @@ export default function TatamiBoard({
                 <button
                   type="button"
                   className="tatamiBtn is-present"
-                  disabled={readOnly}
+                  disabled={
+                    readOnly ||
+                    (item.participation != null &&
+                      item.participation !== "ACTIVE")
+                  }
                   aria-pressed={item.present && !item.late}
                   onClick={() => onMark(item.userId, 'present')}
                 >
@@ -128,7 +142,11 @@ export default function TatamiBoard({
               <button
                 type="button"
                 className="tatamiLate"
-                disabled={readOnly}
+                disabled={
+                  readOnly ||
+                  (item.participation != null &&
+                    item.participation !== "ACTIVE")
+                }
                 aria-pressed={item.late}
                 onClick={() => onMark(item.userId, 'late')}
               >

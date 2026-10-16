@@ -78,7 +78,9 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
                   <span className="pill">Pendiente</span>
                 )}
               </div>
-              {fee.onlinePayment && due.status === 'PENDING' ? (
+              {fee.onlinePayment &&
+              fee.canPay !== false &&
+              due.status === "PENDING" ? (
                 <div className="cashMove-actions">
                   <PayDueButton dueId={due.id} />
                 </div>
@@ -87,12 +89,30 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
           ))}
         </ul>
       ) : null}
+      {fee.canPay === false ? (
+        <p className="muted">
+          Los pagos los gestiona el apoderado responsable. Puedes consultar aquí
+          el estado de las mensualidades.
+        </p>
+      ) : null}
       {error ? <div className="alert error">{error}</div> : null}
-      {fee.onlinePayment && studentId && amount > 0 ? (
-        autoPay?.status === 'AUTHORIZED' ? (
+      {fee.onlinePayment &&
+      (fee.canPay !== false || (fee.canManageMandate && autoPay)) &&
+      studentId &&
+      amount > 0 ? (
+        autoPay ? (
           <div className="formActions">
-            <span className="muted">Cobro automático activo · {formatClp(autoPay.amountCents)} al mes</span>
-            <button className="button ghost small" type="button" disabled={busy} onClick={() => void stop()}>
+            <span className="muted">
+              Cobro automático{" "}
+              {autoPay.status === "AUTHORIZED" ? "activo" : "en autorización"} ·{" "}
+              {formatClp(autoPay.amountCents)} al mes
+            </span>
+            <button
+              className="button ghost small"
+              type="button"
+              disabled={busy || fee.canManageMandate === false}
+              onClick={() => void stop()}
+            >
               Cancelar cobro automático
             </button>
           </div>

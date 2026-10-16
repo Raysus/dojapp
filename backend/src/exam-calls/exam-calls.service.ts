@@ -1,11 +1,20 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { ExamCallStatus, Prisma } from '@prisma/client'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { GradeProgressionService } from '../grades/grade-progression.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { PushService } from '../push/push.service'
-import type { ExamResult } from './dto/resolve-exam.dto'
-import { finalScoreOf, newCertificateCode, normalizeScores } from './exam-rubric'
+import { assertParticipation } from '../authorization/student-access';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ExamCallStatus, Prisma } from '@prisma/client';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { GradeProgressionService } from '../grades/grade-progression.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
+import type { ExamResult } from './dto/resolve-exam.dto';
+import {
+  finalScoreOf,
+  newCertificateCode,
+  normalizeScores,
+} from './exam-rubric';
 
 export type ExamCallInfo = {
   called: boolean
@@ -31,8 +40,11 @@ export class ExamCallsService {
     targetGradeId?: string,
     notes?: string,
   ) {
-    await this.authz.assertInstructorInDojo(calledById, dojoId)
-    await this.authz.assertStudentInDojo(studentId, dojoId)
+    await this.authz.assertInstructorInDojo(calledById, dojoId);
+    await this.authz.assertStudentInDojo(studentId, dojoId);
+    await this.prisma.$transaction((tx) =>
+      assertParticipation(tx, dojoId, [studentId]),
+    );
 
     if (targetGradeId) {
       const grade = await this.prisma.grade.findUnique({
@@ -114,7 +126,11 @@ export class ExamCallsService {
     await this.authz.assertInstructorInDojo(resolvedById, dojoId)
     await this.authz.assertStudentInDojo(studentId, dojoId)
 
-    const pending = await this.pendingCall(dojoId, studentId)
+    if (result === 'PASSED')
+      await this.prisma.$transaction((tx) =>
+        assertParticipation(tx, dojoId, [studentId]),
+      );
+    const pending = await this.pendingCall(dojoId, studentId);
     if (!pending) {
       throw new NotFoundException('Este alumno no tiene un llamado a examen pendiente')
     }

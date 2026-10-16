@@ -1,3 +1,10 @@
+import { randomUUID } from 'crypto';
+import {
+  guardianManaged,
+  isManagedEmail,
+  isMinor,
+  managedEmail,
+} from '../authorization/student-access';
 import {
   Injectable,
   NotFoundException,
@@ -220,7 +227,7 @@ export class StudentsService {
     return {
       id: student.id,
       name: student.name,
-      email: student.email,
+      email: isManagedEmail(student.email) ? null : student.email,
       role: student.role,
       rut: student.rut,
       rutLocked: Boolean(student.rut) && shared,
@@ -834,7 +841,32 @@ export class StudentsService {
       DojoRole.INSTRUCTOR,
     ]);
 
+    const birthDate = dto.birthDate
+      ? new Date(`${dto.birthDate}T00:00:00Z`)
+      : null;
+    if (
+      birthDate &&
+      (birthDate > new Date() || birthDate.getUTCFullYear() < 1900)
+    )
+      throw new BadRequestException('Revisa la fecha de nacimiento');
+    if (dto.accessMode && !birthDate)
+      throw new BadRequestException(
+        'Indica la fecha de nacimiento para definir el acceso',
+      );
+    if (
+      dto.accessMode === 'MANAGED' ||
+      dto.accessMode === 'SHARED' ||
+      isMinor(birthDate)
+    ) {
+      if (dto.accessMode === 'INDEPENDENT')
+        throw new BadRequestException(
+          'Los menores necesitan un apoderado responsable',
+        );
+      return this.addManagedStudent(dojoId, actorUserId, dto);
+    }
     const email = dto.email.trim().toLowerCase();
+    if (isManagedEmail(email))
+      throw new BadRequestException('Usa un correo personal válido');
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('El nombre es obligatorio');
     if (isDemoEmail(email)) {
@@ -912,6 +944,7 @@ export class StudentsService {
           role: UserRole.STUDENT,
           mustChangePassword: Boolean(temporary),
           rut,
+          birthDate,
         },
         select: { id: true, email: true, name: true, role: true },
       });
@@ -953,6 +986,160 @@ export class StudentsService {
     });
 
     return { ...user, invitation };
+  }
+
+  private async addManagedStudent(
+    dojoId: string,
+    actorId: string,
+    dto: CreateStudentDto,
+  ) {
+    const guardian = dto.guardian;
+    if (!guardian || !guardian.name.trim())
+      throw new BadRequestException(
+        'Completa los datos del apoderado responsable',
+      );
+    if (!dto.birthDate)
+      throw new BadRequestException('Indica la fecha de nacimiento');
+    const rut = normalizeRut(dto.rut);
+    if (!rut) throw new BadRequestException(INVALID_RUT);
+    const birthDate = new Date(`${dto.birthDate}T00:00:00Z`);
+    const email = guardian.email.trim().toLowerCase();
+    if (isDemoEmail(email) || isManagedEmail(email))
+      throw new BadRequestException('Usa el correo personal del apoderado');
+    const mode = dto.accessMode === 'SHARED' ? 'SHARED' : 'MANAGED';
+    if (mode === 'SHARED' && !this.passwordTokens.mailEnabled) throw new BadRequestException('El acceso compartido necesita el envío de correos para invitar al alumno');
+    const childId = randomUUID();
+    const childEmail =
+      mode === 'MANAGED'
+        ? managedEmail(childId)
+        : dto.email?.trim().toLowerCase();
+    if (
+      !childEmail ||
+      childEmail === email ||
+      (mode === 'SHARED' &&
+        (isDemoEmail(childEmail) || isManagedEmail(childEmail)))
+    )
+      throw new BadRequestException(
+        'El alumno necesita un correo propio distinto al del apoderado para acceso compartido',
+      );
+    const temporary = guardian.password?.trim();
+    if (!temporary && !this.passwordTokens.mailEnabled)
+      throw new BadRequestException(
+        'Define una contraseña temporal para el apoderado o configura el envío de correos',
+      );
+    if (!temporary) await this.passwordTokens.assertSchoolCanInvite(dojoId);
+    const password = await unusablePasswordHash();
+    const parentPassword = temporary
+      ? await bcrypt.hash(temporary, 10)
+      : password;
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`;
+      const dojo = await tx.dojo.findUniqueOrThrow({
+        where: { id: dojoId },
+        select: { styleId: true, name: true },
+      });
+      const grade = await tx.grade.findUnique({ where: { id: dto.gradeId } });
+      if (!grade || grade.styleId !== dojo.styleId)
+        throw new BadRequestException('Grado no pertenece a la escuela');
+      if (await tx.user.findUnique({ where: { rut } }))
+        throw new ConflictException(
+          'Este RUT ya tiene un perfil. Revisa la ficha existente para conservar el historial.',
+        );
+      if (
+        mode === 'SHARED' &&
+        (await tx.user.findUnique({ where: { email: childEmail } }))
+      )
+        throw new ConflictException('El correo del alumno ya tiene una cuenta');
+      await this.billing.assertCanAddStudentSeat(dojoId);
+      let parent = await tx.user.findUnique({ where: { email } });
+      const newParent = !parent;
+      if (
+        parent &&
+        (parent.role === 'ADMIN' ||
+          (guardianManaged(parent) && parent.accessMode !== 'INDEPENDENT') ||
+          isMinor(parent.birthDate))
+      )
+        throw new BadRequestException(
+          'La cuenta del apoderado necesita acceso propio de adulto',
+        );
+      if (!parent)
+        parent = await tx.user.create({
+          data: {
+            email,
+            name: guardian.name.trim(),
+            password: parentPassword,
+            role: 'GUARDIAN',
+            mustChangePassword: Boolean(temporary),
+          },
+        });
+      const child = await tx.user.create({
+        data: {
+          id: childId,
+          email: childEmail,
+          name: dto.name.trim(),
+          rut,
+          birthDate,
+          accessMode: mode,
+          password,
+          role: 'STUDENT',
+        },
+      });
+      await tx.dojoMembership.create({
+        data: { dojoId, userId: childId, role: 'STUDENT' },
+      });
+      await tx.studentGrade.create({
+        data: { dojoId, userId: childId, gradeId: grade.id },
+      });
+      await tx.userStyle.create({
+        data: { userId: childId, styleId: dojo.styleId, gradeId: grade.id },
+      });
+      await tx.gradePromotion.create({
+        data: {
+          userId: childId,
+          dojoId,
+          toGradeId: grade.id,
+          promotedById: actorId,
+          notes: 'Alta pendiente de autorizaciones',
+        },
+      });
+      await tx.guardianLink.create({
+        data: {
+          guardianId: parent.id,
+          studentId: childId,
+          dojoId,
+          relation: guardian.relation?.trim() || null,
+          paymentResponsible: true,
+          createdById: actorId,
+        },
+      });
+      await tx.auditEvent.create({
+        data: {
+          dojoId,
+          actorId,
+          entity: 'STUDENT_ACCESS',
+          entityId: childId,
+          action: 'MANAGED_PROFILE_CREATED',
+          summary: `Perfil ${mode} creado; autorizaciones obligatorias pendientes`,
+        },
+      });
+      return { child, parent, newParent, dojo };
+    });
+    let invitation: 'sent' | 'failed' | null = null;
+    if (result.newParent && !temporary)
+      invitation = (await this.passwordTokens.sendInvite(
+        result.parent,
+        result.dojo.name,
+        result.child.name,
+      ))
+        ? 'sent'
+        : 'failed';
+    if (mode === 'SHARED' && !await this.passwordTokens.sendInvite(result.child, result.dojo.name)) invitation = 'failed';
+    return {
+      ...result.child,
+      email: result.parent.email,
+      invitation,
+      managed: true,
+    };
   }
 
   /**
@@ -1037,7 +1224,19 @@ export class StudentsService {
   /**
    * Emails the student a single-use link: an invitation if they never signed in, a reset otherwise.
    */
-  async sendPasswordLink(dojoId: string, actorUserId: string, studentId: string) {
+  async sendPasswordLink(
+    dojoId: string,
+    actorUserId: string,
+    studentId: string,
+  ) {
+    const profile = await this.prisma.user.findUnique({
+      where: { id: studentId },
+      select: { accessMode: true },
+    });
+    if (profile?.accessMode === 'MANAGED')
+      throw new BadRequestException(
+        'Este alumno entra mediante su apoderado. Reenvía la invitación desde Apoderados.',
+      );
     await this.authz.assertDojoRole(actorUserId, dojoId, [
       DojoRole.PROFESSOR,
       DojoRole.INSTRUCTOR,

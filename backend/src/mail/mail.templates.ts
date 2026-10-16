@@ -306,3 +306,46 @@ export function addedToTeamEmail(opts: { to: string; name: string; schoolName: s
     ].join('\n'),
   }
 }
+
+export function enrollmentEmail(opts: {
+  to: string;
+  schoolName: string;
+  childName: string;
+  link: string;
+}): MailMessage {
+  return {
+    to: opts.to,
+    subject: `Confirma la inscripción en ${opts.schoolName}`,
+    html: layout({
+      title: 'Confirma tu solicitud',
+      paragraphs: [
+        `Recibimos una solicitud de inscripción de <strong>${escapeHtml(opts.childName)}</strong> en <strong>${escapeHtml(opts.schoolName)}</strong>.`,
+        'Revisa los datos y las autorizaciones antes de confirmar. El enlace vence en 48 horas. La escuela revisará la solicitud después de tu confirmación.',
+      ],
+      cta: 'Revisar y confirmar',
+      link: opts.link,
+      footer:
+        'Si no solicitaste esta inscripción, ignora este correo. No se activará una matrícula sin confirmación y aprobación de la escuela.',
+    }),
+    text: `Solicitud de inscripción de ${opts.childName} en ${opts.schoolName}. Revisa y confirma las autorizaciones: ${opts.link}\nEl enlace vence en 48 horas. Si no corresponde, ignora este correo.`,
+  };
+}
+export function enrollmentReviewedEmail(opts: {
+  to: string;
+  schoolName: string;
+  text: string;
+  link: string;
+}): MailMessage {
+  return {
+    to: opts.to,
+    subject: `Inscripción · ${opts.schoolName}`,
+    html: layout({
+      title: escapeHtml(opts.schoolName),
+      paragraphs: [escapeHtml(opts.text)],
+      cta: 'Ir a Dojirapp',
+      link: opts.link,
+      footer: 'Aviso de inscripción de la escuela.',
+    }),
+    text: `${opts.schoolName}\n${opts.text}\n${opts.link}`,
+  };
+}

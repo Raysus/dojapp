@@ -154,7 +154,16 @@ export default function SchoolPublicPage() {
           {school.city ? ` · ${school.city}` : ''}
         </p>
         <h1 className="schoolHero-title">{school.name}</h1>
-        {school.trialOpen ? <p>Ven a probar una clase. Déjanos tus datos y la escuela te escribe.</p> : null}
+        {school.enrollmentOpen ? (
+          <Link className="button" to={`/e/${school.slug}/inscripcion`}>
+            Inscribirme / Inscribir a mi hijo
+          </Link>
+        ) : null}
+        {school.trialOpen ? (
+          <p>
+            Ven a probar una clase. Déjanos tus datos y la escuela te escribe.
+          </p>
+        ) : null}
         {school.trialOpen ? (
           <a className="button" href="#clase-de-prueba">
             Pedir clase de prueba

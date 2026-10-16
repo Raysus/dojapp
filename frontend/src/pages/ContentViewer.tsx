@@ -33,19 +33,23 @@ type Content = {
 }
 
 export default function ContentViewer() {
-  const { dojoId, contentId } = useParams()
-  const navigate = useNavigate()
-  const { user } = useAuth()
-  const [content, setContent] = useState<Content | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState<string | null>(null)
-  const [opening, setOpening] = useState(false)
-  const native = isNativeApp()
+  const { dojoId, contentId, studentId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [content, setContent] = useState<Content | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const native = isNativeApp();
 
   const goBack = () => {
-    if (user?.role === 'PROFESSOR' && dojoId) {
-      navigate(`${professorDojoPath(dojoId)}/material`)
-      return
+    if (studentId) {
+      navigate(`/familia?hijo=${studentId}&dojo=${dojoId}&ver=material`);
+      return;
+    }
+    if (user?.role === "PROFESSOR" && dojoId) {
+      navigate(`${professorDojoPath(dojoId)}/material`);
+      return;
     }
     if (user?.role === 'STUDENT') {
       navigate('/student/material')
@@ -58,12 +62,16 @@ export default function ContentViewer() {
     let mounted = true
     async function load() {
       try {
-        if (!dojoId || !contentId) return
-        setLoading(true)
-        setErr(null)
-        const res = await api.get<Content>(`/dojos/${dojoId}/contents/${contentId}`)
-        if (!mounted) return
-        setContent(res.data)
+        if (!dojoId || !contentId) return;
+        setLoading(true);
+        setErr(null);
+        const res = await api.get<Content>(
+          studentId
+            ? `/guardians/me/children/${studentId}/dojos/${dojoId}/contents/${contentId}`
+            : `/dojos/${dojoId}/contents/${contentId}`,
+        );
+        if (!mounted) return;
+        setContent(res.data);
       } catch (e) {
         if (!mounted) return
         setErr(getNetworkErrorMessage(e) ?? apiErrorMessage(e) ?? 'No se pudo cargar el contenido')
@@ -73,9 +81,9 @@ export default function ContentViewer() {
     }
     load()
     return () => {
-      mounted = false
-    }
-  }, [dojoId, contentId])
+      mounted = false;
+    };
+  }, [dojoId, contentId, studentId]);
 
   const embedUrl = useMemo(() => {
     if (!content?.url) return null

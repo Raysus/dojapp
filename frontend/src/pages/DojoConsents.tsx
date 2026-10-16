@@ -282,8 +282,8 @@ export default function DojoConsents() {
           <h3>Antes de publicar fotos o videos</h3>
           <p className="muted">Estos alumnos no deben salir en redes ni en la web de la escuela.</p>
           <div className="student-pills">
-            {noPublish.map(s => {
-              const state = s.consents.IMAGE_PUBLIC.state
+            {noPublish.map((s) => {
+              const state = s.consents.IMAGE_USE.state;
               return (
                 <button
                   key={s.userId}
@@ -340,7 +340,7 @@ export default function DojoConsents() {
                     <span className="muted">
                       {s.complete
                         ? 'Todo respondido'
-                        : `${s.pendingCount} pendiente${s.pendingCount === 1 ? '' : 's'}`}
+                        : s.canParticipate === false && s.pendingCount === 0 ? 'Participación suspendida' : `${s.pendingCount} pendiente${s.pendingCount === 1 ? '' : 's'}`}
                       {s.deniedCount ? ` · ${s.deniedCount} no` : ''}
                     </span>
                   </span>
@@ -518,6 +518,7 @@ export default function DojoConsents() {
                         ? ` · ${h.signerIsGuardian ? 'tutor/a' : 'firma'}: ${h.signerName}`
                         : ''}
                       {h.note ? ` · ${h.note}` : ''}
+                      {h.textSnapshot ? <details><summary>Texto registrado · {h.version}</summary><p style={{ whiteSpace: 'pre-wrap' }}>{h.textSnapshot}</p></details> : null}
                     </span>
                   </li>
                 ))}

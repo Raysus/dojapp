@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
-import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { getNetworkErrorMessage } from "../hooks/useNetworkStatus";
 import {
   getMyContents,
   getMyStats,
@@ -97,7 +97,13 @@ function nextClassOf(block: MyScheduleBlock | undefined) {
   return slot ? { when: formatEventWhen(block.next.date, slot.startTime), name: slot.name } : null;
 }
 
-function ScheduleCard({ block, showDojo }: { block: MyScheduleBlock; showDojo: boolean }) {
+export function ScheduleCard({
+  block,
+  showDojo,
+}: {
+  block: MyScheduleBlock;
+  showDojo: boolean;
+}) {
   const next = nextClassOf(block);
   const days = WEEKDAYS.map(day => ({
     ...day,
@@ -128,7 +134,13 @@ function ScheduleCard({ block, showDojo }: { block: MyScheduleBlock; showDojo: b
   );
 }
 
-function UpcomingEventsCard({ events, title }: { events: StudentUpcomingEvent[]; title: string }) {
+export function UpcomingEventsCard({
+  events,
+  title,
+}: {
+  events: StudentUpcomingEvent[];
+  title: string;
+}) {
   if (!events.length) return null;
   return (
     <div className="card">
@@ -153,7 +165,13 @@ function UpcomingEventsCard({ events, title }: { events: StudentUpcomingEvent[];
   );
 }
 
-function ContentList({ block }: { block: StudentContentsByDojo }) {
+export function ContentList({
+  block,
+  studentId,
+}: {
+  block: StudentContentsByDojo;
+  studentId?: string;
+}) {
   const navigate = useNavigate();
   return (
     <ul className="content-list">
@@ -161,8 +179,14 @@ function ContentList({ block }: { block: StudentContentsByDojo }) {
         <li key={c.id}>
           <button
             type="button"
-            className={`listAction content-item unlocked${c.completed ? ' completed' : ''}`}
-            onClick={() => navigate(`/dojos/${block.dojoId}/contents/${c.id}`)}
+            className={`listAction content-item unlocked${c.completed ? " completed" : ""}`}
+            onClick={() =>
+              navigate(
+                studentId
+                  ? `/familia/hijos/${studentId}/dojos/${block.dojoId}/contents/${c.id}`
+                  : `/dojos/${block.dojoId}/contents/${c.id}`,
+              )
+            }
           >
             <span className="content-listItem">
               <span className="content-listItemMain">
@@ -258,7 +282,7 @@ function HomeSection({ data }: { data: DashboardData }) {
                 title={`Tienes ${data.consentPending} ${
                   data.consentPending === 1 ? 'autorización' : 'autorizaciones'
                 } por responder`}
-                detail="Uso de imagen, avisos y torneos."
+                detail="Participación, lesiones y uso de imagen."
               />
             ) : null}
             {examCall ? (
@@ -370,7 +394,13 @@ function HomeSection({ data }: { data: DashboardData }) {
   );
 }
 
-function MaterialSection({ data }: { data: DashboardData }) {
+export function MaterialSection({
+  data,
+  studentId,
+}: {
+  data: Pick<DashboardData, "items">;
+  studentId?: string;
+}) {
   const blocks = data.items;
   if (!blocks.length) {
     return (
@@ -393,7 +423,7 @@ function MaterialSection({ data }: { data: DashboardData }) {
             {blocks.length > 1 ? `${block.dojoName} · ${block.grade}` : block.grade}
           </SectionTitle>
           {block.contents.length ? (
-            <ContentList block={block} />
+            <ContentList block={block} studentId={studentId} />
           ) : (
             <div className="emptyHint">Tu profesor aún no publica material para tu grado.</div>
           )}
@@ -447,7 +477,13 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
   );
 }
 
-function ProgressSection({ data }: { data: DashboardData }) {
+export function ProgressSection({
+  data,
+  book,
+}: {
+  data: Pick<DashboardData, "stats" | "statsWarning">;
+  book?: ReactNode;
+}) {
   const multi = data.stats.length > 1;
   return (
     <>
@@ -537,7 +573,7 @@ function ProgressSection({ data }: { data: DashboardData }) {
           Cuando tengas grado y asistencia registrada, verás tu avance aquí.
         </div>
       ) : null}
-      <MyBudoCard />
+      {book ?? <MyBudoCard />}
     </>
   );
 }

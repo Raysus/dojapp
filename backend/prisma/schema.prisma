@@ -101,6 +101,12 @@ enum LedgerStatus {
  * =======================
  */
 
+enum StudentAccessMode {
+  MANAGED
+  SHARED
+  INDEPENDENT
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -140,6 +146,8 @@ model User {
   mfaEnabledAt     DateTime?
   mfaLastStep      Int?
   mfaRecoveryCodes String[]  @default([])
+
+  accessMode StudentAccessMode @default(INDEPENDENT)
 
   phone     String?
   birthDate DateTime? @db.Date
@@ -366,6 +374,9 @@ model Dojo {
    * Public page at /e/:slug: schedule, contact and a trial-class form. Off until the
    * professor turns it on. Prices are never shown there.
    */
+  enrollmentOpen Boolean @default(false)
+  enrollmentRequests EnrollmentRequest[]
+
   pageEnabled   Boolean        @default(false)
   pageAbout     String?
   pageAddress   String?
@@ -375,6 +386,37 @@ model Dojo {
   pageInstagram String?
   trialOpen     Boolean        @default(true)
   trialRequests TrialRequest[]
+}
+
+model EnrollmentRequest {
+  id String @id @default(uuid())
+  dojoId String
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  studentName String
+  studentRut String
+  birthDate DateTime @db.Date
+  studentEmail String?
+  accessMode StudentAccessMode
+  contactName String
+  contactEmail String
+  contactPhone String
+  relation String?
+  forChild Boolean
+  emergencyName String
+  emergencyPhone String
+  medicalNotes String?
+  decisions Json
+  status String @default("PENDING_EMAIL")
+  tokenHash String? @unique
+  tokenExpiresAt DateTime?
+  verifiedAt DateTime?
+  studentId String?
+  reviewedById String?
+  reviewedAt DateTime?
+  reviewNote String?
+  createdAt DateTime @default(now())
+  @@index([dojoId, status, createdAt])
+  @@index([contactEmail, createdAt])
 }
 
 model DojoMembership {
@@ -1106,6 +1148,7 @@ model ConsentRecord {
   signerName       String?
   signerIsGuardian Boolean  @default(false)
   note             String?
+  textSnapshot     String?
   createdAt        DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1305,6 +1348,7 @@ model StudentTransfer {
  * progress and lets them answer consents, never access to the dojo itself.
  */
 model GuardianLink {
+  paymentResponsible Boolean @default(false)
   id          String   @id @default(uuid())
   guardianId  String
   studentId   String

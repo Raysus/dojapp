@@ -1,15 +1,19 @@
-import { NotFoundException } from '@nestjs/common'
-import { Test, TestingModule } from '@nestjs/testing'
-import { ExamCallStatus } from '@prisma/client'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { GradeProgressionService } from '../grades/grade-progression.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { PushService } from '../push/push.service'
-import { ExamCallsService } from './exam-calls.service'
+import { CONSENT_KINDS, CONSENT_VERSIONS } from '../consents/consents.catalog';
+import { NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { ExamCallStatus } from '@prisma/client';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { GradeProgressionService } from '../grades/grade-progression.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
+import { ExamCallsService } from './exam-calls.service';
 
 describe('ExamCallsService', () => {
   let service: ExamCallsService
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    consentRecord: { findMany: jest.fn() },
     examCall: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -26,7 +30,23 @@ describe('ExamCallsService', () => {
   const grades = { setCurrentGrade: jest.fn(), listHistory: jest.fn() }
 
   beforeEach(async () => {
-    jest.resetAllMocks()
+    jest.resetAllMocks();
+    prisma.$transaction.mockImplementation((fn) => fn(prisma));
+    prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }])
+    prisma.consentRecord.findMany.mockImplementation(({ where }) =>
+      Promise.resolve(
+        CONSENT_KINDS.map((kind) => ({
+          userId: where.userId,
+          kind,
+          granted: true,
+          version: CONSENT_VERSIONS[kind],
+          source: 'SELF',
+          signerName: null,
+          signerIsGuardian: false,
+          createdAt: new Date(),
+        })),
+      ),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExamCallsService,

@@ -12,7 +12,12 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]).toString('base64');
 describe('UsersService', () => {
   let service: UsersService;
   let prisma: {
-    user: { update: jest.Mock; findUnique: jest.Mock; findFirst: jest.Mock };
+    user: {
+      update: jest.Mock;
+      findUnique: jest.Mock;
+      findFirst: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
+    };
     userAvatar: { upsert: jest.Mock };
     passwordToken: { updateMany: jest.Mock };
     refreshToken: { updateMany: jest.Mock };
@@ -27,6 +32,12 @@ describe('UsersService', () => {
       passwordToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       user: {
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({
+            accessMode: 'INDEPENDENT',
+            birthDate: new Date('1990-01-01'),
+          }),
         findUnique: jest.fn(),
         findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn(({ data }) =>

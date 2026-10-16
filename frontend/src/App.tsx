@@ -19,6 +19,9 @@ const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
 const StudentDetail = lazy(() => import('./pages/StudentDetail'));
 const Unauthorized = lazy(() => import('./pages/Unauthorized'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const EnrollmentPage = lazy(() => import('./pages/EnrollmentPage'));
+const EnrollmentVerifyPage = lazy(() => import('./pages/EnrollmentVerifyPage'));
+const DojoEnrollments = lazy(() => import('./pages/DojoEnrollments'));
 const ContentViewer = lazy(() => import('./pages/ContentViewer'));
 const DojoStats = lazy(() => import('./pages/DojoStats'));
 const DojoAttendance = lazy(() => import('./pages/DojoAttendance'));
@@ -112,6 +115,8 @@ export default function App() {
           </LazyPage>
         }
       />
+      <Route path="/e/:slug/inscripcion" element={<LazyPage><EnrollmentPage /></LazyPage>} />
+      <Route path="/inscripcion/verificar" element={<LazyPage><EnrollmentVerifyPage /></LazyPage>} />
       <Route
         path="/e/:slug"
         element={
@@ -315,6 +320,8 @@ export default function App() {
           }
         />
 
+        <Route path="/familia/hijos/:studentId/dojos/:dojoId/contents/:contentId" element={<AuthGuard><RoleGuard role={['GUARDIAN', 'STUDENT', 'PROFESSOR']}><LazyPage><ContentViewer /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><DojoEnrollments /></LazyPage></RoleGuard></AuthGuard>} />
         <Route
           path="/familia"
           element={

@@ -6,7 +6,11 @@ export const ATTENDANCE_DRAFTS_CHANGED = 'dojirapp:attendance-drafts-changed';
 
 export type AttendanceBaseline = { present: boolean; late?: boolean };
 export type AttendanceDraftItem = {
-  userId: string; name: string; present: boolean; late?: boolean;
+  userId: string;
+  name: string;
+  present: boolean;
+  late?: boolean;
+  participation?: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
   version?: number | null;
   baseline?: AttendanceBaseline;
 };
@@ -172,6 +176,7 @@ export async function rebaseAttendanceDraft(original: AttendanceDraft, confirmed
 export type AttendanceRosterStudent = {
   userId: string;
   name: string;
+  participation?: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
   medicalNotes?: string | null;
   emergencyName?: string | null;
   emergencyPhone?: string | null;
@@ -270,6 +275,7 @@ export async function saveAttendanceRoster(
     unique.set(item.userId, {
       userId: item.userId,
       name: item.name,
+      participation: item.participation,
       medicalNotes: item.medicalNotes ?? null,
       emergencyName: item.emergencyName ?? null,
       emergencyPhone: item.emergencyPhone ?? null,

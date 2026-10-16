@@ -63,6 +63,29 @@ export class MyChildrenController {
     return this.guardians.children(req.user.sub)
   }
 
+  @Get(':studentId/dojos/:dojoId/contents/:contentId')
+  content(
+    @Param('studentId') studentId: string,
+    @Param('dojoId') dojoId: string,
+    @Param('contentId') contentId: string,
+    @Req() req,
+  ) {
+    return this.guardians.readContent(
+      req.user.sub,
+      studentId,
+      dojoId,
+      contentId,
+    );
+  }
+  @Get(':studentId/dojos/:dojoId/tournament-calls')
+  calls(
+    @Param('studentId') studentId: string,
+    @Param('dojoId') dojoId: string,
+    @Req() req,
+  ) {
+    return this.guardians.calls(req.user.sub, studentId, dojoId);
+  }
+
   @Post(':studentId/consents')
   @Roles(UserRole.GUARDIAN, UserRole.STUDENT, UserRole.PROFESSOR)
   consents(@Param('studentId') studentId: string, @Body() dto: GuardianConsentsDto, @Req() req) {

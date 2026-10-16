@@ -18,6 +18,8 @@ export type CurrentConsent = {
 export type ConsentDecision = { kind: ConsentKind; granted: boolean }
 
 export type MyConsentBlock = {
+  requiresGuardian?: boolean
+  participation?: 'ACTIVE' | 'PENDING_CONSENTS' | 'SUSPENDED'
   dojoId: string
   dojoName: string
   consents: CurrentConsent[]
@@ -32,6 +34,7 @@ export type DojoConsentStudent = {
   pendingCount: number
   deniedCount: number
   complete: boolean
+  canParticipate?: boolean
   canPublishImage: boolean
   canShareInternally: boolean
   lastDecisionAt: string | null
@@ -88,6 +91,7 @@ export type StudentConsentHistory = {
     signerName: string | null
     signerIsGuardian: boolean
     note: string | null
+    textSnapshot?: string | null
     recordedBy: string | null
     createdAt: string
   }>

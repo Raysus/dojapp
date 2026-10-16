@@ -46,8 +46,8 @@ export class BudoService {
     return this.book(studentId)
   }
 
-  myBook(userId: string) {
-    return this.book(userId)
+  myBook(userId: string, dojoId?: string) {
+    return this.book(userId, dojoId);
   }
 
   async listForDojo(dojoId: string, requesterId: string) {
@@ -211,15 +211,21 @@ export class BudoService {
     return { ok: true, toDojoName: to.name, gradeCarried: Boolean(carriedGradeId) }
   }
 
-  private async book(userId: string): Promise<{ records: BudoRecordView[]; transfers: TransferView[] }> {
+  private async book(
+    userId: string,
+    dojoId?: string,
+  ): Promise<{ records: BudoRecordView[]; transfers: TransferView[] }> {
     const [records, transfers] = await Promise.all([
       this.prisma.budoRecord.findMany({
-        where: { userId },
+        where: { userId, ...(dojoId ? { dojoId } : {}) },
         orderBy: { date: 'desc' },
         include: { dojo: { select: { name: true } } },
       }),
       this.prisma.studentTransfer.findMany({
-        where: { userId },
+        where: {
+          userId,
+          ...(dojoId ? { fromDojoId: dojoId, toDojoId: dojoId } : {}),
+        },
         orderBy: { createdAt: 'desc' },
         include: {
           fromDojo: { select: { name: true } },

@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { FamilyAccessService } from '../authorization/family-access.service';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   DojoRole,
   FeeMandateStatus,
@@ -85,6 +92,7 @@ export class FeePaymentsService {
     private readonly mp: MercadoPagoClient,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly familyAccess: FamilyAccessService,
   ) {}
 
   async account(dojoId: string) {
@@ -333,7 +341,11 @@ export class FeePaymentsService {
       paymentStatus: current.paymentStatus,
       amountCents: current.amountCents,
       period: checkout.entry.period ? periodLabel(checkout.entry.period) : null,
-    }
+      familyReturn:
+        checkout.entry.studentId && checkout.entry.studentId !== userId
+          ? { studentId: checkout.entry.studentId, dojoId: checkout.dojoId }
+          : null,
+    };
   }
 
   /** Mercado Pago notification. Only a hint: the payment is always fetched with the school's token. */
@@ -491,13 +503,24 @@ export class FeePaymentsService {
   }
 
   async cancelMandate(dojoId: string, studentId: string, userId: string) {
-    await this.assertCanPay(userId, studentId, dojoId)
     const mandate = await this.prisma.feeMandate.findFirst({
-      where: { dojoId, studentId, status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] } },
-    })
-    if (!mandate) throw new NotFoundException('No hay un cobro automático activo')
-    await this.cancelMandateRow(mandate)
-    return { ok: true }
+      where: {
+        dojoId,
+        studentId,
+        status: { in: [FeeMandateStatus.PENDING, FeeMandateStatus.AUTHORIZED] },
+      },
+    });
+    if (!mandate)
+      throw new NotFoundException('No hay un cobro automático activo');
+    if (userId !== studentId)
+      await this.familyAccess.assertGuardian(userId, studentId, dojoId);
+    else await this.assertCanPay(userId, studentId, dojoId);
+    if (mandate.payerId !== userId)
+      throw new ForbiddenException(
+        'Solo quien autorizó este cobro automático puede cancelarlo',
+      );
+    await this.cancelMandateRow(mandate);
+    return { ok: true };
   }
 
   async syncMandate(mandateId: string, userId: string) {
@@ -513,6 +536,10 @@ export class FeePaymentsService {
     }
     const current = await this.prisma.feeMandate.findUnique({ where: { id: mandateId } })
     return {
+      familyReturn:
+        mandate.studentId !== userId
+          ? { studentId: mandate.studentId, dojoId: mandate.dojoId }
+          : null,
       status: current?.status ?? mandate.status,
       amountCents: current?.amountCents ?? mandate.amountCents,
     }
@@ -736,13 +763,15 @@ export class FeePaymentsService {
     return null
   }
 
-  private async assertCanPay(userId: string, studentId: string, dojoId: string) {
-    if (userId === studentId) return
-    const link = await this.prisma.guardianLink.findUnique({
-      where: { guardianId_studentId_dojoId: { guardianId: userId, studentId, dojoId } },
-      select: { guardianId: true },
-    })
-    if (!link) throw new ForbiddenException('No puedes pagar esta mensualidad')
+  private async assertCanPay(
+    userId: string,
+    studentId: string,
+    dojoId: string,
+  ) {
+    if (!(await this.familyAccess.canPay(userId, studentId, dojoId)))
+      throw new ForbiddenException(
+        'El pago lo gestiona el adulto responsable de este alumno',
+      );
   }
 
   private async sellerToken(dojoId: string) {

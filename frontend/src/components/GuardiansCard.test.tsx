@@ -17,6 +17,7 @@ const carla = {
   email: 'carla@demo.cl',
   relation: 'Madre',
   signedIn: false,
+  paymentResponsible: true,
 };
 
 describe('GuardiansCard', () => {

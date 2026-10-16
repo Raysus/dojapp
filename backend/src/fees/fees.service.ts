@@ -1,3 +1,4 @@
+import { guardianManaged } from '../authorization/student-access';
 import {
   BadRequestException,
   Injectable,
@@ -36,8 +37,14 @@ export type MyFeeView = {
   amountCents: number | null
   dueDay: number
   /** The school takes this fee online with Mercado Pago. */
-  onlinePayment: boolean
-  autoPay: { id: string; status: 'PENDING' | 'AUTHORIZED'; amountCents: number } | null
+  canPay?: boolean;
+  canManageMandate?: boolean;
+  onlinePayment: boolean;
+  autoPay: {
+    id: string;
+    status: 'PENDING' | 'AUTHORIZED';
+    amountCents: number;
+  } | null;
   dues: Array<{
     id: string
     period: string
@@ -327,9 +334,14 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
     const memberships = await this.prisma.dojoMembership.findMany({
       where: { userId: studentId, role: DojoRole.STUDENT },
       select: { dojo: { select: { id: true, name: true, feeDueDay: true } } },
-    })
-    if (!memberships.length) return []
-    const dojoIds = memberships.map(m => m.dojo.id)
+    });
+    if (!memberships.length) return [];
+    const student = await this.prisma.user.findUniqueOrThrow({
+      where: { id: studentId },
+      select: { accessMode: true, birthDate: true },
+    });
+    const canPay = !guardianManaged(student);
+    const dojoIds = memberships.map((m) => m.dojo.id);
 
     const [plans, fees, dues, online, mandates] = await Promise.all([
       this.prisma.feePlan.findMany({ where: { dojoId: { in: dojoIds } }, select: { ...PLAN_SELECT, dojoId: true } }),
@@ -373,6 +385,8 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
           amountCents: amount,
           dueDay: dojo.feeDueDay,
           onlinePayment: onlineDojos.has(dojo.id),
+          canPay,
+          canManageMandate: canPay,
           autoPay: (() => {
             const mandate = mandates.find(m => m.dojoId === dojo.id)
             return mandate

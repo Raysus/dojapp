@@ -86,39 +86,51 @@ export class PrivacyService implements OnModuleInit, OnModuleDestroy {
     const passwordTokenCutoff = new Date(now - 7 * 24 * 60 * 60 * 1000)
     const demoLeadCutoff = new Date(now - DEMO_LEAD_MONTHS * 30 * 24 * 60 * 60 * 1000)
 
-    const [leads, demoLeads, arco, tokens, passwordTokens] = await this.prisma.$transaction([
-      this.prisma.billingInquiry.deleteMany({
-        where: { createdAt: { lt: leadCutoff } },
-      }),
-      this.prisma.demoLead.deleteMany({
-        where: { lastVisitAt: { lt: demoLeadCutoff } },
-      }),
-      this.prisma.privacyRequest.deleteMany({
-        where: {
-          status: 'RESOLVED',
-          OR: [
-            { resolvedAt: { lt: arcoCutoff } },
-            { resolvedAt: null, createdAt: { lt: arcoCutoff } },
-          ],
-        },
-      }),
-      this.prisma.refreshToken.deleteMany({
-        where: {
-          OR: [
-            { expiresAt: { lt: new Date() } },
-            { revokedAt: { not: null, lt: leadCutoff } },
-          ],
-        },
-      }),
-      this.prisma.passwordToken.deleteMany({
-        where: {
-          OR: [
-            { expiresAt: { lt: passwordTokenCutoff } },
-            { usedAt: { lt: passwordTokenCutoff } },
-          ],
-        },
-      }),
-    ])
+    const [leads, demoLeads, arco, tokens, passwordTokens, enrollments] =
+      await this.prisma.$transaction([
+        this.prisma.billingInquiry.deleteMany({
+          where: { createdAt: { lt: leadCutoff } },
+        }),
+        this.prisma.demoLead.deleteMany({
+          where: { lastVisitAt: { lt: demoLeadCutoff } },
+        }),
+        this.prisma.privacyRequest.deleteMany({
+          where: {
+            status: 'RESOLVED',
+            OR: [
+              { resolvedAt: { lt: arcoCutoff } },
+              { resolvedAt: null, createdAt: { lt: arcoCutoff } },
+            ],
+          },
+        }),
+        this.prisma.refreshToken.deleteMany({
+          where: {
+            OR: [
+              { expiresAt: { lt: new Date() } },
+              { revokedAt: { not: null, lt: leadCutoff } },
+            ],
+          },
+        }),
+        this.prisma.passwordToken.deleteMany({
+          where: {
+            OR: [
+              { expiresAt: { lt: passwordTokenCutoff } },
+              { usedAt: { lt: passwordTokenCutoff } },
+            ],
+          },
+        }),
+        this.prisma.enrollmentRequest.deleteMany({
+          where: {
+            OR: [
+              {
+                status: 'PENDING_EMAIL',
+                createdAt: { lt: new Date(now - 14 * 86400000) },
+              },
+              { createdAt: { lt: new Date(now - 180 * 86400000) } },
+            ],
+          },
+        }),
+      ]);
 
     return {
       ranAt: new Date().toISOString(),
@@ -133,6 +145,7 @@ export class PrivacyService implements OnModuleInit, OnModuleDestroy {
         privacyRequestsResolved: arco.count,
         refreshTokens: tokens.count,
         passwordTokens: passwordTokens.count,
+        enrollments: enrollments.count,
       },
     }
   }

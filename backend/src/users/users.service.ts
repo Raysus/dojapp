@@ -1,3 +1,4 @@
+import { guardianManaged } from '../authorization/student-access';
 import {
   BadRequestException,
   Injectable,
@@ -217,6 +218,14 @@ export class UsersService {
     const name = dto.name?.trim();
     const email = dto.email?.trim().toLowerCase();
     const personal = personalDataFrom(dto);
+    const access = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { birthDate: true, accessMode: true },
+    });
+    if (guardianManaged(access) && dto.birthDate !== undefined)
+      throw new BadRequestException(
+        'La fecha de nacimiento de un perfil gestionado la revisa la escuela con su apoderado.',
+      );
 
     if (name === undefined && email === undefined && !Object.keys(personal).length) {
       throw new BadRequestException('No hay campos para actualizar');
@@ -460,6 +469,7 @@ export class UsersService {
             source: true,
             signerName: true,
             signerIsGuardian: true,
+            textSnapshot: true,
             createdAt: true,
             dojo: { select: { id: true, name: true } },
           },
@@ -529,6 +539,12 @@ export class UsersService {
       fees: user.studentFees,
       monthlyFees: user.ledgerDues,
       privacyRequests,
+      enrollmentRequests: await this.prisma.enrollmentRequest.findMany({
+        where: { OR: [{ contactEmail: user.email }, { studentId: userId }] },
+        omit: { tokenHash: true, tokenExpiresAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
     };
   }
 }

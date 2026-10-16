@@ -12,20 +12,21 @@ export type PublicSlot = {
 }
 
 export type PublicSchool = {
-  slug: string
-  name: string
-  style: string
-  organization: string | null
-  about: string | null
-  address: string | null
-  city: string | null
-  whatsapp: string | null
-  email: string | null
-  instagram: string | null
-  trialOpen: boolean
-  demo: boolean
-  slots: PublicSlot[]
-}
+  enrollmentOpen?: boolean;
+  slug: string;
+  name: string;
+  style: string;
+  organization: string | null;
+  about: string | null;
+  address: string | null;
+  city: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  instagram: string | null;
+  trialOpen: boolean;
+  demo: boolean;
+  slots: PublicSlot[];
+};
 
 export type TrialRequestInput = {
   name: string

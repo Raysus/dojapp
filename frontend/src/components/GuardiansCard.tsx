@@ -15,10 +15,12 @@ export default function GuardiansCard({
   dojoId,
   studentId,
   studentName,
+  onChanged,
 }: {
   dojoId: string;
   studentId: string;
   studentName?: string;
+  onChanged?: () => void;
 }) {
   const [guardians, setGuardians] = useState<Guardian[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +52,7 @@ export default function GuardiansCard({
         password: form.password.trim() || undefined,
       });
       setGuardians(res.guardians);
+      onChanged?.();
       setForm(emptyForm);
       setAdding(false);
       setNotice({
@@ -75,6 +78,7 @@ export default function GuardiansCard({
     if (!window.confirm(`¿Desvincular a ${g.name}? Dejará de ver el avance de ${studentName ?? 'este alumno'}.`)) return;
     try {
       setGuardians(await removeGuardian(dojoId, studentId, g.id));
+      onChanged?.();
     } catch (err) {
       setNotice({ ok: false, text: apiErrorMessage(err) ?? 'No se pudo desvincular.' });
     }
@@ -126,7 +130,12 @@ export default function GuardiansCard({
             <li key={g.id}>
               <div>
                 <strong>{g.name}</strong>
-                {g.relation ? <span className="muted"> · {g.relation}</span> : null}
+                {g.paymentResponsible ? (
+                  <span className="pill">Responsable de pagos</span>
+                ) : null}
+                {g.relation ? (
+                  <span className="muted"> · {g.relation}</span>
+                ) : null}
                 <div className="muted" style={{ fontSize: 13 }}>
                   {g.email} · {g.signedIn ? 'ya entró' : 'aún no entra'}
                 </div>

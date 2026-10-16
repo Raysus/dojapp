@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
-import LoadingCard from '../components/ui/LoadingCard'
-import PageHeader from '../components/ui/PageHeader'
-import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
-import { schoolBack } from '../platform/routes'
-import { whatsappLink } from '../platform/whatsapp'
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
+import LoadingCard from "../components/ui/LoadingCard";
+import PageHeader from "../components/ui/PageHeader";
+import { getNetworkErrorMessage } from "../hooks/useNetworkStatus";
+import { schoolBack } from "../platform/routes";
+import { whatsappLink } from "../platform/whatsapp";
 import {
   deleteTrial,
   getSchoolPage,
@@ -150,12 +150,17 @@ export default function DojoSchoolPage() {
   }
 
   const header = (
-    <PageHeader
-      title="Página pública"
-      subtitle="Una página con el horario y el contacto de la escuela, para compartir en redes. Quien la visita puede pedir una clase de prueba."
-      back={schoolBack(dojoId)}
-    />
-  )
+    <>
+      <PageHeader
+        title="Página pública"
+        subtitle="Una página con el horario y el contacto de la escuela, para compartir en redes. Quien la visita puede pedir una clase de prueba."
+        back={schoolBack(dojoId)}
+      />
+      <Link className="button secondary" to={`/dojos/${dojoId}/inscripciones`}>
+        Formulario y solicitudes de inscripción
+      </Link>
+    </>
+  );
 
   if (loading) {
     return (

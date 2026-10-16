@@ -1,14 +1,25 @@
-import { CONSENT_CATALOG, CONSENT_STATE_LABEL, type ConsentKind } from '../../legal/consents'
-import type { CurrentConsent } from '../../services/consents.service'
-import { formatDecisionDate, needsAnswer, type ConsentSelection } from '../../utils/consents'
+import {
+  CONSENT_CATALOG,
+  CONSENT_STATE_LABEL,
+  type ConsentKind,
+  type ConsentDefinition,
+} from "../../legal/consents";
+import type { CurrentConsent } from "../../services/consents.service";
+import {
+  formatDecisionDate,
+  needsAnswer,
+  type ConsentSelection,
+} from "../../utils/consents";
 
 type Props = {
-  idPrefix: string
-  current: CurrentConsent[] | undefined
-  selection: ConsentSelection
-  onChange: (kind: ConsentKind, granted: boolean) => void
-  disabled?: boolean
-}
+  idPrefix: string;
+  current: CurrentConsent[] | undefined;
+  selection: ConsentSelection;
+  onChange: (kind: ConsentKind, granted: boolean) => void;
+  definitions?: readonly ConsentDefinition[];
+  expanded?: boolean;
+  disabled?: boolean;
+};
 
 export default function ConsentChoiceList({
   idPrefix,
@@ -16,16 +27,18 @@ export default function ConsentChoiceList({
   selection,
   onChange,
   disabled,
+  expanded,
+  definitions = CONSENT_CATALOG,
 }: Props) {
   const byKind = new Map((current ?? []).map(c => [c.kind, c]))
 
   return (
     <ul className="consentList">
-      {CONSENT_CATALOG.map(def => {
-        const cur = byKind.get(def.kind)
-        const state = cur?.state ?? 'PENDING'
-        const chosen = selection[def.kind]
-        const name = `${idPrefix}-${def.kind}`
+      {definitions.map((def) => {
+        const cur = byKind.get(def.kind);
+        const state = cur?.state ?? "PENDING";
+        const chosen = selection[def.kind];
+        const name = `${idPrefix}-${def.kind}`;
         return (
           <li
             key={def.kind}
@@ -33,7 +46,9 @@ export default function ConsentChoiceList({
           >
             <div className="consentItem-head">
               <div>
-                <div className="consentItem-title">{def.title}</div>
+                <div className="consentItem-title">
+                  {def.title} · {def.required ? "Obligatoria" : "Opcional"}
+                </div>
                 <div className="muted">{def.summary}</div>
               </div>
               <span className={`pill pill-consent-${state}`}>
@@ -41,7 +56,7 @@ export default function ConsentChoiceList({
                 {cur?.decidedAt ? ` · ${formatDecisionDate(cur.decidedAt)}` : ''}
               </span>
             </div>
-            <details>
+            <details open={expanded || undefined}>
               <summary>Ver texto completo</summary>
               {def.body.map(p => (
                 <p key={p.slice(0, 40)}>{p}</p>

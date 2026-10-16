@@ -1,11 +1,18 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit, BadRequestException } from '@nestjs/common'
-import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client'
-import webpush from 'web-push'
-import { categoryLabel } from '../finance/finance.catalog'
-import { dayKey, parseDay } from '../finance/finance.util'
-import { todayInChile } from '../events/events.util'
-import { PrismaService } from '../prisma/prisma.service'
-import { periodLabel } from '../fees/fees.util'
+import { guardianManaged } from '../authorization/student-access';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  BadRequestException,
+} from '@nestjs/common';
+import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client';
+import webpush from 'web-push';
+import { categoryLabel } from '../finance/finance.catalog';
+import { dayKey, parseDay } from '../finance/finance.util';
+import { todayInChile } from '../events/events.util';
+import { PrismaService } from '../prisma/prisma.service';
+import { periodLabel } from '../fees/fees.util';
 import {
   allowsNotice,
   chileHour,
@@ -182,7 +189,10 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         await this.deliver(
           link.guardianId,
           `${stamp}:${link.guardianId}`,
-          examNotice({ ...base, childName: link.student.name }),
+          {
+            ...examNotice({ ...base, childName: link.student.name }),
+            url: `/familia?hijo=${call.userId}&dojo=${call.dojoId}&ver=progreso`,
+          },
           audience.devices.get(link.guardianId) ?? [],
         )
       }
@@ -258,8 +268,30 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     const memberships = await this.prisma.dojoMembership.findMany({
       where: { dojoId: { in: events.map(event => event.dojoId) } },
       select: { userId: true, dojoId: true, role: true },
-    })
-    const audience = await this.audience(memberships.map(item => item.userId))
+    });
+    const students = memberships.filter(
+      (member) => member.role === DojoRole.STUDENT,
+    );
+    const links = students.length
+      ? await this.prisma.guardianLink.findMany({
+          where: {
+            OR: students.map((member) => ({
+              studentId: member.userId,
+              dojoId: member.dojoId,
+            })),
+          },
+          select: {
+            guardianId: true,
+            studentId: true,
+            dojoId: true,
+            student: { select: { name: true } },
+          },
+        })
+      : [];
+    const audience = await this.audience([
+      ...memberships.map((item) => item.userId),
+      ...links.map((link) => link.guardianId),
+    ]);
 
     for (const event of events) {
       for (const member of memberships.filter(item => item.dojoId === event.dojoId)) {
@@ -279,6 +311,29 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           }),
           devices,
         )
+      }
+      for (const link of links.filter((link) => link.dojoId === event.dojoId)) {
+        if (!allowsNotice(audience.prefs.get(link.guardianId) ?? null, 'class'))
+          continue;
+        const message = classNotice({
+          when: slot,
+          title: event.title,
+          time: event.time,
+          place: event.place,
+          dojoName: event.dojo.name,
+          dojoId: event.dojoId,
+          role: DojoRole.STUDENT,
+        });
+        await this.deliver(
+          link.guardianId,
+          `class:${event.id}:${link.guardianId}:${link.studentId}:${day}:${slot}`,
+          {
+            ...message,
+            body: `${link.student.name} · ${message.body}`,
+            url: `/familia?hijo=${link.studentId}&dojo=${event.dojoId}&ver=clases`,
+          },
+          audience.devices.get(link.guardianId) ?? [],
+        );
       }
     }
   }
@@ -302,7 +357,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         period: true,
         amountCents: true,
         dojo: { select: { name: true } },
-        student: { select: { name: true } },
+        student: { select: { name: true, birthDate: true, accessMode: true } },
       },
     })
     if (!entries.length) return
@@ -317,7 +372,13 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     const dues = entries.filter(entry => entry.studentId && entry.period)
     const links = dues.length
       ? await this.prisma.guardianLink.findMany({
-          where: { OR: dues.map(entry => ({ studentId: entry.studentId!, dojoId: entry.dojoId })) },
+          where: {
+            paymentResponsible: true,
+            OR: dues.map((entry) => ({
+              studentId: entry.studentId!,
+              dojoId: entry.dojoId,
+            })),
+          },
           select: { guardianId: true, studentId: true, dojoId: true },
         })
       : []
@@ -365,17 +426,25 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         dojoName: entry.dojo.name,
         period: periodLabel(entry.period!),
         amountCents: entry.amountCents,
-      }
-      const stamp = `due:${entry.id}:${stage}`
-      await send(entry.studentId!, `${stamp}:${entry.studentId}`, dueNotice(base))
-      for (const link of links) {
-        if (link.studentId !== entry.studentId || link.dojoId !== entry.dojoId) continue
-        if (link.guardianId === entry.studentId) continue
+      };
+      const stamp = `due:${entry.id}:${stage}`;
+      if (entry.student && !guardianManaged(entry.student))
         await send(
-          link.guardianId,
-          `${stamp}:${link.guardianId}`,
-          dueNotice({ ...base, childName: entry.student?.name ?? undefined }),
-        )
+          entry.studentId!,
+          `${stamp}:${entry.studentId}`,
+          dueNotice(base),
+        );
+      for (const link of links) {
+        if (link.studentId !== entry.studentId || link.dojoId !== entry.dojoId)
+          continue;
+        if (link.guardianId === entry.studentId) continue;
+        await send(link.guardianId, `${stamp}:${link.guardianId}`, {
+          ...dueNotice({
+            ...base,
+            childName: entry.student?.name ?? undefined,
+          }),
+          url: `/familia?hijo=${entry.studentId}&dojo=${entry.dojoId}&ver=pagos`,
+        });
       }
     }
 

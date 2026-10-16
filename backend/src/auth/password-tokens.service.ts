@@ -1,21 +1,31 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common'
-import { DojoRole } from '@prisma/client'
-import * as bcrypt from 'bcrypt'
-import { createHash, randomBytes } from 'crypto'
-import { PrismaService } from '../prisma/prisma.service'
-import { MailService } from '../mail/mail.service'
-import { appPublicUrl, inviteEmail, resetEmail, verifyEmailMessage } from '../mail/mail.templates'
-import { isDemoEmail } from '../demo/demo.catalog'
+import { isManagedEmail } from '../authorization/student-access';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { DojoRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import {
+  appPublicUrl,
+  inviteEmail,
+  resetEmail,
+  verifyEmailMessage,
+} from '../mail/mail.templates';
+import { isDemoEmail } from '../demo/demo.catalog';
 
-export type PasswordTokenPurpose = 'INVITE' | 'RESET'
-type TokenPurpose = PasswordTokenPurpose | 'VERIFY'
+export type PasswordTokenPurpose = 'INVITE' | 'RESET';
+type TokenPurpose = PasswordTokenPurpose | 'VERIFY';
 
-export const INVITE_TTL_DAYS = 7
-export const RESET_TTL_MINUTES = 60
-export const STAFF_RESET_TTL_HOURS = 24
-export const VERIFY_TTL_DAYS = 7
+export const INVITE_TTL_DAYS = 7;
+export const RESET_TTL_MINUTES = 60;
+export const STAFF_RESET_TTL_HOURS = 24;
+export const VERIFY_TTL_DAYS = 7;
 
-const INVALID_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.'
+const INVALID_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.';
 export const UNVERIFIED_SCHOOL =
   'Confirma tu correo para enviar invitaciones. Te mandamos el enlace al crear la escuela; puedes pedirlo de nuevo desde el aviso en tu panel.'
 
@@ -40,7 +50,15 @@ export class PasswordTokensService {
   }
 
   async issue(userId: string, purpose: TokenPurpose, ttlMs: number) {
-    const now = new Date()
+    const profile = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { accessMode: true },
+    });
+    if (profile?.accessMode === 'MANAGED' && purpose !== 'VERIFY')
+      throw new BadRequestException(
+        'El acceso de este perfil lo gestiona su apoderado',
+      );
+    const now = new Date();
     await this.prisma.passwordToken.updateMany({
       where: { userId, usedAt: null, purpose: purpose === 'VERIFY' ? 'VERIFY' : { not: 'VERIFY' } },
       data: { usedAt: now },
@@ -102,21 +120,37 @@ export class PasswordTokensService {
   async requestReset(email: string) {
     const user = await this.prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
-      select: { id: true, email: true, name: true },
-    })
-    if (user && !isDemoEmail(user.email)) await this.sendReset(user)
-    return { ok: true }
+      select: { id: true, email: true, name: true, accessMode: true },
+    });
+    if (
+      user &&
+      user.accessMode !== 'MANAGED' &&
+      !isDemoEmail(user.email) &&
+      !isManagedEmail(user.email)
+    )
+      await this.sendReset(user);
+    return { ok: true };
   }
 
   private async findUsable(raw: string, kind: 'password' | 'verify' = 'password') {
     if (!raw) return null
     const token = await this.prisma.passwordToken.findUnique({
       where: { tokenHash: hashPasswordToken(raw) },
-      include: { user: { select: { id: true, email: true, name: true } } },
-    })
-    if (!token || token.usedAt || token.expiresAt.getTime() <= Date.now()) return null
-    if ((token.purpose === 'VERIFY') !== (kind === 'verify')) return null
-    return token
+      include: {
+        user: {
+          select: { id: true, email: true, name: true, accessMode: true },
+        },
+      },
+    });
+    if (
+      !token ||
+      token.user.accessMode === 'MANAGED' ||
+      token.usedAt ||
+      token.expiresAt.getTime() <= Date.now()
+    )
+      return null;
+    if ((token.purpose === 'VERIFY') !== (kind === 'verify')) return null;
+    return token;
   }
 
   verifyLinkFor(raw: string) {

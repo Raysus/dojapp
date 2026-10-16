@@ -1,3 +1,5 @@
+import { StudentAccessMode } from '@prisma/client';
+import { AddGuardianDto } from '../../guardians/dto/guardians.dto';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -9,6 +11,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsEnum,
+  IsISO8601,
+  ValidateIf,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -17,6 +22,13 @@ import {
 export const IMPORT_BATCH_MAX = 50;
 
 export class CreateStudentDto {
+  @IsOptional() @IsEnum(StudentAccessMode) accessMode?: StudentAccessMode;
+  @IsOptional() @IsISO8601({ strict: true }) @MaxLength(10) birthDate?: string;
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AddGuardianDto)
+  guardian?: AddGuardianDto;
+  @ValidateIf((o) => o.accessMode !== 'MANAGED')
   @IsEmail()
   email: string;
 

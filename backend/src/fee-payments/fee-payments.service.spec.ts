@@ -1,13 +1,15 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
-import { DojoRole, LedgerStatus, PaymentStatus } from '@prisma/client'
-import { encryptSecret } from '../auth/mfa.service'
-import { MercadoPagoClient } from '../billing/mercadopago.client'
-import { MailService } from '../mail/mail.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { AuditService } from '../audit/audit.service'
-import { FeePaymentsService, marketplaceFee } from './fee-payments.service'
-import { createOAuthState, readOAuthState } from './oauth-state'
+import { FamilyAccessService } from '../authorization/family-access.service';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DojoRole, LedgerStatus, PaymentStatus } from '@prisma/client';
+import { encryptSecret } from '../auth/mfa.service';
+import { MercadoPagoClient } from '../billing/mercadopago.client';
+import { MailService } from '../mail/mail.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { FeePaymentsService, marketplaceFee } from './fee-payments.service';
+import { createOAuthState, readOAuthState } from './oauth-state';
 
 describe('FeePaymentsService', () => {
   let service: FeePaymentsService
@@ -16,8 +18,14 @@ describe('FeePaymentsService', () => {
     guardianLink: { findUnique: jest.fn() },
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
-    user: { findUnique: jest.fn() },
-    feeMandate: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    user: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
+    feeMandate: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     studentFee: { findUnique: jest.fn() },
     feePlan: { findFirst: jest.fn() },
     dojoPaymentAccount: { findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
@@ -76,17 +84,26 @@ describe('FeePaymentsService', () => {
   }
 
   beforeEach(async () => {
-    jest.resetAllMocks()
-    process.env.MP_CLIENT_ID = '1234567890'
-    process.env.MP_CLIENT_SECRET = 'secret'
-    process.env.APP_PUBLIC_URL = 'https://dojirapp.cl'
-    delete process.env.MP_MARKETPLACE_FEE_PERCENT
-    mail.send.mockResolvedValue(true)
-    prisma.feeCheckout.findMany.mockResolvedValue([])
-    prisma.feeCheckout.updateMany.mockResolvedValue({ count: 1 })
+    jest.resetAllMocks();
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      accessMode: 'INDEPENDENT',
+      birthDate: new Date('1990-01-01'),
+    });
+    process.env.MP_CLIENT_ID = '1234567890';
+    process.env.MP_CLIENT_SECRET = 'secret';
+    process.env.APP_PUBLIC_URL = 'https://dojirapp.cl';
+    delete process.env.MP_MARKETPLACE_FEE_PERCENT;
+    mail.send.mockResolvedValue(true);
+    prisma.feeCheckout.findMany.mockResolvedValue([]);
+    prisma.feeCheckout.updateMany.mockResolvedValue({ count: 1 });
     const module = await Test.createTestingModule({
       providers: [
         FeePaymentsService,
+        FamilyAccessService,
+        {
+          provide: AuthorizationService,
+          useValue: { assertStudentInDojo: jest.fn() },
+        },
         { provide: PrismaService, useValue: prisma },
         { provide: MercadoPagoClient, useValue: mp },
         { provide: MailService, useValue: mail },
@@ -201,13 +218,22 @@ describe('FeePaymentsService', () => {
 
   describe('startCheckout', () => {
     beforeEach(() => {
-      prisma.ledgerEntry.findUnique.mockResolvedValue(entry)
-      prisma.guardianLink.findUnique.mockResolvedValue({ guardianId: 'mom' })
-      prisma.dojoPaymentAccount.findUnique.mockResolvedValue(connectedAccount())
-      prisma.user.findUnique.mockResolvedValue({ email: 'mama@correo.cl' })
-      prisma.feeCheckout.create.mockResolvedValue(checkout)
-      mp.createPreference.mockResolvedValue({ id: 'pref-1', init_point: 'https://www.mercadopago.cl/checkout/v1/x' })
-    })
+      prisma.ledgerEntry.findUnique.mockResolvedValue(entry);
+      prisma.guardianLink.findUnique.mockResolvedValue({
+        guardianId: 'mom',
+        paymentResponsible: true,
+        guardian: { birthDate: new Date('1990-01-01') },
+      });
+      prisma.dojoPaymentAccount.findUnique.mockResolvedValue(
+        connectedAccount(),
+      );
+      prisma.user.findUnique.mockResolvedValue({ email: 'mama@correo.cl' });
+      prisma.feeCheckout.create.mockResolvedValue(checkout);
+      mp.createPreference.mockResolvedValue({
+        id: 'pref-1',
+        init_point: 'https://www.mercadopago.cl/checkout/v1/x',
+      });
+    });
 
     it('creates the preference with the school token and Dojirapp share', async () => {
       await expect(service.startCheckout('entry-1', 'mom')).resolves.toEqual({

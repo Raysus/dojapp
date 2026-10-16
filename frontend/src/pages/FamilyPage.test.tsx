@@ -20,7 +20,7 @@ const pending = (kind: CurrentConsent['kind']): CurrentConsent => ({
   state: 'PENDING',
   granted: null,
   version: null,
-  currentVersion: '2026-09-28',
+  currentVersion: "2026-10-16-family-v1",
   decidedAt: null,
   source: null,
   signerName: null,
@@ -34,8 +34,13 @@ const child: guardians.Child = {
   medals: { gold: 1, silver: 0, bronze: 0 },
   dojos: [
     {
-      dojoId: 'd1',
-      dojoName: 'Dojo Centro',
+      dojoId: "d1",
+      dojoName: "Dojo Centro",
+      participation: "PENDING_CONSENTS",
+      contents: null,
+      tournaments: { medals: { gold: 1, silver: 0, bronze: 0 }, results: [] },
+      budo: { records: [], transfers: [] },
+      enrollmentUrl: null,
       fee: null,
       stats: {
         dojoId: 'd1',
@@ -52,7 +57,7 @@ const child: guardians.Child = {
         dojoId: 'd1',
         dojoName: 'Dojo Centro',
         pendingCount: 1,
-        consents: [pending('IMAGE_INTERNAL')],
+        consents: [pending("PARTICIPATION")],
       },
     },
   ],
@@ -73,13 +78,17 @@ describe('FamilyPage', () => {
     vi.mocked(guardians.getMyChildren).mockResolvedValue([child]);
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
-    expect(screen.getByText('Eres su madre · 1 oro')).toBeInTheDocument();
-    expect(screen.getByText('9° kyu')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Ana rinde examen a 8° kyu');
-    expect(screen.getByRole('status')).toHaveTextContent('Sábado 10:00');
+    expect(
+      await screen.findByRole("heading", { name: "Ana Pérez" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Eres su madre · 1 oro")).toBeInTheDocument();
+    expect(screen.getByText("9° kyu")).toBeInTheDocument();
+    expect(screen.getByText("Llamado a examen · 8° kyu")).toBeInTheDocument();
+    expect(screen.getByText("Sábado 10:00")).toBeInTheDocument();
     expect(screen.getByText(/8\/10 clases/)).toBeInTheDocument();
-    expect(screen.getByText('1 por responder')).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Autorizaciones/ }),
+    ).toBeInTheDocument();
   });
 
   it('answers a consent in the name of the guardian', async () => {
@@ -87,7 +96,14 @@ describe('FamilyPage', () => {
     vi.mocked(guardians.signChildConsents).mockResolvedValue({
       ...child.dojos[0].consents!,
       pendingCount: 0,
-      consents: [{ ...pending('IMAGE_INTERNAL'), state: 'GRANTED', granted: true, signerIsGuardian: true }],
+      consents: [
+        {
+          ...pending("PARTICIPATION"),
+          state: "GRANTED",
+          granted: true,
+          signerIsGuardian: true,
+        },
+      ],
     });
     renderPage('/familia?ver=firmas');
 
@@ -95,8 +111,8 @@ describe('FamilyPage', () => {
     await userEvent.click(yes[0]);
     await userEvent.click(screen.getByRole('button', { name: 'Guardar como apoderado/a' }));
 
-    expect(guardians.signChildConsents).toHaveBeenCalledWith('ana', 'd1', [
-      { kind: 'IMAGE_INTERNAL', granted: true },
+    expect(guardians.signChildConsents).toHaveBeenCalledWith("ana", "d1", [
+      { kind: "PARTICIPATION", granted: true },
     ]);
     expect(await screen.findByText('Al día')).toBeInTheDocument();
   });
@@ -108,9 +124,16 @@ describe('FamilyPage', () => {
     ]);
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Ana Pérez' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /Leo/ }));
-    expect(screen.getByRole('heading', { name: 'Leo Pérez' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Ana Pérez" }),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Alumno" }),
+      "leo",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Leo Pérez" }),
+    ).toBeInTheDocument();
   });
 
   it('explains how to get linked when there are no children yet', async () => {

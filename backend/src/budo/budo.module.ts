@@ -8,6 +8,7 @@ import { BudoService } from './budo.service'
 @Module({
   imports: [PrismaModule, AuthorizationModule, BillingModule],
   controllers: [BudoController, MyBudoController],
+  exports: [BudoService],
   providers: [BudoService],
 })
 export class BudoModule {}

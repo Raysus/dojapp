@@ -22,13 +22,13 @@ export default function ConsentsTermsPage() {
       <article className="card stack privacyDoc">
         <h3>Cómo funcionan</h3>
         <ul>
-          <li>Son voluntarias: puedes aceptar o no aceptar cada una por separado.</li>
+          <li>Participación en el dojo y lesiones son obligatorias para activar y mantener la participación. Fotografía y uso de imagen es opcional.</li>
           <li>
             Se guarda tu respuesta, sea cual sea, con fecha y versión del texto. Puedes cambiarla
-            cuando quieras desde <strong>Mi entrenamiento → Autorizaciones</strong>.
+            cuando quieras desde <strong>Mi entrenamiento → Autorizaciones</strong> o <strong>Mi familia → Autorizaciones</strong>. Se conserva el historial de respuestas.
           </li>
           <li>
-            No aceptar las autorizaciones de imagen, video o avisos no afecta tu derecho a entrenar.
+            Rechazar o retirar fotografía y uso de imagen no afecta la matrícula ni la participación.
           </li>
           <li>
             Si el alumno es menor de 18 años, responde su padre, madre o tutor/a. El profesor también
@@ -42,7 +42,7 @@ export default function ConsentsTermsPage() {
 
         {CONSENT_CATALOG.map(def => (
           <section key={def.kind}>
-            <h3>{def.title}</h3>
+            <h3>{def.title} · {def.required ? 'Obligatoria' : 'Opcional'}</h3>
             {def.body.map(p => (
               <p key={p.slice(0, 40)}>{p}</p>
             ))}

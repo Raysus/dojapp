@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import StudentAccessCard from "../components/StudentAccessCard";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   getStudentDetail,
   getStudentVisibleContents,
@@ -54,6 +55,7 @@ export default function StudentDetail() {
   const [linkSending, setLinkSending] = useState(false);
   const [linkNotice, setLinkNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [rubric, setRubric] = useState(emptyRubric);
+  const [accessVersion, setAccessVersion] = useState(0);
   const [gradeVersion, setGradeVersion] = useState(0);
 
   const reloadVisible = useCallback(async () => {
@@ -349,7 +351,19 @@ export default function StudentDetail() {
       {dojoId && studentId ? <StudentProfileCard dojoId={dojoId} studentId={studentId} /> : null}
 
       {dojoId && studentId ? (
-        <GuardiansCard dojoId={dojoId} studentId={studentId} studentName={student.name} />
+        <>
+          <StudentAccessCard
+            key={`access-${accessVersion}`}
+            dojoId={dojoId!}
+            studentId={studentId!}
+          />
+          <GuardiansCard
+            onChanged={() => setAccessVersion((v) => v + 1)}
+            dojoId={dojoId}
+            studentId={studentId}
+            studentName={student.name}
+          />
+        </>
       ) : null}
 
       {dojoId && studentId ? (

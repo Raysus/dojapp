@@ -1,11 +1,21 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common'
-import { UserRole } from '@prisma/client'
-import { GuardiansService } from './guardians.service'
+import { FamilyAccessService } from '../authorization/family-access.service';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { GuardiansService } from './guardians.service';
 
 describe('GuardiansService', () => {
   const prisma = {
     user: { findUnique: jest.fn(), create: jest.fn() },
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    consentRecord: { findMany: jest.fn() },
+    dojo: { findUniqueOrThrow: jest.fn() },
     guardianLink: {
+      count: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -18,15 +28,20 @@ describe('GuardiansService', () => {
   const authz = {
     assertInstructorInDojo: jest.fn(),
     assertStudentInDojo: jest.fn(),
-  }
-  const passwordTokens = { mailEnabled: true, sendInvite: jest.fn(), sendReset: jest.fn(), assertSchoolCanInvite: jest.fn() }
-  const students = { getMyStats: jest.fn() }
-  const schedule = { listMine: jest.fn() }
-  const events = { listMine: jest.fn() }
-  const consents = { listMine: jest.fn(), saveAsGuardian: jest.fn() }
-  const tournaments = { myResults: jest.fn() }
-  const fees = { listMine: jest.fn() }
-  let service: GuardiansService
+  };
+  const passwordTokens = {
+    mailEnabled: true,
+    sendInvite: jest.fn(),
+    sendReset: jest.fn(),
+    assertSchoolCanInvite: jest.fn(),
+  };
+  const students = { getMyStats: jest.fn(), getAvailableContents: jest.fn() };
+  const schedule = { listMine: jest.fn() };
+  const events = { listMine: jest.fn() };
+  const consents = { listMine: jest.fn(), saveAsGuardian: jest.fn() };
+  const tournaments = { myResults: jest.fn() };
+  const fees = { listMine: jest.fn() };
+  let service: GuardiansService;
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -34,9 +49,21 @@ describe('GuardiansService', () => {
     authz.assertStudentInDojo.mockResolvedValue({
       dojo: { name: 'Dojo Centro' },
       user: { id: 'ana', name: 'Ana Pérez' },
-    })
-    prisma.guardianLink.findMany.mockResolvedValue([])
-    prisma.refreshToken.findMany.mockResolvedValue([])
+    });
+    prisma.$transaction.mockImplementation((fn) => fn(prisma));
+    prisma.guardianLink.count.mockResolvedValue(0);
+    prisma.consentRecord.findMany.mockResolvedValue([]);
+    prisma.dojo.findUniqueOrThrow.mockResolvedValue({
+      name: 'Norte',
+      slug: null,
+      enrollmentOpen: false,
+    });
+    students.getAvailableContents.mockResolvedValue([]);
+    prisma.guardianLink.findUnique.mockResolvedValue({
+      guardian: { id: 'mom', name: 'Carla' },
+    });
+    prisma.guardianLink.findMany.mockResolvedValue([]);
+    prisma.refreshToken.findMany.mockResolvedValue([]);
     service = new GuardiansService(
       prisma as never,
       authz as never,
@@ -47,8 +74,13 @@ describe('GuardiansService', () => {
       consents as never,
       tournaments as never,
       fees as never,
-    )
-  })
+      new FamilyAccessService(prisma as never, authz as never),
+      {
+        myBook: jest.fn().mockResolvedValue({ records: [], transfers: [] }),
+      } as never,
+      {} as never,
+    );
+  });
 
   describe('add', () => {
     it('creates a guardian account and invites them naming the child', async () => {
@@ -75,10 +107,17 @@ describe('GuardiansService', () => {
         'Ana Pérez',
       )
       expect(prisma.guardianLink.create).toHaveBeenCalledWith({
-        data: { guardianId: 'mom', studentId: 'ana', dojoId: 'd1', relation: 'Madre', createdById: 'sensei' },
-      })
-      expect(res.invitation).toBe('sent')
-    })
+        data: {
+          guardianId: 'mom',
+          studentId: 'ana',
+          dojoId: 'd1',
+          relation: 'Madre',
+          paymentResponsible: true,
+          createdById: 'sensei',
+        },
+      });
+      expect(res.invitation).toBe('sent');
+    });
 
     it('asks for a temporary password when mail is off', async () => {
       passwordTokens.mailEnabled = false
@@ -105,9 +144,16 @@ describe('GuardiansService', () => {
       expect(prisma.user.create).not.toHaveBeenCalled()
       expect(passwordTokens.sendInvite).not.toHaveBeenCalled()
       expect(prisma.guardianLink.create).toHaveBeenCalledWith({
-        data: { guardianId: 'p', studentId: 'ana', dojoId: 'd1', relation: 'Padre', createdById: 'sensei' },
-      })
-    })
+        data: {
+          guardianId: 'p',
+          studentId: 'ana',
+          dojoId: 'd1',
+          relation: 'Padre',
+          paymentResponsible: true,
+          createdById: 'sensei',
+        },
+      });
+    });
 
     it('refuses admin accounts, the student themself and duplicates', async () => {
       prisma.user.findUnique.mockResolvedValueOnce({ id: 'a', email: 'a@d.cl', name: 'A', role: UserRole.ADMIN })
@@ -164,14 +210,25 @@ describe('GuardiansService', () => {
     it('signs in the guardian name only with a link for that dojo', async () => {
       prisma.guardianLink.findUnique.mockResolvedValueOnce(null)
       await expect(
-        service.signConsents('mom', 'ana', { dojoId: 'd9', decisions: [{ kind: 'IMAGE_INTERNAL', granted: true }] }),
-      ).rejects.toBeInstanceOf(ForbiddenException)
+        service.signConsents('mom', 'ana', {
+          dojoId: 'd9',
+          decisions: [{ kind: 'IMAGE_USE', granted: true }],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
 
-      prisma.guardianLink.findUnique.mockResolvedValueOnce({ guardian: { id: 'mom', name: 'Carla' } })
-      await service.signConsents('mom', 'ana', { dojoId: 'd1', decisions: [{ kind: 'IMAGE_INTERNAL', granted: true }] })
-      expect(consents.saveAsGuardian).toHaveBeenCalledWith('ana', { id: 'mom', name: 'Carla' }, 'd1', [
-        { kind: 'IMAGE_INTERNAL', granted: true },
-      ])
-    })
-  })
-})
+      prisma.guardianLink.findUnique.mockResolvedValueOnce({
+        guardian: { id: 'mom', name: 'Carla' },
+      });
+      await service.signConsents('mom', 'ana', {
+        dojoId: 'd1',
+        decisions: [{ kind: 'IMAGE_USE', granted: true }],
+      });
+      expect(consents.saveAsGuardian).toHaveBeenCalledWith(
+        'ana',
+        { id: 'mom', name: 'Carla' },
+        'd1',
+        [{ kind: 'IMAGE_USE', granted: true }],
+      );
+    });
+  });
+});

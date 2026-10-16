@@ -17,11 +17,19 @@ export default function MobileTabBar() {
   return (
     <nav className="mobileTabBar" aria-label="Navegación principal">
       {tabs.map(tab => {
+        let destination = tab.to;
+        if (location.pathname.startsWith('/familia') && tab.to.startsWith('/familia')) {
+          const [path, query = ''] = tab.to.split('?');
+          const target = new URLSearchParams(query);
+          const current = new URLSearchParams(location.search);
+          for (const key of ['hijo', 'dojo']) { const value = current.get(key); if (value) target.set(key, value); }
+          destination = target.size ? `${path}?${target}` : path;
+        }
         const active = isTabActive(tab, location.pathname, location.hash, location.search);
         return (
           <Link
             key={tab.label}
-            to={tab.to}
+            to={destination}
             className={`mobileTab${active ? ' active' : ''}`}
             aria-current={active ? 'page' : undefined}
           >

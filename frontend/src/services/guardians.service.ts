@@ -1,27 +1,39 @@
-import { api } from '../api/axios'
-import type { ConsentDecision, MyConsentBlock } from './consents.service'
-import type { MyFee } from './fees.service'
-import type { MyScheduleBlock } from './schedule.service'
-import type { StudentStatsByDojo, StudentUpcomingEvent } from './students.service'
-import type { Medals } from './tournaments.service'
+import type { StudentContentsByDojo } from "./students.service";
+import type { BudoBook } from "./budo.service";
+import type { TournamentResults, TournamentCall } from "./tournaments.service";
+import { api } from "../api/axios";
+import type { ConsentDecision, MyConsentBlock } from "./consents.service";
+import type { MyFee } from "./fees.service";
+import type { MyScheduleBlock } from "./schedule.service";
+import type {
+  StudentStatsByDojo,
+  StudentUpcomingEvent,
+} from "./students.service";
+import type { Medals } from "./tournaments.service";
 
 export type Guardian = {
-  id: string
-  name: string
-  email: string
-  relation: string | null
-  signedIn: boolean
-}
+  id: string;
+  name: string;
+  email: string;
+  relation: string | null;
+  paymentResponsible: boolean;
+  signedIn: boolean;
+};
 
 export type ChildDojo = {
-  dojoId: string
-  dojoName: string
-  stats: StudentStatsByDojo | null
-  schedule: MyScheduleBlock | null
-  events: StudentUpcomingEvent[]
-  consents: MyConsentBlock | null
-  fee: MyFee | null
-}
+  participation: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
+  contents: StudentContentsByDojo | null;
+  tournaments: TournamentResults;
+  budo: BudoBook;
+  enrollmentUrl: string | null;
+  dojoId: string;
+  dojoName: string;
+  stats: StudentStatsByDojo | null;
+  schedule: MyScheduleBlock | null;
+  events: StudentUpcomingEvent[];
+  consents: MyConsentBlock | null;
+  fee: MyFee | null;
+};
 
 export type Child = {
   studentId: string
@@ -68,4 +80,12 @@ export async function signChildConsents(studentId: string, dojoId: string, decis
   return (
     await api.post<MyConsentBlock | null>(`/guardians/me/children/${studentId}/consents`, { dojoId, decisions })
   ).data
+}
+
+export async function getChildCalls(studentId: string, dojoId: string) {
+  return (
+    await api.get<TournamentCall[]>(
+      `/guardians/me/children/${studentId}/dojos/${dojoId}/tournament-calls`,
+    )
+  ).data;
 }

@@ -54,6 +54,7 @@ export type AttendanceForDate = Array<{
   justified?: boolean;
   makeup?: boolean;
   version?: number | null;
+  participation?: "ACTIVE" | "PENDING_CONSENTS" | "SUSPENDED";
   medicalNotes?: string | null;
   emergencyName?: string | null;
   emergencyPhone?: string | null;

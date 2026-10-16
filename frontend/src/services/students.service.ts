@@ -145,12 +145,20 @@ export const assignStudentGrade = async (
 }
 
 export type AddStudentInput = {
-  name: string
-  email: string
-  rut: string
-  password?: string
-  gradeId: string
-}
+  accessMode?: "MANAGED" | "SHARED" | "INDEPENDENT";
+  birthDate?: string;
+  guardian?: {
+    name: string;
+    email: string;
+    relation?: string;
+    password?: string;
+  };
+  name: string;
+  email: string;
+  rut: string;
+  password?: string;
+  gradeId: string;
+};
 
 export const setStudentRut = async (
   dojoId: string,

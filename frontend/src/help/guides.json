@@ -299,11 +299,11 @@
     "slug": "autorizaciones",
     "audience": "sensei",
     "title": "Autorizaciones de los alumnos",
-    "summary": "Uso de imagen, avisos, torneos y declaración de riesgos, firmadas en la app o registradas desde papel.",
+    "summary": "Participación y lesiones obligatorias, uso de imagen opcional. Las responde el adulto responsable desde su cuenta o el profesor registra lo entregado en papel.",
     "sections": [
       {
         "title": "Qué se pide",
-        "text": "Son seis: Imagen interna, Redes / web, Video técnico, Avisos, Torneos y Riesgos. Los textos completos están en dojirapp.cl/autorizaciones. Los menores de 18 las responde su padre, madre o tutor/a."
+        "text": "Son tres grupos: Participación en el dojo y Lesiones son obligatorias; Fotografía y uso de imagen es opcional. Sin aceptar las dos primeras no se habilita la participación. Los textos completos están en dojirapp.cl/autorizaciones. Para los menores responde el apoderado desde su propia cuenta."
       },
       {
         "title": "Revisar quién falta",
@@ -383,7 +383,7 @@
         "title": "Qué vas a ver",
         "notes": [
           "Alumnos: tu grado, asistencia, el material de tu grado, el horario, tu mensualidad y tu progreso hacia el siguiente grado.",
-          "Apoderados: en «Mi familia», el avance, la próxima clase, la mensualidad y los diplomas de cada hijo o hija, y la pestaña «Firmas» para las autorizaciones."
+          "Apoderados: en «Mi familia», selecciona alumno y escuela para ver material, clases, progreso, libreta, pagos y autorizaciones."
         ]
       }
     ]
@@ -398,7 +398,7 @@
         "title": "Dónde se ve",
         "notes": [
           "Alumnos: en la pestaña «Clases», en «Tu mensualidad», con cada mes «Pagada», «Pendiente» o «Vencida».",
-          "Apoderados: en «Mi familia», en el resumen de cada hijo o hija."
+          "Apoderados: en «Mi familia → Pagos», seleccionando el hijo y la escuela."
         ]
       },
       {

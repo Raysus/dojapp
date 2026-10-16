@@ -1,12 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing'
-import { BadRequestException, ConflictException } from '@nestjs/common'
-import { AttendanceService } from './attendance.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { AuthorizationService } from '../authorization/authorization.service'
+import { CONSENT_KINDS, CONSENT_VERSIONS } from '../consents/consents.catalog';
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { AttendanceService } from './attendance.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthorizationService } from '../authorization/authorization.service';
 
 describe('AttendanceService', () => {
   let service: AttendanceService
   const prisma = {
+    $queryRaw: jest.fn(),
+    consentRecord: { findMany: jest.fn() },
     absenceNotice: { findMany: jest.fn(), count: jest.fn() },
     user: { findUnique: jest.fn() },
     auditEvent: { create: jest.fn() },
@@ -19,14 +22,32 @@ describe('AttendanceService', () => {
   }
 
   beforeEach(async () => {
-    jest.resetAllMocks()
-    prisma.absenceNotice.findMany.mockResolvedValue([])
-    prisma.absenceNotice.count.mockResolvedValue(0)
-    prisma.user.findUnique.mockResolvedValue({ name: 'Ana' })
-    prisma.classSlot.findFirst.mockResolvedValue(null)
-    prisma.classSlot.findMany.mockResolvedValue([])
-    prisma.$transaction.mockImplementation(async (ops: unknown) => typeof ops === 'function'
-      ? ops(prisma) : Promise.all(ops as Promise<unknown>[]))
+    jest.resetAllMocks();
+    prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }])
+    prisma.consentRecord.findMany.mockImplementation(({ where }) =>
+      Promise.resolve(
+        CONSENT_KINDS.map((kind) => ({
+          userId: where.userId,
+          kind,
+          granted: true,
+          version: CONSENT_VERSIONS[kind],
+          source: 'SELF',
+          signerName: null,
+          signerIsGuardian: false,
+          createdAt: new Date(),
+        })),
+      ),
+    );
+    prisma.absenceNotice.findMany.mockResolvedValue([]);
+    prisma.absenceNotice.count.mockResolvedValue(0);
+    prisma.user.findUnique.mockResolvedValue({ name: 'Ana' });
+    prisma.classSlot.findFirst.mockResolvedValue(null);
+    prisma.classSlot.findMany.mockResolvedValue([]);
+    prisma.$transaction.mockImplementation(async (ops: unknown) =>
+      typeof ops === 'function'
+        ? ops(prisma)
+        : Promise.all(ops as Promise<unknown>[]),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AttendanceService,

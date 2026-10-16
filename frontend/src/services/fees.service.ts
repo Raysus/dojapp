@@ -45,14 +45,20 @@ export type FeePlanInput = { name: string; description?: string; amountCents: nu
 export type FeeAgreementInput = { name: string; description?: string; mode: FeeAgreementMode; value: number }
 
 export type MyFee = {
-  dojoId: string
-  dojoName: string
-  plan: { name: string; amountCents: number } | null
-  agreement: { name: string; label: string } | null
-  amountCents: number | null
-  dueDay: number
-  onlinePayment?: boolean
-  autoPay?: { id: string; status: 'PENDING' | 'AUTHORIZED'; amountCents: number } | null
+  canPay?: boolean;
+  canManageMandate?: boolean;
+  dojoId: string;
+  dojoName: string;
+  plan: { name: string; amountCents: number } | null;
+  agreement: { name: string; label: string } | null;
+  amountCents: number | null;
+  dueDay: number;
+  onlinePayment?: boolean;
+  autoPay?: {
+    id: string;
+    status: "PENDING" | "AUTHORIZED";
+    amountCents: number;
+  } | null;
   dues: Array<{
     id: string
     period: string
@@ -131,11 +137,12 @@ export type PaymentAccount = {
 }
 
 export type FeeCheckoutResult = {
-  status: 'PENDING' | 'PAID' | 'FAILED'
-  paymentStatus: string | null
-  amountCents: number
-  period: string | null
-}
+  familyReturn?: { studentId: string; dojoId: string } | null;
+  status: "PENDING" | "PAID" | "FAILED";
+  paymentStatus: string | null;
+  amountCents: number;
+  period: string | null;
+};
 
 export async function getPaymentAccount(dojoId: string) {
   return (await api.get<PaymentAccount>(`/dojos/${dojoId}/payments/account`)).data
@@ -162,9 +169,13 @@ export async function cancelFeeMandate(dojoId: string, studentId: string) {
 }
 
 export async function syncFeeMandate(mandateId: string) {
-  return (await api.post<{ status: 'PENDING' | 'AUTHORIZED' | 'CANCELLED'; amountCents: number }>(
-    `/payments/mandates/${mandateId}/sync`,
-  )).data
+  return (
+    await api.post<{
+      status: "PENDING" | "AUTHORIZED" | "CANCELLED";
+      amountCents: number;
+      familyReturn?: { studentId: string; dojoId: string } | null;
+    }>(`/payments/mandates/${mandateId}/sync`)
+  ).data;
 }
 
 export async function syncFeeCheckout(checkoutId: string) {

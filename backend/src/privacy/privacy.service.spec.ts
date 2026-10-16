@@ -8,6 +8,9 @@ describe('PrivacyService.purgeRetention', () => {
     const refreshToken = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) }
     const passwordToken = { deleteMany: jest.fn().mockResolvedValue({ count: 4 }) }
     const prisma = {
+      enrollmentRequest: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       billingInquiry,
       demoLead,
       privacyRequest,
@@ -30,6 +33,7 @@ describe('PrivacyService.purgeRetention', () => {
       privacyRequestsResolved: 1,
       refreshTokens: 3,
       passwordTokens: 4,
-    })
-  })
-})
+      enrollments: 0,
+    });
+  });
+});

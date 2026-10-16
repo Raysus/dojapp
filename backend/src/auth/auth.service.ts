@@ -82,11 +82,12 @@ export class AuthService {
         role: true,
         name: true,
         mfaEnabledAt: true,
+        accessMode: true,
       },
     })
 
-    if (!user) {
-      throw new UnauthorizedException('Credenciales inválidas')
+    if (!user || user.accessMode === 'MANAGED') {
+      throw new UnauthorizedException('Credenciales inválidas');
     }
 
     const isValid = await bcrypt.compare(password, user.password)
@@ -176,11 +177,17 @@ export class AuthService {
 
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { id: true, email: true, role: true, name: true },
-      })
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          name: true,
+          accessMode: true,
+        },
+      });
 
-      if (!user) {
-        throw new UnauthorizedException('Usuario no encontrado')
+      if (!user || user.accessMode === 'MANAGED') {
+        throw new UnauthorizedException('Usuario no encontrado');
       }
 
       return this.tokensFor({
@@ -199,10 +206,16 @@ export class AuthService {
   async issueTokensForUser(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, role: true, name: true },
-    })
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado')
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        name: true,
+        accessMode: true,
+      },
+    });
+    if (!user || user.accessMode === 'MANAGED') {
+      throw new UnauthorizedException('Usuario no encontrado');
     }
     return this.tokensFor({
       sub: user.id,

@@ -1,3 +1,11 @@
+import { BudoService } from '../budo/budo.service';
+import { DojoContentsService } from '../contents/dojo-contents.service';
+import { FamilyAccessService } from '../authorization/family-access.service';
+import {
+  guardianManaged,
+  isMinor,
+  participationState,
+} from '../authorization/student-access';
 import {
   BadRequestException,
   ConflictException,
@@ -5,29 +13,34 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
-} from '@nestjs/common'
-import { DojoRole, UserRole } from '@prisma/client'
-import * as bcrypt from 'bcrypt'
-import { PasswordTokensService, STAFF_RESET_TTL_HOURS, unusablePasswordHash } from '../auth/password-tokens.service'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { ConsentsService } from '../consents/consents.service'
-import { isDemoEmail } from '../demo/demo.catalog'
-import { emptyToNull } from '../events/events.util'
-import { EventsService } from '../events/events.service'
-import { FeesService } from '../fees/fees.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { ScheduleService } from '../schedule/schedule.service'
-import { StudentsService, type StudentStatsByDojo } from '../students/students.service'
-import { TournamentsService } from '../tournaments/tournaments.service'
-import { AddGuardianDto, GuardianConsentsDto } from './dto/guardians.dto'
+} from '@nestjs/common';
+import { DojoRole, UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import {
+  PasswordTokensService,
+  STAFF_RESET_TTL_HOURS,
+  unusablePasswordHash,
+} from '../auth/password-tokens.service';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { ConsentsService } from '../consents/consents.service';
+import { isDemoEmail } from '../demo/demo.catalog';
+import { emptyToNull } from '../events/events.util';
+import { EventsService } from '../events/events.service';
+import { FeesService } from '../fees/fees.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ScheduleService } from '../schedule/schedule.service';
+import { StudentsService } from '../students/students.service';
+import { TournamentsService } from '../tournaments/tournaments.service';
+import { AddGuardianDto, GuardianConsentsDto } from './dto/guardians.dto';
 
 export type GuardianView = {
-  id: string
-  name: string
-  email: string
-  relation: string | null
-  signedIn: boolean
-}
+  id: string;
+  name: string;
+  email: string;
+  relation: string | null;
+  paymentResponsible: boolean;
+  signedIn: boolean;
+};
 
 @Injectable()
 export class GuardiansService {
@@ -41,6 +54,9 @@ export class GuardiansService {
     private readonly consents: ConsentsService,
     private readonly tournaments: TournamentsService,
     private readonly fees: FeesService,
+    private readonly access: FamilyAccessService,
+    private readonly budo: BudoService,
+    private readonly contents: DojoContentsService,
   ) {}
 
   async listForStudent(dojoId: string, studentId: string, requesterId: string) {
@@ -60,9 +76,16 @@ export class GuardiansService {
 
     let user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, name: true, role: true },
-    })
-    let invitation: 'sent' | 'failed' | null = null
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        birthDate: true,
+        accessMode: true,
+      },
+    });
+    let invitation: 'sent' | 'failed' | null = null;
 
     if (!user) {
       const temporary = dto.password?.trim()
@@ -80,8 +103,15 @@ export class GuardiansService {
           role: UserRole.GUARDIAN,
           mustChangePassword: Boolean(temporary),
         },
-        select: { id: true, email: true, name: true, role: true },
-      })
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          birthDate: true,
+          accessMode: true,
+        },
+      });
       if (!temporary) {
         const sent = await this.passwordTokens.sendInvite(user, membership.dojo.name, membership.user.name)
         invitation = sent ? 'sent' : 'failed'
@@ -90,6 +120,10 @@ export class GuardiansService {
       if (user.id === studentId) {
         throw new BadRequestException('El apoderado/a no puede ser el mismo alumno')
       }
+      if (isMinor(user.birthDate) || user.accessMode === 'MANAGED')
+        throw new BadRequestException(
+          'El apoderado debe tener una cuenta propia de adulto',
+        );
       if (user.role === UserRole.ADMIN) {
         throw new BadRequestException('Ese correo es de una cuenta de administrador')
       }
@@ -101,21 +135,52 @@ export class GuardiansService {
     })
     if (existing) throw new ConflictException('Esa persona ya es apoderado/a de este alumno')
 
-    await this.prisma.guardianLink.create({
-      data: {
-        guardianId: user.id,
-        studentId,
-        dojoId,
-        relation: emptyToNull(dto.relation),
-        createdById: requesterId,
-      },
-    })
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "DojoMembership" WHERE "dojoId" = ${dojoId} AND "userId" = ${studentId} FOR UPDATE`;
+      const firstGuardian =
+        (await tx.guardianLink.count({ where: { studentId, dojoId } })) === 0;
+      await tx.guardianLink.create({
+        data: {
+          guardianId: user!.id,
+          studentId,
+          dojoId,
+          relation: emptyToNull(dto.relation),
+          paymentResponsible: firstGuardian,
+          createdById: requesterId,
+        },
+      });
+    });
 
     return { guardians: await this.guardiansOf(dojoId, studentId), invitation }
   }
 
-  async remove(dojoId: string, studentId: string, linkId: string, requesterId: string) {
-    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+  async remove(
+    dojoId: string,
+    studentId: string,
+    linkId: string,
+    requesterId: string,
+  ) {
+    await this.authz.assertInstructorInDojo(requesterId, dojoId);
+    const link = await this.prisma.guardianLink.findFirst({
+      where: { id: linkId, dojoId, studentId },
+    });
+    if (link?.paymentResponsible)
+      throw new BadRequestException(
+        'Asigna primero otro responsable de pagos desde Acceso y responsable',
+      );
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: studentId },
+      select: { accessMode: true, birthDate: true },
+    });
+    if (
+      guardianManaged(user) &&
+      (await this.prisma.guardianLink.count({
+        where: { studentId, dojoId },
+      })) <= 1
+    )
+      throw new BadRequestException(
+        'El alumno necesita mantener un apoderado vinculado',
+      );
     const { count } = await this.prisma.guardianLink.deleteMany({
       where: { id: linkId, dojoId, studentId },
     })
@@ -171,44 +236,119 @@ export class GuardiansService {
     }
 
     return Promise.all(
-      [...byChild.values()].map(async child => {
-        const [stats, schedule, events, consents, tournaments, fees] = await Promise.all([
-          this.students.getMyStats(child.studentId).catch((): StudentStatsByDojo[] => []),
-          this.schedule.listMine(child.studentId),
-          this.events.listMine(child.studentId),
-          this.consents.listMine(child.studentId),
-          this.tournaments.myResults(child.studentId),
-          this.fees.listMine(child.studentId),
-        ])
-        const dojoNames = new Map(
-          links.filter(l => l.studentId === child.studentId).map(l => [l.dojoId, l.dojo.name]),
-        )
+      [...byChild.values()].map(async (child) => {
+        const [stats, schedule, events, consents, fees, contentBlocks] =
+          await Promise.all([
+            this.students.getMyStats(child.studentId),
+            this.schedule.listMine(child.studentId),
+            this.events.listMine(child.studentId),
+            this.consents.listMine(child.studentId),
+            this.fees.listMine(child.studentId),
+            this.students.getAvailableContents(child.studentId),
+          ]);
+        const dojos = await Promise.all(
+          [...child.dojoIds].map(async (dojoId) => {
+            const link = await this.access.assertGuardian(
+              guardianId,
+              child.studentId,
+              dojoId,
+            );
+            const [tournaments, budo, participation] = await Promise.all([
+              this.tournaments.myResults(child.studentId, dojoId),
+              this.budo.myBook(child.studentId, dojoId),
+              participationState(this.prisma, dojoId, child.studentId),
+            ]);
+            const fee = fees.find((f) => f.dojoId === dojoId);
+            const mandate = fee?.autoPay
+              ? await this.prisma.feeMandate.findUnique({
+                  where: { id: fee.autoPay.id },
+                  select: { payerId: true },
+                })
+              : null;
+            const dojo = await this.prisma.dojo.findUniqueOrThrow({
+              where: { id: dojoId },
+              select: { name: true, slug: true, enrollmentOpen: true },
+            });
+            return {
+              dojoId,
+              dojoName: dojo.name,
+              participation,
+              stats: stats.find((s) => s.dojoId === dojoId) ?? null,
+              schedule: schedule.find((s) => s.dojoId === dojoId) ?? null,
+              events: events.find((e) => e.dojoId === dojoId)?.events ?? [],
+              consents: consents.find((c) => c.dojoId === dojoId) ?? null,
+              fee: fee
+                ? {
+                    ...fee,
+                    canPay: link.paymentResponsible,
+                    canManageMandate: mandate
+                      ? mandate.payerId === guardianId
+                      : link.paymentResponsible,
+                  }
+                : null,
+              contents: contentBlocks.find((c) => c.dojoId === dojoId) ?? null,
+              tournaments,
+              budo,
+              enrollmentUrl:
+                dojo.enrollmentOpen && dojo.slug
+                  ? `/e/${dojo.slug}/inscripcion`
+                  : null,
+            };
+          }),
+        );
         return {
           studentId: child.studentId,
           name: child.name,
           relation: child.relation,
-          medals: tournaments.medals,
-          dojos: [...child.dojoIds].map(dojoId => ({
-            dojoId,
-            dojoName: dojoNames.get(dojoId) ?? '',
-            stats: stats.find(s => s.dojoId === dojoId) ?? null,
-            schedule: schedule.find(s => s.dojoId === dojoId) ?? null,
-            events: events.find(e => e.dojoId === dojoId)?.events ?? [],
-            consents: consents.find(c => c.dojoId === dojoId) ?? null,
-            fee: fees.find(f => f.dojoId === dojoId) ?? null,
-          })),
-        }
+          medals: dojos.reduce(
+            (sum, dojo) => ({
+              gold: sum.gold + dojo.tournaments.medals.gold,
+              silver: sum.silver + dojo.tournaments.medals.silver,
+              bronze: sum.bronze + dojo.tournaments.medals.bronze,
+            }),
+            { gold: 0, silver: 0, bronze: 0 },
+          ),
+          dojos,
+        };
       }),
     )
   }
 
-  async signConsents(guardianId: string, studentId: string, dto: GuardianConsentsDto) {
-    const link = await this.prisma.guardianLink.findUnique({
-      where: { guardianId_studentId_dojoId: { guardianId, studentId, dojoId: dto.dojoId } },
-      select: { guardian: { select: { id: true, name: true } } },
-    })
-    if (!link) throw new ForbiddenException('No eres apoderado/a de este alumno en esa escuela')
-    return this.consents.saveAsGuardian(studentId, link.guardian, dto.dojoId, dto.decisions)
+  async signConsents(
+    guardianId: string,
+    studentId: string,
+    dto: GuardianConsentsDto,
+  ) {
+    const link = await this.access.assertGuardian(
+      guardianId,
+      studentId,
+      dto.dojoId,
+    );
+    return this.consents.saveAsGuardian(
+      studentId,
+      link.guardian,
+      dto.dojoId,
+      dto.decisions,
+    );
+  }
+
+  async readContent(
+    guardianId: string,
+    studentId: string,
+    dojoId: string,
+    contentId: string,
+  ) {
+    await this.access.assertGuardian(guardianId, studentId, dojoId);
+    return this.contents.getContentForDojo(
+      dojoId,
+      contentId,
+      studentId,
+      UserRole.STUDENT,
+    );
+  }
+  async calls(guardianId: string, studentId: string, dojoId: string) {
+    await this.access.assertGuardian(guardianId, studentId, dojoId);
+    return this.tournaments.myCalls(studentId, dojoId);
   }
 
   private async activeLinks(guardianId: string) {
@@ -242,6 +382,7 @@ export class GuardiansService {
       select: {
         id: true,
         relation: true,
+        paymentResponsible: true,
         guardian: { select: { id: true, name: true, email: true } },
       },
     })
@@ -259,6 +400,7 @@ export class GuardiansService {
       name: l.guardian.name,
       email: l.guardian.email,
       relation: l.relation,
+      paymentResponsible: l.paymentResponsible,
       signedIn: signedIn.has(l.guardian.id),
     }))
   }

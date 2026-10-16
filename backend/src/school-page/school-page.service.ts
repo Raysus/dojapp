@@ -32,6 +32,7 @@ const PAGE_SELECT = {
   pageEmail: true,
   pageInstagram: true,
   trialOpen: true,
+  enrollmentOpen: true,
   style: { select: { name: true } },
   organization: { select: { name: true } },
 } as const
@@ -99,6 +100,7 @@ export class SchoolPageService implements OnModuleInit, OnModuleDestroy {
       whatsapp: whatsappNumber(dojo.pageWhatsapp),
       email: dojo.pageEmail,
       instagram: instagramHandle(dojo.pageInstagram),
+      enrollmentOpen: dojo.enrollmentOpen,
       trialOpen: dojo.trialOpen,
       demo: dojo.slug === DEMO_DOJO_SLUG,
       slots: slots.map(s => ({ ...s, label: slotLabel(s) })),
