@@ -130,7 +130,7 @@ export class TuuPaymentsService {
         'Tuu requiere una URL pública HTTPS para confirmar pagos.',
       );
     await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
       const previous = await tx.dojoTuuAccount.findUnique({
         where: { dojoId },
       });
@@ -234,7 +234,7 @@ export class TuuPaymentsService {
 
     const reservation = await this.prisma.$transaction(async (tx) => {
       // Consistent order with account configuration, then ledger/callback processing.
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${entry.dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${entry.dojoId} FOR NO KEY UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`;
       const current = await tx.ledgerEntry.findUniqueOrThrow({
         where: { id: entryId },
@@ -404,6 +404,7 @@ export class TuuPaymentsService {
           ? PaymentStatus.FAILED
           : PaymentStatus.PENDING;
     const review = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${checkout.dojoId} FOR NO KEY UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${checkout.entryId} FOR UPDATE`;
       const current = await tx.feeCheckout.findUniqueOrThrow({
         where: { id: checkout.id },

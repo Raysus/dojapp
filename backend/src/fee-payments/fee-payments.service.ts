@@ -263,6 +263,7 @@ export class FeePaymentsService {
     const payer = await this.prisma.user.findUnique({ where: { id: payerId }, select: { email: true } })
     const feeCents = marketplaceFee(entry.amountCents)
     const checkout = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${entry.dojoId} FOR NO KEY UPDATE`
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`
       const current = await tx.ledgerEntry.findUnique({ where: { id: entryId } })
       if (!current || current.status !== LedgerStatus.PENDING || current.amountCents !== entry.amountCents)
@@ -478,7 +479,7 @@ export class FeePaymentsService {
     const start = currentDue?.status === LedgerStatus.PAID ? dueDate(nextMonth(chileMonth()), 5) : null
 
     const mandate = await this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`
       const pendingTuu = await tx.feeCheckout.count({ where: {
         dojoId, provider: FeePaymentProvider.TUU, status: PaymentStatus.PENDING, testMode: false,
         entry: { studentId, period: { not: null } },
