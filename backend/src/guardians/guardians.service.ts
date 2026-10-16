@@ -281,9 +281,7 @@ export class GuardiansService {
                 ? {
                     ...fee,
                     canPay: link.paymentResponsible,
-                    canManageMandate: mandate
-                      ? mandate.payerId === guardianId
-                      : link.paymentResponsible,
+                    canManageMandate: mandate ? await this.access.canManageMandate(guardianId, child.studentId, dojoId, mandate.payerId) : link.paymentResponsible,
                   }
                 : null,
               contents: contentBlocks.find((c) => c.dojoId === dojoId) ?? null,

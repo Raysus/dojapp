@@ -29,13 +29,14 @@ describe('FeePaymentReturnPage', () => {
       paymentStatus: 'approved',
       amountCents: 30000,
       period: 'octubre 2026',
+      familyReturn: { studentId: 'kid', dojoId: 'dojo-1' },
     })
     renderAt('/pago-mensualidad?pago=chk-1&collection_status=approved')
 
     expect(await screen.findByText('¡Pago recibido!')).toBeInTheDocument()
     expect(screen.getByText(/Pagaste la mensualidad de octubre 2026/)).toBeInTheDocument()
     expect(fees.syncFeeCheckout).toHaveBeenCalledWith('chk-1')
-    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/familia')
+    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/familia?hijo=kid&dojo=dojo-1&ver=pagos')
   })
 
   it('tells the family nothing was charged when the payment failed', async () => {

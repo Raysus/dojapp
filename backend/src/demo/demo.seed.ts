@@ -1,3 +1,4 @@
+import { isMinor } from '../authorization/student-access'
 import {
   ContentType,
   DojoRole,
@@ -103,6 +104,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
         name,
         role,
         birthDate,
+        accessMode: role === UserRole.STUDENT && isMinor(birthDate) ? 'SHARED' : 'INDEPENDENT',
         mustChangePassword: false,
         mfaEnabledAt: null,
         emailVerifiedAt: now,
@@ -113,6 +115,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
         name,
         role,
         birthDate,
+        accessMode: role === UserRole.STUDENT && isMinor(birthDate) ? 'SHARED' : 'INDEPENDENT',
         emailVerifiedAt: now,
       },
       select: { id: true },
@@ -392,6 +395,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
         studentId: byHandle.get(kid)!.id,
         dojoId,
         relation: 'Madre',
+        paymentResponsible: true,
         createdById: professor.id,
       },
     })

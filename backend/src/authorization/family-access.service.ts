@@ -49,6 +49,19 @@ export class FamilyAccessService {
     return link.paymentResponsible;
   }
 
+  async canManageMandate(actorId: string, studentId: string, dojoId: string, payerId: string) {
+    if (actorId === payerId) {
+      if (actorId === studentId) return this.canPay(actorId, studentId, dojoId)
+      await this.assertGuardian(actorId, studentId, dojoId)
+      return true
+    }
+    // An adult responsible may stop a legacy mandate recorded in a minor's account.
+    // They cannot cancel a mandate authorized by a different adult.
+    if (payerId !== studentId) return false
+    const student = await this.prisma.user.findUniqueOrThrow({ where: { id: studentId }, select: { birthDate: true, accessMode: true } })
+    return guardianManaged(student) && await this.canPay(actorId, studentId, dojoId)
+  }
+
   async read(dojoId: string, studentId: string, actorId: string) {
     const membership = await this.authz.assertInstructorInDojo(actorId, dojoId);
     await this.authz.assertStudentInDojo(studentId, dojoId);

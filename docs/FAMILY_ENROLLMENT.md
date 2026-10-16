@@ -18,7 +18,7 @@
 - El correo de una cuenta con acceso propio solo lo modifica su titular. Para habilitar acceso a un perfil que nunca tuvo correo se solicita un correo nuevo y se envía la invitación desde la ficha.
 - Si la cuenta se usa en otras escuelas o como instructor, el profesor no puede cambiar sus datos de acceso globales desde una sola escuela.
 - Un apoderado por alumno/escuela es responsable de pagos. La migración designa el primer vínculo existente, sin mover dinero ni cambiar mandatos externos.
-- El adulto que autorizó un mandato puede cancelar su propio mandato mientras siga vinculado. Se exige cancelarlo antes de cambiar al responsable a otra persona. Los cobros y protección contra duplicados existentes se mantienen.
+- El adulto que autorizó un mandato puede cancelar su propio mandato mientras siga vinculado. Se exige cancelarlo antes de cambiar al responsable a otra persona. El responsable adulto también puede cancelar un mandato antiguo registrado a nombre del menor; no puede cancelar el de otro adulto. Los cobros y protección contra duplicados existentes se mantienen.
 
 ## Inscripción
 
@@ -48,4 +48,4 @@
 
 ## Comprobaciones de esta entrega
 
-Compilación del servidor, tipos TypeScript y compilación web. Se actualizaron las pruebas existentes afectadas por el nuevo catálogo y dependencias; no se agregaron ni ejecutaron pruebas nuevas en esta sesión. No se hicieron pruebas en teléfono ni pagos reales.
+Compilación del servidor, tipos TypeScript y compilación web. Se actualizaron las pruebas existentes afectadas por el nuevo catálogo y dependencias; no se agregaron pruebas nuevas ni se ejecutaron suites localmente. El flujo existente de GitHub Actions ejecuta automáticamente las pruebas y la comprobación con PostgreSQL antes de desplegar. No se hicieron pruebas en teléfono ni pagos reales.

@@ -512,13 +512,7 @@ export class FeePaymentsService {
     });
     if (!mandate)
       throw new NotFoundException('No hay un cobro automático activo');
-    if (userId !== studentId)
-      await this.familyAccess.assertGuardian(userId, studentId, dojoId);
-    else await this.assertCanPay(userId, studentId, dojoId);
-    if (mandate.payerId !== userId)
-      throw new ForbiddenException(
-        'Solo quien autorizó este cobro automático puede cancelarlo',
-      );
+    if (!await this.familyAccess.canManageMandate(userId, studentId, dojoId, mandate.payerId)) throw new ForbiddenException('Solo el adulto que autorizó el cobro puede cancelarlo; el responsable puede cancelar uno antiguo registrado a nombre del menor')
     await this.cancelMandateRow(mandate);
     return { ok: true };
   }

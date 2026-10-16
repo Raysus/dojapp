@@ -186,7 +186,7 @@ describe('PushService', () => {
 
     expect(webpush.sendNotification).toHaveBeenCalledTimes(2)
     const [, payload] = (webpush.sendNotification as jest.Mock).mock.calls[1]
-    expect(JSON.parse(payload)).toMatchObject({ title: 'Llamaron a examen a Ana', url: '/familia' })
+    expect(JSON.parse(payload)).toMatchObject({ title: 'Llamaron a examen a Ana', url: '/familia?hijo=student-1&dojo=dojo-1&ver=progreso' })
     expect(prisma.pushDelivery.create).toHaveBeenCalledWith({
       data: { dedupeKey: `exam:call-4:${calledAt.toISOString()}:mom`, userId: 'mom' },
     })
@@ -235,7 +235,7 @@ describe('PushService', () => {
         expect.arrayContaining([
           expect.objectContaining({ to: 'kid', title: 'Mañana vence tu mensualidad', url: '/student' }),
           expect.objectContaining({ to: 'adult', title: 'Mañana vence tu mensualidad' }),
-          expect.objectContaining({ to: 'mom', title: 'Mañana vence la mensualidad de Martín', url: '/familia' }),
+          expect.objectContaining({ to: 'mom', title: 'Mañana vence la mensualidad de Martín', url: '/familia?hijo=kid&dojo=dojo-1&ver=pagos' }),
           expect.objectContaining({ to: 'sensei', title: 'Mañana vencen 2 mensualidades' }),
         ]),
       )
