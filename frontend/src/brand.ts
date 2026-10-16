@@ -1,7 +1,7 @@
 export const APP_NAME = 'Dojirapp'
 export const APP_TAGLINE = 'Tu escuela en una app'
 export const APP_DESCRIPTOR =
-  'Inscripciones, portal familiar, asistencia sin conexión y cobros para tu escuela de artes marciales.'
+  'Inscripciones, portal familiar, bandeja del profesor y preparación de clases y exámenes sin conexión.'
 
 /** Legal entity — keep out of UI until the company is public. */
 export const COMPANY_NAME = 'Dozai'

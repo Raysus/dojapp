@@ -108,12 +108,12 @@ const SENSEI_NEEDS = [
   {
     icon: <IconSettings />,
     title: 'Acompaña el avance',
-    text: 'Define requisitos por grado, convoca a examen, registra evaluaciones y entrega diplomas verificables.',
+    text: 'Configura pautas por grado, ponderaciones y mínimos. Descarga convocados, guarda evaluaciones y confirma los resultados con conexión.',
   },
   {
     icon: <IconDojo />,
     title: 'Administra su escuela',
-    text: 'Revisa inscripciones, configura los perfiles y conecta los medios de cobro desde su propia cuenta.',
+    text: 'Encuentra inscripciones, autorizaciones obligatorias, incidencias de cobro y borradores en la bandeja del inicio.',
   },
 ]
 
@@ -149,13 +149,13 @@ const PILLARS = [
   },
   {
     icon: <IconSettings />,
-    title: 'Examen y diploma',
-    text: 'Convoca, registra la evaluación y entrega un diploma verificable en línea.',
+    title: 'Pautas, examen y diploma',
+    text: 'Ponderaciones y mínimos por grado, evaluaciones guardadas sin conexión y diplomas al confirmar la aprobación.',
   },
   {
     icon: <IconUser />,
-    title: 'Seguimiento',
-    text: 'Detecta quién dejó de venir y acompaña a los nuevos alumnos, con contacto por WhatsApp a un toque.',
+    title: 'Pendientes y seguimiento',
+    text: 'Revisa las tareas de la escuela desde el inicio y detecta quién dejó de venir para acompañar su regreso.',
   },
   {
     icon: <IconCheck />,
@@ -219,17 +219,17 @@ const OFFLINE_STEPS = [
   {
     n: '01',
     title: 'Antes de salir',
-    text: 'Con conexión, prepara la jornada en el dispositivo que usarás: listas, horarios y planes de clase.',
+    text: 'Prepara listas, horarios y planes. Para tomar examen, descarga también los convocados y sus pautas en ese dispositivo.',
   },
   {
     n: '02',
-    title: 'Durante la clase',
-    text: 'Pasa lista en modo tatami, consulta los planes preparados y guarda el borrador del cierre aunque se corte la señal.',
+    title: 'En clase o examen',
+    text: 'Pasa asistencia, consulta los planes y guarda borradores de cierre. En Examen, registra notas, comentarios y la decisión propuesta sin señal.',
   },
   {
     n: '03',
     title: 'Al volver la conexión',
-    text: 'Revisa envíos pendientes y conflictos en Sincronización. Confirma el cierre de clase cuando estés en línea.',
+    text: 'Revisa lo pendiente en Sincronización. Confirma cada cierre y resultado desde su pantalla; los exámenes no se aprueban automáticamente al sincronizar.',
   },
 ]
 
@@ -282,15 +282,15 @@ const FAQS = [
   },
   {
     q: '¿Cómo activo los pagos de mi escuela?',
-    a: 'Desde Mensualidades. Con Mercado Pago, inicias sesión en el proveedor y autorizas la conexión. Para Tuu Pago Online, un asistente te guía para solicitar habilitación, ingresar los datos entregados por Tuu y revisar antes de activar. Se requiere verificación en dos pasos. También puedes registrar transferencias o efectivo en Caja.',
+    a: 'Desde Mensualidades conectas Mercado Pago iniciando sesión en el proveedor y autorizando la conexión. Configurar los cobros requiere verificación en dos pasos. También puedes registrar transferencias o efectivo en Caja. Tuu tiene un asistente de configuración, pero su validación completa de pagos sigue pendiente.',
   },
   {
     q: '¿Puedo cobrar matrículas y exámenes?',
     a: 'Sí. En Caja creas un ingreso de inscripción o examen, lo asocias al alumno y lo dejas pendiente. El alumno adulto o el apoderado responsable podrá pagarlo con los medios que la escuela tenga habilitados. Puedes consultar el estado y la referencia del pago.',
   },
   {
-    q: '¿Tuu se activa automáticamente?',
-    a: 'Tuu debe habilitar Pago Online y entregarte las credenciales de tu comercio. El profesor puede configurarlas por sí mismo y guardar sin activar. Guardar los datos no comprueba un pago: Tuu debe confirmar su resultado. Las pruebas no abonan dinero ni pagan deudas. Los cobros automáticos están disponibles mediante Mercado Pago.',
+    q: '¿En qué estado está Tuu?',
+    a: 'La integración y el asistente están preparados, pero falta completar la validación del flujo de pago con Tuu. Guardar credenciales no demuestra que un cobro funcione. Para producción, Tuu debe habilitar el comercio y entregar sus credenciales. Las simulaciones no pagan deudas. El cobro automático mensual sigue siendo de Mercado Pago.',
   },
   {
     q: '¿Qué autorizaciones se piden?',
@@ -299,6 +299,14 @@ const FAQS = [
   {
     q: '¿Cómo funcionan los exámenes?',
     a: 'Defines requisitos y pautas por grado con ponderaciones y mínimos, convocas, registras la evaluación y, si el alumno aprueba, entregas un diploma con folio verificable en línea. Las estadísticas de preparación para rendir están disponibles según el plan.',
+  },
+  {
+    q: '¿Las evaluaciones se envían solas al recuperar señal?',
+    a: 'No. Los borradores aparecen en Examen y en el centro de sincronización. Revisas cada evaluación y confirmas su resultado con conexión. Si la convocatoria cambió o ya fue resuelta, debes revisarla antes de continuar. El grado y el diploma se actualizan al recibir la confirmación del servidor.',
+  },
+  {
+    q: '¿Dónde veo lo que necesita atención?',
+    a: 'En Inicio de la escuela, la bandeja operativa reúne inscripciones verificadas por aprobar, autorizaciones obligatorias faltantes, los últimos intentos Tuu que requieren revisión y borradores de esta cuenta y dispositivo. Puedes actualizarla y abrir la pantalla de cada tarea.',
   },
   {
     q: '¿El alumno y su apoderado ven todo el material?',
@@ -329,8 +337,9 @@ const FAQS = [
 const SHARED_FEATURES = [
   'Alumnos y perfiles gestionados por apoderados',
   'Formulario de inscripción y autorizaciones',
-  'Asistencia y jornada preparada sin conexión',
-  'Requisitos por grado, examen y diploma',
+  'Asistencia y borradores de examen sin conexión',
+  'Pautas por grado con ponderaciones y mínimos',
+  'Bandeja operativa y diplomas verificables',
   'Material, horarios y progreso para las familias',
   'Torneos, eventos y libreta de budo',
   'Mensualidades, matrículas y exámenes',
@@ -456,12 +465,12 @@ export default function LandingPage() {
                 </h1>
                 <p className="landingLead">
                   Inscripciones, clases, exámenes y cobros en un solo lugar. Las familias ven el material
-                  y el avance de sus hijos; tú organizas la jornada, incluso cuando se corta la señal.
+                  y el avance de sus hijos; tú reúnes tus pendientes y preparas clases y exámenes para trabajar sin señal.
                 </p>
                 <div className="landingPills" aria-label="Qué incluye">
                   <a href="#inscripciones">Inscripciones</a>
                   <a href="#sin-conexion">Jornada sin conexión</a>
-                  <a href="#dojo">Examen</a>
+                  <a href="#operacion">Pautas y pendientes</a>
                   <a href="#contenido">Material</a>
                   <a href="#dojo">Torneos</a>
                   <a href="#roles">Familias</a>
@@ -651,13 +660,36 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="landingSection landingSection--ink" id="operacion" aria-labelledby="operacion-title">
+          <div className="landingInner">
+            <p className="kicker">El trabajo del profesor</p>
+            <h2 className="landingH2" id="operacion-title">Tus pendientes a la vista. Tus criterios de examen, claros.</h2>
+            <p className="landingIntro">Desde la inscripción hasta el siguiente grado, tienes un lugar para revisar qué necesita atención y una pauta para evaluar.</p>
+            <div className="landingSplit">
+              <article className="landingSplit-card landingSplit-card--gold">
+                <p className="landingEyebrow">Inicio de tu escuela</p>
+                <h3>Bandeja operativa</h3>
+                <p>Encuentra inscripciones verificadas por revisar, autorizaciones obligatorias faltantes, incidencias de Tuu y borradores locales por confirmar.</p>
+                <p>Cada pendiente te lleva a su pantalla. Si no se puede consultar una información, verás que falta actualizarla. Rechazar el permiso de imagen no impide participar.</p>
+              </article>
+              <article className="landingSplit-card">
+                <p className="landingEyebrow">Examen por grado</p>
+                <h3>Pautas con ponderaciones y mínimos</h3>
+                <p>Elige los criterios de la pauta entre Kihon, Kata, Kumite y Actitud. Define qué evaluar, cuánto pesa cada parte y las notas mínimas para aprobar.</p>
+                <p>Cada convocatoria conserva su pauta. Los cambios posteriores se aplican a nuevas convocatorias; los exámenes históricos mantienen su evaluación.</p>
+              </article>
+            </div>
+            <p className="landingNote">El profesor configura las pautas. Los instructores evalúan con sus permisos de la escuela. La aprobación se comprueba en el servidor antes de actualizar el grado y emitir el diploma.</p>
+          </div>
+        </section>
+
         <section className="landingSection" id="sin-conexion" aria-labelledby="offline-title">
           <div className="landingInner">
             <p className="kicker">La jornada real del dojo</p>
-            <h2 className="landingH2" id="offline-title">Prepara la clase. Sigue aunque se corte la señal.</h2>
-            <p className="landingIntro">Las listas y los planes preparados quedan disponibles en el dispositivo que llevarás a clase. Un centro de sincronización reúne lo que falta por enviar o revisar.</p>
+            <h2 className="landingH2" id="offline-title">Clases y exámenes preparados para trabajar sin señal.</h2>
+            <p className="landingIntro">Descarga las listas, los planes de clase y las pautas de examen antes de la jornada. Las notas y observaciones se guardan como borradores en tu cuenta y dispositivo. El centro de sincronización reúne lo pendiente de revisión.</p>
             <ol className="landingFlow" aria-label="Preparación y sincronización de la jornada">{OFFLINE_STEPS.map(item => <li key={item.n}><span className="landingFlow-number">{item.n}</span><h3>{item.title}</h3><p>{item.text}</p></li>)}</ol>
-            <p className="landingNote">Prepara la jornada con conexión antes de salir. Los cobros en línea, las inscripciones y la confirmación del cierre necesitan internet.</p>
+            <p className="landingNote">Preparar las listas requiere conexión. Confirmar resultados, cambiar grados, emitir diplomas, cerrar clases, inscribirse y pagar también requiere internet. Si una convocatoria cambió o ya fue resuelta, conservas el borrador para revisarlo.</p>
           </div>
         </section>
 
@@ -737,7 +769,7 @@ export default function LandingPage() {
             <p className="landingIntro">Mensualidades, matrículas y exámenes asociados al alumno. Cuando es menor de edad, los gestiona su apoderado responsable.</p>
             <div className="landingSplit">
               <article className="landingSplit-card landingSplit-card--gold"><p className="landingEyebrow">Conexión sencilla</p><h3>Mercado Pago</h3><p>Desde Mensualidades, entras a tu cuenta de Mercado Pago y autorizas a Dojirapp. El dinero llega a la cuenta que conectas para tu escuela.</p><p>Las comisiones se informan en la configuración. También puedes ofrecer el cobro automático de mensualidades.</p></article>
-              <article className="landingSplit-card"><p className="landingEyebrow">Asistente paso a paso</p><h3>Tuu Pago Online</h3><p>Solicitas la habilitación a Tuu, ingresas los datos que te entrega y revisas antes de activar. Puedes guardar la configuración y habilitar los cobros más adelante.</p><p>Tuu debe habilitar tu comercio y entregar sus credenciales. Las simulaciones no pagan deudas; los pagos reales se registran cuando Tuu los confirma.</p></article>
+              <article className="landingSplit-card"><p className="landingEyebrow">En validación</p><h3>Tuu Pago Online</h3><p>El asistente permite preparar y guardar la configuración de tu escuela. La validación completa del flujo de pago con Tuu sigue pendiente.</p><p>Para producción, Tuu debe habilitar tu comercio y entregar sus credenciales. Guardar los datos no equivale a una conexión comprobada. Las simulaciones no pagan deudas.</p></article>
             </div>
             <div className="landingCallout"><IconCheck /><div><h3>La familia ve el estado; tú lo revisas en Caja</h3><p>Los pagos en línea confirmados guardan su referencia. También puedes registrar pagos por transferencia o efectivo. Configurar los cobros requiere la verificación en dos pasos del profesor.</p></div></div>
             <p className="landingNote">Conecta los medios que necesite tu escuela. Las condiciones de Tuu dependen de su contrato con el comercio; los cobros en línea necesitan conexión.</p>
@@ -872,6 +904,7 @@ export default function LandingPage() {
             <nav>
               <a href="#dojo">Cómo funciona</a>
               <a href="#inscripciones">Inscripciones</a>
+              <a href="#operacion">Pautas y pendientes</a>
               <a href="#sin-conexion">Sin conexión</a>
               <a href="#roles">Familias</a>
               <a href="#cobros">Cobros</a>
