@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 export type TuuFields = Record<string, string | number>;
@@ -30,6 +30,7 @@ const ENDPOINTS = {
 
 @Injectable()
 export class TuuClient {
+  private readonly logger = new Logger(TuuClient.name);
   async createPayment(
     environment: string,
     fields: TuuFields,
@@ -58,6 +59,10 @@ export class TuuClient {
         };
         candidate = data.url ?? data.payment_url ?? data.redirect_url;
       } else if (![301, 302, 303, 307, 308].includes(response.status)) {
+        // Status and environment only: never log request, response body, credentials or payer data.
+        this.logger.warn(
+          `Tuu payment creation refused: environment=${environment} http=${response.status}`,
+        );
         throw new Error('Provider unavailable');
       }
       if (typeof candidate !== 'string' || candidate.length > 4000)

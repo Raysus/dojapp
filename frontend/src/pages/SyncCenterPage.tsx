@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { listExamDrafts, type ExamDraft } from '../platform/examOffline';
 import { useAuth } from '../auth/AuthContext';
 import PageHeader from '../components/ui/PageHeader';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
@@ -23,6 +24,7 @@ function SyncCenter({ actorId, staff }: { actorId: string; staff: boolean }) {
   const [schools, setSchools] = useState<OperationSchool[]>([]);
   const [attendance, setAttendance] = useState<AttendanceDraft[]>([]);
   const [notices, setNotices] = useState<QueuedClassRequest[]>([]);
+  const [exams, setExams] = useState<ExamDraft[]>([]);
   const [closures, setClosures] = useState<ClosureDraft[]>([]);
   const [states, setStates] = useState<AttendanceSyncState[]>([]);
   const [prepared, setPrepared] = useState<Prepared[]>([]);
@@ -43,6 +45,7 @@ function SyncCenter({ actorId, staff }: { actorId: string; staff: boolean }) {
       Promise.all(statusKeys.map(key => readOperation<AttendanceSyncState>(key))),
       Promise.all(dayKeys.map(key => readOperation<Prepared>(key))),
     ]);
+    setExams(staff ? (await listExamDrafts(actorId)).filter(row => ids.has(row.dojoId)) : []);
     setAttendance(drafts.flat()); setNotices(queue); setClosures(endings.filter(row => ids.has(row.dojoId)));
     setStates(statusRows.filter((row): row is AttendanceSyncState => !!row && ids.has(row.dojoId)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30));
     setPrepared(dayRows.filter((row): row is Prepared => !!row && ids.has(row.dojoId)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14));
@@ -93,8 +96,8 @@ function SyncCenter({ actorId, staff }: { actorId: string; staff: boolean }) {
   const schoolName = (id: string) => schools.find(school => school.id === id)?.name ?? 'Escuela';
   return <div className="stack">
     <PageHeader title="Centro de sincronización" subtitle="Revisa lo guardado en este dispositivo y lo que recibió tu escuela." />
-    <section className="card stack"><h3>{online ? 'Con conexión' : 'Sin conexión'}</h3><p>Asistencias: {attendance.length} listas pendientes · Avisos: {notices.length} pendientes · Cierres: {closures.length} borradores</p>
-      <p className="muted">Los borradores locales aún no confirman recepción. Se conservan hasta recibir respuesta del servidor. Los cierres requieren tu confirmación desde la clase.</p>
+    <section className="card stack"><h3>{online ? 'Con conexión' : 'Sin conexión'}</h3><p>Asistencias: {attendance.length} listas pendientes · Avisos: {notices.length} pendientes · Cierres: {closures.length} borradores · Exámenes: {exams.length} borradores</p>
+      <p className="muted">Los borradores locales aún no confirman recepción. Se conservan hasta recibir respuesta del servidor. Los cierres y las evaluaciones requieren tu confirmación desde su pantalla.</p>
       <button className="button" type="button" disabled={!online || busy || !ready} onClick={() => void synchronize()}>{busy ? 'Sincronizando…' : 'Sincronizar asistencias y avisos'}</button>
       {!ready ? <p role="status">Leyendo registros…</p> : null}{error ? <p className="alert error" role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
     </section>
@@ -104,6 +107,7 @@ function SyncCenter({ actorId, staff }: { actorId: string; staff: boolean }) {
     })}</ul>}</section> : null}
     <section className="card stack"><h3>Avisos guardados en este dispositivo</h3>{!notices.length ? <p>No hay avisos pendientes.</p> : <ul className="content-list">{notices.map(item => <li key={item.id}><strong>{names[`${item.dojoId}:${item.studentId}`] ?? 'Aviso de tu cuenta'} · {item.input.date}</strong><p>{item.blocked ? 'Necesita revisión' : 'Pendiente de recepción'}{item.error ? ` · ${item.error}` : ''}</p>{item.blocked ? <button className="button secondary" type="button" disabled={busy || !online} onClick={() => { void updateQueuedClassRequest(item, { blocked: false, error: undefined }).then(() => syncClassRequests(actorId)).catch(() => setError('No se pudo reintentar el aviso.')); }}>Reintentar aviso</button> : null}</li>)}</ul>}<Link className="link" to="/avisos">Abrir avisos y recuperaciones</Link></section>
     {receivedNotices.length ? <section className="card stack"><h3>Avisos recibidos por la escuela</h3><p className="muted">Última copia guardada. Abre Avisos y recuperaciones con conexión para actualizar su estado.</p><ul className="content-list">{receivedNotices.map(row => <li key={row.id}>{row.name} · {row.date} · {row.status}</li>)}</ul></section> : null}
+    {staff ? <section className="card stack"><h3>Evaluaciones de examen por confirmar</h3><p className="muted">Se conservan en este dispositivo. El resultado y el cambio de grado requieren revisión y confirmación desde Examen.</p>{exams.length ? <ul className="content-list">{exams.map(item => <li key={item.row.id}><strong>{schoolName(item.dojoId)} · {item.row.name}</strong><p>Borrador local · {new Date(item.savedAt).toLocaleString('es-CL')}</p><Link className="link" to={`/dojos/${encodeURIComponent(item.dojoId)}/exams`}>Revisar evaluación</Link></li>)}</ul> : <p>No hay evaluaciones pendientes.</p>}</section> : null}
     {staff ? <section className="card stack"><h3>Cierres por confirmar</h3>{!closures.length ? <p>No hay borradores de cierre.</p> : <ul className="content-list">{closures.map(item => <li key={`${item.dojoId}:${item.input.date}:${item.input.slotId}`}><strong>{schoolName(item.dojoId)} · {item.input.date}</strong><p>Borrador local · Requiere confirmación{item.error ? ` · ${item.error}` : ''}</p><Link className="link" to={attendanceUrl(item.dojoId, item.input.date, item.input.slotId)}>Revisar y confirmar cierre</Link></li>)}</ul>}</section> : null}
     {staff ? <section className="card stack"><h3>Últimas asistencias recibidas</h3><p className="muted">Confirmaciones de envíos realizados desde este dispositivo.</p><ul className="content-list">{states.filter(row => row.state === 'received' && !attendance.some(draft => draft.dojoId === row.dojoId && draft.date === row.date && (draft.slotId ?? '') === row.slotId)).map(row => <li key={`${row.dojoId}:${row.date}:${row.slotId}`}>{schoolName(row.dojoId)} · {row.date} · Recibida {new Date(row.at).toLocaleString('es-CL')} <Link className="link" to={attendanceUrl(row.dojoId, row.date, row.slotId)}>Abrir</Link></li>)}</ul></section> : null}
     {staff ? <section className="card stack"><h3>Jornadas descargadas</h3><p className="muted">La copia corresponde a la descarga indicada; actualízala con conexión para recibir nuevos cupos, horarios y planes.</p>{prepared.length ? <ul className="content-list">{prepared.map(day => <li key={`${day.dojoId}:${day.date}`}><strong>{schoolName(day.dojoId)} · {day.date}</strong><p>{day.sessions.filter(session => session.slotId).length} clases · Descargada {new Date(day.savedAt).toLocaleString('es-CL')}</p><Link className="link" to={attendanceUrl(day.dojoId, day.date)}>Abrir jornada</Link></li>)}</ul> : <p>Prepara la jornada desde Asistencia para trabajar sin señal.</p>}</section> : null}

@@ -1,6 +1,10 @@
+import type { ExamRubric } from '../platform/examRubric';
 import type { Grade } from './grade';
 
 export interface ExamCallInfo {
+  id?: string;
+  updatedAt?: string;
+  rubric?: ExamRubric | null;
   called: boolean;
   calledAt?: string | null;
   targetGrade?: string | null;

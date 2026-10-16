@@ -1,7 +1,8 @@
-import axios from 'axios';
-import { getApiBaseUrl } from '../platform/env';
-import { api } from '../api/axios';
-import type { ExamScores } from '../types/student';
+import axios from "axios";
+import { getApiBaseUrl } from "../platform/env";
+import { api } from "../api/axios";
+import type { ExamRubric } from "../platform/examRubric";
+import type { ExamScores } from "../types/student";
 
 export type DojoProgressMetric = {
   userId: string;
@@ -76,6 +77,8 @@ export type AttendanceByClass = {
 };
 
 export type ExamBoardPending = {
+  updatedAt: string;
+  rubric: ExamRubric | null;
   id: string;
   studentId: string;
   name: string;
@@ -86,7 +89,7 @@ export type ExamBoardPending = {
   notes: string | null;
 };
 
-export type ExamResult = 'PASSED' | 'FAILED' | 'DEFERRED';
+export type ExamResult = "PASSED" | "FAILED" | "DEFERRED";
 
 export async function getDojoProgressMetrics(dojoId: string) {
   const res = await api.get(`/metrics/dojos/${dojoId}/metrics`);
@@ -98,7 +101,11 @@ export async function getAttendanceMetrics(dojoId: string) {
   return res.data as AttendanceMetrics;
 }
 
-export async function getAttendanceForDate(dojoId: string, dateISO?: string, slotId?: string) {
+export async function getAttendanceForDate(
+  dojoId: string,
+  dateISO?: string,
+  slotId?: string,
+) {
   const params: Record<string, string> = {};
   if (dateISO) params.date = dateISO;
   if (slotId) params.slotId = slotId;
@@ -120,9 +127,16 @@ export async function markAttendance(
   accessToken?: string,
 ) {
   const res = accessToken
-    ? await axios.post(`${getApiBaseUrl()}/dojos/${dojoId}/attendance`, items, { headers: { Authorization: `Bearer ${accessToken}` } })
+    ? await axios.post(`${getApiBaseUrl()}/dojos/${dojoId}/attendance`, items, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
     : await api.post(`/dojos/${dojoId}/attendance`, items);
-  return res.data as Array<{ userId: string; present: boolean; late: boolean; version: number }>;
+  return res.data as Array<{
+    userId: string;
+    present: boolean;
+    late: boolean;
+    version: number;
+  }>;
 }
 
 export async function getAttendanceByClass(dojoId: string) {
@@ -136,6 +150,9 @@ export async function getExamBoard(dojoId: string) {
 }
 
 export type ExamEvaluation = {
+  callId?: string;
+  requestId?: string;
+  expectedUpdatedAt?: string;
   notes?: string;
   scores?: ExamScores;
 };
@@ -145,11 +162,40 @@ export async function resolveExamResult(
   studentId: string,
   result: ExamResult,
   evaluation: ExamEvaluation = {},
+  accessToken?: string,
 ) {
-  const res = await api.post(`/dojos/${dojoId}/students/${studentId}/exam-call/result`, {
+  const payload = {
+    callId: evaluation.callId,
+    requestId: evaluation.requestId,
+    expectedUpdatedAt: evaluation.expectedUpdatedAt,
     result,
     notes: evaluation.notes?.trim() || undefined,
-    scores: evaluation.scores && Object.keys(evaluation.scores).length ? evaluation.scores : undefined,
-  });
+    scores:
+      evaluation.scores && Object.keys(evaluation.scores).length
+        ? evaluation.scores
+        : undefined,
+  };
+  const path = `/dojos/${dojoId}/students/${studentId}/exam-call/result`;
+  const res = accessToken
+    ? await axios.post(`${getApiBaseUrl()}${path}`, payload, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+    : await api.post(path, payload);
   return res.data;
+}
+
+export async function getExamRubrics(dojoId: string) {
+  return (
+    await api.get<{ rubrics: Record<string, ExamRubric> }>(
+      `/dojos/${dojoId}/exam-rubrics`,
+    )
+  ).data.rubrics;
+}
+export async function saveExamRubric(
+  dojoId: string,
+  gradeId: string,
+  rubric: ExamRubric,
+) {
+  return (await api.put(`/dojos/${dojoId}/exam-rubrics/${gradeId}`, rubric))
+    .data;
 }

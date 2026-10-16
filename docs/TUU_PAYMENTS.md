@@ -20,7 +20,7 @@ El listado de intentos tiene estados en español y muestra cuando todavía no ha
 
 ## Credenciales y activación
 
-Tuu debe habilitar Pago Online y proporcionar `account_id` y `secret_key` para cada comercio y ambiente. No usar la API key de un POS como clave de Pago Online. La integración usa los endpoints fijos oficiales:
+Para producción, Tuu debe habilitar Pago Online y proporcionar `account_id` y `secret_key` para cada comercio. Para comenzar en sandbox, la guía oficial publica una cuenta, llave y tarjetas de prueba; no exige obtener credenciales privadas previamente. No usar la API key de un POS como clave de Pago Online. La integración usa los endpoints fijos oficiales:
 
 - Prueba: `https://frontend-api.payment.haulmer.dev/v1/payment`
 - Producción: `https://core.payment.haulmer.com/api/v1/payment`
@@ -52,9 +52,11 @@ La documentación oficial no especifica el esquema JSON de respuesta de creació
 
 ## Estado de validación externa
 
-Se revisó la documentación oficial de [intentos y firmas](https://developers.tuu.cl/docs/payment-intent). La consulta al endpoint oficial de integración, con las credenciales públicas de prueba y sin completar un pago, respondió HTTP 403 de Azure Application Gateway. No se pudo confirmar el esquema real de respuesta ni completar checkout/callback contra el proveedor. No se configuró ninguna cuenta comercial ni se realizaron cargos reales.
+Se revisó la documentación pública de [Pago Online](https://developers.tuu.cl/docs/payment-intent), las guías de POS, reportes, ubicaciones, integración Android, impresión, publicación y la referencia de pago remoto. Pago Online y POS usan contratos distintos; la generación de API key en Workspace no documenta su equivalencia con la llave secreta de Pago Online. No se encontró un flujo OAuth público para este último.
 
-Antes de habilitar cobros reales, es necesario que Tuu habilite el acceso y confirmar el flujo sandbox completo con las credenciales entregadas a la escuela: aprobado, rechazado, cancelación, reintentos del callback y retorno. Si Tuu entrega un formato de respuesta distinto, ajustar el adaptador de `tuu.client.ts` con ese contrato. No considerar la compilación ni las suites existentes como validación de cobro Tuu extremo a extremo.
+En la revisión del 16 de octubre de 2026 se repitió la creación de un intento **solo sandbox**, con la cuenta y llave públicas de la guía, JSON, `X-REDIRECT: false`, referencia nueva y firma HMAC-SHA256. Tanto el entorno local como el servidor de producción recibieron HTTP 403 y contenido HTML (179 bytes), sin JSON de creación. Una consulta HEAD a la misma ruta respondió 404; esto no valida un POST ni identifica la causa del 403. No se configuró una escuela ni se completó un pago o cargo real. El bloqueo se mantiene sin causa confirmada; no demuestra que las credenciales públicas necesiten habilitación privada.
+
+El pendiente es obtener una respuesta válida de creación, confirmar su esquema y ejecutar aprobación, rechazo, cancelación, callback repetido y retorno. Si el POST documentado sigue bloqueado, corresponde consultar al soporte técnico de Tuu con ambiente, ruta, método, hora y HTTP, sin compartir claves ni datos personales. El cliente registra solo ambiente y estado HTTP de rechazos; no registra cuerpos, claves ni datos del pagador. La compilación y las suites existentes no validan el cobro Tuu extremo a extremo.
 
 ## Persistencia
 

@@ -321,6 +321,7 @@ model UserAvatar {
 }
 
 model Dojo {
+  examRubrics Json?
   id   String  @id @default(uuid())
   name String
   slug String? @unique
@@ -792,6 +793,8 @@ model ExamCall {
   resolvedById      String?
   updatedAt         DateTime       @updatedAt
   /// Exam rubric on the Chilean 1.0–7.0 scale: { kihon, kata, kumite, attitude }.
+  rubricSnapshot    Json?
+  resolutionKey     String?        @unique
   scores            Json?
   finalScore        Float?
   certificateNumber Int?

@@ -1,6 +1,6 @@
 import StudentAccessCard from "../components/StudentAccessCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   getStudentDetail,
   getStudentVisibleContents,
@@ -11,7 +11,7 @@ import {
   type VisibleContentsResponse,
 } from '../services/students.service';
 import axios from 'axios';
-import type { ExamCallStatus, Student } from '../types/student';
+import type { ExamCallInfo, ExamCallStatus, Student } from '../types/student';
 import StudentDetailSkeleton from '../components/StudentDetailSkeleton';
 import { getAttendanceMetrics, resolveExamResult, type ExamResult } from '../services/professor.service';
 import { getDojoGrades } from '../services/dojos.service';
@@ -46,7 +46,7 @@ export default function StudentDetail() {
   const [gradeId, setGradeId] = useState<string>('');
   const [savingGrade, setSavingGrade] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
-  const [examCall, setExamCall] = useState<{ called: boolean; targetGrade?: string | null } | null>(null);
+  const [examCall, setExamCall] = useState<ExamCallInfo | null>(null);
   const [examSaving, setExamSaving] = useState(false);
   const [examError, setExamError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -218,14 +218,15 @@ export default function StudentDetail() {
     setExamSaving(true);
     setExamError(null);
     try {
-      await resolveExamResult(dojoId, studentId, result, evaluation);
+      await resolveExamResult(dojoId, studentId, result, { ...evaluation, callId: examCall?.id, expectedUpdatedAt: examCall?.updatedAt });
       setRubric(emptyRubric());
       await reloadStudent();
       await reloadVisible();
       setGradeVersion(v => v + 1);
     } catch (e) {
       console.error(e);
-      setExamError('No se pudo registrar el resultado del examen');
+      const message = axios.isAxiosError(e) ? e.response?.data?.message : undefined;
+      setExamError(typeof message === 'string' ? message : 'No se pudo registrar el resultado del examen');
     } finally {
       setExamSaving(false);
     }
@@ -483,7 +484,8 @@ export default function StudentDetail() {
           <p className="muted" style={{ marginTop: 6 }}>
             La pauta queda en su historial. Si aprueba, se emite un diploma con folio verificable.
           </p>
-          <ExamRubricForm idPrefix="student-rubric" value={rubric} onChange={setRubric} disabled={examSaving} />
+          <p><Link className="link" to={`/dojos/${dojoId}/exams`}>Abrir lista de examen y guardar borradores sin conexión</Link></p>
+          <ExamRubricForm rubric={examCall.rubric} idPrefix="student-rubric" value={rubric} onChange={setRubric} disabled={examSaving} />
           <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
             <button className="button" type="button" disabled={examSaving} onClick={() => void handleExamResult('PASSED')}>
               Aprobó

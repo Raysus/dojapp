@@ -262,7 +262,7 @@ const FAQS = [
   },
   {
     q: '¿Qué puedo hacer sin conexión?',
-    a: 'Prepara antes la jornada en el dispositivo que usarás. Podrás pasar asistencia, consultar planes preparados y guardar borradores de cierre. Al volver la conexión, revisa lo pendiente en Sincronización. Las inscripciones, los pagos y la confirmación del cierre requieren internet.',
+    a: 'Prepara antes la jornada en el dispositivo que usarás. Podrás pasar asistencia, consultar planes preparados y guardar borradores de cierre. También puedes descargar convocados y pautas para guardar evaluaciones de examen. Al volver la conexión, revisa lo pendiente en Sincronización. Las inscripciones, los pagos y la confirmación de cierres y resultados de examen requieren internet.',
   },
   {
     q: '¿Cómo se inscriben los alumnos nuevos?',
@@ -298,7 +298,7 @@ const FAQS = [
   },
   {
     q: '¿Cómo funcionan los exámenes?',
-    a: 'Defines los requisitos de cada grado, convocas, registras la evaluación y, si el alumno aprueba, entregas un diploma con folio verificable en línea. Las estadísticas de preparación para rendir están disponibles según el plan.',
+    a: 'Defines requisitos y pautas por grado con ponderaciones y mínimos, convocas, registras la evaluación y, si el alumno aprueba, entregas un diploma con folio verificable en línea. Las estadísticas de preparación para rendir están disponibles según el plan.',
   },
   {
     q: '¿El alumno y su apoderado ven todo el material?',

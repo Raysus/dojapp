@@ -1,6 +1,7 @@
 import { assertParticipation } from '../authorization/student-access';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,15 +15,21 @@ import {
   finalScoreOf,
   newCertificateCode,
   normalizeScores,
+  validateRubric,
+  evaluateRubric,
+  type ExamRubric,
 } from './exam-rubric';
 
 export type ExamCallInfo = {
-  called: boolean
-  calledAt: string | null
-  targetGrade: string | null
-  targetGradeId: string | null
-  notes: string | null
-}
+  id?: string;
+  updatedAt?: string;
+  rubric?: Prisma.JsonValue | null;
+  called: boolean;
+  calledAt: string | null;
+  targetGrade: string | null;
+  targetGradeId: string | null;
+  notes: string | null;
+};
 
 @Injectable()
 export class ExamCallsService {
@@ -32,6 +39,66 @@ export class ExamCallsService {
     private readonly grades: GradeProgressionService,
     private readonly push: PushService,
   ) {}
+
+  async getRubrics(dojoId: string, actorId: string) {
+    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    const dojo = await this.prisma.dojo.findUniqueOrThrow({
+      where: { id: dojoId },
+      select: { examRubrics: true },
+    });
+    return { rubrics: dojo.examRubrics ?? {} };
+  }
+
+  async saveRubric(
+    dojoId: string,
+    gradeId: string,
+    actorId: string,
+    body: unknown,
+  ) {
+    await this.authz.assertProfessorInDojo(actorId, dojoId);
+    let rubric: ExamRubric;
+    try {
+      rubric = validateRubric(body);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+      const dojo = await tx.dojo.findUniqueOrThrow({
+        where: { id: dojoId },
+        select: { styleId: true, examRubrics: true },
+      });
+      const grade = await tx.grade.findFirst({
+        where: { id: gradeId, styleId: dojo.styleId },
+      });
+      if (!grade)
+        throw new BadRequestException('Grado inválido para esta escuela');
+      const previous = (dojo.examRubrics ?? {}) as Record<
+        string,
+        Prisma.JsonValue
+      >;
+      await tx.dojo.update({
+        where: { id: dojoId },
+        data: {
+          examRubrics: {
+            ...previous,
+            [gradeId]: rubric,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+      await tx.auditEvent.create({
+        data: {
+          dojoId,
+          actorId,
+          action: 'exam.rubric.updated',
+          summary: `Pauta actualizada para ${grade.name}`,
+          entity: 'Grade',
+          entityId: gradeId,
+        },
+      });
+      return { rubric };
+    });
+  }
 
   async callStudent(
     dojoId: string,
@@ -50,59 +117,80 @@ export class ExamCallsService {
       const grade = await this.prisma.grade.findUnique({
         where: { id: targetGradeId },
         include: { style: { include: { dojos: { where: { id: dojoId } } } } },
-      })
+      });
 
       if (!grade || grade.style.dojos.length === 0) {
-        throw new NotFoundException('El grado objetivo no pertenece a esta escuela')
+        throw new NotFoundException(
+          'El grado objetivo no pertenece a esta escuela',
+        );
       }
     }
 
-    const pending = await this.prisma.examCall.findFirst({
-      where: { dojoId, userId: studentId, status: ExamCallStatus.PENDING },
-    })
+    const call = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+      const pending = await tx.examCall.findFirst({
+        where: { dojoId, userId: studentId, status: ExamCallStatus.PENDING },
+      });
 
-    const data = {
-      status: ExamCallStatus.PENDING,
-      calledById,
-      targetGradeId: targetGradeId ?? null,
-      notes: notes ?? null,
-      calledAt: new Date(),
-      resolvedAt: null,
-      resolvedById: null,
-    }
+      const effectiveGradeId =
+        targetGradeId ?? (await this.nextGradeId(dojoId, studentId, tx));
+      const dojoRubrics = await tx.dojo.findUniqueOrThrow({
+        where: { id: dojoId },
+        select: { examRubrics: true },
+      });
+      const rubric = (
+        dojoRubrics.examRubrics as Record<string, Prisma.JsonValue> | null
+      )?.[effectiveGradeId ?? ''];
+      const data = {
+        rubricSnapshot: rubric ?? Prisma.DbNull,
+        scores: Prisma.DbNull,
+        finalScore: null,
+        status: ExamCallStatus.PENDING,
+        calledById,
+        targetGradeId: effectiveGradeId ?? null,
+        notes: notes ?? null,
+        calledAt: new Date(),
+        resolvedAt: null,
+        resolvedById: null,
+      };
 
-    const call = pending
-      ? await this.prisma.examCall.update({
-          where: { id: pending.id },
-          data,
-          include: { targetGrade: { select: { id: true, name: true } } },
-        })
-      : await this.prisma.examCall.create({
-          data: { dojoId, userId: studentId, ...data },
-          include: { targetGrade: { select: { id: true, name: true } } },
-        })
+      return pending
+        ? await tx.examCall.update({
+            where: { id: pending.id },
+            data,
+            include: { targetGrade: { select: { id: true, name: true } } },
+          })
+        : await tx.examCall.create({
+            data: { dojoId, userId: studentId, ...data },
+            include: { targetGrade: { select: { id: true, name: true } } },
+          });
+    });
 
-    void this.push.notifyExamCalled(call).catch(() => undefined)
+    void this.push.notifyExamCalled(call).catch(() => undefined);
 
-    return call
+    return call;
   }
 
   async cancelCall(dojoId: string, studentId: string, cancelledById: string) {
-    await this.authz.assertInstructorInDojo(cancelledById, dojoId)
-    await this.authz.assertStudentInDojo(studentId, dojoId)
+    await this.authz.assertInstructorInDojo(cancelledById, dojoId);
+    await this.authz.assertStudentInDojo(studentId, dojoId);
 
-    const existing = await this.pendingCall(dojoId, studentId)
-
-    if (!existing) {
-      return { cancelled: false }
-    }
-
-    await this.prisma.examCall.update({
-      where: { id: existing.id },
-      data: { status: ExamCallStatus.CANCELLED, resolvedAt: new Date(), resolvedById: cancelledById },
-    })
-
-    return { cancelled: true }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+      const existing = await tx.examCall.findFirst({
+        where: { dojoId, userId: studentId, status: ExamCallStatus.PENDING },
+      });
+      if (!existing) return { cancelled: false };
+      await tx.examCall.update({
+        where: { id: existing.id },
+        data: {
+          status: ExamCallStatus.CANCELLED,
+          resolvedAt: new Date(),
+          resolvedById: cancelledById,
+        },
+      });
+      return { cancelled: true };
+    });
   }
 
   async clearPendingForStudent(dojoId: string, studentId: string) {
@@ -113,7 +201,7 @@ export class ExamCallsService {
         status: ExamCallStatus.PENDING,
       },
       data: { status: ExamCallStatus.CANCELLED, resolvedAt: new Date() },
-    })
+    });
   }
 
   async resolveResult(
@@ -121,84 +209,176 @@ export class ExamCallsService {
     studentId: string,
     resolvedById: string,
     result: ExamResult,
-    input: { notes?: string; scores?: Record<string, unknown>; finalScore?: number } = {},
+    input: {
+      notes?: string;
+      scores?: Record<string, unknown>;
+      finalScore?: number;
+      callId?: string;
+      requestId?: string;
+      expectedUpdatedAt?: string;
+    } = {},
   ) {
-    await this.authz.assertInstructorInDojo(resolvedById, dojoId)
-    await this.authz.assertStudentInDojo(studentId, dojoId)
+    await this.authz.assertInstructorInDojo(resolvedById, dojoId);
+    await this.authz.assertStudentInDojo(studentId, dojoId);
 
-    if (result === 'PASSED')
-      await this.prisma.$transaction((tx) =>
-        assertParticipation(tx, dojoId, [studentId]),
-      );
-    const pending = await this.pendingCall(dojoId, studentId);
-    if (!pending) {
-      throw new NotFoundException('Este alumno no tiene un llamado a examen pendiente')
-    }
-
-    const status =
-      result === 'PASSED'
-        ? ExamCallStatus.PASSED
-        : result === 'FAILED'
-          ? ExamCallStatus.FAILED
-          : ExamCallStatus.DEFERRED
-    const { notes } = input
-    const scores = normalizeScores(input.scores)
-    const finalScore = finalScoreOf(scores, input.finalScore)
-
-    let targetGradeId = pending.targetGradeId
-    if (result === 'PASSED') {
-      targetGradeId = pending.targetGradeId ?? (await this.nextGradeId(dojoId, studentId))
-      if (!targetGradeId) {
-        throw new BadRequestException('No hay un grado objetivo para aprobar este examen')
-      }
-      await this.grades.setCurrentGrade({
-        userId: studentId,
-        dojoId,
-        toGradeId: targetGradeId,
-        promotedById: resolvedById,
-        examCallId: pending.id,
-        notes: notes ?? 'Aprobado en examen',
-      })
-    }
-
-    const data = {
-      status,
-      targetGradeId,
-      notes: notes ?? pending.notes,
-      resolvedAt: new Date(),
-      resolvedById,
-      scores: scores ?? Prisma.DbNull,
-      finalScore,
-    }
-    const include = {
-      targetGrade: { select: { id: true, name: true, order: true } },
-      user: { select: { id: true, name: true } },
-    }
-
-    if (result !== 'PASSED') {
-      return this.prisma.examCall.update({ where: { id: pending.id }, data, include })
-    }
-
-    // Folio is sequential per school; retry if two exams close at the same time.
+    if (input.requestId && (!input.callId || !input.expectedUpdatedAt))
+      throw new BadRequestException('Falta la versión de la convocatoria');
     for (let attempt = 0; ; attempt++) {
-      const last = await this.prisma.examCall.aggregate({
-        where: { dojoId },
-        _max: { certificateNumber: true },
-      })
       try {
-        return await this.prisma.examCall.update({
-          where: { id: pending.id },
-          data: {
-            ...data,
-            certificateNumber: (last._max.certificateNumber ?? 0) + 1,
-            certificateCode: newCertificateCode(),
-          },
-          include,
-        })
-      } catch (err) {
-        const conflict =
-          err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
-        if (!conflict || attempt >= 4) throw err
+        return await this.prisma.$transaction(async (tx) => {
+          // Serialize exam resolution and folio allocation per school. Promotion and diploma commit together.
+          await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+          const include = {
+            targetGrade: { select: { id: true, name: true, order: true } },
+            user: { select: { id: true, name: true } },
+          };
+          if (input.requestId) {
+            const received = await tx.examCall.findUnique({
+              where: { resolutionKey: input.requestId },
+              include,
+            });
+            if (received) {
+              if (
+                received.dojoId !== dojoId ||
+                received.userId !== studentId ||
+                received.resolvedById !== resolvedById ||
+                received.status !== result ||
+                received.id !== input.callId
+              )
+                throw new ConflictException(
+                  'Este envío corresponde a otra evaluación',
+                );
+              return received;
+            }
+          }
+          await tx.$queryRaw`SELECT "id" FROM "ExamCall" WHERE "dojoId" = ${dojoId} AND "userId" = ${studentId} AND "status" = 'PENDING' FOR UPDATE`;
+          const pending = await tx.examCall.findFirst({
+            where: {
+              dojoId,
+              userId: studentId,
+              status: ExamCallStatus.PENDING,
+            },
+          });
+          if (!pending) {
+            if (input.callId)
+              throw new ConflictException(
+                'La convocatoria ya fue resuelta o cancelada. Actualiza y revisa el borrador.',
+              );
+            throw new NotFoundException(
+              'Este alumno no tiene un llamado a examen pendiente',
+            );
+          }
+          if (
+            (input.callId && pending.id !== input.callId) ||
+            (input.expectedUpdatedAt &&
+              pending.updatedAt.toISOString() !== input.expectedUpdatedAt)
+          )
+            throw new ConflictException(
+              'La convocatoria cambió desde la descarga. Revisa el borrador con la versión actual.',
+            );
+          if (result === 'PASSED')
+            await assertParticipation(tx, dojoId, [studentId]);
+          const scores = normalizeScores(input.scores);
+          let finalScore = finalScoreOf(scores, input.finalScore);
+          if (pending.rubricSnapshot && result !== 'DEFERRED') {
+            try {
+              const evaluated = evaluateRubric(
+                validateRubric(pending.rubricSnapshot),
+                scores,
+              );
+              finalScore = evaluated.score;
+              if (result === 'PASSED' && !evaluated.passes)
+                throw new Error(
+                  'Las notas no cumplen la nota final o los mínimos de la pauta',
+                );
+            } catch (e) {
+              throw new BadRequestException((e as Error).message);
+            }
+          }
+          let targetGradeId = pending.targetGradeId;
+          if (result === 'PASSED') {
+            const dojo = await tx.dojo.findUniqueOrThrow({
+              where: { id: dojoId },
+              select: { styleId: true },
+            });
+            if (!targetGradeId) {
+              const current = await tx.studentGrade.findUnique({
+                where: { userId_dojoId: { userId: studentId, dojoId } },
+                include: { grade: true },
+              });
+              const next = current
+                ? await tx.grade.findFirst({
+                    where: {
+                      styleId: dojo.styleId,
+                      order: current.grade.order + 1,
+                    },
+                    select: { id: true },
+                  })
+                : null;
+              targetGradeId = next?.id ?? null;
+            }
+            if (!targetGradeId)
+              throw new BadRequestException(
+                'No hay un grado objetivo para aprobar este examen',
+              );
+            await this.grades.setCurrentGrade(
+              {
+                userId: studentId,
+                dojoId,
+                toGradeId: targetGradeId,
+                promotedById: resolvedById,
+                examCallId: pending.id,
+                notes: input.notes ?? 'Aprobado en examen',
+              },
+              tx,
+            );
+          }
+          const last =
+            result === 'PASSED'
+              ? await tx.examCall.aggregate({
+                  where: { dojoId },
+                  _max: { certificateNumber: true },
+                })
+              : null;
+          const saved = await tx.examCall.update({
+            where: { id: pending.id },
+            data: {
+              status: result as ExamCallStatus,
+              targetGradeId,
+              notes: input.notes ?? pending.notes,
+              resolvedAt: new Date(),
+              resolvedById,
+              scores: scores ?? Prisma.DbNull,
+              finalScore,
+              resolutionKey: input.requestId ?? null,
+              ...(result === 'PASSED'
+                ? {
+                    certificateNumber: (last!._max.certificateNumber ?? 0) + 1,
+                    certificateCode: newCertificateCode(),
+                  }
+                : {}),
+            },
+            include,
+          });
+          await tx.auditEvent.create({
+            data: {
+              dojoId,
+              actorId: resolvedById,
+              action: 'exam.resolved',
+              summary: `Examen ${result} · ${studentId}`,
+              entity: 'ExamCall',
+              entityId: pending.id,
+            },
+          });
+          return saved;
+        });
+      } catch (e) {
+        if (
+          !(e instanceof Prisma.PrismaClientKnownRequestError) ||
+          e.code !== 'P2002' ||
+          attempt >= 4
+        )
+          throw e;
       }
     }
   }
@@ -223,9 +403,13 @@ export class ExamCallsService {
           },
         },
       },
-    })
-    if (!call || call.status !== ExamCallStatus.PASSED || !call.certificateCode) {
-      throw new NotFoundException('No encontramos un diploma con ese código')
+    });
+    if (
+      !call ||
+      call.status !== ExamCallStatus.PASSED ||
+      !call.certificateCode
+    ) {
+      throw new NotFoundException('No encontramos un diploma con ese código');
     }
     return {
       code: call.certificateCode,
@@ -237,11 +421,11 @@ export class ExamCallsService {
       organizationName: call.dojo.organization?.name ?? null,
       issuedAt: call.resolvedAt?.toISOString() ?? null,
       signedBy: call.resolvedBy?.name ?? null,
-    }
+    };
   }
 
   async listBoard(dojoId: string, requestedById: string) {
-    await this.authz.assertInstructorInDojo(requestedById, dojoId)
+    await this.authz.assertInstructorInDojo(requestedById, dojoId);
 
     const calls = await this.prisma.examCall.findMany({
       where: { dojoId, status: ExamCallStatus.PENDING },
@@ -250,21 +434,25 @@ export class ExamCallsService {
         user: { select: { id: true, name: true, email: true } },
         targetGrade: { select: { id: true, name: true, order: true } },
       },
-    })
+    });
 
-    const studentIds = calls.map(c => c.userId)
+    const studentIds = calls.map((c) => c.userId);
     const currentGrades = studentIds.length
       ? await this.prisma.studentGrade.findMany({
           where: { dojoId, userId: { in: studentIds } },
           include: { grade: { select: { id: true, name: true, order: true } } },
         })
-      : []
-    const gradeByUser = new Map(currentGrades.map(sg => [sg.userId, sg.grade]))
+      : [];
+    const gradeByUser = new Map(
+      currentGrades.map((sg) => [sg.userId, sg.grade]),
+    );
 
     return {
       dojoId,
-      pending: calls.map(call => ({
+      pending: calls.map((call) => ({
         id: call.id,
+        updatedAt: call.updatedAt.toISOString(),
+        rubric: call.rubricSnapshot,
         studentId: call.user.id,
         name: call.user.name,
         email: call.user.email,
@@ -273,7 +461,7 @@ export class ExamCallsService {
         calledAt: call.calledAt.toISOString(),
         notes: call.notes,
       })),
-    }
+    };
   }
 
   async listHistory(dojoId: string, studentId: string) {
@@ -285,11 +473,14 @@ export class ExamCallsService {
         calledBy: { select: { id: true, name: true } },
         resolvedBy: { select: { id: true, name: true } },
       },
-    })
+    });
   }
 
-  async getForStudentInDojo(dojoId: string, studentId: string): Promise<ExamCallInfo> {
-    const call = await this.pendingCall(dojoId, studentId)
+  async getForStudentInDojo(
+    dojoId: string,
+    studentId: string,
+  ): Promise<ExamCallInfo> {
+    const call = await this.pendingCall(dojoId, studentId);
     if (!call) {
       return {
         called: false,
@@ -297,25 +488,28 @@ export class ExamCallsService {
         targetGrade: null,
         targetGradeId: null,
         notes: null,
-      }
+      };
     }
 
     const withGrade = await this.prisma.examCall.findUnique({
       where: { id: call.id },
       include: { targetGrade: { select: { id: true, name: true } } },
-    })
+    });
 
     return {
+      id: withGrade!.id,
+      updatedAt: withGrade!.updatedAt.toISOString(),
+      rubric: withGrade!.rubricSnapshot,
       called: true,
       calledAt: withGrade!.calledAt.toISOString(),
       targetGrade: withGrade!.targetGrade?.name ?? null,
       targetGradeId: withGrade!.targetGrade?.id ?? null,
       notes: withGrade!.notes,
-    }
+    };
   }
 
   async getPendingByDojos(userId: string, dojoIds: string[]) {
-    if (!dojoIds.length) return new Map<string, ExamCallInfo>()
+    if (!dojoIds.length) return new Map<string, ExamCallInfo>();
 
     const calls = await this.prisma.examCall.findMany({
       where: {
@@ -326,9 +520,9 @@ export class ExamCallsService {
       include: {
         targetGrade: { select: { id: true, name: true } },
       },
-    })
+    });
 
-    const map = new Map<string, ExamCallInfo>()
+    const map = new Map<string, ExamCallInfo>();
     for (const call of calls) {
       map.set(call.dojoId, {
         called: true,
@@ -336,35 +530,39 @@ export class ExamCallsService {
         targetGrade: call.targetGrade?.name ?? null,
         targetGradeId: call.targetGrade?.id ?? null,
         notes: call.notes,
-      })
+      });
     }
 
-    return map
+    return map;
   }
 
   private pendingCall(dojoId: string, studentId: string) {
     return this.prisma.examCall.findFirst({
       where: { dojoId, userId: studentId, status: ExamCallStatus.PENDING },
-    })
+    });
   }
 
-  private async nextGradeId(dojoId: string, studentId: string) {
-    const dojo = await this.prisma.dojo.findUnique({
+  private async nextGradeId(
+    dojoId: string,
+    studentId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const dojo = await tx.dojo.findUnique({
       where: { id: dojoId },
       select: { styleId: true },
-    })
-    if (!dojo) return null
+    });
+    if (!dojo) return null;
 
-    const current = await this.prisma.studentGrade.findUnique({
+    const current = await tx.studentGrade.findUnique({
       where: { userId_dojoId: { userId: studentId, dojoId } },
       include: { grade: true },
-    })
-    if (!current) return null
+    });
+    if (!current) return null;
 
-    const next = await this.prisma.grade.findFirst({
+    const next = await tx.grade.findFirst({
       where: { styleId: dojo.styleId, order: current.grade.order + 1 },
       select: { id: true },
-    })
-    return next?.id ?? null
+    });
+    return next?.id ?? null;
   }
 }

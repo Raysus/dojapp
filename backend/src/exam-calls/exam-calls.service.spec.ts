@@ -25,13 +25,16 @@ describe('ExamCallsService', () => {
     },
     grade: { findUnique: jest.fn(), findFirst: jest.fn() },
     studentGrade: { findMany: jest.fn(), findUnique: jest.fn() },
-    dojo: { findUnique: jest.fn() },
+    dojo: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
+    auditEvent: { create: jest.fn() },
   }
   const grades = { setCurrentGrade: jest.fn(), listHistory: jest.fn() }
 
   beforeEach(async () => {
     jest.resetAllMocks();
     prisma.$transaction.mockImplementation((fn) => fn(prisma));
+    prisma.dojo.findUniqueOrThrow.mockResolvedValue({ styleId: 'style-1', examRubrics: null });
+    prisma.auditEvent.create.mockResolvedValue({});
     prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }])
     prisma.consentRecord.findMany.mockImplementation(({ where }) =>
       Promise.resolve(
@@ -84,7 +87,7 @@ describe('ExamCallsService', () => {
       promotedById: 'prof-1',
       examCallId: 'call-1',
       notes: 'Aprobado en examen',
-    })
+    }, prisma)
     expect(prisma.examCall.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: ExamCallStatus.PASSED }),

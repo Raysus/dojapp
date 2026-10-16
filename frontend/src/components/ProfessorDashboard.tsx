@@ -52,6 +52,7 @@ import {
   IconWallet,
 } from './icons';
 import StripeDots from './StripeDots';
+import ProfessorTaskInbox from './ProfessorTaskInbox';
 import FamilyShortcut from './FamilyShortcut';
 import SetupChecklist from './SetupChecklist';
 import EmailVerifyNotice from './EmailVerifyNotice';
@@ -245,7 +246,7 @@ export default function ProfessorDashboard() {
         setNoPublishIds(
           new Set(overview.students.filter(s => !s.canPublishImage).map(s => s.userId)),
         );
-        setConsentPending(overview.kpis.pendingStudents);
+        setConsentPending(overview.students.filter(s => s.canParticipate === false).length);
       })
       .catch(() => undefined);
     getDojoSchedule(selectedDojo)
@@ -728,6 +729,7 @@ export default function ProfessorDashboard() {
 
       <section className="stack" style={{ gap: 10 }}>
         <SectionTitle>Pendientes</SectionTitle>
+        <ProfessorTaskInbox key={selectedDojo} dojoId={selectedDojo} professor={selectedDojoRow?.myRole === 'PROFESSOR'} />
         <div className="actionList">
           {selectedBilling?.status === 'PAST_DUE' ? (
             <ActionRow
@@ -769,17 +771,6 @@ export default function ProfessorDashboard() {
               detail={`${newTrials === 1 ? 'Escríbele' : 'Escríbeles'} para coordinar la primera clase.`}
             />
           ) : null}
-          {consentPending ? (
-            <ActionRow
-              to={`${dojoBase}/consents`}
-              icon={<IconSignature />}
-              tone="strike"
-              title={`${consentPending} ${
-                consentPending === 1 ? 'alumno sin' : 'alumnos sin'
-              } autorizaciones firmadas`}
-              detail="Participación, lesiones y uso de imagen."
-            />
-          ) : null}
           {calledCount ? (
             <ActionRow
               to={`${dojoBase}/exams`}
@@ -810,16 +801,7 @@ export default function ProfessorDashboard() {
               detail="Escríbeles antes de que se vayan."
             />
           ) : null}
-          {!loadingDojoData &&
-          !selectedBilling?.atCap &&
-          !feesMissing &&
-          !newTrials &&
-          !consentPending &&
-          !calledCount &&
-          !readyCount &&
-          !inactiveCount ? (
-            <div className="emptyHint">Todo al día. Buen entrenamiento.</div>
-          ) : null}
+
         </div>
       </section>
 
