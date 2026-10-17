@@ -13,7 +13,7 @@ export const PAGES = [
     route: '/',
     title: 'Dojirapp · Tu escuela en una app',
     description:
-      'Gestiona tu escuela de artes marciales: inscripciones, portal familiar, pendientes del profesor y pautas y borradores de examen sin conexión.',
+      'Organiza las clases, los pagos y el avance de tus alumnos. Profesores y familias conectados en una app para escuelas de artes marciales.',
     priority: '1.0',
   },
   {

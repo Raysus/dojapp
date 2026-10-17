@@ -26,12 +26,7 @@ export default function PublicShell({ children, current, wide }: PublicShellProp
           </Link>
           <nav className="publicNav-links">
             {current === 'inicio' ? null : <Link to="/">Inicio</Link>}
-            {current === 'inicio' ? (
-              <a href="#contenido">Material</a>
-            ) : (
-              <Link to="/#contenido">Material</Link>
-            )}
-            {current === 'inicio' ? <><a href="#roles">Familias</a><a href="#cobros">Cobros</a></> : null}
+            {current === 'inicio' ? <><a href="#dojo">Cómo funciona</a><a href="#roles">Para familias</a></> : <Link to="/#contenido">Material</Link>}
             {current === 'inicio' ? (
               <a href="#planes">Planes</a>
             ) : (
