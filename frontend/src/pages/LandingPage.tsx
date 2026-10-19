@@ -1,3 +1,4 @@
+import LandingPreview from '../components/LandingPreview'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap, planCta, planHref } from '../brand'
@@ -12,14 +13,14 @@ import '../styles/landing.css'
 const BENEFITS = [
   { icon: <IconCheck />, title: 'Organiza tus clases', text: 'Pasa asistencia y encuentra lo que tienes pendiente, sin buscar entre mensajes.' },
   { icon: <IconUser />, title: 'Mantén informadas a las familias', text: 'Alumnos y apoderados consultan horarios, material y avances desde su cuenta.' },
-  { icon: <IconDojo />, title: 'Ten claros los pagos', text: 'Revisa quién pagó y qué falta por cobrar, con cada pago asociado al alumno.' },
+  { icon: <IconDojo />, title: 'Ten claros los pagos', text: 'Reúne los saldos de los hermanos y registra abonos y descuentos con su historial.' },
 ]
 const QUESTIONS = [
   { q: '¿Puedo empezar gratis?', a: 'Sí. Puedes crear tu escuela con el plan Hajime. Revisa en los planes el cupo de alumnos y elige otro cuando lo necesites.' },
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Pide el enlace de inscripción a tu escuela. Completa los datos y las autorizaciones, confirma tu correo y espera la revisión del profesor. Si ya tienes una cuenta, entra para ver la información de tus hijos.' },
-  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede registrar pagos por transferencia o efectivo. Los pagos por internet requieren conexión. Tuu está temporalmente deshabilitado mientras completamos sus pruebas.' },
+  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede distribuir una transferencia entre hermanos, registrar abonos y aplicar descuentos. El pago en línea se realiza por cobro individual. Los pagos por internet requieren conexión. Tuu está temporalmente deshabilitado mientras completamos sus pruebas.' },
   { id: 'datos', q: '¿Qué autorizaciones se piden?', a: 'Hay dos obligatorias: aceptar las condiciones para participar en la escuela y conocer los riesgos de lesiones de la práctica. Sin ambas, el alumno no puede participar. El permiso para fotografías y uso de imagen es opcional y puede cambiarse en cualquier momento.' },
 ]
 const PLAN_COPY: Record<string, string> = {
@@ -77,6 +78,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
 
 export default function LandingPage() {
   useDocumentTitle()
+  const [students, setStudents] = useState(30)
   const [plans, setPlans] = useState<PublicBillingPlan[]>(FALLBACK_PLANS)
   useEffect(() => {
     let alive = true
@@ -96,6 +98,8 @@ export default function LandingPage() {
     return () => window.removeEventListener('hashchange', reveal)
   }, [])
 
+  const suggested = [...plans].filter(p => !p.requiresQuote && (p.maxActiveStudents == null || p.maxActiveStudents >= students)).sort((a,b) => a.priceCents-b.priceCents)[0]
+
   return (
     <PublicShell current="inicio" wide>
       <div className="landing">
@@ -105,17 +109,14 @@ export default function LandingPage() {
               <p className="kicker">{APP_TAGLINE}</p>
               <h1>Menos planillas.<span>Más tatami.</span></h1>
               <p className="landingLead">Organiza tu escuela de artes marciales en un solo lugar.</p>
-              <p className="landingHero-description">Clases, pagos y avances de tus alumnos. Las familias también tienen su espacio.</p>
+              <p className="landingHero-description">Desde la asistencia hasta los informes para las familias. Prueba el ejemplo y descubre cómo puede ayudarte.</p>
               <div className="landingActions">
                 <Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela</Link>
                 <DemoButton label="Conocer la app" />
               </div>
               <p className="landingSmall">Puedes empezar gratis.</p>
             </div>
-            <figure className="landingShot">
-              <img src="/landing/app/profesor-inicio.webp" alt="Inicio del profesor en Dojirapp: clases y alumnos de una escuela de ejemplo" width={600} height={1298} fetchPriority="high" decoding="async" />
-              <figcaption>Así se ve una escuela de ejemplo</figcaption>
-            </figure>
+            <LandingPreview />
           </div>
         </section>
 
@@ -132,7 +133,7 @@ export default function LandingPage() {
           <div className="landingInner">
             <h2 id="family-title">Un espacio para enseñar y otro para acompañar</h2>
             <div className="landingAudience">
-              <article><h3>Profesores e instructores</h3><p>Organiza las clases, sigue el avance de los alumnos y revisa lo que necesita tu atención.</p></article>
+              <article><h3>Profesores e instructores</h3><p>Organiza las clases y acompaña el avance de tus alumnos. El profesor a cargo puede compartir informes mensuales con las familias.</p></article>
               <article><h3>Alumnos y apoderados</h3><p>Consulta horarios, material y avances. Los adultos gestionan los pagos y permisos de los menores.</p><Link className="landingTextLink" to="/login">Ya tengo una cuenta → Entrar</Link></article>
             </div>
           </div>
@@ -144,9 +145,9 @@ export default function LandingPage() {
             <p className="landingIntro">Abre el tema que te interese.</p>
             <div className="landingDetails">
               <details id="sin-conexion"><summary>Seguir trabajando cuando no hay señal</summary><div className="landingDetail-body"><p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar examen, descarga también los alumnos convocados y lo que se evaluará.</p><p>Sin señal puedes pasar asistencia y guardar el resumen de la clase y las notas de un examen. Al volver a conectarte, revisa y envía tus registros. Los cierres de clase y los resultados de examen se confirman uno por uno.</p><p className="landingSmall">Los pagos, las inscripciones, los cambios de grado y la emisión de diplomas necesitan conexión.</p></div></details>
-              <details id="operacion"><summary>Evaluar y acompañar el avance de cada alumno</summary><div className="landingDetail-body"><p>Define qué evaluar en cada grado, cuánto cuenta cada parte y qué nota se necesita para aprobar. Registra las notas y deja comentarios para el alumno.</p><p>Los criterios se guardan al convocar al alumno. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p></div></details>
+              <details id="operacion"><summary>Evaluar y acompañar el avance de cada alumno</summary><div className="landingDetail-body"><p>Define qué evaluar en cada grado y registra las notas del examen. Además, prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p><p>Los criterios se guardan al convocar al alumno. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p></div></details>
               <details id="inscripciones"><summary>Recibir nuevas inscripciones</summary><div className="landingDetail-body"><p>Comparte el enlace o QR de tu escuela. La familia completa sus datos y autorizaciones, confirma el correo y tú revisas su solicitud.</p><p>Las familias pueden usar su propia cuenta para acompañar a los niños. Ellos no necesitan correo ni celular propio.</p><Link className="landingTextLink" to="/autorizaciones">Conocer las autorizaciones</Link></div></details>
-              <details id="contenido"><summary>Compartir material y organizar actividades</summary><div className="landingDetail-body"><p>Publica videos, documentos y apuntes para los alumnos del grado que corresponda. Sus apoderados también pueden consultarlos.</p><p>Además, puedes llevar los eventos, torneos y actividades de formación de tu escuela.</p></div></details>
+              <details id="contenido"><summary>Compartir material y organizar torneos</summary><div className="landingDetail-body"><p>Publica videos, documentos y apuntes para los alumnos del grado que corresponda. Sus apoderados también pueden consultarlos.</p><p>En los torneos que organizas, lleva las llaves y los llamados por tatami. Para kumite tienes tiempo, puntos, advertencias e historial de decisiones. El juez confirma al ganador.</p><p>Comparte una pantalla pública mediante un enlace temporal y revocable. Muestra números de participante, tiempo y puntos, sin sus nombres. La mesa de arbitraje necesita conexión.</p></div></details>
             </div>
           </div>
         </section>
@@ -155,8 +156,12 @@ export default function LandingPage() {
           <div className="landingInner">
             <h2 id="plans-title">Empieza con el espacio que necesitas</h2>
             <p className="landingIntro">Elige según el tamaño de tu escuela. Consulta el detalle si necesitas comparar las herramientas.</p>
+            <div className="landingPlanFinder">
+              <div><label htmlFor="landing-students">¿Cuántos alumnos tiene tu escuela?</label><div className="landingPlanFinder-input"><input id="landing-students" type="range" min={5} max={150} step={5} value={students} onChange={e=>setStudents(Number(e.target.value))}/><output htmlFor="landing-students">{students}</output></div></div>
+              <p role="status">{suggested ? <>Por cupo, puedes empezar con <strong>{suggested.name}</strong>.</> : <>Conversemos sobre un plan <strong>Red</strong> para tu escuela.</>}<span>Compara las herramientas antes de elegir.</span></p>
+            </div>
             <div className="landingPlans">
-              {plans.map(plan => <article key={plan.slug} className={`landingPlan${plan.highlighted ? ' landingPlan--featured' : ''}`}>
+              {plans.map(plan => <article key={plan.slug} className={`landingPlan${(suggested?.slug === plan.slug || (!suggested && plan.requiresQuote)) ? ' landingPlan--suggested' : ''}${plan.highlighted ? ' landingPlan--featured' : ''}`}>
                 <h3>{plan.name}</h3>
                 <p className="landingPlan-price">{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</p>
                 <p className="landingPlan-cap">{formatSeatCap(plan.maxActiveStudents)}</p>
