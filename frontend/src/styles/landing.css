@@ -136,3 +136,4 @@
 @media (max-width: 850px) { .landingHero-grid { grid-template-columns: 1fr; gap: 32px; } .landingPreview { width: 100%; max-width: 540px; justify-self: center; } }
 @media (max-width: 600px) { .landingPlanFinder { grid-template-columns: 1fr; gap: 16px; padding: 20px; } .landingPreview-content { padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .landingPreview-content { animation: none; } .landingPreview button { transition: none; } }
+.landing .landingPreview-report p { color: #414d38; }
