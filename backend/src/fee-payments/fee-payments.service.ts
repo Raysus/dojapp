@@ -480,6 +480,8 @@ export class FeePaymentsService {
 
     const mandate = await this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`
+      const adjustedDue = await tx.familyLedgerAdjustment.count({ where: { entry: { dojoId, studentId, period: chileMonth(), status: LedgerStatus.PENDING } } })
+      if (adjustedDue) throw new BadRequestException('Completa el saldo de este mes antes de activar el cobro automático; tiene abonos o descuentos familiares.')
       const pendingTuu = await tx.feeCheckout.count({ where: {
         dojoId, provider: FeePaymentProvider.TUU, status: PaymentStatus.PENDING, testMode: false,
         entry: { studentId, period: { not: null } },

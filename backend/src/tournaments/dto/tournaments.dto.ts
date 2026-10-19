@@ -192,6 +192,8 @@ export class UpdateEntryDto {
 }
 
 export class MatchResultDto {
+  @IsOptional() @IsInt() @Min(0) expectedRefereeVersion?: number
+
   @IsOptional()
   @IsString()
   winnerEntryId?: string | null

@@ -1,3 +1,5 @@
+import FamilyReports from '../components/FamilyReports';
+import FamilyPayments from '../components/FamilyPayments';
 import { medalsText } from "../platform/tournament";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -426,7 +428,7 @@ export default function FamilyPage() {
               </>
             ) : null}
             {view === "progreso" ? (
-              <ProgressSection
+              <><ProgressSection
                 data={{
                   stats: dojo.stats ? [dojo.stats] : [],
                   statsWarning: null,
@@ -435,9 +437,10 @@ export default function FamilyPage() {
                   <BudoBookCard results={dojo.tournaments} book={dojo.budo} />
                 }
               />
+              <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /></>
             ) : null}
             {view === "pagos" ? (
-              dojo.fee ? (
+              <><FamilyPayments dojoId={dojo.dojoId}/>{dojo.fee ? (
                 <MyFeeCard
                   fee={dojo.fee}
                   studentId={selected.studentId}
@@ -446,6 +449,7 @@ export default function FamilyPage() {
               ) : (
                 <p>No hay cobros configurados.</p>
               )
+              }</>
             ) : null}
             {view === "firmas" && dojo.consents ? (
               <ChildConsents

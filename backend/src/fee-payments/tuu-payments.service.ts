@@ -1,5 +1,7 @@
+import { TUU_AVAILABLE, TUU_PAUSED_MESSAGE } from './tuu.availability';
 import {
   BadRequestException,
+  ServiceUnavailableException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -54,7 +56,7 @@ export class TuuPaymentsService {
         updatedAt: true,
       },
     });
-    return { account };
+    return { account, available: TUU_AVAILABLE, unavailableReason: TUU_AVAILABLE ? null : TUU_PAUSED_MESSAGE };
   }
 
   async attempts(dojoId: string) {
@@ -105,6 +107,7 @@ export class TuuPaymentsService {
   }
 
   async configure(dojoId: string, actorId: string, dto: TuuAccountDto) {
+    if (dto.enabled && !TUU_AVAILABLE) throw new ServiceUnavailableException(TUU_PAUSED_MESSAGE);
     const [member, user] = await Promise.all([
       this.prisma.dojoMembership.findUnique({
         where: { userId_dojoId: { userId: actorId, dojoId } },
@@ -204,6 +207,7 @@ export class TuuPaymentsService {
   }
 
   async startCheckout(entryId: string, payerId: string, phone?: string) {
+    if (!TUU_AVAILABLE) throw new ServiceUnavailableException(TUU_PAUSED_MESSAGE);
     const entry = await this.prisma.ledgerEntry.findUnique({
       where: { id: entryId },
       include: { dojo: { select: { name: true } } },

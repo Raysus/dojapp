@@ -1,3 +1,4 @@
+import FamilyPaymentManager from '../components/FamilyPaymentManager';
 import TuuFeesCard from '../components/TuuFeesCard'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -415,6 +416,7 @@ export default function DojoFees() {
         </section>
       ) : null}
 
+      {dojoId && data ? <FamilyPaymentManager dojoId={dojoId} agreements={data.agreements} /> : null}
       {dojoId ? <><OnlineFeesCard dojoId={dojoId} /><TuuFeesCard dojoId={dojoId} /></> : null}
 
       {data.configured && data.students.length ? (

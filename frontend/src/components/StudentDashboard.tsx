@@ -1,3 +1,4 @@
+import FamilyReports from './FamilyReports';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -730,7 +731,7 @@ export default function StudentDashboard() {
       {section === 'inicio' ? <HomeSection data={data} /> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
       {section === 'clases' ? <ClassesSection data={data} studentId={userId} /> : null}
-      {section === 'progreso' ? <ProgressSection data={data} /> : null}
+      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><FamilyReports key={s.dojoId} dojoId={s.dojoId} studentId={userId}/>)}</> : null}
     </div>
   );
 }

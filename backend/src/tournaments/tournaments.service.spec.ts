@@ -38,6 +38,7 @@ describe('TournamentsService', () => {
       updateMany: jest.fn(),
       delete: jest.fn(),
     },
+    tournamentDeskEvent: { count: jest.fn() },
     tournamentMatch: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -78,6 +79,7 @@ describe('TournamentsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.tournamentDeskEvent.count.mockResolvedValue(0);
     prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }])
     prisma.consentRecord.findMany.mockImplementation(({ where }) =>
       Promise.resolve(

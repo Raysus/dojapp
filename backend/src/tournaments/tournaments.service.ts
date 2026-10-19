@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import { remainingTime, RefereeState } from './tournament-desk.service'
 import { assertParticipation } from '../authorization/student-access';
 import {
   BadRequestException,
@@ -117,6 +119,7 @@ export class TournamentsService {
   async remove(dojoId: string, id: string, requesterId: string) {
     await this.authz.assertProfessorInDojo(requesterId, dojoId)
     await this.owned(dojoId, id)
+    if (await this.prisma.tournamentDeskEvent.count({ where: { match: { category: { tournamentId: id } } } })) throw new BadRequestException('Este torneo tiene historial de arbitraje y no se puede borrar.')
     await this.prisma.tournament.delete({ where: { id } })
     return { ok: true }
   }
@@ -139,6 +142,7 @@ export class TournamentsService {
   async updateCategory(dojoId: string, id: string, categoryId: string, requesterId: string, dto: CategoryDto) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
     await this.category(dojoId, id, categoryId)
+    if (await this.prisma.tournamentDeskEvent.count({ where: { match: { categoryId } } })) throw new BadRequestException('Esta categoría ya tiene actividad de arbitraje y conserva sus reglas.')
     await this.prisma.tournamentCategory.update({ where: { id: categoryId }, data: this.categoryData(dto) })
     return this.readDetail(dojoId, id)
   }
@@ -146,6 +150,7 @@ export class TournamentsService {
   async removeCategory(dojoId: string, id: string, categoryId: string, requesterId: string) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
     await this.category(dojoId, id, categoryId)
+    if (await this.prisma.tournamentDeskEvent.count({ where: { match: { categoryId } } })) throw new BadRequestException('Esta categoría tiene historial de arbitraje y no se puede borrar.')
     await this.prisma.$transaction([
       this.prisma.tournamentEntry.updateMany({ where: { categoryId }, data: { place: null } }),
       this.prisma.tournamentCategory.delete({ where: { id: categoryId } }),
@@ -274,6 +279,7 @@ export class TournamentsService {
       throw new BadRequestException('Se necesitan al menos 2 competidores en la categoría')
     }
     const category = await this.category(dojoId, id, categoryId)
+    if (await this.prisma.tournamentDeskEvent.count({ where: { match: { categoryId } } })) throw new BadRequestException('Esta categoría tiene decisiones de mesa registradas. Conserva su historial y corrige los resultados desde la llave.');
     const shuffledIds = shuffled(entries.map(e => e.id), this.random)
     const bracket = category.format === TournamentFormat.ROUND_ROBIN
       ? buildRoundRobin(shuffledIds)
@@ -303,6 +309,8 @@ export class TournamentsService {
         where: { id: matchId, category: { tournamentId: id, tournament: { dojoId } } },
       })
       if (!match) throw new NotFoundException('Combate no encontrado')
+      if (match.refereeState && dto.expectedRefereeVersion !== match.refereeVersion) throw new ConflictException('La mesa cambió. Actualiza antes de confirmar el resultado.')
+      if (match.refereeState && (dto.akaScore !== undefined || dto.aoScore !== undefined)) throw new BadRequestException('Corrige los puntos desde la mesa de arbitraje, con su motivo.')
       const category = await this.category(dojoId, id, match.categoryId)
 
       const [rows, entries] = await Promise.all([
@@ -327,6 +335,7 @@ export class TournamentsService {
       for (const row of rows) {
         const after = next.find(m => m.round === row.round && m.slot === row.slot)!
         const fightersChanged = after.aka !== row.akaEntryId || after.ao !== row.aoEntryId
+        if (fightersChanged && row.refereeState) throw new ConflictException('Una ronda posterior ya tiene actividad de arbitraje. Revisa el resultado con el organizador antes de cambiar a sus participantes.')
         const scores =
           row.id === matchId
             ? {
@@ -336,11 +345,14 @@ export class TournamentsService {
             : fightersChanged
               ? { akaScore: null, aoScore: null }
               : {}
+        if (row.refereeState && after.winner !== row.winnerEntryId) ops.push(tx.tournamentDeskEvent.create({ data: { matchId: row.id, actorId: requesterId, requestId: randomUUID(), action: { action: 'RESULT', side: after.winner === row.akaEntryId ? 'AKA' : after.winner === row.aoEntryId ? 'AO' : null, note: after.winner ? 'Ganador confirmado por el juez' : 'Resultado retirado por el juez' } } }))
         if (fightersChanged || after.winner !== row.winnerEntryId || Object.keys(scores).length) {
           ops.push(
             tx.tournamentMatch.update({
               where: { id: row.id },
               data: { akaEntryId: after.aka, aoEntryId: after.ao, winnerEntryId: after.winner, ...scores,
+                ...(fightersChanged && row.refereeState ? { refereeState: Prisma.DbNull, refereeVersion: { increment: 1 } } : {}),
+                ...(!fightersChanged && after.winner !== row.winnerEntryId && row.refereeState ? { refereeState: { ...(row.refereeState as object), remainingMs: remainingTime(row.refereeState as unknown as RefereeState), runningSince: null }, refereeVersion: { increment: 1 } } : {}),
                 ...(fightersChanged || after.winner !== row.winnerEntryId ? { operationStatus: after.winner ? 'FINISHED' : 'PENDING' } : {}),
               },
             }),
@@ -395,6 +407,7 @@ export class TournamentsService {
       const entries = await tx.tournamentEntry.findMany({ where: { tournamentId: id } })
       assertMatchOperation(candidate, matches, entries)
       await tx.tournamentMatch.update({ where: { id: matchId }, data: {
+        ...(match.refereeState && candidate.operationStatus !== 'IN_PROGRESS' ? { refereeState: { ...(match.refereeState as object), remainingMs: remainingTime(match.refereeState as unknown as RefereeState), runningSince: null }, refereeVersion: { increment: 1 } } : {}),
         tatami: candidate.tatami, scheduledTime: candidate.scheduledTime, durationMinutes: candidate.durationMinutes, operationStatus: candidate.operationStatus,
       } })
       await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'TOURNAMENT_MATCH', entityId: matchId,
@@ -500,6 +513,7 @@ export class TournamentsService {
 
     return {
       id: tournament.id,
+      serverTime: new Date().toISOString(),
       title: tournament.title,
       date: day(tournament.date),
       place: tournament.place,
@@ -530,6 +544,8 @@ export class TournamentsService {
           tatami: m.tatami,
           scheduledTime: m.scheduledTime,
           durationMinutes: m.durationMinutes,
+          refereeState: m.refereeState,
+          refereeVersion: m.refereeVersion,
           operationStatus: m.winnerEntryId ? 'FINISHED' : m.operationStatus,
         })),
       })),
@@ -537,6 +553,7 @@ export class TournamentsService {
         const birth = e.userId ? birthByUser.get(e.userId) : null
         return {
           id: e.id,
+          publicNumber: String(e.screenNumber),
           categoryId: e.categoryId,
           userId: e.userId,
           name: e.name,
@@ -599,6 +616,7 @@ export class TournamentsService {
         'La llave de su categoría ya tiene resultados. Sortéala de nuevo antes de moverlo o quitarlo',
       )
     }
+    if (await this.prisma.tournamentDeskEvent.count({ where: { match: { categoryId: entry.categoryId } } })) throw new BadRequestException('La categoría tiene historial de arbitraje. No se pueden mover sus participantes.')
     await this.prisma.tournamentMatch.deleteMany({ where: { categoryId: entry.categoryId } })
   }
 }

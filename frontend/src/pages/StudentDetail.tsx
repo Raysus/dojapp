@@ -1,3 +1,4 @@
+import { FamilyReportEditor } from '../components/FamilyReports';
 import StudentAccessCard from "../components/StudentAccessCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -378,6 +379,8 @@ export default function StudentDetail() {
           }}
         />
       ) : null}
+
+      {dojoId && studentId ? <FamilyReportEditor key={`${dojoId}-${studentId}`} dojoId={dojoId} studentId={studentId} /> : null}
 
       {consents ? (
         <div className="card">

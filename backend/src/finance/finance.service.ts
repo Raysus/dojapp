@@ -248,6 +248,8 @@ export class FinanceService {
       const current = await tx.ledgerEntry.findFirst({ where: { id: entryId, dojoId } })
       if (!current || current.status !== existing.status || current.amountCents !== existing.amountCents)
         throw new BadRequestException('El cobro cambió. Actualiza la página antes de editarlo.')
+      if (touchesMoney && (current.parentChargeId || await tx.familyLedgerAdjustment.count({ where: { entryId } })))
+        throw new BadRequestException('Este cobro tiene abonos o descuentos familiares. Registra los cambios desde Pagos por familia para conservar su historial.')
       if (touchesMoney && await tx.feeCheckout.count({ where: { entryId, provider: 'TUU', status: PaymentStatus.PENDING, testMode: false } }))
         throw new BadRequestException('Hay un pago Tuu pendiente. Confirma su resultado antes de modificar el monto o estado.')
       return tx.ledgerEntry.update({
@@ -285,6 +287,9 @@ export class FinanceService {
     if (!existing) throw new NotFoundException('Movimiento no existe')
     await this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`
+      const familyEntry = await tx.ledgerEntry.findUnique({ where: { id: entryId }, select: { parentChargeId: true, adjustmentHistory: { select: { id: true }, take: 1 }, paymentParts: { select: { id: true }, take: 1 } } })
+      if (familyEntry?.parentChargeId || familyEntry?.adjustmentHistory.length || familyEntry?.paymentParts.length)
+        throw new BadRequestException('Este movimiento tiene un historial familiar y no se puede borrar.')
       if (await tx.feeCheckout.count({ where: { entryId, provider: 'TUU' } }))
         throw new BadRequestException('Este cobro tiene intentos Tuu y debe conservarse para conciliación; no se puede borrar.')
       // Retain the existing restriction for settled Mercado Pago payments.

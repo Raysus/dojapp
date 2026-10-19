@@ -9,7 +9,7 @@ const detail: TournamentDetail = { id: 't', title: 'Copa', date: '2099-10-20', h
 describe('live tournament desk', () => {
   it('calls the competitors and edits the reserved block', async () => {
     const operate = vi.fn().mockResolvedValue(true);
-    render(<TournamentLivePanel detail={detail} busy={false} onOperate={operate} onWinner={vi.fn()} onRefresh={vi.fn()} />);
+    render(<TournamentLivePanel dojoId="d" tournamentId="t" detail={detail} busy={false} onOperate={operate} onWinner={vi.fn()} onRefresh={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Llamar competidores' }));
     expect(operate).toHaveBeenCalledWith('m', { operationStatus: 'CALLED' });
     fireEvent.click(screen.getByRole('button', { name: 'Programar' }));
@@ -19,7 +19,7 @@ describe('live tournament desk', () => {
   });
   it('does not call a bout missing a competitor', () => {
     const incomplete = structuredClone(detail); incomplete.categories[0].matches[0].aoEntryId = null;
-    render(<TournamentLivePanel detail={incomplete} busy={false} onOperate={vi.fn()} onWinner={vi.fn()} onRefresh={vi.fn()} />);
+    render(<TournamentLivePanel dojoId="d" tournamentId="t" detail={incomplete} busy={false} onOperate={vi.fn()} onWinner={vi.fn()} onRefresh={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Llamar competidores' })).toBeDisabled();
   });
 });

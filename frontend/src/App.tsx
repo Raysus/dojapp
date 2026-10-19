@@ -14,6 +14,7 @@ import LoadingCard from './components/ui/LoadingCard';
 import PrivacyNotice from './components/PrivacyNotice';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary';
 
+const TournamentScreenPage = lazy(() => import('./pages/TournamentScreenPage'));
 const ProfessorDashboard = lazy(() => import('./components/ProfessorDashboard'));
 const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
 const StudentDetail = lazy(() => import('./pages/StudentDetail'));
@@ -74,6 +75,7 @@ export default function App() {
     <ScreenErrorBoundary>
       <PrivacyNotice />
       <Routes>
+      <Route path="/torneo/pantalla/:token" element={<LazyPage><TournamentScreenPage /></LazyPage>} />
       <Route path="/login" element={<Login />} />
       <Route
         path="/recuperar"

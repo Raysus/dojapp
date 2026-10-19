@@ -157,9 +157,9 @@ export default function DojoTournament() {
         />
       ) : null}
 
-      {tab === 'live' ? <TournamentLivePanel detail={detail} busy={busy}
+      {tab === 'live' ? <TournamentLivePanel dojoId={dojoId} tournamentId={tournamentId} detail={detail} busy={busy}
         onOperate={(matchId, input) => run(() => operateMatch(dojoId, tournamentId, matchId, input), 'No se pudo actualizar la mesa.')}
-        onWinner={(matchId, winnerEntryId) => run(() => setMatchResult(dojoId, tournamentId, matchId, { winnerEntryId }), 'No se pudo guardar el resultado.')}
+        onWinner={(matchId, winnerEntryId) => run(() => setMatchResult(dojoId, tournamentId, matchId, { winnerEntryId, expectedRefereeVersion: detail.categories.flatMap(c=>c.matches).find(m=>m.id===matchId)?.refereeVersion }), 'No se pudo guardar el resultado.')}
         onRefresh={() => { void run(() => getTournament(dojoId, tournamentId), 'No se pudo actualizar el torneo.'); }}
       /> : null}
 
@@ -205,7 +205,7 @@ export default function DojoTournament() {
                   busy={busy}
                   onDraw={force => void run(() => drawBracket(dojoId, tournamentId, c.id, force), 'No se pudo sortear la llave.')}
                   onPick={(match, winnerEntryId) =>
-                    void run(() => setMatchResult(dojoId, tournamentId, match.id, { winnerEntryId }), 'No se pudo guardar el combate.')
+                    void run(() => setMatchResult(dojoId, tournamentId, match.id, { winnerEntryId, expectedRefereeVersion: match.refereeVersion }), 'No se pudo guardar el combate.')
                   }
                 />
               ) : (

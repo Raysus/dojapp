@@ -30,7 +30,10 @@ export type TournamentCategory = {
   matches: TournamentMatch[]
 }
 
+export type RefereeState = { durationSeconds:number; remainingMs:number; runningSince:string|null; aka:number; ao:number; akaPenalties:number; aoPenalties:number; penaltyLabel:string; penaltyLimit:number };
 export type TournamentMatch = {
+  refereeState?: RefereeState | null;
+  refereeVersion?: number;
   id: string
   round: number
   slot: number
@@ -53,6 +56,7 @@ export type TournamentCall = { id: string; tournament: string; category: string;
 export async function getMyTournamentCalls() { return (await api.get<TournamentCall[]>('/students/me/tournaments/calls')).data }
 
 export type TournamentEntry = {
+  publicNumber?: string;
   id: string
   categoryId: string | null
   userId: string | null
@@ -67,6 +71,7 @@ export type TournamentEntry = {
 }
 
 export type TournamentDetail = {
+  serverTime?: string;
   id: string
   title: string
   date: string
@@ -173,7 +178,7 @@ export async function setMatchResult(
   dojoId: string,
   id: string,
   matchId: string,
-  data: { winnerEntryId?: string | null; akaScore?: string | null; aoScore?: string | null },
+  data: { expectedRefereeVersion?: number; winnerEntryId?: string | null; akaScore?: string | null; aoScore?: string | null },
 ) {
   return (await api.patch<TournamentDetail>(`${base(dojoId)}/${id}/matches/${matchId}`, data)).data
 }

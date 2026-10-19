@@ -19,7 +19,7 @@ const QUESTIONS = [
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Pide el enlace de inscripción a tu escuela. Completa los datos y las autorizaciones, confirma tu correo y espera la revisión del profesor. Si ya tienes una cuenta, entra para ver la información de tus hijos.' },
-  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede registrar pagos por transferencia o efectivo. Los pagos por internet requieren conexión. Los pagos con Tuu siguen en pruebas; todavía falta comprobar todo el proceso.' },
+  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede registrar pagos por transferencia o efectivo. Los pagos por internet requieren conexión. Tuu está temporalmente deshabilitado mientras completamos sus pruebas.' },
   { id: 'datos', q: '¿Qué autorizaciones se piden?', a: 'Hay dos obligatorias: aceptar las condiciones para participar en la escuela y conocer los riesgos de lesiones de la práctica. Sin ambas, el alumno no puede participar. El permiso para fotografías y uso de imagen es opcional y puede cambiarse en cualquier momento.' },
 ]
 const PLAN_COPY: Record<string, string> = {

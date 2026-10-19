@@ -1,3 +1,4 @@
+import { TUU_AVAILABLE } from '../fee-payments/tuu.availability';
 import { guardianManaged } from '../authorization/student-access';
 import {
   BadRequestException,
@@ -371,7 +372,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         },
         select: { id: true, dojoId: true, status: true, amountCents: true },
       }),
-      this.prisma.dojoTuuAccount.findMany({ where: { dojoId: { in: dojoIds }, enabled: true }, select: { dojoId: true, environment: true } }),
+      TUU_AVAILABLE ? this.prisma.dojoTuuAccount.findMany({ where: { dojoId: { in: dojoIds }, enabled: true }, select: { dojoId: true, environment: true } }) : [] as Array<{dojoId:string;environment:string}>,
     ])
     const onlineDojos = new Set(online.map(o => o.dojoId))
     const today = todayKey()

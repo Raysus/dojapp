@@ -67,3 +67,11 @@ Migración aditiva `20261022120000_tuu_payments`: enum específico `FeePaymentPr
 Si GitHub no entrega un artefacto Android por falta de cuota, el despliegue conserva el APK publicado previamente e incluye esa copia en la imagen web. El manifiesto apunta a una URL con la referencia del despliegue para evitar errores 404 guardados por el CDN. La versión del APK conservado no se incrementa. Cuando CI entrega un APK nuevo, se publica ese archivo y se actualiza la copia de respaldo después de comprobar la salud del servicio.
 
 Las llamadas Docker que podrían leer la entrada estándar no consumen el script enviado por SSH; la comprobación de versión y la escritura de los marcadores de despliegue se ejecutan completas.
+
+## Pausa temporal — 19 de octubre de 2026
+
+La comprobación del sandbox `frontend-api.payment.haulmer.dev/v1/payment` sigue devolviendo HTTP 403 HTML de Microsoft Azure Application Gateway, incluso antes de validar el cuerpo vacío. No se creó ningún pago real. No se puede completar una validación de punta a punta en estas condiciones.
+
+`TUU_AVAILABLE=false` bloquea nuevas activaciones y checkouts desde el servidor. La interfaz de configuración informa la pausa y los pagos de alumnos/apoderados no ofrecen Tuu. Los callbacks, estados y comprobantes de intentos anteriores se conservan. Mercado Pago y el registro de transferencias/efectivo siguen disponibles según la configuración de la escuela.
+
+Para reabrir: resolver el acceso con Tuu, validar creación, retorno, firma del callback, conciliación e idempotencia en sandbox; después cambiar la disponibilidad del backend y el aviso de la interfaz en el mismo despliegue. No habilitarlo solamente cambiando un registro de escuela.

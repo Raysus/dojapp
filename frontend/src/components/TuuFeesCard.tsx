@@ -31,7 +31,12 @@ function attemptStatus(attempt: TuuAttempt) {
   return "Esperando confirmación de Tuu";
 }
 
+const TUU_PAUSED = true;
 export default function TuuFeesCard({ dojoId }: { dojoId: string }) {
+  if (TUU_PAUSED) return <section className="card stack"><h3>Tuu no está disponible por ahora</h3><p>Los nuevos cobros con Tuu están deshabilitados mientras completamos su validación. Puedes usar Mercado Pago o registrar transferencias y efectivo.</p><p className="muted">Las confirmaciones de intentos anteriores se siguen recibiendo.</p></section>;
+  return <TuuConfiguration dojoId={dojoId} />;
+}
+function TuuConfiguration({ dojoId }: { dojoId: string }) {
   const [state, setState] = useState<TuuAccount | null>(null);
   const [hidden, setHidden] = useState(false);
   const [reload, setReload] = useState(0);

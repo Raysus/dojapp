@@ -14,7 +14,9 @@ describe('FinanceService', () => {
     $queryRaw: jest.fn(),
     user: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn(), findMany: jest.fn() },
+    familyLedgerAdjustment: { count: jest.fn() },
     ledgerEntry: {
+      findUnique: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
@@ -37,6 +39,7 @@ describe('FinanceService', () => {
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR })
     authz.assertDojoRole.mockResolvedValue({ role: DojoRole.PROFESSOR })
     prisma.feeCheckout.count.mockResolvedValue(0)
+    prisma.familyLedgerAdjustment.count.mockResolvedValue(0)
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FinanceService,
