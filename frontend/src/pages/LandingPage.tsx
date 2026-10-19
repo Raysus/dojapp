@@ -116,7 +116,7 @@ export default function LandingPage() {
               </div>
               <p className="landingSmall">Puedes empezar gratis.</p>
             </div>
-            <LandingPreview />
+            <div className="landingPreview-stage"><span className="landingPreview-invite" aria-hidden="true">Tu escuela cobra vida aquí <span>↘</span></span><LandingPreview /></div>
           </div>
         </section>
 
