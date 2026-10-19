@@ -89,7 +89,7 @@ export default function ProfessorTaskInbox({
       const labels = [
         "inscripciones",
         "autorizaciones",
-        "pagos Tuu",
+        "pagos en línea",
         "borradores locales",
       ];
       setErrors(
@@ -159,7 +159,7 @@ export default function ProfessorTaskInbox({
           to={`${base}/mensualidades`}
           icon={<IconWallet />}
           tone="strike"
-          title={`${counts.payments} intentos Tuu requieren revisión`}
+          title={`${counts.payments} intentos de pago requieren revisión`}
           detail="Consulta la referencia antes de volver a cobrar. Incluye los últimos intentos disponibles."
         />
       ) : null}
@@ -180,7 +180,7 @@ export default function ProfessorTaskInbox({
       ) : !loading && !Object.values(counts).some(Boolean) ? (
         <p className="muted">
           Sin pendientes en inscripciones, autorizaciones obligatorias, últimos
-          intentos Tuu y borradores consultados.
+          intentos de pago y borradores consultados.
         </p>
       ) : null}
     </div>

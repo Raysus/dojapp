@@ -78,12 +78,12 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
                   <span className="pill">Pendiente</span>
                 )}
               </div>
-              {due.receipt ? <p className="muted" style={{ fontSize: 12 }}>Comprobante {due.receipt.provider === 'TUU' ? 'Tuu' : 'Mercado Pago'} · {due.receipt.reference} · {new Date(due.receipt.paidAt).toLocaleDateString('es-CL')}</p> : null}
+              {due.receipt ? <p className="muted" style={{ fontSize: 12 }}>Comprobante {due.receipt.provider === 'TUU' ? 'Pago en línea' : 'Mercado Pago'} · {due.receipt.reference} · {new Date(due.receipt.paidAt).toLocaleDateString('es-CL')}</p> : null}
               {fee.onlinePayment &&
               fee.canPay !== false &&
               due.status === "PENDING" ? (
                 <div className="cashMove-actions">
-                  {(fee.paymentProviders ?? ['MERCADOPAGO']).map(provider => <PayDueButton key={provider} dueId={due.id} provider={provider} testMode={provider === 'TUU' && fee.tuuTestMode} label={!fee.paymentProviders ? 'Pagar' : provider === 'TUU' ? (fee.tuuTestMode ? 'Simular con Tuu' : 'Pagar con Tuu') : 'Pagar con Mercado Pago'} />)}
+                  {(fee.paymentProviders ?? ['MERCADOPAGO']).filter(provider => provider !== 'TUU').map(provider => <PayDueButton key={provider} dueId={due.id} provider={provider} label={!fee.paymentProviders ? 'Pagar' : 'Pagar con Mercado Pago'} />)}
                 </div>
               ) : null}
             </li>

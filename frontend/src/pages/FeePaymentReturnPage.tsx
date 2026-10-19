@@ -135,7 +135,7 @@ export default function FeePaymentReturnPage() {
   }
 
   const what = result.title || `la mensualidad${result.period ? ` de ${result.period}` : ''}`
-  const provider = result.provider === 'TUU' ? 'Tuu' : 'Mercado Pago'
+  const provider = result.provider === 'TUU' ? 'Pago en línea' : 'Mercado Pago'
 
   return (
     <div className="stack">
