@@ -320,6 +320,8 @@ export class GuardiansService {
       : [[], []]
     const items: Array<{
       id: string
+      sharedKey?: string
+      endTime?: string | null
       kind: string
       studentId: string
       childName: string
@@ -378,6 +380,8 @@ export class GuardiansService {
               ...base,
               id: `class:${child.studentId}:${slot.id}:${date}`,
               kind: 'CLASS',
+              sharedKey: `class:${slot.id}:${date}`,
+              endTime: slot.endTime,
               title: slot.name,
               date,
               time: slot.startTime,
@@ -393,6 +397,7 @@ export class GuardiansService {
               ...base,
               id: `event:${child.studentId}:${event.id}`,
               kind: 'EVENT',
+              sharedKey: `event:${event.id}`,
               title: event.title,
               date,
               time: event.time,
@@ -466,6 +471,7 @@ export class GuardiansService {
       today: today.date,
       until,
       classDays: 14,
+      children: children.map(c => ({ id: c.studentId, name: c.name })),
       generatedAt: now.toISOString(),
       items,
     }

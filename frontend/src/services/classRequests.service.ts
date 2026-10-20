@@ -3,6 +3,7 @@ import { getApiBaseUrl } from '../platform/env';
 import { api } from '../api/axios';
 
 export type ClassRequest = {
+  slotName?: string | null; makeupClassName?: string | null;
   id: string; studentId: string; date: string; slotId: string; reason: string;
   status: 'PENDING' | 'JUSTIFIED' | 'REJECTED' | 'CANCELLED'; reviewNote: string | null;
   makeupDate: string | null; makeupSlotId: string | null;

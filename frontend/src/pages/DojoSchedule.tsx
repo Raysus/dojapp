@@ -35,9 +35,12 @@ export default function DojoSchedule() {
   const [rosterSlotId, setRosterSlotId] = useState<string | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [savingRoster, setSavingRoster] = useState(false);
+  const [rosterSearch, setRosterSearch] = useState('');
+  const [studentsReady, setStudentsReady] = useState(false);
 
   useEffect(() => {
     if (!dojoId) return;
+    setLoading(true); setStudentsReady(false); setStudents([]); setSlots([]); setRosterSlotId(null);
     let alive = true;
     getDojoSchedule(dojoId)
       .then(rows => {
@@ -47,7 +50,7 @@ export default function DojoSchedule() {
       })
       .catch(e => alive && setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el horario.'))
       .finally(() => alive && setLoading(false));
-    getStudentsByDojo(dojoId).then(rows => alive && setStudents(rows)).catch(() => undefined);
+    getStudentsByDojo(dojoId).then(rows => { if (alive) { setStudents(rows); setStudentsReady(true); } }).catch(() => { if (alive) setError('No se pudo cargar a los alumnos. Recarga antes de editar un grupo.'); });
     return () => {
       alive = false;
     };
@@ -114,6 +117,7 @@ export default function DojoSchedule() {
   };
 
   const onRoster = (slot: ClassSlot) => {
+    setRosterSearch('');
     setRosterSlotId(current => current === slot.id ? null : slot.id);
     setSelectedStudentIds(new Set(slot.rosterConfigured ? [...slot.studentIds, ...(slot.waitlistStudentIds ?? [])] : students.map(student => student.id)));
     setError(null);
@@ -121,7 +125,7 @@ export default function DojoSchedule() {
   };
 
   const saveRoster = async (slot: ClassSlot) => {
-    if (!dojoId) return;
+    if (!dojoId || !studentsReady) return;
     setSavingRoster(true);
     setError(null);
     try {
@@ -171,6 +175,8 @@ export default function DojoSchedule() {
       ) : null}
       {notice ? <div className="alert success">{notice}</div> : null}
 
+      {!loading && studentsReady && students.some(student => !slots.some(slot => !slot.rosterConfigured || slot.studentIds.includes(student.id) || slot.waitlistStudentIds?.includes(student.id))) && <div className="card stack"><h3>Alumnos sin grupo asignado</h3><p>Estos alumnos no tienen una clase asignada ni están en espera. Abre «Alumnos» en una clase para agregarlos.</p><p>{students.filter(student => !slots.some(slot => !slot.rosterConfigured || slot.studentIds.includes(student.id) || slot.waitlistStudentIds?.includes(student.id))).map(s => s.name).join(', ')}</p></div>}
+      {!loading && slots.some(s => !s.rosterConfigured) && <p className="alert">Hay clases abiertas a toda la escuela. Configura sus alumnos para que las familias vean solo los grupos correspondientes. El nombre «Infantil» o «Adultos» no asigna alumnos automáticamente.</p>}
       <div className="card">
         <h3>{editingId ? 'Editar clase' : 'Agregar clase'}</h3>
         <form className="form" onSubmit={e => void onSubmit(e)} style={{ marginTop: 12 }}>
@@ -275,7 +281,7 @@ export default function DojoSchedule() {
                         <small className="muted">{slot.rosterConfigured ? `${slot.studentIds.length}${slot.capacity ? `/${slot.capacity}` : ''} alumnos asignados` : 'Toda la escuela'} · {slot.waitlistStudentIds?.length ?? 0} en espera</small>
                       </div>
                       <div className="scheduleSlotActions">
-                        <button className="button ghost small" type="button" onClick={() => onRoster(slot)}>
+                        <button className="button ghost small" type="button" disabled={!studentsReady || savingRoster} onClick={() => onRoster(slot)}>
                           {rosterSlotId === slot.id ? 'Cerrar lista' : 'Alumnos'}
                         </button>
                         <Link
@@ -303,8 +309,11 @@ export default function DojoSchedule() {
                           <strong>Alumnos de {slot.name}</strong>
                           <p className="muted">Los alumnos asignados conservan su lugar. Si se supera el cupo, los restantes quedan en espera y avanzan en orden cuando se libera un lugar.</p>
                         </div>
+                        <label className="fieldLabel">Buscar alumno o grado<input className="input" value={rosterSearch} onChange={e => setRosterSearch(e.target.value)} /></label>
+                        <label className="fieldLabel">Copiar selección de otro grupo<select className="input" value="" onChange={e => { const source = slots.find(s => s.id === e.target.value); if (source) setSelectedStudentIds(new Set(source.rosterConfigured ? [...source.studentIds, ...(source.waitlistStudentIds ?? [])] : students.map(s => s.id))); }}><option value="">Elige una clase para copiar</option>{slots.filter(s => s.id !== slot.id).map(s => <option key={s.id} value={s.id}>{s.name} · {WEEKDAYS.find(d => d.value === s.weekday)?.label} · {s.startTime}</option>)}</select></label>
+                        <p className="muted">Copiar reemplaza solo esta selección. Revisa los alumnos y guarda para aplicar. {selectedStudentIds.size} seleccionados{slot.capacity ? ` · Cupo: ${slot.capacity}` : ''}.</p>
                         <ul className="pickList">
-                          {students.map(student => (
+                          {students.filter(student => `${student.name ?? ''} ${student.grade?.name ?? ''}`.toLocaleLowerCase('es').includes(rosterSearch.trim().toLocaleLowerCase('es'))).map(student => (
                             <li key={student.id}>
                               <label>
                                 <input

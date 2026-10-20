@@ -1,3 +1,4 @@
+import { MonthlyOverviewService } from './monthly-overview.service';
 import {
   Body,
   Controller,
@@ -92,5 +93,16 @@ export class FamilyReportsController {
     @Body() dto: FamilyReportDto,
   ) {
     return this.reports.save(d, s, r.user.sub, dto);
+  }
+}
+
+@Controller('dojos/:dojoId/monthly-overview')
+@UseGuards(JwtAuthGuard, DojoRoleGuard)
+export class MonthlyOverviewController {
+  constructor(private readonly overview: MonthlyOverviewService) {}
+  @Get()
+  @DojoRoles(DojoRole.PROFESSOR)
+  read(@Param('dojoId') dojoId: string, @Query('month') month: string | undefined, @Req() req) {
+    return this.overview.read(dojoId, req.user.sub, month)
   }
 }

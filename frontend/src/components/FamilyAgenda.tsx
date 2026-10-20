@@ -1,25 +1,14 @@
+import { groupAgenda, agendaCalendar, type AgendaItem } from '../platform/familyAgenda';
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 import { apiErrorMessage } from "../utils/apiError";
-type Item = {
-  id: string;
-  kind: string;
-  studentId: string;
-  childName: string;
-  dojoId: string;
-  dojoName: string;
-  title: string;
-  date: string | null;
-  time: string | null;
-  detail: string;
-  view: string;
-};
 type Agenda = {
   today: string;
   until: string;
   classDays: number;
-  items: Item[];
+  items: AgendaItem[];
+  children?: Array<{ id: string; name: string }>;
 };
 const labels: Record<string, string> = {
   CLASS: "Clase",
@@ -33,6 +22,7 @@ export default function FamilyAgenda() {
     [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
   const [limit, setLimit] = useState(12);
+  const [exportNotice, setExportNotice] = useState("");
   const [child, setChild] = useState(""),
     [kind, setKind] = useState("");
   useEffect(() => setLimit(12), [child, kind, retry]);
@@ -53,15 +43,15 @@ export default function FamilyAgenda() {
       live = false;
     };
   }, [retry]);
-  const children = [
+  const children = data?.children?.map(c => [c.id, c.name]) ?? [
     ...new Map(
       data?.items.map((i) => [i.studentId, i.childName]) ?? [],
     ).entries(),
   ];
-  const items =
+  const items = groupAgenda(
     data?.items.filter(
       (i) => (!child || i.studentId === child) && (!kind || i.kind === kind),
-    ) ?? [];
+    ) ?? []);
   return (
     <section className="card stack" aria-label="Agenda de toda la familia">
       <h2>Agenda de toda la familia</h2>
@@ -109,6 +99,15 @@ export default function FamilyAgenda() {
       >
         Actualizar agenda
       </button>
+      <button className="button secondary small" type="button" disabled={!items.some(i => i.date)} onClick={() => {
+        const exported = agendaCalendar(items);
+        if (!exported.included) { setExportNotice('No hay actividades con fecha y hora válidas para exportar.'); return; }
+        const url = URL.createObjectURL(new Blob([exported.text], { type: 'text/calendar;charset=utf-8' }));
+        const link = document.createElement('a'); link.href = url; link.download = 'dojirapp-agenda.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setExportNotice(`${exported.included} actividades exportadas. ${exported.skipped} sin fecha confirmada u hora válida omitidas.`);
+      }}>Agregar esta selección a mi calendario</button>
+      <p className="muted">Se descarga una copia para importar en tu calendario. No se actualizará automáticamente; revisa los cambios en Dojirapp. Las actividades compartidas aparecen una sola vez y los cobros siguen separados por alumno.</p>
+      {exportNotice && <p role="status">{exportNotice}</p>}
       {error ? (
         <p role="alert">{error} Intenta actualizar con conexión.</p>
       ) : !data ? (
@@ -133,15 +132,12 @@ export default function FamilyAgenda() {
                 <strong>{i.title}</strong>
               </p>
               <p>
-                {i.childName} · {i.dojoName}
+                {i.members.map(member => member.childName).join(", ")} · {i.dojoName}
               </p>
               <p className="muted">{i.detail}</p>
-              <Link
-                className="link"
-                to={`/familia?${new URLSearchParams({ hijo: i.studentId, dojo: i.dojoId, ver: i.view })}`}
-              >
-                Ver detalle
-              </Link>
+              {i.members.map(member => <Link key={member.id} className="link" style={{ marginRight: 12 }} to={`/familia?${new URLSearchParams({ hijo: member.studentId, dojo: member.dojoId, ver: member.view })}`}>
+                {i.members.length > 1 ? `Ver ${member.childName}` : 'Ver detalle'}
+              </Link>)}
             </li>
           ))}
         </ul>

@@ -1,3 +1,4 @@
+import MonthlyOverview from './MonthlyOverview';
 import ClassPreparation from './ClassPreparation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -727,7 +728,7 @@ export default function ProfessorDashboard() {
 
       {leadsSchool ? <EmailVerifyNotice /> : null}
       <ClassPreparation dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
-      {leadsSchool ? <SetupChecklist dojoId={selectedDojo} /> : null}
+      {leadsSchool ? <><MonthlyOverview key={selectedDojo} dojoId={selectedDojo} /><SetupChecklist dojoId={selectedDojo} /></> : null}
 
       <section className="stack" style={{ gap: 10 }}>
         <SectionTitle>Pendientes</SectionTitle>

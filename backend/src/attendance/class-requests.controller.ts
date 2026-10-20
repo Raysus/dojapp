@@ -11,6 +11,11 @@ import { CreateAbsenceNoticeDto, ReviewAbsenceNoticeDto } from './dto/class-requ
 export class ClassRequestsController {
   constructor(private readonly requests: ClassRequestsService) {}
 
+  @Get('availability')
+  availability(@Param('dojoId') dojoId: string, @Query('date') date: string, @Query('studentId') studentId: string | undefined, @Req() req) {
+    return this.requests.availability(dojoId, req.user.sub, date, studentId)
+  }
+
   @Get('mine')
   mine(@Param('dojoId') dojoId: string, @Query('studentId') studentId: string | undefined, @Req() req) {
     return this.requests.mine(dojoId, req.user.sub, studentId)

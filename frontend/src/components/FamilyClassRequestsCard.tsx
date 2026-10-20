@@ -1,3 +1,4 @@
+import MakeupAvailability from './MakeupAvailability';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -31,6 +32,7 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
+  const [recoveryChoice, setRecoveryChoice] = useState<{ id: string; label: string } | null>(null);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!actorId || !open) return;
@@ -99,8 +101,9 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
         <label>Motivo<textarea className="input" required minLength={3} maxLength={500} value={form.reason} onChange={e => setForm(prev => ({ ...prev, reason: e.target.value }))} /></label>
         <label>Fecha para recuperar (opcional)<input className="input" type="date" min={form.date || undefined} value={form.makeupDate} onChange={e => setForm(prev => ({ ...prev, makeupDate: e.target.value, makeupSlotId: '' }))} /></label>
         {form.makeupDate ? <label>Clase de recuperación<select className="input" required value={form.makeupSlotId} onChange={e => setForm(prev => ({ ...prev, makeupSlotId: e.target.value }))}>
-          <option value="">Elige una clase</option>{slotsForDate(slots, form.makeupDate).map(slot => <option key={slot.id} value={slot.id}>{slot.name} · {slotTimeLabel(slot)}</option>)}
+          <option value="">Elige una clase</option>{recoveryChoice?.id === form.makeupSlotId && !slotsForDate(slots, form.makeupDate).some(slot => slot.id === recoveryChoice.id) ? <option value={recoveryChoice.id}>{recoveryChoice.label}</option> : null}{slotsForDate(slots, form.makeupDate).map(slot => <option key={slot.id} value={slot.id}>{slot.name} · {slotTimeLabel(slot)}</option>)}
         </select></label> : null}
+        <MakeupAvailability dojoId={dojoId} studentId={studentId} date={form.makeupDate} online={online} onSelect={(id, label) => { setRecoveryChoice({ id, label }); setForm(prev => ({ ...prev, makeupSlotId: id })); }} />
         <button className="button" disabled={busy || !actorId}>{online ? 'Enviar aviso al instructor' : 'Guardar aviso sin conexión'}</button>
       </form>
       {queued.length ? <div className="stack"><h4>Pendientes en este dispositivo</h4><ul className="content-list">{queued.map(item => <li key={item.id} className="stack" style={{ padding: 12 }}>
@@ -114,8 +117,8 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
       {savedAt ? <p className="muted">Copia del {new Date(savedAt).toLocaleString('es-CL')}. Las confirmaciones pueden cambiar al actualizar.</p> : null}
       {busy ? <p role="status">Actualizando avisos…</p> : null}
       <ul className="content-list">{requests.map(request => <li key={request.id} className="stack" style={{ padding: 12 }}>
-        <strong>{dateLabel(request.date)} · {className(request.slotId)}</strong><span className="pill">{STATUS[request.status]}</span><p>{request.reason}</p>
-        {request.makeupDate ? <p>{MAKEUP[request.makeupStatus]} · {dateLabel(request.makeupDate)} · {className(request.makeupSlotId)}</p> : null}
+        <strong>{dateLabel(request.date)} · {request.slotName ?? className(request.slotId)}</strong><span className="pill">{STATUS[request.status]}</span><p>{request.reason}</p>
+        {request.makeupDate ? <p>{MAKEUP[request.makeupStatus]} · {dateLabel(request.makeupDate)} · {request.makeupClassName ?? className(request.makeupSlotId)}</p> : null}
         {request.reviewNote ? <p>Instructor: {request.reviewNote}</p> : null}
         {request.status !== 'CANCELLED' ? <button className="button ghost" type="button" disabled={!online || busy} onClick={() => void cancel(request)}>Cancelar aviso</button> : null}
       </li>)}</ul>

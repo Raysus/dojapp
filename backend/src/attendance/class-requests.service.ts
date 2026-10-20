@@ -26,9 +26,41 @@ export class ClassRequestsService {
     const link = await this.prisma.guardianLink.findUnique({ where: { guardianId_studentId_dojoId: { guardianId: actorId, studentId, dojoId } } })
     if (!link) throw new ForbiddenException('No estás vinculado a este alumno en esta escuela')
   }
+  async availability(dojoId: string, actorId: string, value: string, studentId = actorId) {
+    await this.assertFamily(dojoId, studentId, actorId)
+    if (typeof value !== 'string') throw new BadRequestException('Elige una fecha')
+    const date = noticeDay(value)
+    const today = nowInChile()
+    if (value < today.date || date.getTime() > new Date(today.date).getTime() + 60 * 86400000)
+      throw new BadRequestException('Consulta una fecha de los próximos 60 días')
+    const [slots, members, confirmed, waiting] = await Promise.all([
+      this.prisma.classSlot.findMany({ where: { dojoId, archivedAt: null, weekday: date.getUTCDay() || 7 }, orderBy: { startTime: 'asc' } }),
+      this.prisma.dojoMembership.findMany({ where: { dojoId, role: 'STUDENT' }, select: { userId: true } }),
+      this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'CONFIRMED' }, select: { studentId: true, makeupSlotId: true } }),
+      this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED' }, select: { studentId: true, makeupSlotId: true } }),
+    ])
+    const active = new Set(members.map(m => m.userId))
+    const result = slots.filter(s => value !== today.date || s.startTime > today.time).map(s => {
+      const assigned = s.rosterConfigured ? s.studentIds.filter(id => active.has(id)) : [...active]
+      const booked = confirmed.filter(n => n.makeupSlotId === s.id && active.has(n.studentId)).map(n => n.studentId)
+      const occupied = new Set([...assigned, ...booked]).size
+      return { id: s.id, name: s.name, startTime: s.startTime, endTime: s.endTime,
+        available: s.capacity == null ? null : Math.max(0, s.capacity - occupied),
+        waiting: waiting.filter(n => n.makeupSlotId === s.id && active.has(n.studentId)).length,
+        alreadyAssigned: assigned.includes(studentId) || booked.includes(studentId),
+      }
+    })
+    await this.assertFamily(dojoId, studentId, actorId)
+    return { date: value, checkedAt: new Date().toISOString(), items: result }
+  }
   async mine(dojoId: string, actorId: string, studentId = actorId) {
     await this.assertFamily(dojoId, studentId, actorId)
-    return this.prisma.absenceNotice.findMany({ where: { dojoId, studentId }, include, orderBy: { date: 'desc' }, take: 60 })
+    const rows = await this.prisma.absenceNotice.findMany({ where: { dojoId, studentId }, include, orderBy: { date: 'desc' }, take: 60 })
+    const ids = [...new Set(rows.flatMap(row => [row.slotId, row.makeupSlotId].filter((id): id is string => !!id)))]
+    const slots = ids.length ? await this.prisma.classSlot.findMany({ where: { dojoId, id: { in: ids } }, select: { id: true, name: true } }) : []
+    await this.assertFamily(dojoId, studentId, actorId)
+    return rows.map(row => ({ ...row, slotName: slots.find(s => s.id === row.slotId)?.name ?? null,
+      makeupClassName: slots.find(s => s.id === row.makeupSlotId)?.name ?? null }))
   }
   async list(dojoId: string, actorId: string) {
     await this.authz.assertInstructorInDojo(actorId, dojoId)

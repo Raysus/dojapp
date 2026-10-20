@@ -390,6 +390,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         ).values(),
       ]
       const audience = await this.audience([pref.userId])
+      const pendingGroups = new Map<string, typeof pairs>()
       for (const pair of pairs) {
         const member = await this.prisma.dojoMembership.findUnique({
           where: {
@@ -405,7 +406,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           )) !== 'PENDING_CONSENTS'
         )
           continue
-        const prefix = `consent:${pair.dojoId}:${pair.studentId}:`
+        const groupKey = `${pair.dojoId}:${pair.studentId === pref.userId ? 'self' : 'family'}`
+        pendingGroups.set(groupKey, [...(pendingGroups.get(groupKey) ?? []), pair])
+      }
+      for (const [groupKey, pending] of pendingGroups) {
+        const pair = pending[0]
+        const prefix = `consent-group:${groupKey}:`
         if (
           await this.recentlyReminded(
             pref.userId,
@@ -420,7 +426,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           `${prefix}${pref.userId}:${today}`,
           {
             title: 'Autorizaciones pendientes',
-            body: 'Revisa las autorizaciones obligatorias para participar. El uso de imagen sigue siendo opcional.',
+            body: pending.length > 1
+              ? `Hay autorizaciones obligatorias pendientes para ${pending.length} alumnos de tu familia en una escuela. Revisa cada perfil. El uso de imagen sigue siendo opcional.`
+              : 'Revisa las autorizaciones obligatorias para participar. El uso de imagen sigue siendo opcional.',
             url:
               pair.studentId === pref.userId
                 ? '/student/autorizaciones'
