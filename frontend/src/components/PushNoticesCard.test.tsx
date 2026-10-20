@@ -27,7 +27,7 @@ describe('PushNoticesCard', () => {
   it('offers class, exam and fee notices to a professor', async () => {
     render(<PushNoticesCard role="PROFESSOR" />)
     expect(await screen.findByRole('checkbox', { name: /Clase/ })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /Examen/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Exámenes e informes/ })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /Cobros/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Activar avisos' })).toBeInTheDocument()
   })

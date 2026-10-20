@@ -1,3 +1,4 @@
+import { isMarketplaceEnabled } from '../billing/mercadopago.client';
 import {
   BadRequestException,
   ConflictException,
@@ -43,6 +44,7 @@ export class FamilyPaymentsService {
         guardian: { select: { birthDate: true } },
       },
     });
+    const online = isMarketplaceEnabled() && !!(await this.prisma.dojoPaymentAccount.count({ where: { dojoId } }));
     const children: Array<{
       id: string;
       name: string;
@@ -74,7 +76,7 @@ export class FamilyPaymentsService {
               createdAt: true,
             },
           },
-          checkouts: { where: { testMode: false }, select: { id: true } },
+          checkouts: { where: { testMode: false, reconciledAt: null }, select: { id: true, groupId: true, payerId: true, status: true, paymentStatus: true, checkoutUrl: true } },
         },
         orderBy: [{ dueOn: 'asc' }, { createdAt: 'desc' }],
       });
@@ -105,6 +107,8 @@ export class FamilyPaymentsService {
             .filter((a) => a.kind === 'DISCOUNT')
             .reduce((s, a) => s + a.amountCents, 0),
           history: c.adjustmentHistory,
+          canPayOnline: online && link.paymentResponsible && !c.checkouts.length && !(c.period && mandate) && c.status === 'PENDING' && c.amountCents > 0,
+          openCheckout: link.paymentResponsible ? c.checkouts.filter(q => q.payerId === guardianId && q.status === 'PENDING' && q.checkoutUrl && !['requires_review', 'completed_requires_review'].includes(q.paymentStatus ?? '')).map(q => ({ id: q.groupId ?? q.id, url: q.checkoutUrl! }))[0] ?? null : null,
           canAdjust:
             !c.checkouts.length &&
             !(c.period && mandate) &&
@@ -205,7 +209,7 @@ export class FamilyPaymentsService {
           );
         if (
           await tx.feeCheckout.count({
-            where: { entryId: entry.id, testMode: false },
+            where: { entryId: entry.id, testMode: false, reconciledAt: null },
           })
         )
           throw new BadRequestException(

@@ -1532,6 +1532,11 @@ model DojoPaymentAccount {
 
 /// One attempt to pay a monthly fee online. The school receives the money; Dojirapp keeps feeCents.
 model FeeCheckout {
+  /// All allocations share the root checkout ID. Only the root owns the provider payment ID.
+  groupId String?
+  groupTotalCents Int?
+  reconciledAt DateTime?
+
   provider      FeePaymentProvider @default(MERCADOPAGO)
   checkoutUrl   String?
   testMode      Boolean @default(false)
@@ -1556,6 +1561,7 @@ model FeeCheckout {
   dojo  Dojo        @relation(fields: [dojoId], references: [id], onDelete: Cascade)
   payer User?       @relation("FeeCheckoutPayer", fields: [payerId], references: [id], onDelete: SetNull)
 
+  @@index([groupId])
   @@index([entryId])
   @@index([dojoId, createdAt])
 }
@@ -1697,6 +1703,8 @@ model FamilyLedgerAdjustment {
 }
 
 model StudentFamilyReport {
+  noticePending Boolean @default(false)
+  noticeVersion Int @default(0)
   student User @relation("ReportStudent", fields:[studentId], references:[id], onDelete:Cascade)
   author User @relation("ReportAuthor", fields:[authorId], references:[id], onDelete:Restrict)
   dojo Dojo @relation(fields:[dojoId], references:[id], onDelete:Cascade)
@@ -1713,4 +1721,5 @@ model StudentFamilyReport {
   createdAt DateTime @default(now())
   @@unique([dojoId, studentId, period])
   @@index([studentId, dojoId, publishedAt])
+  @@index([noticePending, publishedAt])
 }

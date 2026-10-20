@@ -216,3 +216,7 @@ export async function getTuuAttempts(dojoId: string) {
 export async function closeTuuSimulation(dojoId: string, checkoutId: string) {
   return (await api.post<{ ok: boolean }>(`/dojos/${dojoId}/payments/tuu/attempts/${checkoutId}/close-simulation`)).data
 }
+
+export async function getPaymentReconciliation(dojoId: string) {
+  return (await api.get<Array<{ id: string; status: string; paymentStatus: string | null }>>(`/dojos/${dojoId}/payments/reconciliation`)).data;
+}

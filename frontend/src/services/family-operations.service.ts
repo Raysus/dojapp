@@ -16,6 +16,8 @@ export type FamilyCharge = {
   paidCents: number;
   discountCents: number;
   canAdjust: boolean;
+  canPayOnline?: boolean;
+  openCheckout?: { id: string; url: string } | null;
   history: Array<{
     kind: string;
     amountCents: number;

@@ -87,6 +87,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     every.unref()
     this.timers.push(first, every)
     const makeups = setInterval(() => void this.runMakeupNotifications(), 60_000)
+    const reports = setInterval(() => void this.runFamilyReportNotifications(), 60_000)
+    reports.unref()
+    this.timers.push(reports)
     const firstMakeups = setTimeout(() => void this.runMakeupNotifications(), 10_000)
     makeups.unref()
     firstMakeups.unref()
@@ -199,6 +202,36 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     } catch (err) {
       this.logger.warn(`Exam notice failed: ${(err as Error).message}`)
     }
+  }
+
+  /** Publication persists the pending flag; retries never republish the report or expose its contents. */
+  async runFamilyReportNotifications() {
+    try {
+      if (!(await this.ensureKeys())) return
+      const reports = await this.prisma.studentFamilyReport.findMany({
+        where: { noticePending: true, publishedAt: { not: null } }, orderBy: { updatedAt: 'asc' }, take: 30,
+      })
+      for (const report of reports) {
+        const membership = await this.prisma.dojoMembership.findUnique({ where: { userId_dojoId: { userId: report.studentId, dojoId: report.dojoId } } })
+        if (membership?.role !== DojoRole.STUDENT) continue
+        const links = await this.prisma.guardianLink.findMany({ where: { studentId: report.studentId, dojoId: report.dojoId }, select: { guardianId: true } })
+        const ids = [...new Set([report.studentId, ...links.map(l => l.guardianId)])]
+        const audience = await this.audience(ids)
+        let delivered = true
+        for (const id of ids) {
+          // Training notifications use the existing exam/progress preference.
+          if (!allowsNotice(audience.prefs.get(id) ?? null, 'exam')) continue
+          const current = await this.prisma.studentFamilyReport.findFirst({ where: { id: report.id, publishedAt: { not: null }, noticePending: true, noticeVersion: report.noticeVersion } })
+          if (!current) break
+          const ok = await this.deliver(id, `report:${report.id}:${report.noticeVersion}:${id}`, {
+            title: 'Nuevo informe del profesor', body: 'Tienes un informe de progreso disponible. Entra para consultarlo.',
+            url: id === report.studentId ? '/student/progreso' : `/familia?hijo=${report.studentId}&dojo=${report.dojoId}&ver=progreso`,
+          }, audience.devices.get(id) ?? [])
+          if (!ok) delivered = false
+        }
+        if (delivered) await this.prisma.studentFamilyReport.updateMany({ where: { id: report.id, noticeVersion: report.noticeVersion }, data: { noticePending: false } })
+      }
+    } catch { this.logger.warn('No se pudo completar la cola de avisos de informes') }
   }
 
   async runDueReminders(now = new Date()) {

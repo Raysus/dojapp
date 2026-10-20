@@ -146,7 +146,7 @@ export default function PushNoticesCard({ role }: { role: string }) {
     <section className="card stack">
       <h2 style={{ margin: 0 }}>Avisos</h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        Clases, recuperaciones, exámenes y mensualidades pueden avisarte aunque la app esté cerrada.
+        Clases, recuperaciones, exámenes, informes y mensualidades pueden avisarte aunque la app esté cerrada.
       </p>
       {loading ? <p className="muted">Cargando…</p> : null}
       <label className="pushToggle">
@@ -173,8 +173,8 @@ export default function PushNoticesCard({ role }: { role: string }) {
           }
         />
         <span>
-          <strong>Examen</strong>
-          <span className="muted">Cuando te llamen a examen.</span>
+          <strong>Exámenes e informes</strong>
+          <span className="muted">Cuando te llamen a examen o el profesor publique un informe.</span>
         </span>
       </label>
       <label className="pushToggle">

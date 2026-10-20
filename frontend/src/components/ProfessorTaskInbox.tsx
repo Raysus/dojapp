@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { listEnrollments } from "../services/enrollment.service";
-import { getTuuAttempts } from "../services/fees.service";
+import { getPaymentReconciliation } from "../services/fees.service";
 import { getDojoConsents } from "../services/consents.service";
 import { listClosureDrafts } from "../platform/classClosureDraft";
 import { listExamDrafts } from "../platform/examOffline";
@@ -65,13 +65,8 @@ export default function ProfessorTaskInbox({
           data.students.filter((s) => s.canParticipate === false).length,
       ),
       professor
-        ? getTuuAttempts(dojoId).then(
-            (rows) =>
-              rows.filter(
-                (r) =>
-                  r.paymentStatus === "requires_review" ||
-                  r.paymentStatus === "completed_requires_review",
-              ).length,
+        ? getPaymentReconciliation(dojoId).then(
+            (rows) => rows.length,
           )
         : Promise.resolve(0),
       loadLocal(),

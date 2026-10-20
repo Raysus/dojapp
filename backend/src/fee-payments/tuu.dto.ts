@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsUUID,
   IsBoolean,
   IsIn,
   IsOptional,
@@ -35,4 +36,9 @@ export class FeeCheckoutDto {
   @IsString()
   @Matches(/^\+?[0-9]{8,15}$/)
   phone?: string;
+}
+
+export class FamilyCheckoutDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ArrayUnique() @IsUUID('4', { each: true })
+  entryIds!: string[];
 }

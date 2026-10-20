@@ -141,7 +141,7 @@ export default function FeePaymentReturnPage() {
     <div className="stack">
       {header}
       <section className="card stack">
-        {result.testMode && result.status === 'PAID' ? (<><h3>Simulación completada</h3><p>Este intento era de prueba. No se abonó dinero a la escuela ni se marcó la deuda como pagada.</p></>) : result.status === 'PAID' ? (
+        {result.paymentStatus === 'completed_requires_review' ? (<><h3>Pago en revisión</h3><p>Hay una diferencia, una devolución o una confirmación adicional que la escuela debe conciliar. Conserva la referencia y evita repetir el pago.</p></>) : result.testMode && result.status === 'PAID' ? (<><h3>Simulación completada</h3><p>Este intento era de prueba. No se abonó dinero a la escuela ni se marcó la deuda como pagada.</p></>) : result.status === 'PAID' ? (
           <>
             <h3>¡Pago recibido!</h3>
             <p>
@@ -160,7 +160,6 @@ export default function FeePaymentReturnPage() {
           </>
         )}
         {result.reference ? <p className="muted">Referencia {provider}: {result.reference}</p> : null}
-        {result.paymentStatus === 'completed_requires_review' ? <div className="alert">El dinero fue confirmado, pero el cobro había cambiado. La escuela debe conciliar este pago; conserva la referencia.</div> : null}
         {result.testMode ? <p className="muted">Ambiente de prueba · sin abono en Caja.</p> : null}
         {result.status === 'PAID' && !result.testMode ? <p className="muted">Registro del pago en Dojirapp. Este comprobante no reemplaza una boleta o factura tributaria.</p> : null}
         {result.status === 'PAID' ? <button className="button secondary" onClick={() => window.print()}>Imprimir comprobante</button> : null}

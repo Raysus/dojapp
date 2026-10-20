@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_android:
+        description: 'Compilar y actualizar la APK (solo cuando se solicite)'
+        type: boolean
+        default: false
 
 concurrency:
   group: dojirapp-${{ github.workflow }}-${{ github.ref }}
@@ -46,6 +51,12 @@ jobs:
       - run: npm test -- --runInBand
       - name: Verify real PostgreSQL class operations
         run: npx tsx scripts/qa-class-operations.ts
+      - name: Verify family payment and report operations
+        run: |
+          npm run build
+          printf 'CREATE DATABASE operations_qa;' | npx prisma db execute --stdin
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx prisma migrate deploy
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa node test/operations-qa.cjs
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
 
@@ -68,7 +79,7 @@ jobs:
   mobile-android:
     name: Build Android app
     needs: [test-frontend]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android == true
     runs-on: ubuntu-latest
     env:
       HAS_RELEASE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}

@@ -1,5 +1,5 @@
 import { TuuPaymentsService } from './tuu-payments.service'
-import { TuuAccountDto, FeeCheckoutDto } from './tuu.dto'
+import { TuuAccountDto, FeeCheckoutDto, FamilyCheckoutDto } from './tuu.dto'
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { DojoRole } from '@prisma/client'
@@ -20,6 +20,24 @@ type MercadoPagoNotification = {
 @UseGuards(JwtAuthGuard, DojoRoleGuard)
 export class DojoPaymentsController {
   constructor(private readonly payments: FeePaymentsService, private readonly tuu: TuuPaymentsService) {}
+
+  @Get('reconciliation')
+  @DojoRoles(DojoRole.PROFESSOR)
+  reconciliation(@Param('dojoId') dojoId: string) { return this.payments.reconciliationList(dojoId) }
+
+  @Post('reconciliation/:checkoutId/verify')
+  @DojoRoles(DojoRole.PROFESSOR)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  reconcile(@Param('dojoId') dojoId: string, @Param('checkoutId') id: string, @Req() req) {
+    return this.payments.reconcile(dojoId, id, req.user.sub)
+  }
+
+  @Post('reconciliation/:checkoutId/close-link')
+  @DojoRoles(DojoRole.PROFESSOR)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  closeLink(@Param('dojoId') dojoId: string, @Param('checkoutId') id: string, @Req() req) {
+    return this.payments.reconcile(dojoId, id, req.user.sub, true)
+  }
 
   @Get('account')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
@@ -112,6 +130,13 @@ export class FeePaymentsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   syncMandate(@Param('mandateId') mandateId: string, @Req() req) {
     return this.payments.syncMandate(mandateId, req.user.sub)
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('families/:dojoId/checkout')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  familyCheckout(@Param('dojoId') dojoId: string, @Req() req, @Body() body: FamilyCheckoutDto) {
+    return this.payments.startFamilyCheckout(dojoId, req.user.sub, body.entryIds)
   }
 
   @UseGuards(JwtAuthGuard)

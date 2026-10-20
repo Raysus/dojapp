@@ -2,7 +2,7 @@
 
 ## Bandeja
 
-Inicio de escuela → Pendientes → Bandeja operativa. Reúne inscripciones con correo verificado pendientes de revisión, alumnos sin aceptación vigente de las dos autorizaciones obligatorias, los últimos intentos Tuu que requieren revisión y borradores locales (cierres/exámenes y asistencias con problemas). Los datos de inscripciones y Tuu solo se consultan para profesores de la escuela. Imagen es opcional; su rechazo no se cuenta como impedimento para participar. Una consulta fallida se muestra como información no disponible, nunca como «todo al día». Actualizar pendientes vuelve a consultar los servicios existentes. Los registros locales corresponden a la cuenta y dispositivo.
+Inicio de escuela → Pendientes → Bandeja operativa. Reúne inscripciones con correo verificado pendientes de revisión, alumnos sin aceptación vigente de las dos autorizaciones obligatorias, los últimos intentos de pago en línea pendientes de conciliación y borradores locales (cierres/exámenes y asistencias con problemas). Los datos de inscripciones y conciliación solo se consultan para profesores de la escuela. Imagen es opcional; su rechazo no se cuenta como impedimento para participar. Una consulta fallida se muestra como información no disponible, nunca como «todo al día». Actualizar pendientes vuelve a consultar los servicios existentes. Los registros locales corresponden a la cuenta y dispositivo.
 
 ## Pautas por grado
 

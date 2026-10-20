@@ -359,7 +359,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         orderBy: [{ status: 'asc' }, { occurredOn: 'desc' }],
         select: { id: true, dojoId: true, period: true, title: true, amountCents: true, status: true, dueOn: true,
           checkouts: { where: { status: 'PAID', testMode: false, paymentStatus: { not: 'completed_requires_review' } }, orderBy: { updatedAt: 'desc' }, take: 1,
-            select: { id: true, provider: true, updatedAt: true } } },
+            select: { id: true, groupId: true, provider: true, updatedAt: true } } },
       }),
       isMarketplaceEnabled()
         ? this.prisma.dojoPaymentAccount.findMany({ where: { dojoId: { in: dojoIds } }, select: { dojoId: true } })
@@ -410,7 +410,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
               id: d.id,
               period: d.period,
               label: d.period ? periodLabel(d.period) : d.title,
-              receipt: d.checkouts?.[0] ? { reference: d.checkouts[0].id, provider: d.checkouts[0].provider, paidAt: d.checkouts[0].updatedAt } : null,
+              receipt: d.checkouts?.[0] ? { reference: d.checkouts[0].groupId ?? d.checkouts[0].id, provider: d.checkouts[0].provider, paidAt: d.checkouts[0].updatedAt } : null,
               amountCents: d.amountCents,
               status: d.status,
               dueOn: d.dueOn ? dayKey(d.dueOn) : null,

@@ -16,12 +16,14 @@ describe('FeePaymentsService', () => {
   const prisma = {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
+    auditEvent: { create: jest.fn() },
     ledgerEntry: { findUnique: jest.fn(), update: jest.fn() },
     guardianLink: { findUnique: jest.fn() },
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
     user: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
     feeMandate: {
+      count: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -72,6 +74,7 @@ describe('FeePaymentsService', () => {
     tuuAccountId: null,
     tuuSecret: null,
     callbackAt: null,
+    groupId: null, groupTotalCents: null, reconciledAt: null,
     status: PaymentStatus.PENDING,
     entryId: 'entry-1',
     dojoId: 'dojo-1',
@@ -98,6 +101,9 @@ describe('FeePaymentsService', () => {
     jest.resetAllMocks();
     prisma.$transaction.mockImplementation(fn => fn(prisma));
     prisma.feeCheckout.count.mockResolvedValue(0);
+    prisma.feeMandate.count.mockResolvedValue(0);
+    prisma.feeCheckout.findUnique.mockResolvedValue(checkout);
+    prisma.feeCheckout.update.mockImplementation(({ data }) => Promise.resolve({ ...checkout, ...data }));
     prisma.user.findUniqueOrThrow.mockResolvedValue({
       accessMode: 'INDEPENDENT',
       birthDate: new Date('1990-01-01'),
@@ -289,7 +295,7 @@ describe('FeePaymentsService', () => {
 
     it('does not open a second payment while the first one settles', async () => {
       prisma.feeCheckout.findMany.mockResolvedValue([checkout])
-      prisma.ledgerEntry.findUnique.mockResolvedValueOnce(entry).mockResolvedValue({ status: LedgerStatus.PENDING, note: null })
+      prisma.ledgerEntry.findUnique.mockResolvedValueOnce(entry).mockResolvedValue({ status: LedgerStatus.PENDING, amountCents: 30000, currency: 'CLP', note: null })
       mp.findPayments.mockResolvedValue([
         { id: 7, status: 'in_process', external_reference: 'chk-1', transaction_amount: 30000 },
       ])
@@ -303,12 +309,12 @@ describe('FeePaymentsService', () => {
       await expect(service.startCheckout('entry-1', 'kid')).resolves.toHaveProperty('url')
     })
 
-    it('marks the attempt failed when Mercado Pago refuses', async () => {
+    it('preserves an ambiguous attempt for reconciliation when preference creation fails', async () => {
       mp.createPreference.mockRejectedValue(new Error('boom'))
       await expect(service.startCheckout('entry-1', 'kid')).rejects.toThrow('boom')
       expect(prisma.feeCheckout.update).toHaveBeenCalledWith({
         where: { id: 'chk-1' },
-        data: { status: PaymentStatus.FAILED },
+        data: { paymentStatus: 'requires_review' },
       })
     })
   })
@@ -316,10 +322,10 @@ describe('FeePaymentsService', () => {
   describe('applyPayment', () => {
     const approved = { id: 991, status: 'approved', external_reference: 'chk-1', transaction_amount: 30000 }
 
-    it('alerts Dojirapp when an already paid fee is paid again', async () => {
+    it('records review when an already paid fee receives another payment', async () => {
       prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PAID, note: 'Efectivo' })
       await service.applyPayment(checkout, approved)
-      expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ subject: '[Dojirapp] Mensualidad pagada dos veces' }))
+      expect(prisma.auditEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: 'payment.review' }) }))
     })
 
     it('stays quiet when the notification and the return page apply the same payment', async () => {
@@ -330,7 +336,7 @@ describe('FeePaymentsService', () => {
     })
 
     it('marks the monthly fee paid on the Chilean day it was approved', async () => {
-      prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PENDING, note: 'Mensualidad' })
+      prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PENDING, amountCents: 30000, currency: 'CLP', note: 'Mensualidad' })
       await service.applyPayment(checkout, {
         id: 991,
         status: 'approved',
@@ -368,7 +374,7 @@ describe('FeePaymentsService', () => {
       expect(prisma.ledgerEntry.update).not.toHaveBeenCalled()
     })
 
-    it('reopens the fee when the payment is refunded', async () => {
+    it('keeps a refund for review without automatically recreating a debt', async () => {
       prisma.ledgerEntry.findUnique.mockResolvedValue({
         status: LedgerStatus.PAID,
         note: 'Mensualidad · Pagada con Mercado Pago',
@@ -377,17 +383,15 @@ describe('FeePaymentsService', () => {
         { ...checkout, status: PaymentStatus.PAID, paymentId: '991' },
         { id: 991, status: 'refunded', external_reference: 'chk-1', transaction_amount: 30000 },
       )
-      expect(prisma.ledgerEntry.update).toHaveBeenCalledWith({
-        where: { id: 'entry-1' },
-        data: { status: LedgerStatus.PENDING, paidOn: null, note: 'Mensualidad' },
-      })
+      expect(prisma.ledgerEntry.update).not.toHaveBeenCalled()
+      expect(prisma.feeCheckout.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ paymentStatus: 'completed_requires_review' }) }))
     })
   })
 
   it('reads notifications with the school token', async () => {
     prisma.feeCheckout.findUnique.mockResolvedValue(checkout)
     prisma.dojoPaymentAccount.findUnique.mockResolvedValue(connectedAccount())
-    prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PENDING, note: null })
+    prisma.ledgerEntry.findUnique.mockResolvedValue({ status: LedgerStatus.PENDING, amountCents: 30000, currency: 'CLP', note: null })
     mp.getPayment.mockResolvedValue({
       id: 5,
       status: 'approved',
