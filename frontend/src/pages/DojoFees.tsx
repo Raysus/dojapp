@@ -1,3 +1,4 @@
+import PaymentFinanceReport from '../components/PaymentFinanceReport'
 import PaymentReconciliation from '../components/PaymentReconciliation';
 import FamilyPaymentManager from '../components/FamilyPaymentManager';
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -417,7 +418,7 @@ export default function DojoFees() {
       ) : null}
 
       {dojoId && data ? <FamilyPaymentManager dojoId={dojoId} agreements={data.agreements} /> : null}
-      {dojoId ? <><OnlineFeesCard dojoId={dojoId} /><PaymentReconciliation dojoId={dojoId} /></> : null}
+      {dojoId ? <><OnlineFeesCard dojoId={dojoId} /><PaymentReconciliation dojoId={dojoId} /><PaymentFinanceReport dojoId={dojoId} /></> : null}
 
       {data.configured && data.students.length ? (
         <section className="stack">

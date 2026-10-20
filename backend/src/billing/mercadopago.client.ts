@@ -87,6 +87,11 @@ export type CreatePreferenceInput = {
 }
 
 export type MpPayment = {
+  fee_details?: Array<{ type?: string; amount?: number; fee_payer?: string }>
+  charges_details?: Array<{ name?: string; amounts?: { original?: number; refunded?: number } }>
+  transaction_details?: { net_received_amount?: number }
+  transaction_amount_refunded?: number
+  live_mode?: boolean
   id: number | string
   status: string
   status_detail?: string

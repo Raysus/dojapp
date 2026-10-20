@@ -67,6 +67,7 @@ describe('FeePaymentsService', () => {
     dojo: { name: 'Isshin Akira Kan' },
   }
   const checkout = {
+    financeSnapshot: null,
     id: 'chk-1',
     provider: FeePaymentProvider.MERCADOPAGO,
     checkoutUrl: null,

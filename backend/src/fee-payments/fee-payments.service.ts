@@ -1,3 +1,4 @@
+import { paymentFinanceSnapshot } from './payment-finance'
 import { randomUUID } from 'node:crypto'
 import { isMinor } from '../authorization/student-access'
 import { FamilyAccessService } from '../authorization/family-access.service'
@@ -544,6 +545,9 @@ export class FeePaymentsService {
         }
         return root
       }
+      if (root.paymentId === String(payment.id)) {
+        await tx.feeCheckout.update({ where: { id: rootId }, data: { financeSnapshot: paymentFinanceSnapshot(payment) } })
+      }
       if (
         root.status === 'PAID' &&
         !['refunded', 'charged_back'].includes(payment.status)
@@ -598,7 +602,7 @@ export class FeePaymentsService {
       })
       const updated = await tx.feeCheckout.update({
         where: { id: rootId },
-        data: { paymentId: String(payment.id) },
+        data: { paymentId: String(payment.id), financeSnapshot: paymentFinanceSnapshot(payment) },
       })
       await tx.auditEvent.create({
         data: {
@@ -610,6 +614,18 @@ export class FeePaymentsService {
         },
       })
       return updated
+    })
+  }
+
+  async refreshFinance(checkout: FeeCheckout) {
+    const payment = await this.mp.getPayment(await this.sellerToken(checkout.dojoId), checkout.paymentId!)
+    if (String(payment.id) !== checkout.paymentId || payment.currency_id !== 'CLP' ||
+        Number(payment.transaction_amount) !== (checkout.groupTotalCents ?? checkout.amountCents))
+      throw new BadRequestException('El pago consultado no coincide con la operación')
+    // This refresh never changes debts, payment status or school balances.
+    await this.prisma.feeCheckout.updateMany({
+      where: { id: checkout.id, paymentId: checkout.paymentId },
+      data: { financeSnapshot: paymentFinanceSnapshot(payment) },
     })
   }
 
@@ -1057,7 +1073,9 @@ export class FeePaymentsService {
         return tx.feeCheckout.update({ where: { id: checkout.id }, data: { paymentStatus: 'completed_requires_review', reconciledAt: null } })
       }
       const reversed = ['refunded', 'charged_back'].includes(payment.status)
-      if (current.status === PaymentStatus.PAID && !reversed) return current
+      if (current.status === PaymentStatus.PAID && !reversed) {
+        return tx.feeCheckout.update({ where: { id: current.id }, data: { financeSnapshot: paymentFinanceSnapshot(payment) } })
+      }
       const entry = await tx.ledgerEntry.findUnique({
         where: { id: checkout.entryId },
       })
@@ -1076,6 +1094,7 @@ export class FeePaymentsService {
           status: reversed ? current.status : status,
           paymentStatus: review ? 'completed_requires_review' : payment.status,
           paymentId,
+          financeSnapshot: paymentFinanceSnapshot(payment),
           ...(review ? { reconciledAt: null } : {}),
         },
       })
@@ -1189,6 +1208,7 @@ export class FeePaymentsService {
           studentId,
           payerId,
           amountCents: fee.amount!,
+          requestedFeeCents: marketplaceFee(fee.amount!),
           currency: fee.currency,
         },
       })
@@ -1368,9 +1388,14 @@ export class FeePaymentsService {
     const existing = await this.prisma.feeCheckout.findFirst({
       where: { paymentId: String(payment.payment.id ?? payment.id) },
     })
-    if (existing) return
+    if (existing) {
+      try { await this.refreshFinance(existing) } catch { this.logger.warn('No se pudo actualizar el detalle financiero del cobro automático') }
+      return
+    }
 
-    const feeCents = marketplaceFee(amount)
+    const feeCents = mandate.requestedFeeCents == null
+      ? marketplaceFee(amount)
+      : Math.round(amount * mandate.requestedFeeCents / mandate.amountCents)
     const checkout = await this.prisma.feeCheckout.create({
       data: {
         entryId: entry.id,
@@ -1398,6 +1423,7 @@ export class FeePaymentsService {
         date_approved: payment.debit_date ?? payment.date_created ?? null,
       },
     )
+    try { await this.refreshFinance(checkout) } catch { this.logger.warn('Cobro automático registrado con desglose financiero sin confirmar') }
     const row = await this.prisma.ledgerEntry.findUnique({
       where: { id: entry.id },
       select: { note: true },
@@ -1501,11 +1527,11 @@ export class FeePaymentsService {
     token: string,
     body: Parameters<MercadoPagoClient['createPreapproval']>[0],
   ) {
+    // Never retry without the platform fee: a provider rejection must be visible.
     try {
       return await this.mp.createPreapproval(body, token)
     } catch {
-      const { marketplace_fee: _fee, ...withoutFee } = body
-      return this.mp.createPreapproval(withoutFee, token)
+      throw new BadRequestException('No se pudo activar el cobro automático con la comisión de Dojirapp. No se reintentará sin comisión. Usa el pago manual en línea y revisa el estado antes de volver a intentarlo.')
     }
   }
 

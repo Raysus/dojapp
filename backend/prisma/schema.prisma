@@ -1535,6 +1535,8 @@ model DojoPaymentAccount {
 
 /// One attempt to pay a monthly fee online. The school receives the money; Dojirapp keeps feeCents.
 model FeeCheckout {
+  /// Sanitized provider fee breakdown; never proof of bank settlement.
+  financeSnapshot Json?
   /// All allocations share the root checkout ID. Only the root owns the provider payment ID.
   groupId String?
   groupTotalCents Int?
@@ -1571,6 +1573,7 @@ model FeeCheckout {
 
 /// Family authorized a monthly Mercado Pago charge for one student's fee. Money goes to the school's account.
 model FeeMandate {
+  requestedFeeCents Int?
   id           String           @id @default(uuid())
   status       FeeMandateStatus @default(PENDING)
   dojoId       String

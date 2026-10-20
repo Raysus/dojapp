@@ -73,6 +73,7 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       <h3>Mercado Pago · conexión sencilla</h3>
       {returned ? <div className={`alert ${returned.tone}`}>{returned.text}</div> : null}
       {error ? <div className="alert error">{error}</div> : null}
+      <p className="muted">En Mensualidades, «Lo que recibe tu escuela» separa el monto bruto, las comisiones y el neto. Los importes se muestran sin confirmar hasta contar con el detalle de Mercado Pago. Si el proveedor no permite incluir la comisión de Dojirapp en el cobro automático, no se activa por una vía sin comisión; la familia puede pagar manualmente en línea.</p>
       {state.account ? (
         <>
           <p>

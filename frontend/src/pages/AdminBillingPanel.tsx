@@ -1,3 +1,4 @@
+import PaymentFinanceReport from '../components/PaymentFinanceReport'
 import { useEffect, useState } from 'react'
 import { formatPlanPrice } from '../brand'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
@@ -60,6 +61,7 @@ export default function AdminBillingPanel() {
 
   return (
     <section className="stack">
+      <PaymentFinanceReport />
       {error ? (
         <div className="alert error" role="alert">
           {error}
