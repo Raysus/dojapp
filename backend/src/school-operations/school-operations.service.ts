@@ -250,7 +250,7 @@ export class SchoolOperationsService {
       body: r.body,
       publishedAt: r.publishedAt,
       readAt: r.receipts[0]?.readAt ?? null,
-      canConfirm: !access.staff,
+      canConfirm: r.active && r.receipts.length > 0,
     }))
   }
   async publish(dojoId: string, actorId: string, dto: PublishAnnouncementDto) {

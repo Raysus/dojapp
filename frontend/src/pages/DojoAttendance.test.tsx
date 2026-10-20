@@ -20,6 +20,7 @@ vi.mock('../components/ClassClosurePanel', () => ({ default: () => null }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: vi.fn(), getNetworkErrorMessage: () => null }));
 vi.mock('../services/professor.service', () => ({ getAttendanceForDate: vi.fn(), markAttendance: vi.fn() }));
 vi.mock('../services/schedule.service', () => ({ getDojoSchedule: vi.fn() }));
+vi.mock('../services/schoolOperations.service', () => ({ readCalendar: vi.fn().mockResolvedValue([]), operationsPath: (id: string) => `/dojos/${id}/operations`, CALENDAR_CHANGED: 'dojirapp:calendar-changed' }));
 vi.mock('../services/lessonPlans.service', () => ({ getClassPlan: vi.fn() }));
 vi.mock('../components/lessonPlan/ClassPlanPanel', () => ({ default: () => null }));
 

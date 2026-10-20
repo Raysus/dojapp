@@ -79,7 +79,7 @@ export default function SchoolAnnouncements({
       >
         Comunicados de la escuela{pending ? ` · ${pending} sin confirmar` : ''}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role={online ? "alert" : "status"}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {open && (
         <>

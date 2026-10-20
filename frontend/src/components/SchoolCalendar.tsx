@@ -90,7 +90,7 @@ export default function SchoolCalendar({
         horario semanal se conserva para las demás fechas. Una suspensión de
         toda la escuela tiene prioridad sobre los horarios especiales.
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role={online ? "alert" : "status"}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!rows && !error ? (
         <p>Consultando cambios…</p>
