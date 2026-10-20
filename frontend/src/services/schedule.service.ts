@@ -25,7 +25,7 @@ export type MyScheduleBlock = {
   dojoId: string;
   dojoName: string;
   slots: ClassSlot[];
-  next: { slotId: string; date: string } | null;
+  next: { slotId: string; date: string; startTime?: string; name?: string; note?: string | null } | null;
 };
 
 export const getDojoSchedule = async (dojoId: string) =>

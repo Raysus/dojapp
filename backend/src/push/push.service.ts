@@ -1,3 +1,5 @@
+import { calendarChanges, sessionOverride } from '../school-operations/class-calendar'
+import { nowInChile } from '../schedule/schedule.util'
 import {
   guardianManaged,
   isMinor,
@@ -318,7 +320,10 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       if (!(await this.ensureKeys())) return
       const hour = chileHour(now)
       const slot = classSlot(hour)
-      if (slot) await this.remindClasses(reminderDay(now, slot), slot)
+      if (slot) {
+        await this.remindClasses(reminderDay(now, slot), slot)
+        await this.remindWeeklyClasses(reminderDay(now, slot), slot, now)
+      }
       if (wantsFeeReminder(hour)) {
         await this.remindFees(todayInChile(now))
         await this.remindConsents(now)
@@ -489,7 +494,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
               })
               .then((row) => row?.role === DojoRole.STUDENT))
           ) {
-            const [slot, links] = await Promise.all([
+            const [baseSlot, links] = await Promise.all([
               this.prisma.classSlot.findFirst({
                 where: { id: event.makeupSlotId, dojoId: notice.dojoId },
               }),
@@ -498,6 +503,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                 select: { guardianId: true },
               }),
             ])
+            const changes = await calendarChanges(this.prisma, [notice.dojoId], event.makeupDate.toISOString().slice(0, 10), event.makeupDate.toISOString().slice(0, 10))
+            const slot = baseSlot ? sessionOverride({ ...baseSlot, id: event.makeupSlotId, dojoId: notice.dojoId }, event.makeupDate.toISOString().slice(0, 10), changes) : null
+            if (baseSlot && !slot && event.state === 'CONFIRMED') {
+              await this.prisma.makeupNotification.update({ where: { id: event.id }, data: { processedAt: new Date() } })
+              continue
+            }
             const audience = await this.audience([
               notice.studentId,
               ...links.map((link) => link.guardianId),
@@ -555,6 +566,37 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       )
     } finally {
       this.makeupRunning = false
+    }
+  }
+
+  private async remindWeeklyClasses(day: string, when: 'eve' | 'day', now: Date) {
+    const weekday = new Date(day).getUTCDay() || 7
+    const slots = await this.prisma.classSlot.findMany({ where: { archivedAt: null, weekday }, include: { dojo: { select: { name: true } } } })
+    if (!slots.length) return
+    const dojoIds = [...new Set(slots.map(s => s.dojoId))]
+    const changes = await calendarChanges(this.prisma, dojoIds, day, day)
+    const effective = slots.map(s => sessionOverride(s, day, changes)).filter((s): s is NonNullable<typeof s> => !!s && (day !== nowInChile(now).date || s.startTime > nowInChile(now).time))
+    if (!effective.length) return
+    const members = await this.prisma.dojoMembership.findMany({ where: { dojoId: { in: dojoIds }, role: 'STUDENT' }, select: { userId: true, dojoId: true } })
+    const [links, makeups] = await Promise.all([
+      this.prisma.guardianLink.findMany({ where: { OR: members.map(m => ({ studentId: m.userId, dojoId: m.dojoId })) }, select: { guardianId: true, studentId: true, dojoId: true } }),
+      this.prisma.absenceNotice.findMany({ where: { dojoId: { in: dojoIds }, status: 'JUSTIFIED', OR: [{ makeupDate: parseDay(day), makeupStatus: 'CONFIRMED' }, { date: parseDay(day) }] }, select: { dojoId: true, studentId: true, makeupSlotId: true, makeupStatus: true, makeupDate: true, date: true, slotId: true } }),
+    ])
+    const targets = new Map<string, { userId: string; dojoId: string; dojoName: string; classes: Set<string>; guardian: boolean }>()
+    for (const member of members) for (const session of effective.filter(s => s.dojoId === member.dojoId && !makeups.some(m => m.studentId === member.userId && m.dojoId === s.dojoId && m.date.toISOString().slice(0, 10) === day && (!m.slotId || m.slotId === s.id)) && (!s.rosterConfigured || s.studentIds.includes(member.userId) || makeups.some(m => m.studentId === member.userId && m.dojoId === s.dojoId && m.makeupSlotId === s.id && m.makeupStatus === 'CONFIRMED' && m.makeupDate?.toISOString().slice(0, 10) === day)))) {
+      for (const userId of new Set([member.userId, ...links.filter(l => l.studentId === member.userId && l.dojoId === member.dojoId).map(l => l.guardianId)])) {
+        const key = `${userId}:${member.dojoId}`, target = targets.get(key) ?? { userId, dojoId: member.dojoId, dojoName: session.dojo.name, classes: new Set<string>(), guardian: userId !== member.userId }
+        target.classes.add(`${session.name} ${session.startTime}${session.calendarNote ? ' · Horario actualizado' : ''}`); targets.set(key, target)
+      }
+    }
+    const audience = await this.audience([...new Set([...targets.values()].map(t => t.userId))])
+    for (const target of targets.values()) {
+      if (!allowsNotice(audience.prefs.get(target.userId) ?? null, 'class')) continue
+      await this.deliver(target.userId, `weekly-class:${target.dojoId}:${target.userId}:${day}:${when}`, {
+        title: when === 'eve' ? 'Clases de mañana' : 'Clases de hoy',
+        body: `${target.dojoName} · ${[...target.classes].join(' · ')}`.slice(0, 250),
+        url: target.guardian ? '/familia?ver=agenda' : '/student/clases',
+      }, audience.devices.get(target.userId) ?? [])
     }
   }
 

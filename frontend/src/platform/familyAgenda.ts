@@ -7,7 +7,7 @@ export type AgendaGroup = AgendaItem & { members: AgendaItem[] }
 export function groupAgenda(items: AgendaItem[]): AgendaGroup[] {
   const groups = new Map<string, AgendaGroup>()
   for (const item of items) {
-    const key = item.sharedKey && ['CLASS', 'EVENT'].includes(item.kind)
+    const key = item.sharedKey && ['CLASS', 'EVENT', 'CLASS_CANCELLED'].includes(item.kind)
       ? JSON.stringify([item.dojoId, item.sharedKey, item.date, item.time]) : item.id
     const group = groups.get(key)
     if (group) {
@@ -47,9 +47,10 @@ export function agendaCalendar(groups: AgendaGroup[]) {
     if (!group.date) { skipped++; continue }
     const start = group.time ? chileInstant(group.date, group.time) : null
     if (group.time && !start) { skipped++; continue }
-    const uid = group.sharedKey ? `${group.dojoId}:${group.sharedKey}:${group.date}` : group.id
+    const uid = group.sharedKey ? `${group.dojoId}:${group.sharedKey.replace(/^cancelled:/, 'class:')}:${group.date}` : group.id
     lines.push('BEGIN:VEVENT', `UID:${encodeURIComponent(uid)}@dojirapp.cl`, `DTSTAMP:${stamp(new Date())}`,
       `SUMMARY:${escapeIcs(group.title)}`,
+      ...(group.kind === 'CLASS_CANCELLED' ? ['STATUS:CANCELLED'] : []),
       `DESCRIPTION:${escapeIcs(`${group.members.map(m => m.childName).join(', ')} · ${group.dojoName}\n${group.detail}\nCopia exportada de Dojirapp. Revisa cambios y confirmaciones en la app.`)}`)
     if (start) {
       lines.push(`DTSTART:${stamp(start)}`)

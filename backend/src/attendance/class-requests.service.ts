@@ -1,3 +1,4 @@
+import { calendarChanges, sessionOverride } from '../school-operations/class-calendar'
 import { queueMakeupNotification } from './makeup-notification'
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { createHash } from 'node:crypto'
@@ -40,7 +41,8 @@ export class ClassRequestsService {
       this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED' }, select: { studentId: true, makeupSlotId: true } }),
     ])
     const active = new Set(members.map(m => m.userId))
-    const result = slots.filter(s => value !== today.date || s.startTime > today.time).map(s => {
+    const changes = await calendarChanges(this.prisma, [dojoId], value, value)
+    const result = slots.map(s => sessionOverride(s, value, changes)).filter((s): s is NonNullable<typeof s> => !!s && (value !== today.date || s.startTime > today.time)).map(s => {
       const assigned = s.rosterConfigured ? s.studentIds.filter(id => active.has(id)) : [...active]
       const booked = confirmed.filter(n => n.makeupSlotId === s.id && active.has(n.studentId)).map(n => n.studentId)
       const occupied = new Set([...assigned, ...booked]).size
@@ -69,6 +71,7 @@ export class ClassRequestsService {
   private async slot(dojoId: string, slotId: string, date: Date, tx: Prisma.TransactionClient) {
     const slot = await tx.classSlot.findFirst({ where: { id: slotId, dojoId, archivedAt: null } })
     if (!slot) throw new BadRequestException('La clase ya no está disponible')
+    if (await tx.classException.findFirst({ where: { dojoId, date, active: true, status: 'CANCELLED', slotId: { in: ['', slotId] } } })) throw new BadRequestException('Esta sesión está suspendida. Elige otra fecha o clase')
     if (slot.weekday !== (date.getUTCDay() || 7)) throw new BadRequestException('La clase no corresponde al día elegido')
     return slot
   }

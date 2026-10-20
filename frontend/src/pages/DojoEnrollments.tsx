@@ -1,3 +1,4 @@
+import EnrollmentStage, { ENROLLMENT_STAGES } from '../components/EnrollmentStage';
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/axios";
@@ -15,7 +16,7 @@ import { apiErrorMessage } from "../utils/apiError";
 const LABEL = {
   PENDING_EMAIL: "Falta confirmar correo",
   PENDING_REVIEW: "Pendiente de revisión",
-  APPROVED: "Aprobada",
+  APPROVED: "Matriculada",
   REJECTED: "Rechazada",
 };
 export default function DojoEnrollments() {
@@ -24,6 +25,8 @@ export default function DojoEnrollments() {
     ReturnType<typeof getEnrollmentSettings>
   > | null>(null);
   const [rows, setRows] = useState<EnrollmentRow[]>([]);
+  const [stageFilter, setStageFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [grades, setGrades] = useState<Array<{ id: string; name: string }>>([]);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -32,6 +35,7 @@ export default function DojoEnrollments() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
+    setError(null);
     try {
       const [s, r, g] = await Promise.all([
         getEnrollmentSettings(dojoId),
@@ -214,12 +218,15 @@ export default function DojoEnrollments() {
       ) : null}
       <section className="stack">
         <h2>Solicitudes</h2>
+        <p className="muted">Hasta 200 solicitudes más recientes. El correo y las autorizaciones siguen siendo obligatorios antes de matricular.</p>
+        <label className="fieldLabel">Buscar estudiante o responsable<input className="input" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label className="fieldLabel">Filtrar por etapa<select className="input" value={stageFilter} onChange={e => setStageFilter(e.target.value)}><option value="">Todas las solicitudes cargadas</option><option value="PENDING_EMAIL">Falta confirmar correo</option>{Object.entries(ENROLLMENT_STAGES).map(([value, label]) => <option key={value} value={value}>{label} ({rows.filter(r => r.status === 'PENDING_REVIEW' && (r.reviewStage ?? 'NEW') === value).length})</option>)}<option value="APPROVED">Matriculadas</option><option value="REJECTED">Rechazadas</option></select></label>
         {!rows.length && settings ? <p>No hay solicitudes todavía.</p> : null}
-        {rows.map((row) => (
+        {rows.filter(row => (!stageFilter || (row.status === 'PENDING_REVIEW' ? (row.reviewStage ?? 'NEW') : row.status) === stageFilter) && `${row.studentName} ${row.contactName}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))).map((row) => (
           <article className="card stack" key={row.id}>
             <div>
               <h3>{row.studentName}</h3>
-              <span className="pill">{LABEL[row.status]}</span>
+              <span className="pill">{row.status === 'PENDING_REVIEW' ? ENROLLMENT_STAGES[row.reviewStage ?? 'NEW'] : LABEL[row.status]}</span>
               <p className="muted">
                 {new Date(row.createdAt).toLocaleString("es-CL")}
               </p>
@@ -256,6 +263,8 @@ export default function DojoEnrollments() {
                 ? "Autorizada"
                 : "No autorizada"}
             </p>
+            {row.trialDate && <p>Prueba coordinada: {new Date(row.trialDate).toLocaleDateString('es-CL', { timeZone: 'UTC' })}.</p>}
+            <EnrollmentStage dojoId={dojoId} row={row} onUpdated={load} />
             {row.status === "PENDING_REVIEW" ? (
               <>
                 <label className="fieldLabel">
@@ -286,10 +295,11 @@ export default function DojoEnrollments() {
                     }
                   />
                 </label>
+                {row.reviewStage !== 'READY' && <p className="muted">Guarda primero la etapa «Lista para matricular» cuando hayas revisado los pendientes.</p>}
                 <div className="actionBar">
                   <button
                     className="button"
-                    disabled={busy || !choices[row.id]}
+                    disabled={busy || !choices[row.id] || row.reviewStage !== "READY"}
                     onClick={() => void review(row, "APPROVED")}
                   >
                     Aprobar matrícula

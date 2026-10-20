@@ -1,3 +1,5 @@
+import { EnrollmentStageDto } from './enrollment.dto';
+import { nowInChile } from '../schedule/schedule.util';
 import {
   BadRequestException,
   ConflictException,
@@ -288,6 +290,24 @@ export class EnrollmentService {
       take: 200,
     });
   }
+  async updateStage(dojoId: string, id: string, actorId: string, dto: EnrollmentStageDto) {
+    await this.authz.assertProfessorInDojo(actorId, dojoId);
+    const trialDate = dto.trialDate ? new Date(dto.trialDate) : null;
+    if (trialDate && (!Number.isFinite(trialDate.getTime()) || trialDate.toISOString().slice(0, 10) !== dto.trialDate)) throw new BadRequestException('La fecha de prueba no es válida');
+    if (dto.stage === 'TRIAL' && (!trialDate || dto.trialDate! < nowInChile().date)) throw new BadRequestException('Elige una fecha de prueba desde hoy');
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
+      const row = await tx.enrollmentRequest.findFirst({ where: { id, dojoId } });
+      if (!row || row.status !== 'PENDING_REVIEW' || !row.verifiedAt) throw new ConflictException('Solo se pueden organizar solicitudes verificadas pendientes de revisión');
+      if (dto.stage === 'TRIAL' || dto.stage === 'READY') {
+        const decisions = row.decisions as unknown as Array<{ kind: string; version: string; granted: boolean }>;
+        if (!Array.isArray(decisions) || REQUIRED_CONSENTS.some(kind => !decisions.some(d => d.kind === kind && d.granted === true && d.version === CONSENT_VERSIONS[kind]))) throw new ConflictException('Faltan autorizaciones obligatorias vigentes. Se necesita una nueva solicitud');
+      }
+      await tx.enrollmentRequest.update({ where: { id }, data: { reviewStage: dto.stage, trialDate: dto.stage === 'TRIAL' ? trialDate : row.trialDate, stageNote: dto.note?.trim() || null, stageUpdatedAt: new Date() } });
+      await tx.auditEvent.create({ data: { dojoId, actorId, entity: 'ENROLLMENT', entityId: id, action: 'ENROLLMENT_STAGE', summary: `Etapa de inscripción: ${dto.stage}` } });
+      return { ok: true };
+    });
+  }
   async review(
     dojoId: string,
     id: string,
@@ -317,6 +337,7 @@ export class EnrollmentService {
           throw new ConflictException(
             'La solicitud debe tener correo verificado y estar pendiente de revisión',
           );
+        if (dto.status === 'APPROVED' && request.reviewStage !== 'READY') throw new ConflictException('Marca la solicitud como lista para matricular antes de aprobar');
         if (dto.status === 'REJECTED') {
           await tx.enrollmentRequest.update({
             where: { id },

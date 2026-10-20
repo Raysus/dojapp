@@ -1,3 +1,4 @@
+import { nowInChile } from '../schedule/schedule.util';
 import {
   assertParticipation,
   participationState,
@@ -79,6 +80,8 @@ export class AttendanceService {
       dojoId,
       items.map((item) => item.slotId ?? ''),
     )
+    const cancelled = await this.prisma.classException.findMany({ where: { dojoId, active: true, status: 'CANCELLED', date: { in: [...new Set(items.map(item => item.date?.toISOString().slice(0, 10) ?? nowInChile().date))].map(d => new Date(d)) } } })
+    if (items.some(item => cancelled.some(c => c.date.toISOString().slice(0, 10) === (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) && (!c.slotId || c.slotId === item.slotId)))) throw new ConflictException('La sesión fue suspendida. Actualiza el calendario antes de enviar esta asistencia')
     const scheduled = items.filter(item => item.slotId)
     if (scheduled.length) {
       const slots = await this.prisma.classSlot.findMany({

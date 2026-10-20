@@ -1,3 +1,4 @@
+import SchoolCalendar from '../components/SchoolCalendar';
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
@@ -175,6 +176,7 @@ export default function DojoSchedule() {
       ) : null}
       {notice ? <div className="alert success">{notice}</div> : null}
 
+      <SchoolCalendar key={dojoId} dojoId={dojoId ?? ''} manage slots={slots} />
       {!loading && studentsReady && students.some(student => !slots.some(slot => !slot.rosterConfigured || slot.studentIds.includes(student.id) || slot.waitlistStudentIds?.includes(student.id))) && <div className="card stack"><h3>Alumnos sin grupo asignado</h3><p>Estos alumnos no tienen una clase asignada ni están en espera. Abre «Alumnos» en una clase para agregarlos.</p><p>{students.filter(student => !slots.some(slot => !slot.rosterConfigured || slot.studentIds.includes(student.id) || slot.waitlistStudentIds?.includes(student.id))).map(s => s.name).join(', ')}</p></div>}
       {!loading && slots.some(s => !s.rosterConfigured) && <p className="alert">Hay clases abiertas a toda la escuela. Configura sus alumnos para que las familias vean solo los grupos correspondientes. El nombre «Infantil» o «Adultos» no asigna alumnos automáticamente.</p>}
       <div className="card">

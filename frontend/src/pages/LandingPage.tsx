@@ -12,7 +12,7 @@ import '../styles/landing.css'
 
 const BENEFITS = [
   { icon: <IconCheck />, title: 'Organiza tus clases', text: 'Pasa asistencia y encuentra lo que tienes pendiente, sin buscar entre mensajes.' },
-  { icon: <IconUser />, title: 'Mantén informadas a las familias', text: 'Alumnos y apoderados consultan horarios, material y avances desde su cuenta.' },
+  { icon: <IconUser />, title: 'Mantén informadas a las familias', text: 'Alumnos y apoderados consultan horarios, material, avances y comunicados desde su cuenta.' },
   { icon: <IconDojo />, title: 'Ten claros los pagos', text: 'Reúne los saldos de los hermanos y registra abonos y descuentos con su historial.' },
 ]
 const QUESTIONS = [

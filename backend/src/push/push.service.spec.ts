@@ -43,6 +43,9 @@ describe('PushService', () => {
     pushVapidKey: { findUnique: jest.fn(), create: jest.fn() },
     dojo: { findUnique: jest.fn() },
     dojoEvent: { findMany: jest.fn() },
+    classSlot: { findMany: jest.fn() },
+    classException: { findMany: jest.fn() },
+    absenceNotice: { findMany: jest.fn() },
     dojoMembership: { findMany: jest.fn() },
     ledgerEntry: { findMany: jest.fn() },
     guardianLink: { findMany: jest.fn() },
@@ -50,6 +53,9 @@ describe('PushService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    prisma.classSlot.findMany.mockResolvedValue([])
+    prisma.classException.findMany.mockResolvedValue([])
+    prisma.absenceNotice.findMany.mockResolvedValue([])
     process.env.VAPID_PUBLIC_KEY = keys.publicKey
     process.env.VAPID_PRIVATE_KEY = keys.privateKey
     prisma.pushDelivery.create.mockResolvedValue({ id: 'delivery' })

@@ -1,3 +1,4 @@
+import SchoolAnnouncements from './SchoolAnnouncements';
 import MonthlyOverview from './MonthlyOverview';
 import ClassPreparation from './ClassPreparation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -727,7 +728,8 @@ export default function ProfessorDashboard() {
       </section>
 
       {leadsSchool ? <EmailVerifyNotice /> : null}
-      <ClassPreparation dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
+      <SchoolAnnouncements key={selectedDojo} dojoId={selectedDojo} manage={leadsSchool} />
+      <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
       {leadsSchool ? <><MonthlyOverview key={selectedDojo} dojoId={selectedDojo} /><SetupChecklist dojoId={selectedDojo} /></> : null}
 
       <section className="stack" style={{ gap: 10 }}>

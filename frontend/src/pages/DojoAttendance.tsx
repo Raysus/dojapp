@@ -1,3 +1,4 @@
+import SchoolCalendar from '../components/SchoolCalendar';
 import { useAuth } from '../auth/AuthContext';
 import { syncAttendanceDrafts } from '../services/attendanceSync.service';
 import ClassClosurePanel from '../components/ClassClosurePanel';
@@ -616,6 +617,7 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
         back={schoolBack(dojoId)}
       />
 
+      {dojoId && <SchoolCalendar key={dojoId} dojoId={dojoId} />}
       <div className="card">
         <div className="stat-grid">
           <div>

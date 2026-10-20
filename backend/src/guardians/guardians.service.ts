@@ -1,3 +1,4 @@
+import { calendarChanges, sessionOverride } from '../school-operations/class-calendar'
 import { nowInChile } from '../schedule/schedule.util'
 import { BudoService } from '../budo/budo.service'
 import { DojoContentsService } from '../contents/dojo-contents.service'
@@ -318,6 +319,7 @@ export class GuardiansService {
           }),
         ])
       : [[], []]
+    const changes = await calendarChanges(this.prisma, dojoIds, today.date, until)
     const items: Array<{
       id: string
       sharedKey?: string
@@ -350,9 +352,11 @@ export class GuardiansService {
           )
           const date = day.toISOString().slice(0, 10)
           const weekday = day.getUTCDay() || 7
-          for (const slot of slots.filter(
+          for (const baseSlot of slots.filter(
             (s) => s.dojoId === dojo.dojoId && s.weekday === weekday,
           )) {
+            const effective = sessionOverride(baseSlot, date, changes)
+            const slot = effective ?? baseSlot
             const makeup = notices.some(
               (a) =>
                 a.makeupStatus === 'CONFIRMED' &&
@@ -362,6 +366,11 @@ export class GuardiansService {
             const assigned =
               !slot.rosterConfigured ||
               slot.studentIds.includes(child.studentId)
+            if (!effective && (assigned || makeup)) {
+              const note = changes.find(c => c.dojoId === dojo.dojoId && c.date.toISOString().slice(0, 10) === date && (!c.slotId || c.slotId === slot.id) && c.status === 'CANCELLED')?.note ?? ''
+              items.push({ ...base, id: `cancelled:${child.studentId}:${slot.id}:${date}`, sharedKey: `cancelled:${slot.id}:${date}`, kind: 'CLASS_CANCELLED', title: `Clase suspendida · ${slot.name}`, date, time: slot.startTime, detail: note, view: 'clases' })
+              continue
+            }
             if (
               (!assigned && !makeup) ||
               (offset === 0 && slot.startTime <= today.time)
@@ -385,7 +394,7 @@ export class GuardiansService {
               title: slot.name,
               date,
               time: slot.startTime,
-              detail: makeup ? 'Recuperación confirmada' : 'Clase programada',
+              detail: [makeup ? 'Recuperación confirmada' : 'Clase programada', effective?.calendarNote].filter(Boolean).join(' · '),
               view: 'clases',
             })
           }

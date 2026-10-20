@@ -27,6 +27,9 @@ export type EnrollmentRow = Omit<
   "adultResponsible" | "acceptTerms"
 > & {
   id: string;
+  reviewStage?: string;
+  trialDate?: string | null;
+  stageNote?: string | null;
   status: "PENDING_EMAIL" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
   verifiedAt: string | null;
   createdAt: string;

@@ -1,3 +1,4 @@
+import { readCalendar, effectiveClass, CALENDAR_CHANGED, type CalendarChange } from '../services/schoolOperations.service';
 import { BLOCK_LABEL } from "../platform/lessonPlan";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -28,13 +29,13 @@ type Roster = {
   makeup: boolean;
   participation: string;
 };
-function nextSession(slots: ClassSlot[]) {
+function nextSession(slots: ClassSlot[], changes: CalendarChange[]) {
   const today = todayInChile(),
     time = timeInChile();
-  for (let offset = 0; offset < 8; offset++) {
+  for (let offset = 0; offset < 31; offset++) {
     const day = new Date(new Date(today).getTime() + offset * 86400000),
       date = day.toISOString().slice(0, 10);
-    const slot = slots
+    const slot = slots.map(s => effectiveClass(s, date, changes)).filter((s): s is NonNullable<typeof s> => !!s)
       .filter(
         (s) =>
           s.weekday === (day.getUTCDay() || 7) &&
@@ -63,7 +64,15 @@ export default function ClassPreparation({
     const timer = setInterval(() => setTick((v) => v + 1), 60000);
     return () => clearInterval(timer);
   }, []);
-  const next = useMemo(() => nextSession(slots), [slots, tick]);
+  const [calendar, setCalendar] = useState<CalendarChange[] | null>(null), [calendarError, setCalendarError] = useState('');
+  useEffect(() => {
+    let live = true; setCalendarError('');
+    readCalendar(dojoId).then(rows => { if (live) setCalendar(rows) }).catch(() => { if (live) { setCalendar(null); setCalendarError('No se pudieron comprobar los cambios del calendario.'); } });
+    const refresh = () => setTick(n => n + 1);
+    window.addEventListener(CALENDAR_CHANGED, refresh);
+    return () => { live = false; window.removeEventListener(CALENDAR_CHANGED, refresh); };
+  }, [dojoId, tick]);
+  const next = useMemo(() => calendar ? nextSession(slots, calendar) : null, [slots, tick, calendar]);
   const [roster, setRoster] = useState<Roster[] | null>(null),
     [plan, setPlan] = useState<ClassPlan | null>(null),
     [closure, setClosure] = useState<ClosureView | null>(null),
@@ -118,13 +127,13 @@ export default function ClassPreparation({
     ),
   );
   const useful = materials.filter((m) => !m.gradeId || gradeIds.has(m.gradeId));
+  if (calendarError || !calendar) return <section className="card stack"><h3>Prepara tu próxima clase</h3><p role={calendarError ? 'alert' : 'status'}>{calendarError || 'Consultando el calendario…'}</p>{calendarError && <button className="button secondary small" type="button" onClick={() => setTick(n => n + 1)}>Reintentar calendario</button>}</section>;
   if (!next)
     return (
       <section className="card stack">
         <h3>Prepara tu próxima clase</h3>
         <p>
-          Configura el horario para reunir aquí la lista, los objetivos y el
-          material.
+          {slots.length ? 'No hay clases disponibles en los próximos 30 días. Revisa las suspensiones publicadas.' : 'Configura el horario para reunir aquí la lista, los objetivos y el material.'}
         </p>
         <Link className="link" to={`/dojos/${dojoId}/horario`}>
           Configurar horario
@@ -148,6 +157,7 @@ export default function ClassPreparation({
         · {next.slot.startTime}
         {next.slot.endTime ? `–${next.slot.endTime}` : ""}
       </p>
+      {next.slot.calendarNote && <p className="alert">{next.slot.calendarNote}</p>}
       {errors.length ? (
         <p role="alert">
           No se pudo consultar: {errors.join(", ")}.{" "}

@@ -19,6 +19,7 @@ import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
 import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
 import { FamilyAccessService } from '../authorization/family-access.service';
 import {
+  EnrollmentStageDto,
   EnrollmentDto,
   EnrollmentSettingsDto,
   EnrollmentTokenDto,
@@ -84,6 +85,9 @@ export class EnrollmentController {
   ) {
     return this.enrollment.list(dojoId, req.user.sub);
   }
+  @Patch(':id/stage')
+  @DojoRoles(DojoRole.PROFESSOR)
+  stage(@Param('dojoId') dojoId: string, @Param('id') id: string, @Body() dto: EnrollmentStageDto, @Req() req) { return this.enrollment.updateStage(dojoId, id, req.user.sub, dto); }
   @Patch(':id') review(
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,

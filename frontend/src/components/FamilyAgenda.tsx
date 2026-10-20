@@ -12,6 +12,7 @@ type Agenda = {
 };
 const labels: Record<string, string> = {
   CLASS: "Clase",
+  CLASS_CANCELLED: "Clase suspendida",
   EVENT: "Actividad",
   PAYMENT: "Pago",
   EXAM: "Examen",

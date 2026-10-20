@@ -1,0 +1,12 @@
+ALTER TABLE "EnrollmentRequest" ADD COLUMN "reviewStage" TEXT NOT NULL DEFAULT 'NEW', ADD COLUMN "trialDate" DATE, ADD COLUMN "stageNote" TEXT, ADD COLUMN "stageUpdatedAt" TIMESTAMP(3);
+CREATE TABLE "ClassException" ("id" TEXT PRIMARY KEY, "dojoId" TEXT NOT NULL REFERENCES "Dojo"("id") ON DELETE CASCADE ON UPDATE CASCADE, "slotId" TEXT NOT NULL DEFAULT '', "date" DATE NOT NULL, "status" TEXT NOT NULL, "startTime" TEXT, "endTime" TEXT, "replacementName" TEXT, "note" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE UNIQUE INDEX "ClassException_dojoId_date_slotId_key" ON "ClassException"("dojoId","date","slotId");
+CREATE INDEX "ClassException_dojoId_date_active_idx" ON "ClassException"("dojoId","date","active");
+CREATE TABLE "SchoolAnnouncement" ("id" TEXT PRIMARY KEY, "dojoId" TEXT NOT NULL REFERENCES "Dojo"("id") ON DELETE CASCADE ON UPDATE CASCADE, "title" TEXT NOT NULL, "body" TEXT NOT NULL, "publishedById" TEXT NOT NULL, "publishedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "active" BOOLEAN NOT NULL DEFAULT true);
+CREATE INDEX "SchoolAnnouncement_dojoId_publishedAt_idx" ON "SchoolAnnouncement"("dojoId","publishedAt");
+CREATE TABLE "AnnouncementReceipt" ("id" TEXT PRIMARY KEY, "audienceRole" TEXT NOT NULL DEFAULT 'STUDENT', "announcementId" TEXT NOT NULL REFERENCES "SchoolAnnouncement"("id") ON DELETE CASCADE ON UPDATE CASCADE, "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE, "readAt" TIMESTAMP(3));
+CREATE UNIQUE INDEX "AnnouncementReceipt_announcementId_userId_key" ON "AnnouncementReceipt"("announcementId","userId");
+CREATE INDEX "AnnouncementReceipt_userId_readAt_idx" ON "AnnouncementReceipt"("userId","readAt");
+ALTER TABLE "EnrollmentRequest" ADD CONSTRAINT "EnrollmentRequest_reviewStage_check" CHECK ("reviewStage" IN ('NEW','DOCUMENTS','TRIAL','READY'));
+ALTER TABLE "ClassException" ADD CONSTRAINT "ClassException_status_check" CHECK ("status" IN ('CANCELLED','CHANGED'));
+ALTER TABLE "AnnouncementReceipt" ADD CONSTRAINT "AnnouncementReceipt_audienceRole_check" CHECK ("audienceRole" IN ('STUDENT','GUARDIAN'));

@@ -369,6 +369,7 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
+        announcementReceipts: { select: { announcementId: true, readAt: true, audienceRole: true } },
         id: true,
         email: true,
         name: true,
@@ -536,6 +537,7 @@ export class UsersService {
       orders: user.orders,
       sessions: user.refreshTokens,
       consents: user.consentRecords,
+      communicationReadReceipts: user.announcementReceipts ?? [],
       fees: user.studentFees,
       monthlyFees: user.ledgerDues,
       privacyRequests,

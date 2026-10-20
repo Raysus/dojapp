@@ -1,3 +1,4 @@
+import { SchoolOperationsModule } from './school-operations/school-operations.module';
 import { FamilyOperationsModule } from './family-operations/family-operations.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
 import { Module } from '@nestjs/common';
@@ -97,6 +98,7 @@ if (process.env.NODE_ENV === 'production' && !redisUrl) {
     SchoolPageModule,
     EnrollmentModule,
     FamilyOperationsModule,
+    SchoolOperationsModule,
   ],
   providers: [
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.

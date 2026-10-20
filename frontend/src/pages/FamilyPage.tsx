@@ -1,3 +1,4 @@
+import SchoolAnnouncements from '../components/SchoolAnnouncements';
 import FamilyAgenda from '../components/FamilyAgenda';
 import FamilyReports from '../components/FamilyReports';
 import FamilyPayments from '../components/FamilyPayments';
@@ -321,6 +322,7 @@ export default function FamilyPage() {
                   : undefined,
             }))}
           />
+          <SchoolAnnouncements key={dojo.dojoId} dojoId={dojo.dojoId} />
           {dojo.participation !== "ACTIVE" ? (
             <div className="alert" role="status">
               <strong>

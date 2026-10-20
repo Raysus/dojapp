@@ -12,6 +12,7 @@ describe('ClassRequestsService', () => {
   const prisma = { guardianLink: { findUnique: jest.fn() },
     absenceNotice: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
+    classException: { findMany: jest.fn(), findFirst: jest.fn() },
     classSlot: { findFirst: jest.fn(), findMany: jest.fn() }, dojoMembership: { findMany: jest.fn() },
     makeupNotification: { create: jest.fn() },
     auditEvent: { create: jest.fn() }, $queryRaw: jest.fn(), $executeRaw: jest.fn(), $transaction: jest.fn(),
@@ -32,6 +33,8 @@ describe('ClassRequestsService', () => {
     rows = [{ id: 'n1', dojoId: 'd1', studentId: 's1', date: new Date('2099-10-19'), slotId: '', student: { name: 'Ana' }, status: 'PENDING', makeupStatus: 'REQUESTED', makeupQueuedAt: null,
       makeupDate: new Date('2099-10-20'), makeupSlotId: 'slot', reviewNote: 'Conservar nota', createdAt: new Date('2099-01-01') }]
     receipts = []
+    prisma.classException.findMany.mockResolvedValue([])
+    prisma.classException.findFirst.mockResolvedValue(null)
     slot = { id: 'slot', dojoId: 'd1', name: 'Infantil', weekday: 2, capacity: 2, rosterConfigured: true, studentIds: ['s2'], archivedAt: null }
     prisma.$transaction.mockImplementation(callback => callback(prisma))
     prisma.classSlot.findMany.mockImplementation(async ({ where }) => slot.dojoId === where.dojoId && (!where.id?.in || where.id.in.includes(slot.id)) ? [{ id: slot.id, name: slot.name }] : [])

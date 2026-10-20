@@ -13,6 +13,7 @@ describe('durable makeup notices', () => {
       makeupNotification: { findMany: jest.fn().mockResolvedValue([event]), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn() },
       absenceNotice: { findUnique: jest.fn().mockResolvedValue({ id: 'notice', makeupNoticeVersion: 2, studentId: 'child', dojoId: 'dojo', makeupStatus: 'CONFIRMED', makeupDate: date, makeupSlotId: 'slot', dojo: { name: 'Escuela' }, student: { name: 'Ana' } }) },
       dojoMembership: { findUnique: jest.fn().mockResolvedValue({ role: 'STUDENT' }) },
+      classException: { findMany: jest.fn().mockResolvedValue([]) },
       classSlot: { findFirst: jest.fn().mockResolvedValue({ name: 'Infantil', startTime: '18:00' }) },
       guardianLink: { findMany: jest.fn().mockResolvedValue([{ guardianId: 'parent' }]) },
       pushPreference: { findMany: jest.fn().mockResolvedValue([]) },

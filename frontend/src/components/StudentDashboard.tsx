@@ -1,3 +1,5 @@
+import SchoolCalendar from './SchoolCalendar';
+import SchoolAnnouncements from './SchoolAnnouncements';
 import FamilyReports from './FamilyReports';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -95,7 +97,7 @@ function firstNameOf(name?: string | null) {
 function nextClassOf(block: MyScheduleBlock | undefined) {
   if (!block?.next) return null;
   const slot = block.slots.find(s => s.id === block.next?.slotId);
-  return slot ? { when: formatEventWhen(block.next.date, slot.startTime), name: slot.name } : null;
+  return slot || (block.next.name && block.next.startTime) ? { when: formatEventWhen(block.next.date, block.next.startTime ?? slot!.startTime), name: [block.next.name ?? slot!.name, block.next.note].filter(Boolean).join(" · ") } : null;
 }
 
 export function ScheduleCard({
@@ -121,6 +123,7 @@ export function ScheduleCard({
           detail={next.name}
         />
       ) : null}
+      <SchoolCalendar key={block.dojoId} dojoId={block.dojoId} />
       <ul className="scheduleNext" style={{ listStyle: 'none', padding: 0 }}>
         {days.map(day => (
           <li key={day.value}>
@@ -728,7 +731,7 @@ export default function StudentDashboard() {
         <PageHeader title={section === 'inicio' ? 'Mi entrenamiento' : SECTION_LABEL[section]} />
       </div>
       {tabs}
-      {section === 'inicio' ? <HomeSection data={data} /> : null}
+      {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
       {section === 'clases' ? <ClassesSection data={data} studentId={userId} /> : null}
       {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><FamilyReports key={s.dojoId} dojoId={s.dojoId} studentId={userId}/>)}</> : null}

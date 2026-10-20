@@ -1,3 +1,4 @@
+import { calendarChanges, nextCalendarClass } from '../school-operations/class-calendar'
 import { promoteSlotMakeups } from '../attendance/makeup-capacity'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { DojoRole, UserRole } from '@prisma/client'
@@ -5,7 +6,7 @@ import { AuthorizationService } from '../authorization/authorization.service'
 import { emptyToNull } from '../events/events.util'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateClassSlotDto, UpdateClassSlotDto } from './dto/schedule.dto'
-import { allocateRoster, nextClass, nowInChile } from './schedule.util'
+import { allocateRoster, nowInChile } from './schedule.util'
 
 export type PublicClassSlot = {
   id: string
@@ -76,18 +77,22 @@ export class ScheduleService {
       orderBy: ORDER,
     })
 
+    const today = nowInChile().date
+    const changes = await calendarChanges(this.prisma, memberships.map(m => m.dojo.id), today, new Date(new Date(today).getTime() + 30 * 86400000).toISOString().slice(0, 10))
+    const bookings = await this.prisma.absenceNotice.findMany({ where: { dojoId: { in: memberships.map(m => m.dojo.id) }, studentId: userId, status: 'JUSTIFIED', makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(today) } }, select: { dojoId: true, makeupSlotId: true, makeupDate: true } })
     return memberships
       .map(({ dojo }) => {
-        const slots = rows.filter(r => r.dojoId === dojo.id).map(row => toPublic(row, false))
-        const next = nextClass(slots)
+        const slots = rows.filter(r => r.dojoId === dojo.id && (!r.rosterConfigured || r.studentIds.includes(userId))).map(row => toPublic(row, false))
+        const assigned = new Set(slots.map(s => s.id))
+        const next = nextCalendarClass(rows.filter(r => r.dojoId === dojo.id).map(row => toPublic(row, false)), changes, new Date(), (slot, date) => assigned.has(slot.id) || bookings.some(b => b.dojoId === dojo.id && b.makeupSlotId === slot.id && b.makeupDate?.toISOString().slice(0, 10) === date))
         return {
           dojoId: dojo.id,
           dojoName: dojo.name,
           slots,
-          next: next ? { slotId: next.slot.id, date: next.date } : null,
+          next: next ? { slotId: next.slot.id, date: next.date, startTime: next.slot.startTime, name: next.slot.name, note: [!assigned.has(next.slot.id) ? 'Recuperación confirmada' : '', next.slot.calendarNote].filter(Boolean).join(' · ') || null } : null,
         }
       })
-      .filter(block => block.slots.length > 0)
+      .filter(block => block.slots.length > 0 || block.next !== null)
   }
 
   async create(dojoId: string, userId: string, dto: CreateClassSlotDto) {

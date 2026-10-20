@@ -12,6 +12,7 @@ export async function promoteMakeups(tx: Prisma.TransactionClient, dojoId: strin
   if (date.toISOString().slice(0, 10) < nowInChile().date) return
   const slot = await tx.classSlot.findFirst({ where: { id: slotId, dojoId, archivedAt: null } })
   if (!slot || slot.weekday !== (date.getUTCDay() || 7)) return
+  if (await tx.classException.findFirst({ where: { dojoId, date, active: true, status: 'CANCELLED', slotId: { in: ['', slotId] } } })) return
   const waiting = await tx.absenceNotice.findMany({ where: {
     dojoId, makeupSlotId: slotId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED',
   }, orderBy: [{ makeupQueuedAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }], include: { student: { select: { name: true } } } })

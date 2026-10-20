@@ -65,3 +65,9 @@ export class StudentAccessDto {
   @IsOptional() @IsEmail() @MaxLength(200) email?: string;
   @IsOptional() @IsUUID() paymentGuardianId?: string;
 }
+
+export class EnrollmentStageDto {
+  @IsIn(['NEW', 'DOCUMENTS', 'TRIAL', 'READY']) stage!: 'NEW' | 'DOCUMENTS' | 'TRIAL' | 'READY';
+  @IsOptional() @IsISO8601({ strict: true }) @MaxLength(10) trialDate?: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
