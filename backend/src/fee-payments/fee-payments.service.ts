@@ -42,7 +42,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { createOAuthState, readOAuthState } from './oauth-state'
 
 const AUTH_URL = 'https://auth.mercadopago.cl/authorization'
-const DEFAULT_FEE_PERCENT = 1.5
+const DEFAULT_FEE_PERCENT = 1
 const REFRESH_BEFORE_MS = 7 * 24 * 60 * 60 * 1000
 const PAID_NOTE = 'Pagada con Mercado Pago'
 const AUTO_PAID_NOTE = 'Pagada con cobro automático'

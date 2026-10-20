@@ -31,7 +31,7 @@ describe('OnlineFeesCard', () => {
   beforeEach(() => vi.resetAllMocks())
 
   it('stays hidden while online payment is not enabled', async () => {
-    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: false, feePercent: 1.5, account: null })
+    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: false, feePercent: 1, account: null })
     const { container } = render(
       <MemoryRouter>
         <OnlineFeesCard dojoId="d1" />
@@ -42,14 +42,14 @@ describe('OnlineFeesCard', () => {
   })
 
   it('explains the fee and asks the sensei to connect', async () => {
-    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: true, feePercent: 1.5, account: null })
+    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: true, feePercent: 1, account: null })
     vi.mocked(fees.connectPaymentAccount).mockRejectedValue(new Error('stop'))
     render(
       <MemoryRouter>
         <OnlineFeesCard dojoId="d1" />
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/Dojirapp el 1,5%/)).toBeInTheDocument()
+    expect(await screen.findByText(/Dojirapp el 1%/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'verificación en dos pasos' })).toHaveAttribute('href', '/account')
     await userEvent.click(screen.getByRole('button', { name: 'Conectar Mercado Pago' }))
     expect(fees.connectPaymentAccount).toHaveBeenCalledWith('d1')
@@ -58,7 +58,7 @@ describe('OnlineFeesCard', () => {
   it('confirms the connection when Mercado Pago sends the sensei back', async () => {
     vi.mocked(fees.getPaymentAccount).mockResolvedValue({
       enabled: true,
-      feePercent: 1.5,
+      feePercent: 1,
       account: { nickname: 'SENSEIJUAN', connectedAt: '2026-10-07T12:00:00.000Z' },
     })
     render(

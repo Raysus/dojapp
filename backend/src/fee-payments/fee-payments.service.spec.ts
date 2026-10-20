@@ -83,7 +83,7 @@ describe('FeePaymentsService', () => {
     paymentId: null,
     paymentStatus: null,
     amountCents: 30000,
-    feeCents: 450,
+    feeCents: 300,
     createdAt: new Date(),
     updatedAt: new Date(),
   }
@@ -137,8 +137,8 @@ describe('FeePaymentsService', () => {
     delete process.env.MP_CLIENT_SECRET
   })
 
-  it('keeps 1.5% of the fee for Dojirapp unless configured', () => {
-    expect(marketplaceFee(30000)).toBe(450)
+  it('keeps 1% of the fee for Dojirapp unless configured', () => {
+    expect(marketplaceFee(30000)).toBe(300)
     process.env.MP_MARKETPLACE_FEE_PERCENT = '2'
     expect(marketplaceFee(30000)).toBe(600)
   })
@@ -259,13 +259,13 @@ describe('FeePaymentsService', () => {
         url: 'https://www.mercadopago.cl/checkout/v1/x',
       })
       expect(prisma.feeCheckout.create).toHaveBeenCalledWith({
-        data: { entryId: 'entry-1', dojoId: 'dojo-1', payerId: 'mom', amountCents: 30000, feeCents: 450 },
+        data: { entryId: 'entry-1', dojoId: 'dojo-1', payerId: 'mom', amountCents: 30000, feeCents: 300 },
       })
       const [token, body] = mp.createPreference.mock.calls[0] as [string, Record<string, unknown>]
       expect(token).toBe('APP_USR-seller')
       expect(body).toMatchObject({
         external_reference: 'chk-1',
-        marketplace_fee: 450,
+        marketplace_fee: 300,
         notification_url: 'https://dojirapp.cl/api/payments/mercadopago/notifications?pago=chk-1',
         payer: { email: 'mama@correo.cl' },
       })

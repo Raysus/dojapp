@@ -42,7 +42,7 @@ export default function TermsPage() {
         <p>
           Si la escuela conecta su cuenta de Mercado Pago, sus alumnos y apoderados pueden pagar la
           mensualidad desde la app. El pago lo recibe la escuela en su cuenta; Mercado Pago descuenta su
-          comisión y la comisión de {APP_NAME} (1,5% de cada pago), y la mensualidad queda pagada en la
+          comisión y la comisión de {APP_NAME} (1% de cada pago), y la mensualidad queda pagada en la
           Caja. Precios, devoluciones y reclamos por la mensualidad son entre la escuela y la familia; la
           escuela puede desconectar Mercado Pago cuando quiera.
         </p>
