@@ -1200,6 +1200,8 @@ model PushDevice {
 }
 
 model PushPreference {
+  consentOn Boolean @default(false)
+  reminderDays Int @default(1)
   userId  String  @id
   classOn Boolean @default(true)
   examOn  Boolean @default(true)
@@ -1217,6 +1219,7 @@ model PushDelivery {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, createdAt])
 }
 
 enum TournamentDiscipline {

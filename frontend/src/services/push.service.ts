@@ -6,6 +6,8 @@ export type PushState = {
   classOn: boolean
   examOn: boolean
   feeOn: boolean
+  consentOn?: boolean
+  reminderDays?: number
   subscribed: boolean
   fcm?: boolean
 }
@@ -19,6 +21,8 @@ export async function savePushPreferences(input: {
   classOn: boolean
   examOn: boolean
   feeOn: boolean
+  consentOn?: boolean
+  reminderDays?: number
 }) {
   const { data } = await api.put<PushState>('/push/me', input)
   return data

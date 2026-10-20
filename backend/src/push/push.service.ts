@@ -1,18 +1,22 @@
-import { guardianManaged } from '../authorization/student-access';
+import {
+  guardianManaged,
+  isMinor,
+  participationState,
+} from '../authorization/student-access'
 import {
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
   BadRequestException,
-} from '@nestjs/common';
-import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client';
-import webpush from 'web-push';
-import { categoryLabel } from '../finance/finance.catalog';
-import { dayKey, parseDay } from '../finance/finance.util';
-import { todayInChile } from '../events/events.util';
-import { PrismaService } from '../prisma/prisma.service';
-import { periodLabel } from '../fees/fees.util';
+} from '@nestjs/common'
+import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client'
+import webpush from 'web-push'
+import { categoryLabel } from '../finance/finance.catalog'
+import { dayKey, parseDay } from '../finance/finance.util'
+import { todayInChile } from '../events/events.util'
+import { PrismaService } from '../prisma/prisma.service'
+import { periodLabel } from '../fees/fees.util'
 import {
   allowsNotice,
   chileHour,
@@ -41,6 +45,8 @@ type DeviceRow = {
 }
 
 type PrefRow = {
+  consentOn?: boolean
+  reminderDays?: number
   userId: string
   classOn: boolean
   examOn: boolean
@@ -63,7 +69,9 @@ export function isKnownPushService(endpoint: string) {
   try {
     const url = new URL(endpoint)
     if (url.protocol !== 'https:' || url.port) return false
-    return PUSH_HOSTS.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))
+    return PUSH_HOSTS.some(
+      (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
+    )
   } catch {
     return false
   }
@@ -76,6 +84,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   private publicKey: string | null = null
   private ready = false
   private makeupRunning = false
+  private dueRunning = false
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -86,11 +95,20 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     first.unref()
     every.unref()
     this.timers.push(first, every)
-    const makeups = setInterval(() => void this.runMakeupNotifications(), 60_000)
-    const reports = setInterval(() => void this.runFamilyReportNotifications(), 60_000)
+    const makeups = setInterval(
+      () => void this.runMakeupNotifications(),
+      60_000,
+    )
+    const reports = setInterval(
+      () => void this.runFamilyReportNotifications(),
+      60_000,
+    )
     reports.unref()
     this.timers.push(reports)
-    const firstMakeups = setTimeout(() => void this.runMakeupNotifications(), 10_000)
+    const firstMakeups = setTimeout(
+      () => void this.runMakeupNotifications(),
+      10_000,
+    )
     makeups.unref()
     firstMakeups.unref()
     this.timers.push(makeups, firstMakeups)
@@ -113,6 +131,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       classOn: pref?.classOn ?? true,
       examOn: pref?.examOn ?? true,
       feeOn: pref?.feeOn ?? true,
+      consentOn: pref?.consentOn ?? false,
+      reminderDays: pref?.reminderDays ?? 1,
       subscribed: devices > 0,
       fcm: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()),
     }
@@ -120,7 +140,13 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
 
   async savePreferences(
     userId: string,
-    input: { classOn: boolean; examOn: boolean; feeOn: boolean },
+    input: {
+      classOn: boolean
+      examOn: boolean
+      feeOn: boolean
+      consentOn?: boolean
+      reminderDays?: number
+    },
   ) {
     await this.prisma.pushPreference.upsert({
       where: { userId },
@@ -134,12 +160,18 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     userId: string,
     input: { endpoint: string; p256dh?: string; auth?: string; kind?: string },
   ) {
-    if (typeof input.endpoint !== 'string' || input.endpoint.length < 10 || input.endpoint.length > 4096) {
+    if (
+      typeof input.endpoint !== 'string' ||
+      input.endpoint.length < 10 ||
+      input.endpoint.length > 4096
+    ) {
       throw new BadRequestException('Falta el identificador del teléfono.')
     }
     const kind = input.kind === 'fcm' ? 'fcm' : 'web'
     if (kind === 'web' && !isKnownPushService(input.endpoint)) {
-      throw new BadRequestException('El aviso del navegador necesita una dirección https.')
+      throw new BadRequestException(
+        'El aviso del navegador necesita una dirección https.',
+      )
     }
     await this.ensureKeys()
     const keys = {
@@ -170,13 +202,19 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     try {
       if (!(await this.ensureKeys())) return
       const [dojo, links] = await Promise.all([
-        this.prisma.dojo.findUnique({ where: { id: call.dojoId }, select: { name: true } }),
+        this.prisma.dojo.findUnique({
+          where: { id: call.dojoId },
+          select: { name: true },
+        }),
         this.prisma.guardianLink.findMany({
           where: { studentId: call.userId, dojoId: call.dojoId },
           select: { guardianId: true, student: { select: { name: true } } },
         }),
       ])
-      const audience = await this.audience([call.userId, ...links.map(link => link.guardianId)])
+      const audience = await this.audience([
+        call.userId,
+        ...links.map((link) => link.guardianId),
+      ])
       const base = {
         dojoName: dojo?.name ?? 'Tu escuela',
         gradeName: call.targetGrade?.name ?? null,
@@ -184,11 +222,17 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       }
       const stamp = `exam:${call.id}:${call.calledAt.toISOString()}`
       if (allowsNotice(audience.prefs.get(call.userId) ?? null, 'exam')) {
-        await this.deliver(call.userId, stamp, examNotice(base), audience.devices.get(call.userId) ?? [])
+        await this.deliver(
+          call.userId,
+          stamp,
+          examNotice(base),
+          audience.devices.get(call.userId) ?? [],
+        )
       }
       for (const link of links) {
         if (link.guardianId === call.userId) continue
-        if (!allowsNotice(audience.prefs.get(link.guardianId) ?? null, 'exam')) continue
+        if (!allowsNotice(audience.prefs.get(link.guardianId) ?? null, 'exam'))
+          continue
         await this.deliver(
           link.guardianId,
           `${stamp}:${link.guardianId}`,
@@ -209,40 +253,182 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     try {
       if (!(await this.ensureKeys())) return
       const reports = await this.prisma.studentFamilyReport.findMany({
-        where: { noticePending: true, publishedAt: { not: null } }, orderBy: { updatedAt: 'asc' }, take: 30,
+        where: { noticePending: true, publishedAt: { not: null } },
+        orderBy: { updatedAt: 'asc' },
+        take: 30,
       })
       for (const report of reports) {
-        const membership = await this.prisma.dojoMembership.findUnique({ where: { userId_dojoId: { userId: report.studentId, dojoId: report.dojoId } } })
+        const membership = await this.prisma.dojoMembership.findUnique({
+          where: {
+            userId_dojoId: { userId: report.studentId, dojoId: report.dojoId },
+          },
+        })
         if (membership?.role !== DojoRole.STUDENT) continue
-        const links = await this.prisma.guardianLink.findMany({ where: { studentId: report.studentId, dojoId: report.dojoId }, select: { guardianId: true } })
-        const ids = [...new Set([report.studentId, ...links.map(l => l.guardianId)])]
+        const links = await this.prisma.guardianLink.findMany({
+          where: { studentId: report.studentId, dojoId: report.dojoId },
+          select: { guardianId: true },
+        })
+        const ids = [
+          ...new Set([report.studentId, ...links.map((l) => l.guardianId)]),
+        ]
         const audience = await this.audience(ids)
         let delivered = true
         for (const id of ids) {
           // Training notifications use the existing exam/progress preference.
           if (!allowsNotice(audience.prefs.get(id) ?? null, 'exam')) continue
-          const current = await this.prisma.studentFamilyReport.findFirst({ where: { id: report.id, publishedAt: { not: null }, noticePending: true, noticeVersion: report.noticeVersion } })
+          const current = await this.prisma.studentFamilyReport.findFirst({
+            where: {
+              id: report.id,
+              publishedAt: { not: null },
+              noticePending: true,
+              noticeVersion: report.noticeVersion,
+            },
+          })
           if (!current) break
-          const ok = await this.deliver(id, `report:${report.id}:${report.noticeVersion}:${id}`, {
-            title: 'Nuevo informe del profesor', body: 'Tienes un informe de progreso disponible. Entra para consultarlo.',
-            url: id === report.studentId ? '/student/progreso' : `/familia?hijo=${report.studentId}&dojo=${report.dojoId}&ver=progreso`,
-          }, audience.devices.get(id) ?? [])
+          const ok = await this.deliver(
+            id,
+            `report:${report.id}:${report.noticeVersion}:${id}`,
+            {
+              title: 'Nuevo informe del profesor',
+              body: 'Tienes un informe de progreso disponible. Entra para consultarlo.',
+              url:
+                id === report.studentId
+                  ? '/student/progreso'
+                  : `/familia?hijo=${report.studentId}&dojo=${report.dojoId}&ver=progreso`,
+            },
+            audience.devices.get(id) ?? [],
+          )
           if (!ok) delivered = false
         }
-        if (delivered) await this.prisma.studentFamilyReport.updateMany({ where: { id: report.id, noticeVersion: report.noticeVersion }, data: { noticePending: false } })
+        if (delivered)
+          await this.prisma.studentFamilyReport.updateMany({
+            where: { id: report.id, noticeVersion: report.noticeVersion },
+            data: { noticePending: false },
+          })
       }
-    } catch { this.logger.warn('No se pudo completar la cola de avisos de informes') }
+    } catch {
+      this.logger.warn('No se pudo completar la cola de avisos de informes')
+    }
   }
 
   async runDueReminders(now = new Date()) {
+    if (this.dueRunning) return
+    this.dueRunning = true
     try {
       if (!(await this.ensureKeys())) return
       const hour = chileHour(now)
       const slot = classSlot(hour)
       if (slot) await this.remindClasses(reminderDay(now, slot), slot)
-      if (wantsFeeReminder(hour)) await this.remindFees(todayInChile(now))
+      if (wantsFeeReminder(hour)) {
+        await this.remindFees(todayInChile(now))
+        await this.remindConsents(now)
+      }
     } catch (err) {
       this.logger.warn(`Reminder tick failed: ${(err as Error).message}`)
+    } finally {
+      this.dueRunning = false
+    }
+  }
+
+  private async recentlyReminded(
+    userId: string,
+    prefix: string,
+    days: number,
+    now = new Date(),
+  ) {
+    if (days <= 1) return false // Existing day/stage keys already suppress repeated ticks.
+    const last = await this.prisma.pushDelivery.findFirst({
+      where: {
+        userId,
+        dedupeKey: { startsWith: prefix },
+        createdAt: { gte: new Date(now.getTime() - (days + 1) * 86400000) },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    })
+    return (
+      !!last &&
+      new Date(todayInChile(now)).getTime() -
+        new Date(todayInChile(last.createdAt)).getTime() <
+        days * 86400000
+    )
+  }
+
+  private async remindConsents(now: Date) {
+    const prefs = await this.prisma.pushPreference.findMany({
+      where: { consentOn: true, user: { pushDevices: { some: {} } } },
+    })
+    const today = todayInChile(now)
+    for (const pref of prefs) {
+      if (!pref.consentOn) continue
+      const user = await this.prisma.user.findUnique({
+        where: { id: pref.userId },
+        select: { accessMode: true, birthDate: true },
+      })
+      if (!user || isMinor(user.birthDate)) continue
+      const [links, memberships] = await Promise.all([
+        this.prisma.guardianLink.findMany({
+          where: { guardianId: pref.userId },
+          select: { studentId: true, dojoId: true },
+        }),
+        !guardianManaged(user)
+          ? this.prisma.dojoMembership.findMany({
+              where: { userId: pref.userId, role: DojoRole.STUDENT },
+              select: { dojoId: true },
+            })
+          : Promise.resolve([]),
+      ])
+      const pairs = [
+        ...new Map(
+          [
+            ...links,
+            ...memberships.map((m) => ({
+              studentId: pref.userId,
+              dojoId: m.dojoId,
+            })),
+          ].map((p) => [`${p.studentId}:${p.dojoId}`, p]),
+        ).values(),
+      ]
+      const audience = await this.audience([pref.userId])
+      for (const pair of pairs) {
+        const member = await this.prisma.dojoMembership.findUnique({
+          where: {
+            userId_dojoId: { userId: pair.studentId, dojoId: pair.dojoId },
+          },
+        })
+        if (
+          member?.role !== DojoRole.STUDENT ||
+          (await participationState(
+            this.prisma,
+            pair.dojoId,
+            pair.studentId,
+          )) !== 'PENDING_CONSENTS'
+        )
+          continue
+        const prefix = `consent:${pair.dojoId}:${pair.studentId}:`
+        if (
+          await this.recentlyReminded(
+            pref.userId,
+            prefix,
+            pref.reminderDays,
+            now,
+          )
+        )
+          continue
+        await this.deliver(
+          pref.userId,
+          `${prefix}${pref.userId}:${today}`,
+          {
+            title: 'Autorizaciones pendientes',
+            body: 'Revisa las autorizaciones obligatorias para participar. El uso de imagen sigue siendo opcional.',
+            url:
+              pair.studentId === pref.userId
+                ? '/student/autorizaciones'
+                : `/familia?hijo=${pair.studentId}&dojo=${pair.dojoId}&ver=firmas`,
+          },
+          audience.devices.get(pref.userId) ?? [],
+        )
+      }
     }
   }
 
@@ -252,43 +438,116 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     this.makeupRunning = true
     try {
       const candidates = await this.prisma.makeupNotification.findMany({
-        where: { processedAt: null, nextAttemptAt: { lte: now } }, orderBy: { createdAt: 'asc' }, take: 30,
+        where: { processedAt: null, nextAttemptAt: { lte: now } },
+        orderBy: { createdAt: 'asc' },
+        take: 30,
       })
       for (const event of candidates) {
-        const claim = await this.prisma.makeupNotification.updateMany({ where: { id: event.id, processedAt: null, nextAttemptAt: { lte: now } },
-          data: { nextAttemptAt: new Date(now.getTime() + 5 * 60_000), attempts: { increment: 1 } } })
+        const claim = await this.prisma.makeupNotification.updateMany({
+          where: {
+            id: event.id,
+            processedAt: null,
+            nextAttemptAt: { lte: now },
+          },
+          data: {
+            nextAttemptAt: new Date(now.getTime() + 5 * 60_000),
+            attempts: { increment: 1 },
+          },
+        })
         if (!claim.count) continue
         try {
-          const notice = await this.prisma.absenceNotice.findUnique({ where: { id: event.noticeId }, include: { dojo: { select: { name: true } }, student: { select: { name: true } } } })
+          const notice = await this.prisma.absenceNotice.findUnique({
+            where: { id: event.noticeId },
+            include: {
+              dojo: { select: { name: true } },
+              student: { select: { name: true } },
+            },
+          })
           // Ignore superseded reservations, and re-check membership/links at delivery time.
-          if (notice && notice.makeupNoticeVersion === event.version && notice.makeupStatus === event.state && notice.makeupDate?.getTime() === event.makeupDate.getTime() && notice.makeupSlotId === event.makeupSlotId &&
-            await this.prisma.dojoMembership.findUnique({ where: { userId_dojoId: { dojoId: notice.dojoId, userId: notice.studentId } } }).then(row => row?.role === DojoRole.STUDENT)) {
+          if (
+            notice &&
+            notice.makeupNoticeVersion === event.version &&
+            notice.makeupStatus === event.state &&
+            notice.makeupDate?.getTime() === event.makeupDate.getTime() &&
+            notice.makeupSlotId === event.makeupSlotId &&
+            (await this.prisma.dojoMembership
+              .findUnique({
+                where: {
+                  userId_dojoId: {
+                    dojoId: notice.dojoId,
+                    userId: notice.studentId,
+                  },
+                },
+              })
+              .then((row) => row?.role === DojoRole.STUDENT))
+          ) {
             const [slot, links] = await Promise.all([
-              this.prisma.classSlot.findFirst({ where: { id: event.makeupSlotId, dojoId: notice.dojoId } }),
-              this.prisma.guardianLink.findMany({ where: { studentId: notice.studentId, dojoId: notice.dojoId }, select: { guardianId: true } }),
+              this.prisma.classSlot.findFirst({
+                where: { id: event.makeupSlotId, dojoId: notice.dojoId },
+              }),
+              this.prisma.guardianLink.findMany({
+                where: { studentId: notice.studentId, dojoId: notice.dojoId },
+                select: { guardianId: true },
+              }),
             ])
-            const audience = await this.audience([notice.studentId, ...links.map(link => link.guardianId)])
-            if (!(await this.ensureKeys())) throw new Error('Push no disponible')
+            const audience = await this.audience([
+              notice.studentId,
+              ...links.map((link) => link.guardianId),
+            ])
+            if (!(await this.ensureKeys()))
+              throw new Error('Push no disponible')
             let failed = false
-            for (const userId of new Set([notice.studentId, ...links.map(link => link.guardianId)])) {
-              if (!allowsNotice(audience.prefs.get(userId) ?? null, 'class')) continue
-              const message = makeupNotice({ state: event.state, dojoName: notice.dojo.name,
-                date: event.makeupDate.toISOString().slice(0, 10), className: slot?.name ?? 'Clase', time: slot?.startTime ?? '',
-                childName: userId === notice.studentId ? undefined : notice.student.name })
-              if (!await this.deliver(userId, `makeup:${event.id}:${userId}`, message, audience.devices.get(userId) ?? [])) failed = true
+            for (const userId of new Set([
+              notice.studentId,
+              ...links.map((link) => link.guardianId),
+            ])) {
+              if (!allowsNotice(audience.prefs.get(userId) ?? null, 'class'))
+                continue
+              const message = makeupNotice({
+                state: event.state,
+                dojoName: notice.dojo.name,
+                date: event.makeupDate.toISOString().slice(0, 10),
+                className: slot?.name ?? 'Clase',
+                time: slot?.startTime ?? '',
+                childName:
+                  userId === notice.studentId ? undefined : notice.student.name,
+              })
+              if (
+                !(await this.deliver(
+                  userId,
+                  `makeup:${event.id}:${userId}`,
+                  message,
+                  audience.devices.get(userId) ?? [],
+                ))
+              )
+                failed = true
             }
             if (failed) throw new Error('Envío pendiente')
           }
-          await this.prisma.makeupNotification.update({ where: { id: event.id }, data: { processedAt: new Date() } })
+          await this.prisma.makeupNotification.update({
+            where: { id: event.id },
+            data: { processedAt: new Date() },
+          })
         } catch {
           // Bounded backoff; no reasons, names or push tokens enter logs.
-          await this.prisma.makeupNotification.updateMany({ where: { id: event.id, processedAt: null }, data: {
-            nextAttemptAt: new Date(now.getTime() + Math.min(60, 2 ** Math.min(event.attempts, 6)) * 60_000),
-          } })
+          await this.prisma.makeupNotification.updateMany({
+            where: { id: event.id, processedAt: null },
+            data: {
+              nextAttemptAt: new Date(
+                now.getTime() +
+                  Math.min(60, 2 ** Math.min(event.attempts, 6)) * 60_000,
+              ),
+            },
+          })
         }
       }
-    } catch { this.logger.warn('No se pudo procesar la cola de avisos de recuperaciones') }
-    finally { this.makeupRunning = false }
+    } catch {
+      this.logger.warn(
+        'No se pudo procesar la cola de avisos de recuperaciones',
+      )
+    } finally {
+      this.makeupRunning = false
+    }
   }
 
   private async remindClasses(day: string, slot: 'eve' | 'day') {
@@ -299,12 +558,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     if (!events.length) return
 
     const memberships = await this.prisma.dojoMembership.findMany({
-      where: { dojoId: { in: events.map(event => event.dojoId) } },
+      where: { dojoId: { in: events.map((event) => event.dojoId) } },
       select: { userId: true, dojoId: true, role: true },
-    });
+    })
     const students = memberships.filter(
       (member) => member.role === DojoRole.STUDENT,
-    );
+    )
     const links = students.length
       ? await this.prisma.guardianLink.findMany({
           where: {
@@ -320,15 +579,18 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             student: { select: { name: true } },
           },
         })
-      : [];
+      : []
     const audience = await this.audience([
       ...memberships.map((item) => item.userId),
       ...links.map((link) => link.guardianId),
-    ]);
+    ])
 
     for (const event of events) {
-      for (const member of memberships.filter(item => item.dojoId === event.dojoId)) {
-        if (!allowsNotice(audience.prefs.get(member.userId) ?? null, 'class')) continue
+      for (const member of memberships.filter(
+        (item) => item.dojoId === event.dojoId,
+      )) {
+        if (!allowsNotice(audience.prefs.get(member.userId) ?? null, 'class'))
+          continue
         const devices = audience.devices.get(member.userId) ?? []
         await this.deliver(
           member.userId,
@@ -347,7 +609,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       }
       for (const link of links.filter((link) => link.dojoId === event.dojoId)) {
         if (!allowsNotice(audience.prefs.get(link.guardianId) ?? null, 'class'))
-          continue;
+          continue
         const message = classNotice({
           when: slot,
           title: event.title,
@@ -356,7 +618,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           dojoName: event.dojo.name,
           dojoId: event.dojoId,
           role: DojoRole.STUDENT,
-        });
+        })
         await this.deliver(
           link.guardianId,
           `class:${event.id}:${link.guardianId}:${link.studentId}:${day}:${slot}`,
@@ -366,7 +628,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
             url: `/familia?hijo=${link.studentId}&dojo=${event.dojoId}&ver=clases`,
           },
           audience.devices.get(link.guardianId) ?? [],
-        );
+        )
       }
     }
   }
@@ -397,12 +659,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
 
     const memberships = await this.prisma.dojoMembership.findMany({
       where: {
-        dojoId: { in: entries.map(entry => entry.dojoId) },
+        dojoId: { in: entries.map((entry) => entry.dojoId) },
         role: { in: [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR] },
       },
       select: { userId: true, dojoId: true },
     })
-    const dues = entries.filter(entry => entry.studentId && entry.period)
+    const dues = entries.filter((entry) => entry.studentId && entry.period)
     const links = dues.length
       ? await this.prisma.guardianLink.findMany({
           where: {
@@ -416,13 +678,32 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         })
       : []
     const audience = await this.audience([
-      ...memberships.map(item => item.userId),
-      ...dues.map(entry => entry.studentId!),
-      ...links.map(link => link.guardianId),
+      ...memberships.map((item) => item.userId),
+      ...dues.map((entry) => entry.studentId!),
+      ...links.map((link) => link.guardianId),
     ])
     const send = async (userId: string, key: string, message: PushMessage) => {
       if (!allowsNotice(audience.prefs.get(userId) ?? null, 'fee')) return
-      await this.deliver(userId, key, message, audience.devices.get(userId) ?? [])
+      const prefix =
+        key.startsWith('due:') || key.startsWith('fee:')
+          ? key.split(':').slice(0, 2).join(':') + ':'
+          : key.startsWith('dues:')
+            ? key.split(':').slice(0, 2).join(':') + ':'
+            : key
+      if (
+        await this.recentlyReminded(
+          userId,
+          prefix,
+          audience.prefs.get(userId)?.reminderDays ?? 1,
+        )
+      )
+        return
+      await this.deliver(
+        userId,
+        key,
+        message,
+        audience.devices.get(userId) ?? [],
+      )
     }
 
     for (const entry of entries) {
@@ -430,7 +711,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       const due = entry.dueOn ? dayKey(entry.dueOn) : null
       if (due !== today && due !== tomorrow) continue
       const dueToday = due === today
-      for (const member of memberships.filter(item => item.dojoId === entry.dojoId)) {
+      for (const member of memberships.filter(
+        (item) => item.dojoId === entry.dojoId,
+      )) {
         await send(
           member.userId,
           `fee:${entry.id}:${member.userId}:${dueToday ? 'today' : 'tomorrow'}`,
@@ -444,13 +727,20 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    const staffCounts = new Map<string, { dojoId: string; dueToday: boolean; count: number }>()
+    const staffCounts = new Map<
+      string,
+      { dojoId: string; dueToday: boolean; count: number }
+    >()
     for (const entry of dues) {
       const stage = entry.dueOn ? dueStage(dayKey(entry.dueOn), today) : null
       if (!stage) continue
       if (stage !== 'late') {
         const key = `${entry.dojoId}:${stage}`
-        const row = staffCounts.get(key) ?? { dojoId: entry.dojoId, dueToday: stage === 'today', count: 0 }
+        const row = staffCounts.get(key) ?? {
+          dojoId: entry.dojoId,
+          dueToday: stage === 'today',
+          count: 0,
+        }
         row.count += 1
         staffCounts.set(key, row)
       }
@@ -459,31 +749,33 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         dojoName: entry.dojo.name,
         period: periodLabel(entry.period!),
         amountCents: entry.amountCents,
-      };
-      const stamp = `due:${entry.id}:${stage}`;
+      }
+      const stamp = `due:${entry.id}:${stage}`
       if (entry.student && !guardianManaged(entry.student))
         await send(
           entry.studentId!,
           `${stamp}:${entry.studentId}`,
           dueNotice(base),
-        );
+        )
       for (const link of links) {
         if (link.studentId !== entry.studentId || link.dojoId !== entry.dojoId)
-          continue;
-        if (link.guardianId === entry.studentId) continue;
+          continue
+        if (link.guardianId === entry.studentId) continue
         await send(link.guardianId, `${stamp}:${link.guardianId}`, {
           ...dueNotice({
             ...base,
             childName: entry.student?.name ?? undefined,
           }),
           url: `/familia?hijo=${entry.studentId}&dojo=${entry.dojoId}&ver=pagos`,
-        });
+        })
       }
     }
 
     for (const row of staffCounts.values()) {
       const stage = row.dueToday ? 'today' : 'tomorrow'
-      for (const member of memberships.filter(item => item.dojoId === row.dojoId)) {
+      for (const member of memberships.filter(
+        (item) => item.dojoId === row.dojoId,
+      )) {
         await send(
           member.userId,
           `dues:${row.dojoId}:${today}:${stage}:${member.userId}`,
@@ -512,7 +804,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     return { prefs, devices }
   }
 
-  private async deliver(userId: string, dedupeKey: string, message: PushMessage, devices: DeviceRow[]) {
+  private async deliver(
+    userId: string,
+    dedupeKey: string,
+    message: PushMessage,
+    devices: DeviceRow[],
+  ) {
     if (!devices.length) return true
     if (!(await this.claim(dedupeKey, userId))) return true
     let sent = 0
@@ -522,7 +819,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         if (result === 'sent') sent += 1
         if (result === 'drop') {
           try {
-            await this.prisma.pushDevice.delete({ where: { endpoint: device.endpoint } })
+            await this.prisma.pushDevice.delete({
+              where: { endpoint: device.endpoint },
+            })
           } catch {
             // Another tick already removed the token.
           }
@@ -540,7 +839,11 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       await this.prisma.pushDelivery.create({ data: { dedupeKey, userId } })
       return true
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return false
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      )
+        return false
       throw err
     }
   }
@@ -567,7 +870,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       const status = (err as { statusCode?: number }).statusCode
       if (status === 404 || status === 410) {
         try {
-          await this.prisma.pushDevice.delete({ where: { endpoint: device.endpoint } })
+          await this.prisma.pushDevice.delete({
+            where: { endpoint: device.endpoint },
+          })
         } catch {
           // The browser already dropped it, or another tick removed the row.
         }
@@ -586,7 +891,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     let privateKey = envPrivate || ''
 
     if (!publicKey || !privateKey) {
-      const stored = await this.prisma.pushVapidKey.findUnique({ where: { id: 'default' } })
+      const stored = await this.prisma.pushVapidKey.findUnique({
+        where: { id: 'default' },
+      })
       if (stored) {
         publicKey = stored.publicKey
         privateKey = stored.privateKey
@@ -604,7 +911,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           privateKey = generated.privateKey
           this.logger.log('Created VAPID keys for phone notices')
         } catch {
-          const again = await this.prisma.pushVapidKey.findUnique({ where: { id: 'default' } })
+          const again = await this.prisma.pushVapidKey.findUnique({
+            where: { id: 'default' },
+          })
           if (!again) return false
           publicKey = again.publicKey
           privateKey = again.privateKey
@@ -612,7 +921,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:privacidad@dojirapp.cl'
+    const subject =
+      process.env.VAPID_SUBJECT?.trim() || 'mailto:privacidad@dojirapp.cl'
     webpush.setVapidDetails(subject, publicKey, privateKey)
     this.publicKey = publicKey
     this.ready = true

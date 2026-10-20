@@ -1,3 +1,4 @@
+import AttendanceAlerts from '../components/AttendanceAlerts';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
@@ -188,6 +189,7 @@ export default function DojoFollowUps() {
         back={schoolBack(dojoId)}
       />
 
+      {dojoId ? <AttendanceAlerts dojoId={dojoId} /> : null}
       {error ? (
         <div className="alert error" role="alert">
           {error}

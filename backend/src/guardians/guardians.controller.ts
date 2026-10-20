@@ -56,6 +56,10 @@ export class GuardiansController {
 @UseGuards(JwtAuthGuard)
 export class MyChildrenController {
   constructor(private readonly guardians: GuardiansService) {}
+  @Get('agenda')
+  @Roles(UserRole.GUARDIAN, UserRole.STUDENT, UserRole.PROFESSOR)
+  agenda(@Req() req) { return this.guardians.agenda(req.user.sub); }
+
 
   @Get()
   @Roles(UserRole.GUARDIAN, UserRole.STUDENT, UserRole.PROFESSOR)

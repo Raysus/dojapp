@@ -1,3 +1,4 @@
+import ClassPreparation from './ClassPreparation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -725,6 +726,7 @@ export default function ProfessorDashboard() {
       </section>
 
       {leadsSchool ? <EmailVerifyNotice /> : null}
+      <ClassPreparation dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
       {leadsSchool ? <SetupChecklist dojoId={selectedDojo} /> : null}
 
       <section className="stack" style={{ gap: 10 }}>

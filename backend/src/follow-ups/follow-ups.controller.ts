@@ -17,6 +17,9 @@ export class FollowUpsController {
     return this.followUps.list(dojoId, req.user.sub)
   }
 
+  @Get('attendance-alerts')
+  alerts(@Param('dojoId') dojoId: string, @Req() req) { return this.followUps.attendanceAlerts(dojoId, req.user.sub); }
+
   @Post()
   record(@Param('dojoId') dojoId: string, @Body() dto: CreateFollowUpDto, @Req() req) {
     return this.followUps.record(dojoId, req.user.sub, dto)

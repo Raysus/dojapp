@@ -1,6 +1,9 @@
 import { IsBoolean, IsIn, IsOptional, IsString, IsUrl, MaxLength, MinLength, ValidateIf } from 'class-validator'
 
 export class UpdatePushPreferencesDto {
+  @ValidateIf((_o, value) => value !== undefined) @IsBoolean() consentOn?: boolean
+  @ValidateIf((_o, value) => value !== undefined) @IsIn([1, 3, 7]) reminderDays?: number
+
   @IsBoolean()
   classOn!: boolean
 

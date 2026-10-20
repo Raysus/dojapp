@@ -1,3 +1,5 @@
+import { attendanceAlert } from './attendance-alerts'
+import { nowInChile } from '../schedule/schedule.util'
 import { Injectable } from '@nestjs/common'
 import { DojoRole, TrialStatus } from '@prisma/client'
 import { subDays } from 'date-fns'
@@ -20,79 +22,103 @@ export class FollowUpsService {
   async list(dojoId: string, requesterId: string, now = new Date()) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
 
-    const [dojo, memberships, lastPresent, recent, firstSeen, profiles, contacts, slots, trials] =
-      await Promise.all([
-        this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } }),
-        this.prisma.dojoMembership.findMany({
-          where: { dojoId, role: DojoRole.STUDENT },
-          select: {
-            userId: true,
-            createdAt: true,
-            user: { select: { name: true, phone: true, emergencyName: true, emergencyPhone: true } },
+    const [
+      dojo,
+      memberships,
+      lastPresent,
+      recent,
+      firstSeen,
+      profiles,
+      contacts,
+      slots,
+      trials,
+    ] = await Promise.all([
+      this.prisma.dojo.findUnique({
+        where: { id: dojoId },
+        select: { name: true },
+      }),
+      this.prisma.dojoMembership.findMany({
+        where: { dojoId, role: DojoRole.STUDENT },
+        select: {
+          userId: true,
+          createdAt: true,
+          user: {
+            select: {
+              name: true,
+              phone: true,
+              emergencyName: true,
+              emergencyPhone: true,
+            },
           },
-        }),
-        this.prisma.attendance.groupBy({
-          by: ['userId'],
-          where: { dojoId, present: true },
-          _max: { date: true },
-        }),
-        this.prisma.attendance.groupBy({
-          by: ['userId'],
-          where: { dojoId, present: true, date: { gte: subDays(now, 14) } },
-          _count: { _all: true },
-        }),
-        this.prisma.attendance.groupBy({
-          by: ['userId'],
-          where: { dojoId },
-          _min: { date: true },
-        }),
-        this.prisma.studentProfile.findMany({
-          where: { dojoId },
-          select: { userId: true, emergencyName: true, emergencyPhone: true },
-        }),
-        this.prisma.studentFollowUp.findMany({
-          where: { dojoId },
-          orderBy: { contactedAt: 'desc' },
-          distinct: ['userId'],
-          select: {
-            userId: true,
-            contactedAt: true,
-            note: true,
-            contactedBy: { select: { name: true } },
-          },
-        }),
-        this.schedule.activeSlots(dojoId),
-        this.prisma.trialRequest.findMany({
-          where: { dojoId, status: { in: [TrialStatus.NEW, TrialStatus.CONTACTED] } },
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            forChild: true,
-            age: true,
-            slotLabel: true,
-            message: true,
-            status: true,
-            createdAt: true,
-          },
-        }),
-      ])
+        },
+      }),
+      this.prisma.attendance.groupBy({
+        by: ['userId'],
+        where: { dojoId, present: true },
+        _max: { date: true },
+      }),
+      this.prisma.attendance.groupBy({
+        by: ['userId'],
+        where: { dojoId, present: true, date: { gte: subDays(now, 14) } },
+        _count: { _all: true },
+      }),
+      this.prisma.attendance.groupBy({
+        by: ['userId'],
+        where: { dojoId },
+        _min: { date: true },
+      }),
+      this.prisma.studentProfile.findMany({
+        where: { dojoId },
+        select: { userId: true, emergencyName: true, emergencyPhone: true },
+      }),
+      this.prisma.studentFollowUp.findMany({
+        where: { dojoId },
+        orderBy: { contactedAt: 'desc' },
+        distinct: ['userId'],
+        select: {
+          userId: true,
+          contactedAt: true,
+          note: true,
+          contactedBy: { select: { name: true } },
+        },
+      }),
+      this.schedule.activeSlots(dojoId),
+      this.prisma.trialRequest.findMany({
+        where: {
+          dojoId,
+          status: { in: [TrialStatus.NEW, TrialStatus.CONTACTED] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          forChild: true,
+          age: true,
+          slotLabel: true,
+          message: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+    ])
 
-    const lastPresentBy = new Map(lastPresent.map(r => [r.userId, r._max.date]))
-    const recentBy = new Map(recent.map(r => [r.userId, r._count._all]))
-    const firstSeenBy = new Map(firstSeen.map(r => [r.userId, r._min.date]))
-    const profileBy = new Map(profiles.map(p => [p.userId, p]))
-    const contactBy = new Map(contacts.map(c => [c.userId, c]))
+    const lastPresentBy = new Map(
+      lastPresent.map((r) => [r.userId, r._max.date]),
+    )
+    const recentBy = new Map(recent.map((r) => [r.userId, r._count._all]))
+    const firstSeenBy = new Map(firstSeen.map((r) => [r.userId, r._min.date]))
+    const profileBy = new Map(profiles.map((p) => [p.userId, p]))
+    const contactBy = new Map(contacts.map((c) => [c.userId, c]))
     let trackingSince: Date | null = null
     for (const row of firstSeen) {
       const d = row._min.date
       if (d && (!trackingSince || d < trackingSince)) trackingSince = d
     }
 
-    const items = memberships.flatMap(m => {
+    const items = memberships.flatMap((m) => {
       const first = firstSeenBy.get(m.userId)
       const joinedAt = first && first < m.createdAt ? first : m.createdAt
       const lastPresentAt = lastPresentBy.get(m.userId) ?? null
@@ -110,7 +136,8 @@ export class FollowUpsService {
       if (!rule.kind) return []
       const profile = profileBy.get(m.userId)
       const ownPhone = m.user.phone?.trim() || null
-      const emergencyPhone = profile?.emergencyPhone ?? m.user.emergencyPhone ?? null
+      const emergencyPhone =
+        profile?.emergencyPhone ?? m.user.emergencyPhone ?? null
       return [
         {
           userId: m.userId,
@@ -128,20 +155,22 @@ export class FollowUpsService {
           recentlyContacted: rule.recentlyContacted,
           lastContact: contact
             ? {
-              at: contact.contactedAt.toISOString(),
-              by: contact.contactedBy.name,
-              note: contact.note,
-            }
+                at: contact.contactedAt.toISOString(),
+                by: contact.contactedBy.name,
+                note: contact.note,
+              }
             : null,
         },
       ]
     })
 
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es')
-    const pending = (x: { recentlyContacted: boolean }) => (x.recentlyContacted ? 1 : 0)
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name, 'es')
+    const pending = (x: { recentlyContacted: boolean }) =>
+      x.recentlyContacted ? 1 : 0
 
     const beginners = items
-      .filter(x => x.kind === 'beginner')
+      .filter((x) => x.kind === 'beginner')
       .sort(
         (a, b) =>
           pending(a) - pending(b) ||
@@ -151,7 +180,7 @@ export class FollowUpsService {
       )
     // Recent drop-outs first: they are the easiest to bring back.
     const inactive = items
-      .filter(x => x.kind === 'inactive')
+      .filter((x) => x.kind === 'inactive')
       .sort(
         (a, b) =>
           pending(a) - pending(b) ||
@@ -165,15 +194,15 @@ export class FollowUpsService {
       hasAttendance: trackingSince !== null,
       nextClass: next
         ? {
-          name: next.slot.name,
-          weekday: next.slot.weekday,
-          startTime: next.slot.startTime,
-          date: next.date,
-        }
+            name: next.slot.name,
+            weekday: next.slot.weekday,
+            startTime: next.slot.startTime,
+            date: next.date,
+          }
         : null,
       beginners,
       inactive,
-      trials: trials.map(t => ({
+      trials: trials.map((t) => ({
         id: t.id,
         name: t.name,
         email: t.email,
@@ -188,6 +217,56 @@ export class FollowUpsService {
     }
   }
 
+  async attendanceAlerts(dojoId: string, actorId: string, now = new Date()) {
+    await this.authz.assertInstructorInDojo(actorId, dojoId)
+    const today = nowInChile(now).date
+    const from = new Date(new Date(today).getTime() - 28 * 86400000)
+    const [members, records, justified] = await Promise.all([
+      this.prisma.dojoMembership.findMany({
+        where: { dojoId, role: DojoRole.STUDENT },
+        select: { userId: true, user: { select: { name: true } } },
+      }),
+      this.prisma.attendance.findMany({
+        where: { dojoId, date: { gte: from, lt: new Date(today) } },
+        select: { userId: true, date: true, slotId: true, present: true },
+      }),
+      this.prisma.absenceNotice.findMany({
+        where: {
+          dojoId,
+          status: 'JUSTIFIED',
+          date: { gte: from, lt: new Date(today) },
+        },
+        select: { studentId: true, date: true, slotId: true },
+      }),
+    ])
+    const items = members
+      .flatMap((m) => {
+        const stats = attendanceAlert(
+          records
+            .filter((r) => r.userId === m.userId)
+            .map((r) => ({
+              ...r,
+              justified: justified.some(
+                (a) =>
+                  a.studentId === m.userId &&
+                  a.date.getTime() === r.date.getTime() &&
+                  (!a.slotId || a.slotId === r.slotId),
+              ),
+            })),
+        )
+        return stats.consecutiveAlert || stats.lowAttendance
+          ? [{ userId: m.userId, name: m.user.name, ...stats }]
+          : []
+      })
+      .sort(
+        (a, b) =>
+          Number(b.consecutiveAlert) - Number(a.consecutiveAlert) ||
+          (a.percentage ?? 100) - (b.percentage ?? 100) ||
+          a.name.localeCompare(b.name, 'es'),
+      )
+    return { from: from.toISOString().slice(0, 10), until: today, items }
+  }
+
   async record(dojoId: string, requesterId: string, dto: CreateFollowUpDto) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId)
     await this.authz.assertStudentInDojo(dto.userId, dojoId)
@@ -198,7 +277,12 @@ export class FollowUpsService {
         contactedById: requesterId,
         note: emptyToNull(dto.note),
       },
-      select: { id: true, contactedAt: true, note: true, contactedBy: { select: { name: true } } },
+      select: {
+        id: true,
+        contactedAt: true,
+        note: true,
+        contactedBy: { select: { name: true } },
+      },
     })
     return {
       id: row.id,

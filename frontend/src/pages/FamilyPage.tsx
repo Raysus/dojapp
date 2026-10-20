@@ -1,3 +1,4 @@
+import FamilyAgenda from '../components/FamilyAgenda';
 import FamilyReports from '../components/FamilyReports';
 import FamilyPayments from '../components/FamilyPayments';
 import { medalsText } from "../platform/tournament";
@@ -159,6 +160,7 @@ function ChildConsents({
 
 const VIEWS = {
   resumen: "Resumen",
+  agenda: "Agenda familiar",
   material: "Material",
   clases: "Clases",
   progreso: "Progreso",
@@ -276,6 +278,7 @@ export default function FamilyPage() {
       ) : null}
       {selected && dojo ? (
         <>
+          <p><Link className="button secondary" to={familyUrl("agenda")}>Ver la agenda de todos mis hijos</Link></p>
           <div className="card formGrid">
             <label className="fieldLabel">
               Alumno
@@ -336,6 +339,7 @@ export default function FamilyPage() {
             key={`${selected.studentId}:${dojo.dojoId}:${view}`}
             className="stack"
           >
+            {view === "agenda" ? <FamilyAgenda /> : null}
             {view === "resumen" ? (
               <>
                 <section className="heroCard">

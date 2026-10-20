@@ -16,6 +16,8 @@ const DEFAULTS: PushState = {
   classOn: true,
   examOn: true,
   feeOn: true,
+  consentOn: false,
+  reminderDays: 1,
   subscribed: false,
 }
 
@@ -52,13 +54,16 @@ export default function PushNoticesCard({ role }: { role: string }) {
     }
   }, [])
 
-  const saveFlags = async (next: Pick<PushState, 'classOn' | 'examOn' | 'feeOn'>) => {
-    setState(current => ({ ...current, ...next }))
+  const saveFlags = async (next: Pick<PushState, 'classOn' | 'examOn' | 'feeOn'> & Partial<Pick<PushState, 'consentOn' | 'reminderDays'>>) => {
+    const previous = state
+    const preferences = { consentOn: state.consentOn ?? false, reminderDays: state.reminderDays ?? 1, ...next }
+    setState(current => ({ ...current, ...preferences }))
     setBusy(true)
     setMessage(null)
     try {
-      setState(await savePushPreferences(next))
+      setState(await savePushPreferences(preferences))
     } catch (err) {
+      setState(previous)
       setMessage(getNetworkErrorMessage(err) ?? 'No se pudieron guardar los avisos.')
     } finally {
       setBusy(false)
@@ -199,7 +204,9 @@ export default function PushNoticesCard({ role }: { role: string }) {
           </span>
         </span>
       </label>
-      {message ? <p>{message}</p> : null}
+      <label className="pushToggle"><input type="checkbox" checked={state.consentOn ?? false} disabled={loading || busy} onChange={event => void saveFlags({ classOn: state.classOn, examOn: state.examOn, feeOn: state.feeOn, consentOn: event.target.checked })} /><span><strong>Autorizaciones pendientes</strong><span className="muted">Revisiones de participación y lesiones. No se insiste si ya las rechazaste. El uso de imagen siempre es opcional.</span></span></label>
+      <label className="fieldLabel">Separación mínima entre recordatorios del mismo pago o autorización<select className="input" disabled={loading || busy} value={state.reminderDays ?? 1} onChange={event => void saveFlags({ classOn: state.classOn, examOn: state.examOn, feeOn: state.feeOn, reminderDays: Number(event.target.value) })}><option value={1}>Un día</option><option value={3}>Tres días</option><option value={7}>Una semana</option></select><span className="muted">Los avisos conservan sus horarios habituales. Esta opción reduce repeticiones; no agrega avisos diarios ni retrasa convocatorias, informes o cambios de recuperación.</span></label>
+      {message ? <p role="status">{message}</p> : null}
       {isNativeApp() && state.fcm === false ? (
         <p>
           {getPlatform() === 'ios'
