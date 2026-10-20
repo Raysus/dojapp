@@ -54,7 +54,7 @@ jobs:
       - name: Verify family payment and report operations
         run: |
           npm run build
-          printf 'CREATE DATABASE operations_qa;' | npx prisma db execute --stdin
+          printf 'CREATE DATABASE operations_qa;' | npx prisma db execute --stdin --schema prisma/schema.prisma
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx prisma migrate deploy
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa node test/operations-qa.cjs
       - name: Verify deployment serialization
