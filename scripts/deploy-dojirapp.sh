@@ -6,7 +6,7 @@ DEPLOY_ACCOUNT="${DEPLOY_USER:-root}"
 REMOTE="${DEPLOY_ACCOUNT}@${HOST}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KNOWN_HOSTS="${DEPLOY_KNOWN_HOSTS_FILE:-$ROOT/deploy/known_hosts}"
-ssh_opts=(-o StrictHostKeyChecking=yes)
+ssh_opts=(-o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
 if [[ -f "$KNOWN_HOSTS" ]]; then ssh_opts+=(-o UserKnownHostsFile="$KNOWN_HOSTS"); fi
 if [[ -z "${SSH_AUTH_SOCK:-}" && -f "${HOME}/.ssh/oracle_santiago" ]]; then ssh_opts+=(-i "${HOME}/.ssh/oracle_santiago" -o IdentitiesOnly=yes); fi
 ssh_cmd() { ssh "${ssh_opts[@]}" "$@"; }
