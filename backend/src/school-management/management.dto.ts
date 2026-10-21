@@ -95,6 +95,7 @@ export class BroadcastDto {
 }
 
 export class RequirementDto {
+  @IsOptional() @IsBoolean() forStudents?: boolean;
   @IsString() @MinLength(3) @MaxLength(100) title!: string;
   @IsBoolean() required!: boolean;
   @IsBoolean() expiryRequired!: boolean;

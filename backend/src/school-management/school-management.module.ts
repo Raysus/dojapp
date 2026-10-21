@@ -1,6 +1,20 @@
-import {ExtensionsService} from './extensions.service';
-import {ExtensionsController,PublicTrialController} from './extensions.controller';
-import {InventoryAlertsService} from './inventory-alerts.service';
+import { PlanningService } from './planning.service';
+import { CareService } from './care.service';
+import { StudentDocumentsService } from './student-documents.service';
+import { GroupChangesService } from './group-changes.service';
+import {
+  ContinuityController,
+  BranchComparisonController,
+  StudentContinuityController,
+  DocumentNoticesController,
+} from './continuity.controller';
+import { FollowUpsModule } from '../follow-ups/follow-ups.module';
+import { ExtensionsService } from './extensions.service';
+import {
+  ExtensionsController,
+  PublicTrialController,
+} from './extensions.controller';
+import { InventoryAlertsService } from './inventory-alerts.service';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
@@ -19,8 +33,20 @@ import {
   CalendarFeedController,
 } from './management.controller';
 @Module({
-  imports: [PrismaModule, AuthorizationModule, GuardiansModule, PushModule],
-  controllers: [ExtensionsController,PublicTrialController,
+  imports: [
+    FollowUpsModule,
+    PrismaModule,
+    AuthorizationModule,
+    GuardiansModule,
+    PushModule,
+  ],
+  controllers: [
+    ContinuityController,
+    BranchComparisonController,
+    StudentContinuityController,
+    DocumentNoticesController,
+    ExtensionsController,
+    PublicTrialController,
     ManagementController,
     EnrollmentExtrasController,
     PublicDocumentsController,
@@ -28,7 +54,13 @@ import {
     CalendarSubscriptionsController,
     CalendarFeedController,
   ],
-  providers: [ExtensionsService,InventoryAlertsService,
+  providers: [
+    PlanningService,
+    CareService,
+    StudentDocumentsService,
+    GroupChangesService,
+    ExtensionsService,
+    InventoryAlertsService,
     ManagementService,
     EnrollmentExtrasService,
     BroadcastService,

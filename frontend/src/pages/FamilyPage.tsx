@@ -1,3 +1,5 @@
+import {GroupChangeCard} from '../components/ContinuityTools';
+import {StudentDocuments} from '../components/StudentDocuments';
 import { PickupCard, LearningGoals, ExamReadiness } from '../components/StudentDevelopment';
 import SchoolAnnouncements from '../components/SchoolAnnouncements';
 import FamilyAgenda from '../components/FamilyAgenda';
@@ -168,6 +170,7 @@ const VIEWS = {
   progreso: "Progreso",
   pagos: "Pagos",
   firmas: "Autorizaciones",
+  documentos: "Documentos",
 } as const;
 type View = keyof typeof VIEWS;
 export default function FamilyPage() {
@@ -413,6 +416,7 @@ export default function FamilyPage() {
                 data={{ items: dojo.contents ? [dojo.contents] : [] }}
               />
             ) : null}
+            {view === "documentos" ? <StudentDocuments key={`${dojo.dojoId}:${selected.studentId}`} dojoId={dojo.dojoId} studentId={selected.studentId} /> : null}
             {view === "clases" ? (
               <>
                 <MyTournamentCalls
@@ -424,6 +428,7 @@ export default function FamilyPage() {
                 ) : (
                   <p>No hay horario publicado.</p>
                 )}
+                <GroupChangeCard key={`${dojo.dojoId}:${selected.studentId}`} dojoId={dojo.dojoId} studentId={selected.studentId} />
                 <ClassRequestsCard
                   dojoId={dojo.dojoId}
                   studentId={selected.studentId}

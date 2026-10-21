@@ -80,6 +80,7 @@ export class ExtensionsService {
           title: b.title.trim(),
           required: b.required,
           expiryRequired: b.expiryRequired,
+          forStudents: b.forStudents ?? false,
         },
       });
       if (b.required)

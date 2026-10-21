@@ -148,7 +148,7 @@ export default function LandingPage() {
                 <summary>Recibir inscripciones y reservar clases de prueba</summary>
                 <div className="landingDetail-body">
                   <p>Comparte el enlace o QR de tu escuela. La familia completa los datos y las autorizaciones y confirma su correo. Desde ese enlace puede adjuntar los documentos que le pidas y consultar su revisión.</p>
-                  <p>Define qué documentos son obligatorios y cuáles necesitan fecha de vencimiento. La matrícula se confirma cuando estén aceptados y vigentes.</p>
+                  <p>Define qué documentos son obligatorios y cuáles necesitan fecha de vencimiento. La matrícula se confirma cuando estén aceptados y vigentes. Después, puedes seguir sus vencimientos y recibir renovaciones privadas desde la cuenta del apoderado.</p>
                   <p>Habilita los grupos adecuados para una clase de prueba. Las familias podrán reservar, cambiar o cancelar un horario disponible, respetando los cupos. El profesor revisa la solicitud antes de matricular.</p>
                   <Link className="landingTextLink" to="/autorizaciones">Conocer las autorizaciones</Link>
                 </div>
@@ -164,21 +164,21 @@ export default function LandingPage() {
                 <summary>Evaluar y acompañar el avance de cada alumno</summary>
                 <div className="landingDetail-body">
                   <p>Define qué evaluar en cada grado y registra las notas del examen. Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
-                  <p>Los criterios se guardan al convocar al alumno. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
+                  <p>Si un alumno se aleja, organiza el contacto con su familia, asigna un responsable y acuerda una próxima revisión. Los criterios se guardan al convocar al alumno. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
                 </div>
               </details>
               <details id="familias" name="landing-tools">
                 <summary>Compartir la agenda y mantener informadas a las familias</summary>
                 <div className="landingDetail-body">
                   <p>Los apoderados consultan las próximas clases, actividades y vencimientos de sus hijos en una agenda familiar. Pueden descargar una copia o crear un enlace privado para suscribirse desde su calendario. La frecuencia de actualización depende de la aplicación que usen.</p>
-                  <p>Publica comunicados en Dojirapp y elige cuándo avisar por correo o notificación. Cada cuenta decide qué canales activar; las notificaciones requieren un dispositivo habilitado.</p>
+                  <p>Publica comunicados en Dojirapp y elige cuándo avisar por correo o notificación. La familia también puede solicitar un cambio de grupo; el profesor lo confirma después de revisar los cupos. Cada cuenta decide qué canales activar; las notificaciones requieren un dispositivo habilitado.</p>
                 </div>
               </details>
               <details id="gestion" name="landing-tools">
                 <summary>Cuidar el material y seguir el presupuesto de la escuela</summary>
                 <div className="landingDetail-body">
                   <p>Registra el material, sus préstamos y las devoluciones completas o parciales. Consulta alertas por devoluciones atrasadas, unidades por debajo del mínimo y mantenimiento próximo o atrasado. El equipo docente puede activar un resumen diario por notificación.</p>
-                  <p>Define el presupuesto mensual por categoría y compáralo con los ingresos y gastos registrados en Caja. Distingue lo pagado de lo pendiente y descarga la comparación.</p>
+                  <p>Define el presupuesto mensual por categoría y compáralo con los ingresos y gastos registrados en Caja. Distingue lo pagado de lo pendiente, copia categorías a otro mes y consulta una estimación de seis meses. Si tienes varias escuelas a cargo, compara su matrícula, asistencia y caja.</p>
                 </div>
               </details>
               <details id="contenido" name="landing-tools">
@@ -194,7 +194,7 @@ export default function LandingPage() {
                 <div className="landingDetail-body">
                   <p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar examen, descarga también los alumnos convocados y lo que se evaluará.</p>
                   <p>Sin señal puedes pasar asistencia y guardar el resumen de la clase y las notas de un examen. Al volver a conectarte, revisa y envía tus registros. Los cierres de clase y los resultados de examen se confirman uno por uno.</p>
-                  <p className="landingSmall">Las inscripciones, las reservas de prueba, la gestión de ciclos, el inventario y los presupuestos requieren conexión, al igual que los pagos, los cambios de grado y los diplomas.</p>
+                  <p className="landingSmall">Las inscripciones, las reservas de prueba, la renovación de documentos, los cambios de grupo, el seguimiento de alumnos, la gestión de ciclos, el inventario y los presupuestos requieren conexión, al igual que los pagos, los cambios de grado y los diplomas.</p>
                 </div>
               </details>
             </div>

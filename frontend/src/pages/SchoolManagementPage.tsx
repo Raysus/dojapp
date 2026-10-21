@@ -1,3 +1,5 @@
+import {BudgetProjection,BranchComparison,GroupChangesInbox} from '../components/ContinuityTools';
+import {StudentDocumentsManager} from '../components/StudentDocuments';
 import {CycleTemplateLibrary,SaveCycleTemplate,InventoryAlerts} from '../components/ManagementExtensions';
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -887,6 +889,7 @@ function Budgets({ dojoId }: { dojoId: string }) {
         />
       </label>
       {r.status}
+      <BudgetProjection key={month} dojoId={dojoId} month={month} revision={r.version} canCopy={r.data?.canEdit??false} onCopied={r.refresh} />
       <p className="muted">
         Importes en pesos chilenos. Lo realizado corresponde a movimientos
         pagados, según su fecha de registro en Caja. Los pendientes se muestran
@@ -1028,6 +1031,9 @@ export default function SchoolManagementPage() {
     ciclos: "Ciclos de entrenamiento",
     inventario: "Inventario y préstamos",
     presupuestos: "Presupuestos",
+    sedes: "Comparar escuelas",
+    documentos: "Documentos de alumnos",
+    grupos: "Cambios de grupo",
   };
   return (
     <div className="stack" key={`${dojoId}:${tool}`}>
@@ -1050,7 +1056,7 @@ export default function SchoolManagementPage() {
         <Cycles dojoId={dojoId} />
       ) : tool === "inventario" ? (
         <Inventory dojoId={dojoId} />
-      ) : tool === "presupuestos" ? (
+      ) : tool === "sedes" ? (<BranchComparison />) : tool === "documentos" ? (<StudentDocumentsManager dojoId={dojoId} />) : tool === "grupos" ? (<GroupChangesInbox dojoId={dojoId} />) : tool === "presupuestos" ? (
         <Budgets dojoId={dojoId} />
       ) : (
         <p>Selecciona una herramienta.</p>

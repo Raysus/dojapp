@@ -1,3 +1,4 @@
+import { preserveEnrollmentDocuments } from '../school-management/student-documents.service';
 import { assertRequiredDocuments } from '../school-management/enrollment-requirements';
 import { calendarChanges, sessionOverride } from '../school-operations/class-calendar';
 import { promoteSlotMakeups, lockMakeupSlot } from '../attendance/makeup-capacity';
@@ -564,6 +565,7 @@ export class EnrollmentService {
             createdAt: request.verifiedAt!,
           })),
         });
+        await preserveEnrollmentDocuments(tx, id, dojoId, student.id);
         await tx.enrollmentRequest.update({
           where: { id },
           data: {

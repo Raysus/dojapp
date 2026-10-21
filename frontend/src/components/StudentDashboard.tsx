@@ -1,3 +1,5 @@
+import {GroupChangeCard} from './ContinuityTools';
+import {StudentDocuments} from './StudentDocuments';
 import { LearningGoals, ExamReadiness } from './StudentDevelopment';
 import SchoolCalendar from './SchoolCalendar';
 import SchoolAnnouncements from './SchoolAnnouncements';
@@ -734,7 +736,7 @@ export default function StudentDashboard() {
       {tabs}
       {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
-      {section === 'clases' ? <ClassesSection data={data} studentId={userId} /> : null}
+      {section === 'clases' ? <><ClassesSection data={data} studentId={userId} />{data.stats.map(s=><div className="stack" key={s.dojoId}><GroupChangeCard dojoId={s.dojoId} studentId={userId} /><StudentDocuments dojoId={s.dojoId} studentId={userId} /></div>)}</> : null}
       {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><div key={s.dojoId}>{data.stats.length > 1 ? <h3>{s.dojoName}</h3> : null}<LearningGoals dojoId={s.dojoId} studentId={userId}/><ExamReadiness dojoId={s.dojoId} studentId={userId}/><FamilyReports dojoId={s.dojoId} studentId={userId}/></div>)}</> : null}
     </div>
   );

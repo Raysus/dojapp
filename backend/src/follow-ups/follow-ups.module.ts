@@ -9,5 +9,6 @@ import { FollowUpsService } from './follow-ups.service'
   imports: [PrismaModule, AuthorizationModule, ScheduleModule],
   controllers: [FollowUpsController],
   providers: [FollowUpsService],
+  exports: [FollowUpsService],
 })
 export class FollowUpsModule {}

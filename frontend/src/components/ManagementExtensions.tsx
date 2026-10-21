@@ -70,6 +70,7 @@ export type Requirement = {
   title: string;
   required: boolean;
   expiryRequired: boolean;
+  forStudents: boolean;
 };
 const fields = (f: HTMLFormElement) =>
   Object.fromEntries(new FormData(f)) as Record<string, string>;
@@ -98,7 +99,7 @@ export function EnrollmentConfiguration({ dojoId }: { dojoId: string }) {
             <strong>{q.title}</strong>
             <p>
               {q.required ? "Obligatorio" : "Opcional"}
-              {q.expiryRequired ? " · Requiere vencimiento" : ""}
+              {q.expiryRequired ? " · Requiere vencimiento" : ""}{q.forStudents ? " · También para alumnos matriculados" : ""}
             </p>
             <button
               className="button ghost"
@@ -106,7 +107,7 @@ export function EnrollmentConfiguration({ dojoId }: { dojoId: string }) {
               onClick={() => {
                 if (
                   window.confirm(
-                    "¿Archivar este requisito? Dejará de exigirse a las solicitudes pendientes.",
+                    "¿Archivar este requisito? Dejará de exigirse a las solicitudes pendientes y de seguirse para los alumnos matriculados.",
                   )
                 )
                   void r.act(`${base}/requirements/${q.id}/archive`);
@@ -127,6 +128,7 @@ export function EnrollmentConfiguration({ dojoId }: { dojoId: string }) {
                 title: v.title,
                 required: v.required === "on",
                 expiryRequired: v.expiryRequired === "on",
+                forStudents: v.forStudents === "on",
               })
             )
               f.reset();
@@ -150,6 +152,7 @@ export function EnrollmentConfiguration({ dojoId }: { dojoId: string }) {
             <input type="checkbox" name="expiryRequired" /> Solicitar fecha de
             vencimiento
           </label>
+          <label><input type="checkbox" name="forStudents" /> Seguir la vigencia también después de matricular</label>
           <button
             className="button"
             disabled={r.busy || !r.data || r.data.requirements.length >= 5}

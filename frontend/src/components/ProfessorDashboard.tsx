@@ -1179,6 +1179,9 @@ export default function ProfessorDashboard() {
         />
       </TileGroup>
       <TileGroup title="Gestión">
+        {leadsSchool ? <><Tile to={`${dojoBase}/gestion/sedes`} icon={<IconClipboard />} label="Comparar escuelas" hint="Matrícula, asistencia y caja" />
+        <Tile to={`${dojoBase}/gestion/documentos`} icon={<IconSignature />} label="Documentos de alumnos" hint="Revisiones y vencimientos" /></> : null}
+        <Tile to={`${dojoBase}/gestion/grupos`} icon={<IconCalendar />} label="Cambios de grupo" hint="Solicitudes de las familias" />
         <Tile to={`${dojoBase}/gestion/inventario`} icon={<IconClipboard />} label="Inventario" hint="Material y préstamos" />
         <Tile to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} label="Presupuestos" hint="Planificado y realizado" />
         <Tile

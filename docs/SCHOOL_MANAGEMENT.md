@@ -96,3 +96,33 @@ Inventario → Alertas del material calcula préstamos atrasados, unidades dispo
 Las alertas se consultan al abrir o actualizar el panel y después de cambios de inventario. Se cuentan todos los artículos activos; el panel muestra las primeras 100 alertas. «Revisar artículo» abre también artículos fuera de las primeras 250 filas del inventario general.
 
 Cada profesor/instructor puede activar su propio resumen push, desactivado inicialmente. Un trabajador revisa entre las 09:00 y las 10:00 de Chile cada cinco minutos y usa la deduplicación existente para un aviso por cuenta/escuela/día. Requiere dispositivo registrado y permisos de notificación del flujo existente. Revalida rol y preferencia, omite demo y envía solo un texto genérico con enlace al inventario, sin nombres de alumnos ni detalles de préstamos. La entrega depende del dispositivo y disponibilidad del servicio; no se envían correos ni mensajes a las familias. Desactivar la preferencia detiene nuevos avisos. La exportación personal incluye esta preferencia y las fechas/tipos de documentos propios.
+
+## Continuidad y operación de la escuela
+
+### Presupuestos y comparación entre escuelas
+- **Gestión → Presupuestos** permite copiar categorías desde otro mes. Solo añade las que faltan: conserva las del destino y no crea movimientos ni modifica pagos.
+- La proyección de hasta seis meses utiliza por categoría el mayor importe entre lo presupuestado y lo ya registrado (pagado + pendiente). Muestra ingresos, gastos y resultado mensual; no representa saldo bancario ni cobros garantizados. A partir de julio de 2099 se muestran únicamente los meses restantes de ese año.
+- **Gestión → Comparar escuelas** incluye exclusivamente escuelas donde la cuenta tiene el rol local `PROFESSOR`. No crea permisos de organización ni da acceso por ser instructor en otra escuela.
+- La matrícula muestra miembros actuales, con alumnos distintos al consolidar. La asistencia excluye hoy y los días futuros, deduplica sesiones y descuenta ausencias justificadas; solo usa registros existentes y alumnos actualmente matriculados. Caja conserva el criterio de fecha de registro, importes CLP y estado pagado/pendiente. No es una matrícula histórica ni una conciliación bancaria.
+
+### Acompañamiento de alumnos
+- **Seguimiento → Acompañamiento de alumnos** reúne señales de inicio irregular, inactividad y asistencia baja. Las señales dependen de lo registrado y deben confirmarse con la familia.
+- El equipo docente asigna responsable, próxima revisión y acción; puede registrar contactos efectivamente realizados y consultar su historial. Abrir WhatsApp ya no marca un contacto por sí solo.
+- Estados: por contactar, en acompañamiento y cerrado. El cierre registra retorno, pausa, retiro informado u otro resultado, sin dar de baja al alumno ni enviar mensajes automáticamente. La bandeja permite ver casos activos, revisiones vencidas y cierres.
+
+### Documentos de alumnos matriculados
+- **Inscripciones → Configuración** permite marcar un requisito para seguimiento posterior a la matrícula. Por defecto los requisitos anteriores no se activan para alumnos existentes.
+- **Gestión → Documentos de alumnos**, solo para profesores responsables, permite activar requisitos existentes, consultar faltantes/vencidos/próximos a vencer (30 días) y revisar renovaciones. La aceptación de una nueva versión conserva la anterior como historial. Una renovación pendiente no invalida un documento aceptado aún vigente.
+- Los apoderados adultos usan **Familia → Documentos**. Los alumnos adultos con perfil independiente lo encuentran en **Clases**. Los menores y perfiles gestionados pueden consultar; la subida y el retiro corresponden al apoderado adulto vinculado. El permiso y la matrícula se comprueban nuevamente en cada operación.
+- Archivos PDF/JPG/PNG, hasta 3 MiB, comprobación de firma, descarga privada con autenticación y sin caché. Máximo de 200 versiones por alumno/escuela, con una subida pendiente por requisito. Retirar conserva metadatos e impide nuevas descargas de esa versión.
+- Los archivos aceptados en una inscripción aprobada se preservan en el expediente del alumno: la migración recupera los aún disponibles de alumnos actualmente matriculados y las nuevas aprobaciones los copian antes de la limpieza de solicitudes. No recupera archivos que ya fueron eliminados.
+- Las autorizaciones legales siguen su flujo independiente. La falta o caducidad de un archivo no bloquea automáticamente la participación ni modifica consentimientos.
+- Los avisos son **opcionales, desactivados inicialmente** y requieren notificaciones del dispositivo habilitadas. Se revisan entre 09:00 y 10:00 de Chile y se deduplican por cuenta/escuela/día. Son genéricos, sin datos personales ni contenido de documentos; no se envían a cuentas demo. Los alumnos pendientes de revisión no reciben un aviso de faltante por ese requisito mientras esperan respuesta.
+
+### Solicitudes de cambio de grupo
+- **Familia → Clases → Cambiar de grupo** o **Alumno → Clases** permite solicitar un cambio de grupo actual a uno no asignado, con motivo. En menores o perfiles gestionados solicita el apoderado adulto. Solo admite una solicitud pendiente por alumno/escuela; la familia puede cancelarla antes de revisión.
+- **Gestión → Cambios de grupo** permite al equipo docente aprobar o rechazar con respuesta. Aprobar es inmediato y comprueba nuevamente matrícula, vínculo del solicitante, autorizaciones obligatorias vigentes, asignación original, clases activas, lista de espera y capacidad futura incluyendo recuperaciones confirmadas y pruebas verificadas reservadas.
+- La revisión bloquea las clases de la escuela en orden estable y aplica el cambio en una transacción. No permite adelantar una lista de espera del grupo destino. Al liberar una plaza en origen se promueve al primer alumno activo en espera únicamente si las reservas futuras también lo permiten; las recuperaciones siguen el mecanismo existente. Si falla una condición, no se aplica el cambio y la solicitud queda pendiente para coordinación.
+- Se conserva la asistencia histórica; no se crean cargos, pagos ni mensajes externos. Cada gestión queda registrada para auditoría.
+
+Estas herramientas necesitan conexión. No alteran los permisos generales, MFA, comisiones de pagos ni el estado pausado de Tuu.

@@ -1,3 +1,4 @@
+import {CareBoard} from '../components/ContinuityTools';
 import AttendanceAlerts from '../components/AttendanceAlerts';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -153,7 +154,6 @@ export default function DojoFollowUps() {
               href={wa}
               target="_blank"
               rel="noreferrer"
-              onClick={() => void markContacted(item, 'WhatsApp')}
             >
               WhatsApp
             </a>
@@ -189,7 +189,7 @@ export default function DojoFollowUps() {
         back={schoolBack(dojoId)}
       />
 
-      {dojoId ? <AttendanceAlerts dojoId={dojoId} /> : null}
+      {dojoId ? <><CareBoard dojoId={dojoId} /><AttendanceAlerts dojoId={dojoId} /></> : null}
       {error ? (
         <div className="alert error" role="alert">
           {error}

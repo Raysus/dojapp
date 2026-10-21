@@ -113,6 +113,10 @@ enum StudentAccessMode {
 }
 
 model User {
+  careCases CareCase[]
+  ongoingDocuments StudentDocument[]
+  groupChanges GroupChangeRequest[]
+  documentNotices DocumentNoticePreference[]
   stockAlertPreferences StockAlertPreference[]
   calendarSubscriptions CalendarSubscription[]
   announcementPreferences AnnouncementPreference[]
@@ -331,6 +335,10 @@ model UserAvatar {
 }
 
 model Dojo {
+  careCases CareCase[]
+  studentDocuments StudentDocument[]
+  groupChanges GroupChangeRequest[]
+  documentNotices DocumentNoticePreference[]
   enrollmentRequirements EnrollmentRequirement[]
   trialOffers TrialOffer[]
   cycleTemplates CycleTemplate[]
@@ -2010,6 +2018,7 @@ model AnnouncementDispatch {
 }
 
 model EnrollmentRequirement {
+  forStudents Boolean @default(false)
   id String @id @default(uuid())
   dojoId String
   title String
@@ -2046,4 +2055,66 @@ model StockAlertPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
   @@id([dojoId, userId])
+}
+
+model CareCase {
+ id String @id @default(uuid())
+ dojoId String
+ studentId String
+ status String @default("OPEN")
+ ownerId String?
+ nextContactDate DateTime? @db.Date
+ actionNote String
+ outcome String?
+ updatedAt DateTime @updatedAt
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ student User @relation(fields:[studentId],references:[id],onDelete:Cascade)
+ @@unique([dojoId,studentId])
+}
+model StudentDocument {
+ id String @id @default(uuid())
+ dojoId String
+ studentId String
+ requirementId String?
+ originEnrollmentDocumentId String? @unique
+ name String
+ mime String
+ size Int
+ bytes Bytes
+ validUntil DateTime? @db.Date
+ status String @default("PENDING")
+ reviewNote String?
+ uploadedById String?
+ reviewedById String?
+ withdrawnAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ student User @relation(fields:[studentId],references:[id],onDelete:Cascade)
+ @@index([dojoId,studentId,createdAt])
+}
+model GroupChangeRequest {
+ id String @id @default(uuid())
+ dojoId String
+ studentId String
+ requestedById String
+ fromSlotId String
+ toSlotId String
+ reason String
+ status String @default("PENDING")
+ reviewNote String?
+ reviewedById String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ student User @relation(fields:[studentId],references:[id],onDelete:Cascade)
+ @@index([dojoId,status,createdAt])
+}
+model DocumentNoticePreference {
+ dojoId String
+ userId String
+ enabled Boolean @default(false)
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@id([dojoId,userId])
 }
