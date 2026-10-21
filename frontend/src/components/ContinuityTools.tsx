@@ -573,7 +573,11 @@ export function GroupChangeCard({
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
           >
-            {open ? "Ocultar solicitudes" : "Ver y solicitar cambio"}
+            {open
+              ? "Ocultar solicitudes"
+              : r.data.canRequest
+                ? "Ver y solicitar cambio"
+                : "Ver solicitudes"}
           </button>
           {open ? (
             <>

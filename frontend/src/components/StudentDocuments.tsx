@@ -195,7 +195,9 @@ export function StudentDocuments({
               adjuntados por su apoderado adulto.
             </p>
           ) : null}
-          {!staff ? <DocumentNotices dojoId={dojoId} /> : null}
+          {!staff && r.data.canUpload ? (
+            <DocumentNotices dojoId={dojoId} />
+          ) : null}
           <details>
             <summary>Archivos y revisiones ({r.data.files.length})</summary>
             {r.data.files.map((d) => (
