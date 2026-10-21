@@ -391,6 +391,7 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
                   <div className="content-listItem">
                     <div>
                       <strong>{row.name}</strong>
+                      <p><Link to={`/dojos/${dojoId}/students/${row.studentId}#exam-preparation`}>Ver preparación y ficha del alumno</Link></p>
                       <p className="muted">
                         {row.currentGrade?.name ?? "Sin grado"} →{" "}
                         {row.targetGrade?.name ?? "Siguiente grado"} ·{" "}

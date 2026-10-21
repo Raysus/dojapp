@@ -1,3 +1,4 @@
+import { PickupCard, LearningGoals, ExamReadiness } from '../components/StudentDevelopment';
 import SchoolAnnouncements from '../components/SchoolAnnouncements';
 import FamilyAgenda from '../components/FamilyAgenda';
 import FamilyReports from '../components/FamilyReports';
@@ -323,6 +324,7 @@ export default function FamilyPage() {
             }))}
           />
           <SchoolAnnouncements key={dojo.dojoId} dojoId={dojo.dojoId} />
+          {view === "resumen" ? <PickupCard dojoId={dojo.dojoId} studentId={selected.studentId}/> : null}
           {dojo.participation !== "ACTIVE" ? (
             <div className="alert" role="status">
               <strong>
@@ -443,6 +445,7 @@ export default function FamilyPage() {
                   <BudoBookCard results={dojo.tournaments} book={dojo.budo} />
                 }
               />
+              <LearningGoals dojoId={dojo.dojoId} studentId={selected.studentId}/><ExamReadiness dojoId={dojo.dojoId} studentId={selected.studentId}/>
               <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /></>
             ) : null}
             {view === "pagos" ? (

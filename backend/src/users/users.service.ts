@@ -369,6 +369,9 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
+        pickupAuthorizations: { include: { collections: true } },
+        learningGoals: { include: { reviews: true } },
+        examReadiness: true,
         announcementReceipts: { select: { announcementId: true, readAt: true, audienceRole: true } },
         id: true,
         email: true,
@@ -538,6 +541,12 @@ export class UsersService {
       sessions: user.refreshTokens,
       consents: user.consentRecords,
       communicationReadReceipts: user.announcementReceipts ?? [],
+      pickupAuthorizations: user.pickupAuthorizations ?? [],
+      issuedPickupAuthorizations: await this.prisma.pickupAuthorization.findMany({
+        where: { createdById: userId }, include: { collections: true },
+      }),
+      learningGoals: user.learningGoals ?? [],
+      examReadiness: user.examReadiness ?? [],
       fees: user.studentFees,
       monthlyFees: user.ledgerDues,
       privacyRequests,

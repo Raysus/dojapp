@@ -1,3 +1,4 @@
+import { PickupCard, LearningGoals, ExamReadiness } from '../components/StudentDevelopment';
 import { FamilyReportEditor } from '../components/FamilyReports';
 import StudentAccessCard from "../components/StudentAccessCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -439,6 +440,8 @@ export default function StudentDetail() {
 
         {gradeError ? <p className="alert error" style={{ marginTop: 12 }}>{gradeError}</p> : null}
       </div>
+
+      {dojoId && studentId ? <><PickupCard dojoId={dojoId} studentId={studentId}/><LearningGoals dojoId={dojoId} studentId={studentId}/><div id="exam-preparation"><ExamReadiness dojoId={dojoId} studentId={studentId}/></div></> : null}
 
       <div className="card">
         <h3>Llamado a examen</h3>

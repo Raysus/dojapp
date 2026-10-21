@@ -1,3 +1,4 @@
+import { LearningGoals, ExamReadiness } from './StudentDevelopment';
 import SchoolCalendar from './SchoolCalendar';
 import SchoolAnnouncements from './SchoolAnnouncements';
 import FamilyReports from './FamilyReports';
@@ -734,7 +735,7 @@ export default function StudentDashboard() {
       {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
       {section === 'clases' ? <ClassesSection data={data} studentId={userId} /> : null}
-      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><FamilyReports key={s.dojoId} dojoId={s.dojoId} studentId={userId}/>)}</> : null}
+      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><div key={s.dojoId}>{data.stats.length > 1 ? <h3>{s.dojoName}</h3> : null}<LearningGoals dojoId={s.dojoId} studentId={userId}/><ExamReadiness dojoId={s.dojoId} studentId={userId}/><FamilyReports dojoId={s.dojoId} studentId={userId}/></div>)}</> : null}
     </div>
   );
 }

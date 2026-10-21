@@ -113,6 +113,9 @@ enum StudentAccessMode {
 }
 
 model User {
+  pickupAuthorizations PickupAuthorization[] @relation("PickupStudent")
+  learningGoals LearningGoal[]
+  examReadiness ExamReadiness[]
   announcementReceipts AnnouncementReceipt[]
   receivedFamilyReports StudentFamilyReport[] @relation("ReportStudent")
   authoredFamilyReports StudentFamilyReport[] @relation("ReportAuthor")
@@ -324,6 +327,9 @@ model UserAvatar {
 }
 
 model Dojo {
+  pickupAuthorizations PickupAuthorization[]
+  learningGoals LearningGoal[]
+  examReadiness ExamReadiness[]
   classExceptions ClassException[]
   schoolAnnouncements SchoolAnnouncement[]
   familyReports StudentFamilyReport[]
@@ -1775,4 +1781,81 @@ model AnnouncementReceipt {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([announcementId, userId])
   @@index([userId, readAt])
+}
+
+/// Named adult authorized by a current guardian. Does not grant account access.
+model PickupAuthorization {
+  id             String             @id @default(uuid())
+  dojoId         String
+  studentId      String
+  createdById    String
+  guardianLinkId String
+  name           String
+  relationship   String
+  validUntil     DateTime           @db.Date
+  revokedAt      DateTime?
+  createdAt      DateTime           @default(now())
+  dojo           Dojo               @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student        User               @relation("PickupStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  collections    PickupCollection[]
+
+  @@index([dojoId, studentId, createdAt])
+}
+
+model PickupCollection {
+  id              String              @id @default(uuid())
+  authorizationId String
+  recordedById    String
+  collectedAt     DateTime            @default(now())
+  voidedAt        DateTime?
+  voidedById      String?
+  voidReason      String?
+  authorization   PickupAuthorization @relation(fields: [authorizationId], references: [id], onDelete: Cascade)
+
+  @@index([authorizationId, collectedAt])
+}
+
+model LearningGoal {
+  id          String               @id @default(uuid())
+  dojoId      String
+  studentId   String
+  title       String
+  description String
+  dueDate     DateTime?            @db.Date
+  status      String               @default("ACTIVE")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  dojo        Dojo                 @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student     User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reviews     LearningGoalReview[]
+
+  @@index([dojoId, studentId, createdAt])
+}
+
+model LearningGoalReview {
+  id        String       @id @default(uuid())
+  goalId    String
+  actorId   String
+  note      String
+  status    String
+  createdAt DateTime     @default(now())
+  goal      LearningGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+}
+
+model ExamReadiness {
+  gradeSince  String
+  id          String   @id @default(uuid())
+  dojoId      String
+  studentId   String
+  gradeId     String
+  checks      Json
+  note        String
+  updatedAt   DateTime @updatedAt
+  updatedById String
+  dojo        Dojo     @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([dojoId, studentId, gradeId])
 }

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { AuthorizationService } from '../authorization/authorization.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -118,17 +119,17 @@ export class GradeRulesService {
   }
 
   /** Stripes and exam requirements for many students of one school, in a fixed number of queries. */
-  async evaluate(dojoId: string, userIds: string[], now = new Date()): Promise<Map<string, GradeEvaluation>> {
+  async evaluate(dojoId: string, userIds: string[], now = new Date(), db: Prisma.TransactionClient = this.prisma): Promise<Map<string, GradeEvaluation>> {
     const result = new Map<string, GradeEvaluation>()
     if (!userIds.length) return result
 
     const [grades, rules, current] = await Promise.all([
-      this.styleGrades(dojoId),
-      this.prisma.gradeRequirement.findMany({
+      this.styleGrades(dojoId, db),
+      db.gradeRequirement.findMany({
         where: { dojoId },
         select: { gradeId: true, minMonths: true, minClasses: true, minAge: true, stripes: true },
       }),
-      this.prisma.studentGrade.findMany({
+      db.studentGrade.findMany({
         where: { dojoId, userId: { in: userIds } },
         select: { userId: true, gradeId: true, stripes: true, createdAt: true },
       }),
@@ -140,12 +141,12 @@ export class GradeRulesService {
     const gradedIds = current.map(c => c.userId)
 
     const [promotions, users] = await Promise.all([
-      this.prisma.gradePromotion.findMany({
+      db.gradePromotion.findMany({
         where: { dojoId, userId: { in: gradedIds } },
         select: { userId: true, toGradeId: true, promotedAt: true },
         orderBy: { promotedAt: 'desc' },
       }),
-      this.prisma.user.findMany({
+      db.user.findMany({
         where: { id: { in: gradedIds } },
         select: { id: true, birthDate: true },
       }),
@@ -164,7 +165,7 @@ export class GradeRulesService {
     const classesByUser = new Map<string, number>()
     if (needsClasses) {
       const earliest = new Date(Math.min(...[...sinceByUser.values()].map(d => d.getTime())))
-      const present = await this.prisma.attendance.findMany({
+      const present = await db.attendance.findMany({
         where: { dojoId, userId: { in: gradedIds }, present: true, date: { gte: startOfDay(earliest) } },
         select: { userId: true, date: true },
       })
@@ -239,10 +240,10 @@ export class GradeRulesService {
     }
   }
 
-  private async styleGrades(dojoId: string) {
-    const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { styleId: true } })
+  private async styleGrades(dojoId: string, db: Prisma.TransactionClient = this.prisma) {
+    const dojo = await db.dojo.findUnique({ where: { id: dojoId }, select: { styleId: true } })
     if (!dojo) throw new NotFoundException('Escuela no encontrada')
-    return this.prisma.grade.findMany({
+    return db.grade.findMany({
       where: { styleId: dojo.styleId },
       orderBy: { order: 'asc' },
       select: { id: true, name: true, order: true },
