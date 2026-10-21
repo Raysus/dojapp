@@ -1,3 +1,4 @@
+import {EnrollmentConfiguration} from '../components/ManagementExtensions';
 import EnrollmentAttachments from '../components/EnrollmentAttachments';
 import TrialBooking from '../components/TrialBooking';
 import EnrollmentStage, { ENROLLMENT_STAGES } from '../components/EnrollmentStage';
@@ -146,6 +147,7 @@ export default function DojoEnrollments() {
       {!settings && !error ? (
         <LoadingCard message="Cargando inscripciones…" />
       ) : null}
+      {settings ? <EnrollmentConfiguration dojoId={dojoId}/> : null}
       {settings ? (
         <section className="card stack">
           <h2>Formulario de la escuela</h2>

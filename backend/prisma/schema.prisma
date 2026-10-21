@@ -113,6 +113,7 @@ enum StudentAccessMode {
 }
 
 model User {
+  stockAlertPreferences StockAlertPreference[]
   calendarSubscriptions CalendarSubscription[]
   announcementPreferences AnnouncementPreference[]
   announcementDispatches AnnouncementDispatch[]
@@ -330,6 +331,10 @@ model UserAvatar {
 }
 
 model Dojo {
+  enrollmentRequirements EnrollmentRequirement[]
+  trialOffers TrialOffer[]
+  cycleTemplates CycleTemplate[]
+  stockAlertPreferences StockAlertPreference[]
   trainingCycles TrainingCycle[]
   stockItems StockItem[]
   budgetLines BudgetLine[]
@@ -1873,6 +1878,8 @@ model ExamReadiness {
 }
 
 model EnrollmentDocument {
+  requirementId String?
+  validUntil DateTime? @db.Date
   withdrawnAt DateTime?
   id String @id @default(uuid())
   enrollmentId String
@@ -1916,6 +1923,8 @@ model CycleSession {
   @@unique([cycleId, date, slotId])
 }
 model StockItem {
+  minimumAvailable Int @default(0)
+  maintenanceDate DateTime? @db.Date
   id String @id @default(uuid())
   dojoId String
   name String
@@ -1998,4 +2007,43 @@ model AnnouncementDispatch {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([announcementId, userId, channel])
   @@index([status, createdAt])
+}
+
+model EnrollmentRequirement {
+  id String @id @default(uuid())
+  dojoId String
+  title String
+  required Boolean @default(true)
+  expiryRequired Boolean @default(false)
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@index([dojoId, archivedAt])
+}
+model TrialOffer {
+  id String @id @default(uuid())
+  dojoId String
+  slotId String
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@unique([dojoId, slotId])
+}
+model CycleTemplate {
+  id String @id @default(uuid())
+  dojoId String
+  title String
+  objective String
+  audience String
+  weeks Json
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@index([dojoId, archivedAt])
+}
+model StockAlertPreference {
+  dojoId String
+  userId String
+  enabled Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@id([dojoId, userId])
 }

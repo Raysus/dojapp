@@ -1,9 +1,13 @@
+import type { Requirement } from "./ManagementExtensions";
+import { todayInChile } from "../utils/eventFormat";
 import { useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { familyError } from "../services/family-operations.service";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 type Doc = {
   id: string;
+  requirementId: string | null;
+  validUntil: string | null;
   name: string;
   size: number;
   mime: string;
@@ -44,6 +48,8 @@ export default function EnrollmentAttachments({
     online = useNetworkStatus();
   const [open, setOpen] = useState(publicMode),
     [docs, setDocs] = useState<Doc[] | null>(null),
+    [requirements, setRequirements] = useState<Requirement[]>([]),
+    [requirementId, setRequirementId] = useState(""),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -56,9 +62,17 @@ export default function EnrollmentAttachments({
       const request = publicMode
         ? api.post<Doc[]>(`${base}/list`, { token })
         : api.get<Doc[]>(base);
-      request
-        .then((r) => {
-          if (live) setDocs(r.data);
+      Promise.all([
+        request,
+        publicMode
+          ? api.post<Requirement[]>(`${base}/requirements`, { token })
+          : api.get<Requirement[]>(`/dojos/${dojoId}/management/requirements`),
+      ])
+        .then(([r, q]) => {
+          if (live) {
+            setDocs(r.data);
+            setRequirements(q.data);
+          }
         })
         .catch((e) => {
           if (live) setError(familyError(e));
@@ -100,6 +114,30 @@ export default function EnrollmentAttachments({
             contando reemplazos). Los archivos son privados y se descargan para
             revisarlos.
           </p>
+          {requirements.length ? (
+            <section>
+              <h3>Documentos solicitados</h3>
+              <ul>
+                {requirements.map((q) => {
+                  const valid = docs?.some(
+                    (d) =>
+                      d.requirementId === q.id &&
+                      d.status === "ACCEPTED" &&
+                      (!d.validUntil ||
+                        d.validUntil.slice(0, 10) >= todayInChile()) &&
+                      (!q.expiryRequired || !!d.validUntil),
+                  );
+                  return (
+                    <li key={q.id}>
+                      {q.title} · {q.required ? "Obligatorio" : "Opcional"} ·{" "}
+                      {valid ? "Aceptado y vigente" : "Por completar o revisar"}
+                      {q.expiryRequired ? " · Requiere vencimiento" : ""}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
           {!online ? (
             <p role="status">
               Necesitas conexión para consultar o adjuntar documentos.
@@ -119,9 +157,40 @@ export default function EnrollmentAttachments({
                 const form = e.currentTarget,
                   body = new FormData(form);
                 body.set("token", token!);
+                if (!body.get("requirementId")) body.delete("requirementId");
+                if (!body.get("validUntil")) body.delete("validUntil");
                 if (await run(() => api.post(base, body))) form.reset();
               }}
             >
+              <label className="fieldLabel">
+                Tipo de documento
+                <select
+                  className="input"
+                  name="requirementId"
+                  value={requirementId}
+                  onChange={(e) => setRequirementId(e.target.value)}
+                >
+                  <option value="">Documento adicional solicitado</option>
+                  {requirements.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.title}
+                      {q.required ? " (obligatorio)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="fieldLabel">
+                Válido hasta
+                <input
+                  className="input"
+                  name="validUntil"
+                  type="date"
+                  min={todayInChile()}
+                  required={requirements.some(
+                    (q) => q.id === requirementId && q.expiryRequired,
+                  )}
+                />
+              </label>
               <label className="fieldLabel">
                 Documento
                 <input
@@ -155,6 +224,22 @@ export default function EnrollmentAttachments({
             docs?.map((d) => (
               <article className="stack" key={d.id}>
                 <strong>{d.name}</strong>
+                <p>
+                  {requirements.find((q) => q.id === d.requirementId)?.title ??
+                    "Documento adicional"}
+                </p>
+                {d.validUntil ? (
+                  <p role="status">
+                    Vence:{" "}
+                    {d.validUntil.slice(0, 10).split("-").reverse().join("/")}
+                    {d.validUntil.slice(0, 10) < todayInChile()
+                      ? " · Vencido: requiere reemplazo"
+                      : new Date(d.validUntil).getTime() <=
+                          new Date(todayInChile()).getTime() + 30 * 86400000
+                        ? " · Próximo a vencer"
+                        : ""}
+                  </p>
+                ) : null}
                 <p>
                   {Math.ceil(d.size / 1024)} KB · {labels[d.status]}
                 </p>

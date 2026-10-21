@@ -1,3 +1,4 @@
+import { assertRequiredDocuments } from '../school-management/enrollment-requirements';
 import { calendarChanges, sessionOverride } from '../school-operations/class-calendar';
 import { promoteSlotMakeups, lockMakeupSlot } from '../attendance/makeup-capacity';
 import { EnrollmentStageDto } from './enrollment.dto';
@@ -83,6 +84,7 @@ export class EnrollmentService {
     return {
       name: school.name,
       slug: school.slug,
+      requirements: await this.prisma.enrollmentRequirement.findMany({where:{dojoId:school.id,archivedAt:null},orderBy:{createdAt:'asc'},select:{id:true,title:true,required:true,expiryRequired:true}}),
       consents: CONSENT_CATALOG,
       consentVersion: CONSENT_VERSION,
     };
@@ -306,7 +308,8 @@ export class EnrollmentService {
       const row = await tx.enrollmentRequest.findFirst({ where: { id, dojoId } });
       if (!row || row.status !== 'PENDING_REVIEW' || !row.verifiedAt) throw new ConflictException('Solo se pueden organizar solicitudes verificadas pendientes de revisión');
       if (dto.stage === 'TRIAL' && row.trialReservedAt && trialDate?.getTime() !== row.trialDate?.getTime()) throw new ConflictException('Modifica la fecha desde la reserva de prueba para comprobar el cupo');
-      if (dto.stage === 'READY' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, status: { not: 'ACCEPTED' } } })) throw new ConflictException('Revisa los documentos adjuntos antes de marcar la solicitud como lista');
+      if (dto.stage === 'READY') await assertRequiredDocuments(tx, dojoId, id);
+      if (dto.stage === 'READY' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, OR: [{status: { not: 'ACCEPTED' }}, {validUntil: {lt: new Date(nowInChile().date)}}] } })) throw new ConflictException('Revisa los documentos adjuntos antes de marcar la solicitud como lista');
       if (dto.stage === 'TRIAL' || dto.stage === 'READY') {
         const decisions = row.decisions as unknown as Array<{ kind: string; version: string; granted: boolean }>;
         if (!Array.isArray(decisions) || REQUIRED_CONSENTS.some(kind => !decisions.some(d => d.kind === kind && d.granted === true && d.version === CONSENT_VERSIONS[kind]))) throw new ConflictException('Faltan autorizaciones obligatorias vigentes. Se necesita una nueva solicitud');
@@ -346,7 +349,8 @@ export class EnrollmentService {
             'La solicitud debe tener correo verificado y estar pendiente de revisión',
           );
         if (dto.status === 'APPROVED' && request.reviewStage !== 'READY') throw new ConflictException('Marca la solicitud como lista para matricular antes de aprobar');
-        if (dto.status === 'APPROVED' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, status: { not: 'ACCEPTED' } } })) throw new ConflictException('Hay documentos adjuntos pendientes de aceptar');
+        if (dto.status === 'APPROVED') await assertRequiredDocuments(tx, dojoId, id);
+        if (dto.status === 'APPROVED' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, OR: [{status: { not: 'ACCEPTED' }}, {validUntil: {lt: new Date(nowInChile().date)}}] } })) throw new ConflictException('Hay documentos adjuntos pendientes de aceptar');
         if (dto.status === 'REJECTED') {
           await tx.enrollmentRequest.update({
             where: { id },

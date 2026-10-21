@@ -547,6 +547,7 @@ export class UsersService {
       calendarSubscriptions: user.calendarSubscriptions ?? [],
       announcementPreferences: user.announcementPreferences ?? [],
       announcementDeliveries: user.announcementDispatches ?? [],
+      inventoryAlertPreferences: await this.prisma.stockAlertPreference.findMany({where:{userId},select:{dojoId:true,enabled:true}}),
       equipmentLoans: await this.prisma.stockLoan.findMany({ where: { studentId: userId }, include: { item: { select: { name: true, dojoId: true } } } }),
       pickupAuthorizations: user.pickupAuthorizations ?? [],
       issuedPickupAuthorizations: await this.prisma.pickupAuthorization.findMany({
@@ -559,7 +560,7 @@ export class UsersService {
       privacyRequests,
       enrollmentRequests: await this.prisma.enrollmentRequest.findMany({
         where: { OR: [{ contactEmail: user.email }, { studentId: userId }] },
-        include: { documents: { select: { id: true, name: true, mime: true, size: true, status: true, reviewNote: true, createdAt: true, withdrawnAt: true } } },
+        include: { documents: { select: { id: true, name: true, mime: true, size: true, status: true, requirementId:true, validUntil:true, reviewNote: true, createdAt: true, withdrawnAt: true } } },
         omit: { tokenHash: true, tokenExpiresAt: true },
         orderBy: { createdAt: 'desc' },
         take: 200,

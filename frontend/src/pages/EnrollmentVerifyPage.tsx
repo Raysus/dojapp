@@ -1,3 +1,4 @@
+import {FamilyTrialBooking} from '../components/ManagementExtensions';
 import EnrollmentAttachments from '../components/EnrollmentAttachments';
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -106,7 +107,7 @@ export default function EnrollmentVerifyPage() {
           </button>
         </section>
       ) : null}
-      {done && request?.trial ? <section className="card stack"><h2>Tu clase de prueba</h2><p>{request.trial.name} · {request.trial.date.split('-').reverse().join('/')} · {request.trial.startTime ?? 'Consulta a la escuela'}{request.trial.endTime ? `–${request.trial.endTime}` : ''}</p>{!request.trial.available ? <p role="status">La sesión ya no está disponible. Coordina una nueva reserva con la escuela.</p> : <p>La escuela reservó un cupo para esta sesión. Contacta al profesor si necesitas cambiarlo.</p>}</section> : null}
+      {done && token ? <FamilyTrialBooking token={token}/> : null}
       {done && token ? <EnrollmentAttachments token={token}/> : null}
     </PublicShell>
   );

@@ -1,3 +1,4 @@
+import {CycleTemplateLibrary,SaveCycleTemplate,InventoryAlerts} from '../components/ManagementExtensions';
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/axios";
@@ -117,6 +118,7 @@ function Cycles({ dojoId }: { dojoId: string }) {
     r = useData<Cycle[]>(`${base}/cycles`),
     [slots, setSlots] = useState<ClassSlot[]>([]),
     [plans, setPlans] = useState<Array<{ id: string; title: string }>>([]),
+    [templateVersion,setTemplateVersion] = useState(0),
     [weeks, setWeeks] = useState(4),
     [setupError, setSetupError] = useState("");
   useEffect(() => {
@@ -143,6 +145,7 @@ function Cycles({ dojoId }: { dojoId: string }) {
       </p>
       {r.status}
       {setupError ? <p role="alert">{setupError}</p> : null}
+      <CycleTemplateLibrary dojoId={dojoId} version={templateVersion} onCreated={r.refresh}/>
       <details className="card">
         <summary>Crear un ciclo</summary>
         <form
@@ -285,6 +288,8 @@ function Cycles({ dojoId }: { dojoId: string }) {
               {day(c.startDate)} – {day(c.endDate)}
             </p>
             <p style={{ whiteSpace: "pre-wrap" }}>{c.objective}</p>
+            <SaveCycleTemplate dojoId={dojoId} cycleId={c.id} title={c.title} onSaved={()=>setTemplateVersion(v=>v+1)}/>
+
             <p>
               {c.sessions.filter((s) => s.completedAt).length} de{" "}
               {c.sessions.length} sesiones marcadas como realizadas.
@@ -435,6 +440,8 @@ function Cycles({ dojoId }: { dojoId: string }) {
   );
 }
 type Item = {
+  minimumAvailable:number;
+  maintenanceDate:string|null;
   id: string;
   name: string;
   category: string;
@@ -515,6 +522,10 @@ function StockForm({
           required
         />
       </label>
+      <label className="fieldLabel">Mínimo de unidades disponibles para alertar<input className="input" name="minimumAvailable" type="number" min={0} max={10000} defaultValue={item?.minimumAvailable??0} required/></label>
+      <p className="muted">Cero desactiva la alerta de stock mínimo.</p>
+      <label className="fieldLabel">Próximo mantenimiento<input className="input" name="maintenanceDate" type="date" defaultValue={item?.maintenanceDate?.slice(0,10)??''}/></label>
+      <p className="muted">Después de revisar el material, actualiza la fecha o déjala vacía e indica lo realizado en la nota.</p>
       <label className="fieldLabel">
         Estado del material y motivo del ajuste
         <textarea
@@ -560,6 +571,8 @@ function ItemDetails({
                     {
                       ...v,
                       quantity: Number(v.quantity),
+                      minimumAvailable:Number(v.minimumAvailable),
+                      maintenanceDate:v.maintenanceDate||null,
                       expectedUpdatedAt: item.updatedAt,
                     },
                     "put",
@@ -737,9 +750,9 @@ function ItemDetails({
   );
 }
 function Inventory({ dojoId }: { dojoId: string }) {
+  const [selected, setSelected] = useState("");
   const base = `/dojos/${dojoId}/management`,
-    r = useData<Item[]>(`${base}/inventory`),
-    [selected, setSelected] = useState(""),
+    r = useData<Item[]>(`${base}/inventory${selected?`?focus=${encodeURIComponent(selected)}`:""}`),
     [search, setSearch] = useState(""),
     [students, setStudents] = useState<DojoStudentListItem[]>([]),
     [error, setError] = useState("");
@@ -763,6 +776,8 @@ function Inventory({ dojoId }: { dojoId: string }) {
         completas o parciales.
       </p>
       {r.status}
+      <InventoryAlerts key={r.version} dojoId={dojoId} onSelect={id=>{setSearch("");setSelected(id)}}/>
+      {selected?<button className="button secondary" onClick={()=>{setSearch("");setSelected("")}}>Ver inventario completo</button>:null}
       {error ? <p role="alert">{error}</p> : null}
       <details className="card">
         <summary>Agregar artículo</summary>
@@ -773,6 +788,8 @@ function Inventory({ dojoId }: { dojoId: string }) {
               await r.act(`${base}/inventory`, {
                 ...v,
                 quantity: Number(v.quantity),
+                minimumAvailable:Number(v.minimumAvailable),
+                maintenanceDate:v.maintenanceDate||null,
               })
             )
               form.reset();

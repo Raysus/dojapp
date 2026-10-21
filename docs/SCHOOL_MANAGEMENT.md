@@ -72,3 +72,27 @@ El usuario incorpora la URL en un calendario compatible. La frecuencia de refres
 Migración aditiva `20261030120000_school_management`, sin semillas ni modificaciones a roles, MFA, tarifas o autorizaciones existentes. Los módulos nuevos reutilizan JWT y permisos por escuela; los datos de inventario, presupuesto y ciclos son del equipo docente. Las cuentas demo mantienen solo lectura.
 
 Las operaciones nuevas requieren conexión. No se guardan documentos, URLs privadas ni decisiones de préstamo/reserva en colas locales. No se compila ni actualiza la APK en este alcance.
+
+## Documentos exigidos y vencimientos
+
+Inscripciones → Documentos solicitados por la escuela permite al profesor definir hasta cinco requisitos activos, con nombre, obligatoriedad y solicitud de fecha de vencimiento. Se archivan para retirarlos; no se eliminan los documentos ya recibidos. El alta de un requisito obligatorio devuelve las solicitudes pendientes READY a DOCUMENTS para revisarlas de nuevo. Las matrículas ya aprobadas se conservan.
+
+El formulario público muestra primero las autorizaciones y luego los documentos solicitados. Tras confirmar su correo, el responsable elige el tipo de archivo e informa su vigencia cuando corresponde. Los archivos conservan límites, privacidad y revisión docente. Se distinguen documentos vencidos y próximos a vencer (30 días). No se aceptan archivos ya vencidos ni se matricula con documentos activos vencidos/sin aceptar o requisitos obligatorios sin un archivo aceptado y vigente. Esto gestiona documentación de la solicitud, no seguimiento de documentos después de matricular.
+
+## Reserva familiar de clase de prueba
+
+Inscripciones → Clases de prueba que pueden reservar las familias: el profesor habilita explícitamente los grupos adecuados. Inicialmente no hay grupos habilitados. Quitar un grupo de la oferta conserva sus reservas existentes.
+
+Desde su enlace de inscripción confirmado, el responsable consulta horarios efectivos y cupos, reserva, cambia o cancela una prueba para la solicitud de ese enlace. No necesita crear una cuenta del menor. El servidor vuelve a comprobar vigencia del enlace, estado de la solicitud, autorizaciones y oferta, bajo el mismo bloqueo de escuela/clases del proceso docente. Conserva las prioridades de recuperaciones y el cupo compartido. Los enlaces no permiten acceder a otras solicitudes ni consultan alumnos del grupo. Las cancelaciones repetidas son idempotentes y liberan cupos para recuperaciones. Se conserva auditoría diferenciada de acciones familiares y docentes. Requiere conexión; las reservas no generan matrícula ni cobros.
+
+## Plantillas de ciclos
+
+Cada ciclo tiene «Guardar como plantilla»: nombre y referencia libre de edad, grado u objetivo. Guarda una copia del objetivo, focos semanales y referencias a planes de esa escuela. No copia fechas, notas de seguimiento ni sesiones realizadas. La biblioteca permite buscar, archivar y crear un ciclo con nombre, objetivo, grupo y fecha nuevos. La fecha debe corresponder al día del grupo; los planes activos se vuelven a validar al crear el ciclo. Las sesiones del nuevo ciclo se ajustan con el editor existente. Aplicar planes al horario sigue siendo una acción explícita. Archivar plantillas conserva los ciclos creados. Hasta 100 plantillas activas por escuela.
+
+## Alertas de inventario
+
+Inventario → Alertas del material calcula préstamos atrasados, unidades disponibles por debajo del mínimo y mantenimiento dentro de siete días o atrasado. Mínimo cero desactiva la alerta de stock de ese artículo; una fecha de mantenimiento vacía desactiva ese aviso. Tras revisar el material, el equipo actualiza la fecha y deja el motivo en la nota; el movimiento de ajuste conserva el registro.
+
+Las alertas se consultan al abrir o actualizar el panel y después de cambios de inventario. Se cuentan todos los artículos activos; el panel muestra las primeras 100 alertas. «Revisar artículo» abre también artículos fuera de las primeras 250 filas del inventario general.
+
+Cada profesor/instructor puede activar su propio resumen push, desactivado inicialmente. Un trabajador revisa entre las 09:00 y las 10:00 de Chile cada cinco minutos y usa la deduplicación existente para un aviso por cuenta/escuela/día. Requiere dispositivo registrado y permisos de notificación del flujo existente. Revalida rol y preferencia, omite demo y envía solo un texto genérico con enlace al inventario, sin nombres de alumnos ni detalles de préstamos. La entrega depende del dispositivo y disponibilidad del servicio; no se envían correos ni mensajes a las familias. Desactivar la preferencia detiene nuevos avisos. La exportación personal incluye esta preferencia y las fechas/tipos de documentos propios.

@@ -1,3 +1,6 @@
+import {ExtensionsService} from './extensions.service';
+import {ExtensionsController,PublicTrialController} from './extensions.controller';
+import {InventoryAlertsService} from './inventory-alerts.service';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
@@ -17,7 +20,7 @@ import {
 } from './management.controller';
 @Module({
   imports: [PrismaModule, AuthorizationModule, GuardiansModule, PushModule],
-  controllers: [
+  controllers: [ExtensionsController,PublicTrialController,
     ManagementController,
     EnrollmentExtrasController,
     PublicDocumentsController,
@@ -25,7 +28,7 @@ import {
     CalendarSubscriptionsController,
     CalendarFeedController,
   ],
-  providers: [
+  providers: [ExtensionsService,InventoryAlertsService,
     ManagementService,
     EnrollmentExtrasService,
     BroadcastService,

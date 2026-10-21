@@ -22,6 +22,8 @@ import { DocumentReviewDto, TrialBookingDto } from './management.dto';
 export const DOCUMENT_SIZE = 3 * 1024 * 1024;
 const selectDocument = {
   id: true,
+  requirementId: true,
+  validUntil: true,
   name: true,
   mime: true,
   size: true,
@@ -95,6 +97,7 @@ export class EnrollmentExtrasService {
   async upload(
     token: string,
     file?: { buffer: Buffer; originalname: string; size: number },
+    metadata?: { requirementId?: string; validUntil?: string },
   ) {
     const r = await this.token(token);
     if (!file || !file.size || file.size > DOCUMENT_SIZE)
@@ -157,9 +160,40 @@ export class EnrollmentExtrasService {
         throw new BadRequestException(
           'Puedes mantener hasta cinco documentos. Retira uno antes de reemplazarlo.',
         );
+      const requirement = metadata?.requirementId
+        ? await tx.enrollmentRequirement.findFirst({
+            where: {
+              id: metadata.requirementId,
+              dojoId: r.dojoId,
+              archivedAt: null,
+            },
+          })
+        : null;
+      if (metadata?.requirementId && !requirement)
+        throw new BadRequestException(
+          'El requisito ya no está disponible. Actualiza la lista.',
+        );
+      const validUntil = metadata?.validUntil
+        ? new Date(metadata.validUntil)
+        : null;
+      if (
+        validUntil &&
+        (!Number.isFinite(validUntil.getTime()) ||
+          validUntil.toISOString().slice(0, 10) !== metadata!.validUntil ||
+          metadata!.validUntil! < nowInChile().date)
+      )
+        throw new BadRequestException(
+          'Indica una fecha de vencimiento vigente',
+        );
+      if (requirement?.expiryRequired && !validUntil)
+        throw new BadRequestException(
+          'Este documento requiere fecha de vencimiento',
+        );
       const doc = await tx.enrollmentDocument.create({
         data: {
           enrollmentId: r.id,
+          requirementId: requirement?.id ?? null,
+          validUntil,
           name,
           mime,
           size: file.size,
@@ -244,6 +278,14 @@ export class EnrollmentExtrasService {
         where: { id, enrollmentId, withdrawnAt: null },
       });
       if (!doc) throw new NotFoundException('Documento no disponible');
+      if (
+        dto.status === 'ACCEPTED' &&
+        doc.validUntil &&
+        doc.validUntil.toISOString().slice(0, 10) < nowInChile().date
+      )
+        throw new ConflictException(
+          'El documento venció. Solicita un reemplazo.',
+        );
       if (doc.updatedAt.toISOString() !== dto.expectedUpdatedAt)
         throw new ConflictException('El documento cambió. Actualiza la lista.');
       await tx.enrollmentDocument.update({
@@ -299,8 +341,13 @@ export class EnrollmentExtrasService {
     actorId: string,
     id: string,
     value: string,
+    publicToken?: string,
   ) {
-    await this.staff(dojoId, actorId, id);
+    if (publicToken) {
+      const row = await this.token(publicToken);
+      if (row.id !== id || row.dojoId !== dojoId) throw new NotFoundException();
+      this.consent(row.decisions);
+    } else await this.staff(dojoId, actorId, id);
     const date = new Date(value);
     if (
       !/^20\d{2}-\d{2}-\d{2}$/.test(value) ||
@@ -370,8 +417,12 @@ export class EnrollmentExtrasService {
     actorId: string,
     id: string,
     dto: TrialBookingDto,
+    publicToken?: string,
   ) {
-    await this.staff(dojoId, actorId, id);
+    if (publicToken) {
+      const row = await this.token(publicToken);
+      if (row.id !== id || row.dojoId !== dojoId) throw new NotFoundException();
+    } else await this.staff(dojoId, actorId, id);
     const date = new Date(dto.date);
     if (
       !/^20\d{2}-\d{2}-\d{2}$/.test(dto.date) ||
@@ -383,7 +434,7 @@ export class EnrollmentExtrasService {
       throw new BadRequestException('Elige una fecha de los próximos 60 días');
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
-      await this.professor(tx, dojoId, actorId);
+      if (!publicToken) await this.professor(tx, dojoId, actorId);
       await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "dojoId"=${dojoId} ORDER BY "id" FOR UPDATE`;
       const r = await tx.enrollmentRequest.findFirst({
         where: {
@@ -396,6 +447,23 @@ export class EnrollmentExtrasService {
       if (!r)
         throw new ConflictException(
           'Se requiere una solicitud verificada pendiente de revisión',
+        );
+      if (
+        publicToken &&
+        (r.tokenHash !==
+          createHash('sha256').update(publicToken).digest('hex') ||
+          !r.tokenExpiresAt ||
+          r.tokenExpiresAt < new Date())
+      )
+        throw new ConflictException('El enlace ya no está disponible');
+      if (
+        publicToken &&
+        !(await tx.trialOffer.findUnique({
+          where: { dojoId_slotId: { dojoId, slotId: dto.slotId } },
+        }))
+      )
+        throw new ConflictException(
+          'La escuela no ofrece esta clase para reservas familiares',
         );
       this.consent(r.decisions);
       const raw = await tx.classSlot.findFirst({
@@ -444,7 +512,12 @@ export class EnrollmentExtrasService {
         throw new ConflictException(
           'Ya existe una reserva de prueba de este alumno en esa fecha',
         );
-      await promoteSlotMakeups(tx, dojoId, slot.id, actorId);
+      await promoteSlotMakeups(
+        tx,
+        dojoId,
+        slot.id,
+        publicToken ? null : actorId,
+      );
       const [members, booked] = await Promise.all([
         tx.dojoMembership.findMany({
           where: { dojoId, role: 'STUDENT' },
@@ -486,15 +559,21 @@ export class EnrollmentExtrasService {
           stageUpdatedAt: new Date(),
         },
       });
-      if (previous) await promoteSlotMakeups(tx, dojoId, previous, actorId);
+      if (previous)
+        await promoteSlotMakeups(
+          tx,
+          dojoId,
+          previous,
+          publicToken ? null : actorId,
+        );
       await tx.auditEvent.create({
         data: {
           dojoId,
-          actorId,
+          actorId: publicToken ? null : actorId,
           entity: 'EnrollmentRequest',
           entityId: id,
-          action: 'TRIAL_RESERVED',
-          summary: 'Cupo de prueba reservado',
+          action: publicToken ? 'FAMILY_TRIAL_RESERVED' : 'TRIAL_RESERVED',
+          summary: `${publicToken ? 'Reserva familiar' : 'Reserva de prueba'}: ${dto.date}`,
         },
       });
       return { ok: true };
@@ -524,6 +603,93 @@ export class EnrollmentExtrasService {
           entityId: id,
           action: 'TRIAL_CANCELLED',
           summary: 'Reserva de prueba cancelada',
+        },
+      });
+      return { ok: true };
+    });
+  }
+  async publicAvailability(token: string, date: string) {
+    const row = await this.token(token);
+    const slots = await this.availability(row.dojoId, '', row.id, date, token);
+    const offers = await this.prisma.trialOffer.findMany({
+      where: { dojoId: row.dojoId },
+      select: { slotId: true },
+    });
+    await this.token(token);
+    const day = row.trialDate?.toISOString().slice(0, 10);
+    const raw = row.trialSlotId
+      ? await this.prisma.classSlot.findFirst({
+          where: { id: row.trialSlotId, dojoId: row.dojoId, archivedAt: null },
+        })
+      : null;
+    const current =
+      raw && day
+        ? sessionOverride(
+            raw,
+            day,
+            await calendarChanges(this.prisma, [row.dojoId], day, day),
+          )
+        : null;
+    await this.token(token);
+    return {
+      slots: slots.filter((s) => offers.some((o) => o.slotId === s.id)),
+      reservation:
+        row.trialReservedAt && day
+          ? {
+              slotId: row.trialSlotId,
+              date: day,
+              name: raw?.name ?? 'Clase no disponible',
+              startTime: current?.startTime ?? null,
+              endTime: current?.endTime ?? null,
+              available:
+                !!current &&
+                (day > nowInChile().date ||
+                  (day === nowInChile().date &&
+                    current.startTime > nowInChile().time)),
+            }
+          : null,
+    };
+  }
+  async publicReserve(token: string, dto: TrialBookingDto) {
+    const row = await this.token(token);
+    return this.reserve(row.dojoId, '', row.id, dto, token);
+  }
+  async publicCancel(token: string) {
+    const row = await this.token(token);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${row.dojoId} FOR NO KEY UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "dojoId"=${row.dojoId} ORDER BY "id" FOR UPDATE`;
+      const fresh = await tx.enrollmentRequest.findUniqueOrThrow({
+        where: { id: row.id },
+      });
+      if (
+        fresh.status !== 'PENDING_REVIEW' ||
+        fresh.tokenHash !== row.tokenHash ||
+        !fresh.verifiedAt ||
+        !fresh.tokenExpiresAt ||
+        fresh.tokenExpiresAt < new Date()
+      )
+        throw new ConflictException('La inscripción cambió');
+      if (!fresh.trialReservedAt) return { ok: true };
+      await tx.enrollmentRequest.update({
+        where: { id: row.id },
+        data: {
+          trialReservedAt: null,
+          trialSlotId: null,
+          reviewStage:
+            fresh.reviewStage === 'TRIAL' ? 'NEW' : fresh.reviewStage,
+          stageUpdatedAt: new Date(),
+        },
+      });
+      if (fresh.trialSlotId)
+        await promoteSlotMakeups(tx, row.dojoId, fresh.trialSlotId, null);
+      await tx.auditEvent.create({
+        data: {
+          dojoId: row.dojoId,
+          entity: 'EnrollmentRequest',
+          entityId: row.id,
+          action: 'FAMILY_TRIAL_CANCELLED',
+          summary: 'Reserva cancelada desde enlace verificado',
         },
       });
       return { ok: true };

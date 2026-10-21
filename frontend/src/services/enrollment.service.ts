@@ -43,6 +43,7 @@ export const enrollmentForm = async (slug: string) =>
     await api.get<{
       name: string;
       slug: string;
+      requirements?: Array<{id:string;title:string;required:boolean;expiryRequired:boolean}>;
       consents: ConsentDefinition[];
       consentVersion: string;
     }>(`/public/enrollments/schools/${encodeURIComponent(slug)}`)

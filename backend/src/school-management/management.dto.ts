@@ -1,3 +1,4 @@
+import { EnrollmentTokenDto } from '../enrollment/enrollment.dto';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -41,6 +42,10 @@ export class CycleReviewDto {
   @IsString() @MaxLength(40) expectedUpdatedAt!: string;
 }
 export class StockDto {
+  @IsOptional() @IsInt() @Min(0) @Max(10000) minimumAvailable?: number;
+  @IsOptional() @Matches(/^20\d{2}-\d{2}-\d{2}$/) maintenanceDate?:
+    | string
+    | null;
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
   @IsString() @MinLength(2) @MaxLength(80) category!: string;
   @IsInt() @Min(0) @Max(10000) quantity!: number;
@@ -87,4 +92,35 @@ export class BroadcastDto {
   @ArrayUnique()
   @IsIn(['EMAIL', 'PUSH'], { each: true })
   channels!: string[];
+}
+
+export class RequirementDto {
+  @IsString() @MinLength(3) @MaxLength(100) title!: string;
+  @IsBoolean() required!: boolean;
+  @IsBoolean() expiryRequired!: boolean;
+}
+export class DocumentUploadDto extends EnrollmentTokenDto {
+  @IsOptional() @IsUUID() requirementId?: string;
+  @IsOptional() @Matches(/^20\d{2}-\d{2}-\d{2}$/) validUntil?: string;
+}
+export class PublicTrialDto extends EnrollmentTokenDto {
+  @IsUUID() slotId!: string;
+  @Matches(/^20\d{2}-\d{2}-\d{2}$/) date!: string;
+}
+export class PublicTrialDateDto extends EnrollmentTokenDto {
+  @Matches(/^20\d{2}-\d{2}-\d{2}$/) date!: string;
+}
+export class TrialOffersDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  slotIds!: string[];
+}
+export class TemplateDto {
+  @IsString() @MinLength(3) @MaxLength(120) title!: string;
+  @IsString() @MaxLength(100) audience!: string;
+}
+export class StockAlertsDto {
+  @IsBoolean() enabled!: boolean;
 }

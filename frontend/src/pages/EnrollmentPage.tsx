@@ -173,6 +173,7 @@ export default function EnrollmentPage() {
               </p>
             ) : null}
           </section>
+          {school.requirements?.length ? <section className="card stack"><h2>Documentos para la inscripción</h2><p>Los adjuntarás desde el enlace que recibirás al confirmar tu correo. La escuela revisará los documentos obligatorios antes de matricular.</p><ul>{school.requirements.map(r=><li key={r.id}>{r.title} · {r.required?'Obligatorio':'Opcional'}{r.expiryRequired?' · Con fecha de vencimiento':''}</li>)}</ul></section> : null}
           <section className="card stack">
             <h2>Alumno y responsable</h2>
             <label className="fieldLabel">

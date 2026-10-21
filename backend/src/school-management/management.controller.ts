@@ -34,6 +34,7 @@ import {
   CycleDto,
   CycleReviewDto,
   DocumentReviewDto,
+  DocumentUploadDto,
   LoanDto,
   ReturnDto,
   StockDto,
@@ -97,8 +98,9 @@ export class ManagementController {
   @Get('inventory') @Header('Cache-Control', 'no-store') inventory(
     @Param('dojoId') d: string,
     @Req() r,
+    @Query('focus') focus?: string,
   ) {
-    return this.service.inventory(d, r.user.sub);
+    return this.service.inventory(d, r.user.sub, focus);
   }
   @Get('inventory/:id') @Header('Cache-Control', 'no-store') item(
     @Param('dojoId') d: string,
@@ -229,15 +231,15 @@ export class PublicDocumentsController {
   @Throttle({ default: { limit: 10, ttl: 3600000 } })
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: DOCUMENT_SIZE, files: 1, fields: 1, fieldSize: 1000 },
+      limits: { fileSize: DOCUMENT_SIZE, files: 1, fields: 3, fieldSize: 1000 },
     }),
   )
   upload(
-    @Body() b: EnrollmentTokenDto,
+    @Body() b: DocumentUploadDto,
     @UploadedFile()
     file: { buffer: Buffer; originalname: string; size: number },
   ) {
-    return this.service.upload(b.token, file);
+    return this.service.upload(b.token, file, b);
   }
   @Public()
   @Post(':id/withdraw')
