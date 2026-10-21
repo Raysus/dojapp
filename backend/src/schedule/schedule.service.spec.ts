@@ -167,7 +167,7 @@ describe('ScheduleService', () => {
   it('refuses a capacity reduction that would displace a confirmed makeup', async () => {
     prisma.classSlot.findFirst.mockResolvedValue({ ...slot, rosterConfigured: true, studentIds: ['s1'] })
     prisma.dojoMembership.count.mockResolvedValue(1)
-    prisma.absenceNotice.groupBy.mockResolvedValue([{ _count: { _all: 1 } }])
+    prisma.absenceNotice.groupBy.mockResolvedValue([{ makeupDate: new Date('2099-10-20'), _count: { _all: 1 } }])
     await expect(service.update('dojo-1', 'slot-1', 'prof-1', { capacity: 1 })).rejects.toBeInstanceOf(BadRequestException)
     expect(prisma.classSlot.update).not.toHaveBeenCalled()
   })
