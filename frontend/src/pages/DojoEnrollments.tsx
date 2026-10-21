@@ -1,3 +1,5 @@
+import EnrollmentAttachments from '../components/EnrollmentAttachments';
+import TrialBooking from '../components/TrialBooking';
 import EnrollmentStage, { ENROLLMENT_STAGES } from '../components/EnrollmentStage';
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -265,6 +267,8 @@ export default function DojoEnrollments() {
             </p>
             {row.trialDate && <p>Prueba coordinada: {new Date(row.trialDate).toLocaleDateString('es-CL', { timeZone: 'UTC' })}.</p>}
             <EnrollmentStage dojoId={dojoId} row={row} onUpdated={load} />
+            {row.verifiedAt ? <EnrollmentAttachments dojoId={dojoId} enrollmentId={row.id} editable={row.status === "PENDING_REVIEW"} onUpdated={load}/> : null}
+            <TrialBooking dojoId={dojoId} row={row} onUpdated={load}/>
             {row.status === "PENDING_REVIEW" ? (
               <>
                 <label className="fieldLabel">

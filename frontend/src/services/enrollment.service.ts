@@ -29,6 +29,8 @@ export type EnrollmentRow = Omit<
   id: string;
   reviewStage?: string;
   trialDate?: string | null;
+  trialSlotId?: string | null;
+  trialReservedAt?: string | null;
   stageNote?: string | null;
   status: "PENDING_EMAIL" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
   verifiedAt: string | null;
@@ -59,6 +61,7 @@ export const inspectEnrollment = async (token: string) =>
       contactName: string;
       schoolName: string;
       alreadyVerified: boolean;
+      trial?: { date: string; name: string; startTime: string | null; endTime: string | null; available: boolean } | null;
       decisions: Array<
         ConsentDecision & { textSnapshot: string; version: string }
       >;

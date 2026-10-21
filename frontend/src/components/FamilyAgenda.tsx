@@ -1,3 +1,4 @@
+import CalendarSubscription from './CalendarSubscription';
 import { groupAgenda, agendaCalendar, type AgendaItem } from '../platform/familyAgenda';
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -107,6 +108,7 @@ export default function FamilyAgenda() {
         const link = document.createElement('a'); link.href = url; link.download = 'dojirapp-agenda.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         setExportNotice(`${exported.included} actividades exportadas. ${exported.skipped} sin fecha confirmada u hora válida omitidas.`);
       }}>Agregar esta selección a mi calendario</button>
+      <CalendarSubscription/>
       <p className="muted">Se descarga una copia para importar en tu calendario. No se actualizará automáticamente; revisa los cambios en Dojirapp. Las actividades compartidas aparecen una sola vez y los cobros siguen separados por alumno.</p>
       {exportNotice && <p role="status">{exportNotice}</p>}
       {error ? (

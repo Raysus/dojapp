@@ -1,7 +1,6 @@
-import { ClassException } from '@prisma/client'
-import { PrismaService } from '../prisma/prisma.service'
+import { ClassException, Prisma } from '@prisma/client'
 export async function calendarChanges(
-  prisma: PrismaService,
+  prisma: Prisma.TransactionClient,
   dojoIds: string[],
   from: string,
   until: string,

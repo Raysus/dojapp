@@ -20,6 +20,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>()
     const request = ctx.getRequest<{ method?: string; url?: string; route?: { path?: string } }>()
 
+    const safeUrl = (request.url ?? '').replace(/([?&]token=)[^&]*/g, '$1REDACTED')
+
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -36,19 +38,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (status >= 500) {
       this.logger.error(
-        `${request.method} ${request.url} → ${status}`,
+        `${request.method} ${safeUrl} → ${status}`,
         exception instanceof Error ? exception.stack : undefined,
       )
       if (status !== HttpStatus.SERVICE_UNAVAILABLE) {
-        void this.errorLog?.recordApi(exception, request.method, request.route?.path ?? request.url)
+        void this.errorLog?.recordApi(exception, request.method, request.route?.path ?? safeUrl)
       }
     } else {
-      this.logger.warn(`${request.method} ${request.url} → ${status}: ${JSON.stringify(message)}`)
+      this.logger.warn(`${request.method} ${safeUrl} → ${status}: ${JSON.stringify(message)}`)
     }
 
     response.status(status).json({
       statusCode: status,
-      path: request.url,
+      path: safeUrl,
       timestamp: new Date().toISOString(),
       message,
     })

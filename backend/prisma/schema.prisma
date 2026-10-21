@@ -113,6 +113,9 @@ enum StudentAccessMode {
 }
 
 model User {
+  calendarSubscriptions CalendarSubscription[]
+  announcementPreferences AnnouncementPreference[]
+  announcementDispatches AnnouncementDispatch[]
   pickupAuthorizations PickupAuthorization[] @relation("PickupStudent")
   learningGoals LearningGoal[]
   examReadiness ExamReadiness[]
@@ -327,6 +330,10 @@ model UserAvatar {
 }
 
 model Dojo {
+  trainingCycles TrainingCycle[]
+  stockItems StockItem[]
+  budgetLines BudgetLine[]
+  announcementPreferences AnnouncementPreference[]
   pickupAuthorizations PickupAuthorization[]
   learningGoals LearningGoal[]
   examReadiness ExamReadiness[]
@@ -408,6 +415,9 @@ model Dojo {
 }
 
 model EnrollmentRequest {
+  documents EnrollmentDocument[]
+  trialSlotId String?
+  trialReservedAt DateTime?
   reviewStage String @default("NEW")
   trialDate DateTime? @db.Date
   stageNote String?
@@ -440,6 +450,7 @@ model EnrollmentRequest {
   createdAt DateTime @default(now())
   @@index([dojoId, status, createdAt])
   @@index([contactEmail, createdAt])
+  @@index([trialSlotId, trialDate])
 }
 
 model DojoMembership {
@@ -1769,6 +1780,7 @@ model SchoolAnnouncement {
   active Boolean @default(true)
   dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
   receipts AnnouncementReceipt[]
+  dispatches AnnouncementDispatch[]
   @@index([dojoId, publishedAt])
 }
 model AnnouncementReceipt {
@@ -1858,4 +1870,132 @@ model ExamReadiness {
   student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([dojoId, studentId, gradeId])
+}
+
+model EnrollmentDocument {
+  withdrawnAt DateTime?
+  id String @id @default(uuid())
+  enrollmentId String
+  name String
+  mime String
+  size Int
+  bytes Bytes
+  status String @default("PENDING")
+  reviewNote String?
+  reviewedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  enrollment EnrollmentRequest @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  @@index([enrollmentId, createdAt])
+}
+model TrainingCycle {
+  id String @id @default(uuid())
+  dojoId String
+  title String
+  objective String
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  sessions CycleSession[]
+  @@index([dojoId, startDate])
+}
+model CycleSession {
+  id String @id @default(uuid())
+  cycleId String
+  slotId String
+  date DateTime @db.Date
+  focus String
+  planId String?
+  completedAt DateTime?
+  note String @default("")
+  updatedAt DateTime @updatedAt
+  cycle TrainingCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  @@unique([cycleId, date, slotId])
+}
+model StockItem {
+  id String @id @default(uuid())
+  dojoId String
+  name String
+  category String
+  quantity Int
+  note String @default("")
+  archivedAt DateTime?
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  loans StockLoan[]
+  movements StockMovement[]
+  @@index([dojoId, archivedAt])
+}
+model StockLoan {
+  id String @id @default(uuid())
+  itemId String
+  studentId String
+  quantity Int
+  returned Int @default(0)
+  dueDate DateTime @db.Date
+  createdById String
+  createdAt DateTime @default(now())
+  item StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@index([itemId, createdAt])
+}
+model StockMovement {
+  id String @id @default(uuid())
+  itemId String
+  loanId String?
+  actorId String
+  kind String
+  quantity Int
+  note String
+  createdAt DateTime @default(now())
+  item StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@index([itemId, createdAt])
+}
+model BudgetLine {
+  id String @id @default(uuid())
+  dojoId String
+  month String
+  kind LedgerKind
+  category String
+  plannedCents Int
+  note String
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@unique([dojoId, month, kind, category])
+}
+model CalendarSubscription {
+  id String @id @default(uuid())
+  userId String
+  tokenHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, revokedAt])
+}
+model AnnouncementPreference {
+  dojoId String
+  userId String
+  emailOn Boolean @default(false)
+  pushOn Boolean @default(false)
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([dojoId, userId])
+}
+model AnnouncementDispatch {
+  id String @id @default(uuid())
+  announcementId String
+  userId String
+  channel String
+  status String @default("PENDING")
+  attempts Int @default(0)
+  requestedById String
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+  announcement SchoolAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([announcementId, userId, channel])
+  @@index([status, createdAt])
 }

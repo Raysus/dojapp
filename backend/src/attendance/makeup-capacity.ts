@@ -1,3 +1,4 @@
+import { trialSeats } from '../school-management/trial-capacity'
 import { queueMakeupNotification } from './makeup-notification'
 import { DojoRole, Prisma } from '@prisma/client'
 import { nowInChile } from '../schedule/schedule.util'
@@ -26,7 +27,7 @@ export async function promoteMakeups(tx: Prisma.TransactionClient, dojoId: strin
   const assigned = new Set(slot.rosterConfigured ? slot.studentIds.filter(id => active.has(id)) : [...active])
   const booked = new Set(confirmed.filter(row => active.has(row.studentId)).map(row => row.studentId))
   const absent = new Set(absences.map(row => row.studentId))
-  let occupied = new Set([...assigned, ...booked]).size
+  let occupied = new Set([...assigned, ...booked]).size + await trialSeats(tx, dojoId, slotId, date)
   for (const notice of waiting) {
     if (!active.has(notice.studentId) || absent.has(notice.studentId) || booked.has(notice.studentId)) continue
     if (!assigned.has(notice.studentId) && slot.capacity != null && occupied >= slot.capacity) continue

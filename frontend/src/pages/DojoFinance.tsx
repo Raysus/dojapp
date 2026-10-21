@@ -1,3 +1,4 @@
+import { Link as ManagementLink } from 'react-router-dom'
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -208,6 +209,7 @@ export default function DojoFinance() {
 
   return (
     <div className="stack">
+      <ManagementLink className="button secondary" to={`/dojos/${dojoId}/gestion/presupuestos`}>Ver presupuestos y comparación mensual</ManagementLink>
       {header}
 
       <div className="cashToolbar">

@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+const SchoolManagementPage = lazy(() => import('./pages/SchoolManagementPage'));
 import { Routes, Route, Navigate } from 'react-router-dom';
 import RoleGuard from './guards/RoleGuard';
 import AuthGuard from './guards/AuthGuard';
@@ -323,6 +324,7 @@ export default function App() {
         />
 
         <Route path="/familia/hijos/:studentId/dojos/:dojoId/contents/:contentId" element={<AuthGuard><RoleGuard role={['GUARDIAN', 'STUDENT', 'PROFESSOR']}><LazyPage><ContentViewer /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/gestion/:tool" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><SchoolManagementPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><DojoEnrollments /></LazyPage></RoleGuard></AuthGuard>} />
         <Route
           path="/familia"

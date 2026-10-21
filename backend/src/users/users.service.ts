@@ -372,6 +372,9 @@ export class UsersService {
         pickupAuthorizations: { include: { collections: true } },
         learningGoals: { include: { reviews: true } },
         examReadiness: true,
+        calendarSubscriptions: { select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } },
+        announcementPreferences: true,
+        announcementDispatches: { select: { announcementId: true, channel: true, status: true, createdAt: true } },
         announcementReceipts: { select: { announcementId: true, readAt: true, audienceRole: true } },
         id: true,
         email: true,
@@ -541,6 +544,10 @@ export class UsersService {
       sessions: user.refreshTokens,
       consents: user.consentRecords,
       communicationReadReceipts: user.announcementReceipts ?? [],
+      calendarSubscriptions: user.calendarSubscriptions ?? [],
+      announcementPreferences: user.announcementPreferences ?? [],
+      announcementDeliveries: user.announcementDispatches ?? [],
+      equipmentLoans: await this.prisma.stockLoan.findMany({ where: { studentId: userId }, include: { item: { select: { name: true, dojoId: true } } } }),
       pickupAuthorizations: user.pickupAuthorizations ?? [],
       issuedPickupAuthorizations: await this.prisma.pickupAuthorization.findMany({
         where: { createdById: userId }, include: { collections: true },
@@ -552,6 +559,7 @@ export class UsersService {
       privacyRequests,
       enrollmentRequests: await this.prisma.enrollmentRequest.findMany({
         where: { OR: [{ contactEmail: user.email }, { studentId: userId }] },
+        include: { documents: { select: { id: true, name: true, mime: true, size: true, status: true, reviewNote: true, createdAt: true, withdrawnAt: true } } },
         omit: { tokenHash: true, tokenExpiresAt: true },
         orderBy: { createdAt: 'desc' },
         take: 200,

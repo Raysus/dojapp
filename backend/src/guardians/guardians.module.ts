@@ -32,5 +32,6 @@ import { GuardiansService } from './guardians.service';
   ],
   controllers: [GuardiansController, MyChildrenController],
   providers: [GuardiansService],
+  exports: [GuardiansService],
 })
 export class GuardiansModule {}

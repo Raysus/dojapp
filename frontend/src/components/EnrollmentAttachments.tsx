@@ -1,0 +1,261 @@
+import { useEffect, useState } from "react";
+import { api } from "../api/axios";
+import { familyError } from "../services/family-operations.service";
+import { useNetworkStatus } from "../hooks/useNetworkStatus";
+type Doc = {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+  status: string;
+  reviewNote: string | null;
+  updatedAt: string;
+};
+const labels: Record<string, string> = {
+  PENDING: "Pendiente de revisión",
+  ACCEPTED: "Aceptado",
+  REUPLOAD: "Necesita corrección",
+};
+async function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export default function EnrollmentAttachments({
+  token,
+  dojoId,
+  enrollmentId,
+  editable = true,
+  onUpdated,
+}: {
+  token?: string;
+  dojoId?: string;
+  enrollmentId?: string;
+  editable?: boolean;
+  onUpdated?: () => Promise<void>;
+}) {
+  const publicMode = !!token,
+    base = publicMode
+      ? "/public/enrollments/documents"
+      : `/dojos/${dojoId}/enrollments/${enrollmentId}/documents`,
+    online = useNetworkStatus();
+  const [open, setOpen] = useState(publicMode),
+    [docs, setDocs] = useState<Doc[] | null>(null),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [busy, setBusy] = useState(false),
+    [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setDocs(null);
+    setError("");
+    if (open && online) {
+      const request = publicMode
+        ? api.post<Doc[]>(`${base}/list`, { token })
+        : api.get<Doc[]>(base);
+      request
+        .then((r) => {
+          if (live) setDocs(r.data);
+        })
+        .catch((e) => {
+          if (live) setError(familyError(e));
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [open, online, base, token, retry, publicMode]);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+      setRetry((n) => n + 1);
+      setNotice("Documento actualizado.");
+      await onUpdated?.();
+      return true;
+    } catch (e) {
+      setError(familyError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="card stack"
+    >
+      <summary>Documentos de la inscripción</summary>
+      {open ? (
+        <>
+          <p>
+            Adjunta solo lo que te haya solicitado la escuela: PDF, JPG o PNG,
+            hasta 3 MB por archivo y cinco documentos activos (hasta 15 archivos
+            contando reemplazos). Los archivos son privados y se descargan para
+            revisarlos.
+          </p>
+          {!online ? (
+            <p role="status">
+              Necesitas conexión para consultar o adjuntar documentos.
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="alert error">
+              {error}
+            </p>
+          ) : null}
+          {notice ? <p role="status">{notice}</p> : null}
+          {publicMode && online ? (
+            <form
+              className="stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget,
+                  body = new FormData(form);
+                body.set("token", token!);
+                if (await run(() => api.post(base, body))) form.reset();
+              }}
+            >
+              <label className="fieldLabel">
+                Documento
+                <input
+                  className="input"
+                  name="file"
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  required
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    if (file && file.size > 3 * 1024 * 1024) {
+                      e.currentTarget.value = "";
+                      setError(
+                        "El archivo supera los 3 MB. Reduce su tamaño antes de adjuntarlo.",
+                      );
+                    }
+                  }}
+                />
+              </label>
+              <button
+                className="button"
+                disabled={busy || (docs?.length ?? 0) >= 5}
+              >
+                Adjuntar documento
+              </button>
+            </form>
+          ) : null}
+          {docs?.length === 0 ? (
+            <p>No hay documentos adjuntos.</p>
+          ) : (
+            docs?.map((d) => (
+              <article className="stack" key={d.id}>
+                <strong>{d.name}</strong>
+                <p>
+                  {Math.ceil(d.size / 1024)} KB · {labels[d.status]}
+                </p>
+                {d.reviewNote ? (
+                  <p>Observación de la escuela: {d.reviewNote}</p>
+                ) : null}
+                <div className="actionBar">
+                  <button
+                    className="button secondary"
+                    disabled={busy || !online}
+                    onClick={() =>
+                      void run(async () => {
+                        const r = publicMode
+                          ? await api.post(
+                              `${base}/${d.id}/download`,
+                              { token },
+                              { responseType: "blob" },
+                            )
+                          : await api.get(`${base}/${d.id}/download`, {
+                              responseType: "blob",
+                            });
+                        await saveFile(r.data, d.name);
+                      })
+                    }
+                  >
+                    Descargar
+                  </button>
+                  {publicMode ? (
+                    <button
+                      className="button ghost"
+                      disabled={busy || !online}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "¿Retirar este documento de la revisión? Podrás adjuntar el reemplazo.",
+                          )
+                        )
+                          void run(() =>
+                            api.post(`${base}/${d.id}/withdraw`, { token }),
+                          );
+                      }}
+                    >
+                      Retirar documento
+                    </button>
+                  ) : null}
+                </div>
+                {!publicMode && editable ? (
+                  <form
+                    className="stack"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      void run(() =>
+                        api.post(`${base}/${d.id}/review`, {
+                          status: f.get("status"),
+                          note: f.get("note"),
+                          expectedUpdatedAt: d.updatedAt,
+                        }),
+                      );
+                    }}
+                  >
+                    <label className="fieldLabel">
+                      Revisión
+                      <select
+                        className="input"
+                        name="status"
+                        defaultValue={d.status === "PENDING" ? "" : d.status}
+                        required
+                      >
+                        <option value="">Seleccionar resultado</option>
+                        <option value="ACCEPTED">Aceptar documento</option>
+                        <option value="REUPLOAD">Solicitar corrección</option>
+                      </select>
+                    </label>
+                    <label className="fieldLabel">
+                      Explicación para el responsable
+                      <textarea
+                        className="input"
+                        name="note"
+                        defaultValue={d.reviewNote ?? ""}
+                        maxLength={500}
+                      />
+                    </label>
+                    <button className="button" disabled={busy || !online}>
+                      Guardar revisión
+                    </button>
+                  </form>
+                ) : null}
+              </article>
+            ))
+          )}
+          {online && !docs && !error ? (
+            <p role="status">Cargando documentos…</p>
+          ) : null}
+          <p className="muted">
+            El responsable puede volver al enlace de confirmación mientras esté
+            vigente y la solicitud siga pendiente. Los documentos nuevos deben
+            revisarse antes de matricular.
+          </p>
+        </>
+      ) : null}
+    </details>
+  );
+}

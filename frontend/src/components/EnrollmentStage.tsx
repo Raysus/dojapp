@@ -92,7 +92,7 @@ export default function EnrollmentStage({
       </label>
       <p className="muted">
         Esta nota es interna. La etapa no crea una matrícula ni envía mensajes
-        al responsable. Coordina la prueba con la familia; participación y
+        al responsable. Usa «Reservar cupo para clase de prueba» para confirmar una plaza; coordina la prueba con la familia; participación y
         lesiones deben estar aceptadas y vigentes. Imagen sigue siendo opcional.
       </p>
       <button type="submit" className="button secondary" disabled={busy}>

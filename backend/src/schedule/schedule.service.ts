@@ -153,11 +153,14 @@ export class ScheduleService {
             dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) }, studentId: { notIn: data.studentIds },
             student: { dojoMemberships: { some: { dojoId, role: DojoRole.STUDENT } } },
           }, _count: { _all: true } })
-          if (extra.some(group => group._count._all + (data.studentIds?.length ?? 0) > data.capacity!)) {
-            throw new BadRequestException('Hay recuperaciones confirmadas que excederían el cupo. Reubícalas antes de reducirlo.')
+          const trials = await tx.enrollmentRequest.groupBy({ by: ['trialDate'], where: { dojoId, status: 'PENDING_REVIEW', verifiedAt: { not: null }, trialReservedAt: { not: null }, trialSlotId: slotId, trialDate: { gte: new Date(nowInChile().date) } }, _count: { _all: true } })
+          const dates = new Set([...extra.map(g => g.makeupDate!.toISOString()), ...trials.map(g => g.trialDate!.toISOString())])
+          if ([...dates].some(date => (extra.find(g => g.makeupDate!.toISOString() === date)?._count._all ?? 0) + (trials.find(g => g.trialDate!.toISOString() === date)?._count._all ?? 0) + (data.studentIds?.length ?? 0) > data.capacity!)) {
+            throw new BadRequestException('Hay recuperaciones o pruebas reservadas que excederían el cupo. Reubícalas antes de reducirlo.')
           }
         }
       }
+      if (dto.weekday != null && dto.weekday !== existing.weekday && await tx.enrollmentRequest.count({ where: { dojoId, status: 'PENDING_REVIEW', trialReservedAt: { not: null }, trialSlotId: slotId, trialDate: { gte: new Date(nowInChile().date) } } })) throw new BadRequestException('Hay pruebas reservadas. Reubícalas antes de cambiar el día.')
       if (dto.weekday != null && dto.weekday !== existing.weekday && await tx.absenceNotice.count({ where: {
         dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) },
       } })) throw new BadRequestException('Hay recuperaciones confirmadas. Reubícalas antes de cambiar el día de la clase.')
@@ -180,6 +183,7 @@ export class ScheduleService {
       })
       if (!existing) throw new NotFoundException('La clase no existe')
       if (await tx.absenceNotice.count({ where: { dojoId, makeupSlotId: slotId, makeupStatus: 'CONFIRMED', makeupDate: { gte: new Date(nowInChile().date) } } })) throw new BadRequestException('Hay recuperaciones confirmadas. Reubícalas antes de archivar la clase.')
+      if (await tx.enrollmentRequest.count({ where: { dojoId, status: 'PENDING_REVIEW', trialReservedAt: { not: null }, trialSlotId: slotId, trialDate: { gte: new Date(nowInChile().date) } } })) throw new BadRequestException('Hay pruebas reservadas. Reubícalas antes de archivar la clase.')
       await tx.classSlot.update({
         where: { id: slotId },
         data: { archivedAt: new Date() },

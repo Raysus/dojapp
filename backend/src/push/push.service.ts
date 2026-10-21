@@ -854,6 +854,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     return { prefs, devices }
   }
 
+  async notifySchoolAnnouncement(userId: string, key: string) {
+    const devices = await this.prisma.pushDevice.findMany({ where: { userId } });
+    if (!devices.length) return false;
+    return this.deliver(userId, key, { title: 'Comunicado de tu escuela', body: 'Tienes un nuevo aviso en Dojirapp. Entra para revisarlo.', url: '/' }, devices);
+  }
+
   private async deliver(
     userId: string,
     dedupeKey: string,

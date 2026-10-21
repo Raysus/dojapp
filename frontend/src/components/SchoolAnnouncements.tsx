@@ -1,3 +1,4 @@
+import { AnnouncementPreferences, AnnouncementDelivery } from './AnnouncementChannels';
 import { useNetworkStatus } from '../hooks/useNetworkStatus'
 import { useEffect, useState } from 'react'
 import { api } from '../api/axios'
@@ -83,6 +84,7 @@ export default function SchoolAnnouncements({
       {notice && <p role="status">{notice}</p>}
       {open && (
         <>
+          <AnnouncementPreferences dojoId={dojoId}/>
           <p>
             Revisa los avisos publicados en Dojirapp y confirma cuando los hayas
             leído. Cada cuenta confirma su propia lectura.
@@ -121,7 +123,7 @@ export default function SchoolAnnouncements({
                 <p>
                   Lo verán los alumnos y apoderados vinculados actualmente a la
                   escuela. No incluyas información privada de una persona.
-                  Publicar aquí no envía correos ni mensajes de WhatsApp.
+                  Después de publicar puedes solicitar avisos por correo o notificación, según las preferencias de cada cuenta.
                 </p>
                 <label className="fieldLabel">
                   Título
@@ -193,6 +195,7 @@ export default function SchoolAnnouncements({
                 ))}
               {manage && (
                 <>
+                  <AnnouncementDelivery dojoId={dojoId} id={row.id} active={row.active}/>
                   <div className="actionBar">
                     <button
                       type="button"

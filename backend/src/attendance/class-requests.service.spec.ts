@@ -13,6 +13,7 @@ describe('ClassRequestsService', () => {
     absenceNotice: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
     classException: { findMany: jest.fn(), findFirst: jest.fn() },
+    enrollmentRequest: { count: jest.fn(), findMany: jest.fn(), groupBy: jest.fn() },
     classSlot: { findFirst: jest.fn(), findMany: jest.fn() }, dojoMembership: { findMany: jest.fn() },
     makeupNotification: { create: jest.fn() },
     auditEvent: { create: jest.fn() }, $queryRaw: jest.fn(), $executeRaw: jest.fn(), $transaction: jest.fn(),
@@ -33,6 +34,9 @@ describe('ClassRequestsService', () => {
     rows = [{ id: 'n1', dojoId: 'd1', studentId: 's1', date: new Date('2099-10-19'), slotId: '', student: { name: 'Ana' }, status: 'PENDING', makeupStatus: 'REQUESTED', makeupQueuedAt: null,
       makeupDate: new Date('2099-10-20'), makeupSlotId: 'slot', reviewNote: 'Conservar nota', createdAt: new Date('2099-01-01') }]
     receipts = []
+    prisma.enrollmentRequest.count.mockResolvedValue(0)
+    prisma.enrollmentRequest.findMany.mockResolvedValue([])
+    prisma.enrollmentRequest.groupBy.mockResolvedValue([])
     prisma.classException.findMany.mockResolvedValue([])
     prisma.classException.findFirst.mockResolvedValue(null)
     slot = { id: 'slot', dojoId: 'd1', name: 'Infantil', weekday: 2, capacity: 2, rosterConfigured: true, studentIds: ['s2'], archivedAt: null }

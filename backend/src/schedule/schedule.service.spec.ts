@@ -14,6 +14,7 @@ describe('ScheduleService', () => {
     user: { findUnique: jest.fn() },
     dojoMembership: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
     classException: { findMany: jest.fn(), findFirst: jest.fn() },
+    enrollmentRequest: { count: jest.fn(), findMany: jest.fn(), groupBy: jest.fn() },
     classSlot: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -40,6 +41,9 @@ describe('ScheduleService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks()
+    prisma.enrollmentRequest.count.mockResolvedValue(0)
+    prisma.enrollmentRequest.findMany.mockResolvedValue([])
+    prisma.enrollmentRequest.groupBy.mockResolvedValue([])
     prisma.classException.findMany.mockResolvedValue([])
     prisma.classException.findFirst.mockResolvedValue(null)
     prisma.$transaction.mockImplementation(callback => callback(prisma))

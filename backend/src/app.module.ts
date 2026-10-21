@@ -1,3 +1,4 @@
+import { SchoolManagementModule } from './school-management/school-management.module';
 import { StudentDevelopmentModule } from './student-development/student-development.module';
 import { SchoolOperationsModule } from './school-operations/school-operations.module';
 import { FamilyOperationsModule } from './family-operations/family-operations.module';
@@ -100,6 +101,7 @@ if (process.env.NODE_ENV === 'production' && !redisUrl) {
     EnrollmentModule,
     FamilyOperationsModule,
     SchoolOperationsModule,
+    SchoolManagementModule,
     StudentDevelopmentModule,
   ],
   providers: [

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import LessonPlanEditor from '../components/lessonPlan/LessonPlanEditor';
 import PlanBar from '../components/lessonPlan/PlanBar';
 import EmptyState from '../components/ui/EmptyState';
@@ -81,6 +81,7 @@ export default function DojoLessonPlans() {
         back={schoolBack(dojoId)}
       />
 
+      <Link className="button secondary" to={`/dojos/${dojoId}/gestion/ciclos`}>Planificar por ciclos de varias semanas</Link>
       {error ? (
         <div className="alert error" role="alert">
           {error}

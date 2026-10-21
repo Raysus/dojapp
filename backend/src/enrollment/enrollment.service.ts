@@ -1,3 +1,5 @@
+import { calendarChanges, sessionOverride } from '../school-operations/class-calendar';
+import { promoteSlotMakeups, lockMakeupSlot } from '../attendance/makeup-capacity';
 import { EnrollmentStageDto } from './enrollment.dto';
 import { nowInChile } from '../schedule/schedule.util';
 import {
@@ -196,7 +198,11 @@ export class EnrollmentService {
   }
   async inspect(token: string) {
     const request = await this.tokenRequest(token);
+    const trialSlot = request.trialSlotId ? await this.prisma.classSlot.findFirst({ where: { id: request.trialSlotId, dojoId: request.dojoId, archivedAt: null } }) : null;
+    const trialDay = request.trialDate?.toISOString().slice(0, 10);
+    const effective = trialSlot && trialDay ? sessionOverride(trialSlot, trialDay, await calendarChanges(this.prisma, [request.dojoId], trialDay, trialDay)) : null;
     return {
+      trial: request.trialReservedAt && trialDay ? { date: trialDay, name: trialSlot?.name ?? 'Clase no disponible', startTime: effective?.startTime ?? null, endTime: effective?.endTime ?? null, available: !!effective } : null,
       studentName: request.studentName,
       contactName: request.contactName,
       schoolName: request.dojo.name,
@@ -299,6 +305,8 @@ export class EnrollmentService {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
       const row = await tx.enrollmentRequest.findFirst({ where: { id, dojoId } });
       if (!row || row.status !== 'PENDING_REVIEW' || !row.verifiedAt) throw new ConflictException('Solo se pueden organizar solicitudes verificadas pendientes de revisión');
+      if (dto.stage === 'TRIAL' && row.trialReservedAt && trialDate?.getTime() !== row.trialDate?.getTime()) throw new ConflictException('Modifica la fecha desde la reserva de prueba para comprobar el cupo');
+      if (dto.stage === 'READY' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, status: { not: 'ACCEPTED' } } })) throw new ConflictException('Revisa los documentos adjuntos antes de marcar la solicitud como lista');
       if (dto.stage === 'TRIAL' || dto.stage === 'READY') {
         const decisions = row.decisions as unknown as Array<{ kind: string; version: string; granted: boolean }>;
         if (!Array.isArray(decisions) || REQUIRED_CONSENTS.some(kind => !decisions.some(d => d.kind === kind && d.granted === true && d.version === CONSENT_VERSIONS[kind]))) throw new ConflictException('Faltan autorizaciones obligatorias vigentes. Se necesita una nueva solicitud');
@@ -338,6 +346,7 @@ export class EnrollmentService {
             'La solicitud debe tener correo verificado y estar pendiente de revisión',
           );
         if (dto.status === 'APPROVED' && request.reviewStage !== 'READY') throw new ConflictException('Marca la solicitud como lista para matricular antes de aprobar');
+        if (dto.status === 'APPROVED' && await tx.enrollmentDocument.count({ where: { enrollmentId: id, withdrawnAt: null, status: { not: 'ACCEPTED' } } })) throw new ConflictException('Hay documentos adjuntos pendientes de aceptar');
         if (dto.status === 'REJECTED') {
           await tx.enrollmentRequest.update({
             where: { id },
@@ -580,6 +589,7 @@ export class EnrollmentService {
     );
     if (result.alreadyReviewed)
       return { ok: true, studentId: result.studentId, invitation: null };
+    if (result.request.trialSlotId) await this.prisma.$transaction(async tx => { await lockMakeupSlot(tx, dojoId, result.request.trialSlotId); await promoteSlotMakeups(tx, dojoId, result.request.trialSlotId!, actorId); }).catch(() => undefined);
     let invitation: 'sent' | 'failed' | null = null;
     if (result.invitationUser)
       invitation = (await this.tokens.sendInvite(

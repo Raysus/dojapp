@@ -40,12 +40,13 @@ export class ClassRequestsService {
       this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'CONFIRMED' }, select: { studentId: true, makeupSlotId: true } }),
       this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: date, status: 'JUSTIFIED', makeupStatus: 'WAITLISTED' }, select: { studentId: true, makeupSlotId: true } }),
     ])
+    const trials = await this.prisma.enrollmentRequest.findMany({ where: { dojoId, status: 'PENDING_REVIEW', verifiedAt: { not: null }, trialReservedAt: { not: null }, trialDate: date }, select: { trialSlotId: true } })
     const active = new Set(members.map(m => m.userId))
     const changes = await calendarChanges(this.prisma, [dojoId], value, value)
     const result = slots.map(s => sessionOverride(s, value, changes)).filter((s): s is NonNullable<typeof s> => !!s && (value !== today.date || s.startTime > today.time)).map(s => {
       const assigned = s.rosterConfigured ? s.studentIds.filter(id => active.has(id)) : [...active]
       const booked = confirmed.filter(n => n.makeupSlotId === s.id && active.has(n.studentId)).map(n => n.studentId)
-      const occupied = new Set([...assigned, ...booked]).size
+      const occupied = new Set([...assigned, ...booked]).size + trials.filter(t => t.trialSlotId === s.id).length
       return { id: s.id, name: s.name, startTime: s.startTime, endTime: s.endTime,
         available: s.capacity == null ? null : Math.max(0, s.capacity - occupied),
         waiting: waiting.filter(n => n.makeupSlotId === s.id && active.has(n.studentId)).length,

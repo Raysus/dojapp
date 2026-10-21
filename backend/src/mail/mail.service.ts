@@ -30,7 +30,7 @@ export class MailService {
   }
 
   /** Returns false when mail is disabled or the provider rejects the message. Never throws. */
-  async send(message: MailMessage): Promise<boolean> {
+  async send(message: MailMessage, idempotencyKey?: string): Promise<boolean> {
     if (!this.enabled) {
       this.logger.warn(`Correo no enviado (RESEND_API_KEY vacío): "${message.subject}"`)
       return false
@@ -41,6 +41,7 @@ export class MailService {
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify({
           from: this.from,

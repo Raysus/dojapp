@@ -1101,6 +1101,7 @@ export default function ProfessorDashboard() {
   const toolsSection = (
     <>
       <TileGroup title="Clases">
+        <Tile to={`${dojoBase}/gestion/ciclos`} icon={<IconCalendar />} label="Ciclos de entrenamiento" hint="Planificar varias semanas" />
         <Tile
           to={`${dojoBase}/attendance`}
           icon={<IconCheck />}
@@ -1178,6 +1179,8 @@ export default function ProfessorDashboard() {
         />
       </TileGroup>
       <TileGroup title="Gestión">
+        <Tile to={`${dojoBase}/gestion/inventario`} icon={<IconClipboard />} label="Inventario" hint="Material y préstamos" />
+        <Tile to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} label="Presupuestos" hint="Planificado y realizado" />
         <Tile
           to={`${dojoBase}/finance`}
           icon={<IconWallet />}
