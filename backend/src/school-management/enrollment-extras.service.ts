@@ -127,7 +127,7 @@ export class EnrollmentExtrasService {
           ? '.png'
           : '.jpg');
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${r.dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${r.dojoId} FOR NO KEY UPDATE`;
       const fresh = await tx.enrollmentRequest.findUniqueOrThrow({
         where: { id: r.id },
       });
@@ -178,7 +178,7 @@ export class EnrollmentExtrasService {
   async withdraw(token: string, id: string) {
     const r = await this.token(token);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${r.dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${r.dojoId} FOR NO KEY UPDATE`;
       const fresh = await tx.enrollmentRequest.findUniqueOrThrow({
         where: { id: r.id },
       });
@@ -234,7 +234,7 @@ export class EnrollmentExtrasService {
     if (dto.status === 'REUPLOAD' && dto.note.trim().length < 3)
       throw new BadRequestException('Explica qué debe corregir la familia');
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
       await this.professor(tx, dojoId, actorId);
       const request = await tx.enrollmentRequest.findFirst({
         where: { id: enrollmentId, dojoId, status: 'PENDING_REVIEW' },
@@ -382,7 +382,7 @@ export class EnrollmentExtrasService {
     )
       throw new BadRequestException('Elige una fecha de los próximos 60 días');
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
       await this.professor(tx, dojoId, actorId);
       await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "dojoId"=${dojoId} ORDER BY "id" FOR UPDATE`;
       const r = await tx.enrollmentRequest.findFirst({
@@ -503,7 +503,7 @@ export class EnrollmentExtrasService {
   async cancel(dojoId: string, actorId: string, id: string) {
     await this.staff(dojoId, actorId, id);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
       await this.professor(tx, dojoId, actorId);
       await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "dojoId"=${dojoId} ORDER BY "id" FOR UPDATE`;
       const row = await tx.enrollmentRequest.findFirst({
