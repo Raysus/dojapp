@@ -419,7 +419,7 @@ function AttemptForm({
             ))}
           </fieldset>
         ))}
-        <div className="row wrap">
+        <div className="row" style={{ flexWrap: "wrap" }}>
           <button
             type="button"
             className="button"

@@ -359,7 +359,7 @@ function QuestionnaireEditor({
                 />
               </label>
             ))}
-            <div className="row wrap">
+            <div className="row" style={{ flexWrap: "wrap" }}>
               <button
                 className="button"
                 type="button"
@@ -401,7 +401,7 @@ function QuestionnaireEditor({
             </div>
           </fieldset>
         ))}
-        <div className="row wrap">
+        <div className="row" style={{ flexWrap: "wrap" }}>
           <button
             type="button"
             className="button"

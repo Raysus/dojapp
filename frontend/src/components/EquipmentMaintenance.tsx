@@ -109,7 +109,7 @@ function History({
       {r.data?.rows.length === 0 ? (
         <p>No hay movimientos en esta incidencia.</p>
       ) : null}
-      <div className="actionsRow">
+      <div className="actionBar">
         {pages.length > 0 ? (
           <button
             type="button"
@@ -215,7 +215,7 @@ function MaintenanceWorkspace({ dojoId }: { dojoId: string }) {
         separado.
       </p>
       <OperationStatus r={r} />
-      <div className="actionsRow">
+      <div className="actionBar">
         <button
           type="button"
           className="button"
@@ -381,7 +381,7 @@ function MaintenanceWorkspace({ dojoId }: { dojoId: string }) {
               ) : null}
             </div>
           </fieldset>
-          <div className="actionsRow">
+          <div className="actionBar">
             <button className="button primary" disabled={disabled}>
               {r.busy
                 ? "Guardando…"
@@ -457,7 +457,7 @@ function MaintenanceWorkspace({ dojoId }: { dojoId: string }) {
               <strong>{money(item.costClp)}</strong>
             </p>
             <p>Último cambio: {instant(item.updatedAt)}</p>
-            <div className="actionsRow">
+            <div className="actionBar">
               <button
                 type="button"
                 className="button"
@@ -489,7 +489,7 @@ function MaintenanceWorkspace({ dojoId }: { dojoId: string }) {
           </article>
         ))}
       </div>
-      <div className="actionsRow">
+      <div className="actionBar">
         {pages.length > 0 ? (
           <button
             type="button"
