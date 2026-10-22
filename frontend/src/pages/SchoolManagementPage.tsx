@@ -1,5 +1,7 @@
 import {BudgetProjection,BranchComparison,GroupChangesInbox} from '../components/ContinuityTools';
 import {StudentDocumentsManager} from '../components/StudentDocuments';
+import { EquipmentMaintenance } from '../components/EquipmentMaintenance';
+import { SurveyManager } from '../components/FamilySurveys';
 import {CycleTemplateLibrary,SaveCycleTemplate,InventoryAlerts} from '../components/ManagementExtensions';
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -14,6 +16,7 @@ import { listLessonPlans } from "../services/lessonPlans.service";
 import { getDojoSchedule, type ClassSlot } from "../services/schedule.service";
 import PageHeader from "../components/ui/PageHeader";
 import { schoolBack } from "../platform/routes";
+import { getMyDojos } from "../services/dojos.service";
 import { todayInChile } from "../utils/eventFormat";
 const money = (n: number) =>
   new Intl.NumberFormat("es-CL", {
@@ -1029,6 +1032,15 @@ function Budgets({ dojoId }: { dojoId: string }) {
 }
 export default function SchoolManagementPage() {
   const { dojoId = "", tool = "" } = useParams();
+  const [isProfessor, setIsProfessor] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setIsProfessor(false);
+    getMyDojos().then((rows: Array<{ id: string; myRole?: string }>) => {
+      if (live) setIsProfessor(rows.some(row => row.id === dojoId && row.myRole === 'PROFESSOR'));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [dojoId]);
   const titles: Record<string, string> = {
     ciclos: "Ciclos de entrenamiento",
     inventario: "Inventario y préstamos",
@@ -1036,6 +1048,8 @@ export default function SchoolManagementPage() {
     sedes: "Comparar escuelas",
     documentos: "Documentos de alumnos",
     grupos: "Cambios de grupo",
+    mantenimiento: "Mantenimiento del material",
+    encuestas: "Encuestas a las familias",
   };
   return (
     <div className="stack" key={`${dojoId}:${tool}`}>
@@ -1044,7 +1058,7 @@ export default function SchoolManagementPage() {
         back={schoolBack(dojoId)}
       />
       <nav className="actionBar" aria-label="Herramientas de gestión">
-        {Object.entries(titles).map(([key, title]) => (
+        {Object.entries(titles).filter(([key]) => isProfessor || !['sedes', 'documentos', 'encuestas'].includes(key)).map(([key, title]) => (
           <Link
             key={key}
             className={`button ${key === tool ? "" : "secondary"}`}
@@ -1056,6 +1070,10 @@ export default function SchoolManagementPage() {
       </nav>
       {tool === "ciclos" ? (
         <Cycles dojoId={dojoId} />
+      ) : tool === "mantenimiento" ? (
+        <EquipmentMaintenance dojoId={dojoId} />
+      ) : tool === "encuestas" ? (
+        <SurveyManager dojoId={dojoId} />
       ) : tool === "inventario" ? (
         <Inventory dojoId={dojoId} />
       ) : tool === "sedes" ? (<BranchComparison />) : tool === "documentos" ? (<StudentDocumentsManager dojoId={dojoId} />) : tool === "grupos" ? (<GroupChangesInbox dojoId={dojoId} />) : tool === "presupuestos" ? (

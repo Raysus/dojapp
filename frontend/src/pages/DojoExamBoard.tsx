@@ -38,6 +38,7 @@ import PageHeader from "../components/ui/PageHeader";
 import { IconUser } from "../components/icons";
 import ExamRubricForm from "../components/ExamRubricForm";
 import ExamRubricSettings from "../components/ExamRubricSettings";
+import { ExamTheorySettingsPanel } from "../components/ExamTheorySettings";
 const LABEL: Record<ExamResult, string> = {
   PASSED: "Aprobó",
   FAILED: "No aprobó",
@@ -341,6 +342,7 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
         </button>
       </section>
       {professor && online ? <ExamRubricSettings dojoId={dojoId} /> : null}
+      {professor && online ? <ExamTheorySettingsPanel key={dojoId} dojoId={dojoId} canEdit /> : null}
       {passed.length ? (
         <div className="card">
           <h3>Aprobados recibidos en esta sesión</h3>
@@ -392,6 +394,11 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
                     <div>
                       <strong>{row.name}</strong>
                       <p><Link to={`/dojos/${dojoId}/students/${row.studentId}#exam-preparation`}>Ver preparación y ficha del alumno</Link></p>
+                      {row.theory?.required ? <p>
+                        Teoría: {row.theory.passed ? "aprobada" : "pendiente de aprobación"}
+                        {!online ? " (según la última descarga)" : ""}.{" "}
+                        <Link to={`/dojos/${dojoId}/students/${row.studentId}#exam-theory`}>Revisar evaluación</Link>
+                      </p> : null}
                       <p className="muted">
                         {row.currentGrade?.name ?? "Sin grado"} →{" "}
                         {row.targetGrade?.name ?? "Siguiente grado"} ·{" "}

@@ -163,8 +163,9 @@ export default function LandingPage() {
               <details id="operacion" name="landing-tools">
                 <summary>Evaluar y acompañar el avance de cada alumno</summary>
                 <div className="landingDetail-body">
-                  <p>Define qué evaluar en cada grado y registra las notas del examen. Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
-                  <p>Si un alumno se aleja, organiza el contacto con su familia, asigna un responsable y acuerda una próxima revisión. Los criterios se guardan al convocar al alumno. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
+                  <p>Define qué evaluar en cada grado y registra las notas del examen. Si tu escuela lo necesita, agrega una evaluación de alternativas con corrección automática. Los menores pueden rendir desde la cuenta de su apoderado o de forma supervisada en el dojo.</p>
+                  <p>Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
+                  <p>Si un alumno se aleja, organiza el contacto con su familia, asigna un responsable y acuerda una próxima revisión. Los criterios se guardan al convocar al alumno. La evaluación de alternativas necesita conexión. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
                 </div>
               </details>
               <details id="familias" name="landing-tools">
@@ -172,12 +173,13 @@ export default function LandingPage() {
                 <div className="landingDetail-body">
                   <p>Los apoderados consultan las próximas clases, actividades y vencimientos de sus hijos en una agenda familiar. Pueden descargar una copia o crear un enlace privado para suscribirse desde su calendario. La frecuencia de actualización depende de la aplicación que usen.</p>
                   <p>Publica comunicados en Dojirapp y elige cuándo avisar por correo o notificación. La familia también puede solicitar un cambio de grupo; el profesor lo confirma después de revisar los cupos. Cada cuenta decide qué canales activar; las notificaciones requieren un dispositivo habilitado.</p>
+                  <p>Consulta a las familias con encuestas de alternativas y comentarios opcionales. Cada adulto responde desde su cuenta y el profesor consulta resultados agrupados.</p>
                 </div>
               </details>
               <details id="gestion" name="landing-tools">
                 <summary>Cuidar el material y seguir el presupuesto de la escuela</summary>
                 <div className="landingDetail-body">
-                  <p>Registra el material, sus préstamos y las devoluciones completas o parciales. Consulta alertas por devoluciones atrasadas, unidades por debajo del mínimo y mantenimiento próximo o atrasado. El equipo docente puede activar un resumen diario por notificación.</p>
+                  <p>Registra el material, sus préstamos y las devoluciones completas o parciales. Consulta alertas por devoluciones atrasadas, unidades por debajo del mínimo y mantenimiento próximo o atrasado. Lleva las reparaciones con responsables, fechas, costos e historial. El equipo docente puede activar un resumen diario por notificación.</p>
                   <p>Define el presupuesto mensual por categoría y compáralo con los ingresos y gastos registrados en Caja. Distingue lo pagado de lo pendiente, copia categorías a otro mes y consulta una estimación de seis meses. Si tienes varias escuelas a cargo, compara su matrícula, asistencia y caja.</p>
                 </div>
               </details>

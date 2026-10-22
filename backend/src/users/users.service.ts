@@ -520,6 +520,25 @@ export class UsersService {
       },
     });
 
+    const theoryAttempts = await this.prisma.examTheoryAttempt.findMany({
+      where: {
+        OR: [
+          { assignment: { studentId: userId } },
+          { startedById: userId },
+          { submittedById: userId },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+      select: {
+        id: true, number: true, answers: true, score: true, passed: true,
+        supervised: true, createdAt: true, submittedAt: true,
+        assignment: {
+          select: { id: true, callId: true, dojoId: true, studentId: true, snapshot: true },
+        },
+      },
+    });
+
     return {
       exportedAt: new Date().toISOString(),
       law: 'Ley N° 21.719 — derecho de portabilidad / acceso',
@@ -539,6 +558,38 @@ export class UsersService {
       absenceNotices: user.absenceNotices,
       completedContent: user.studentContents,
       examCalls: user.examCalls,
+      examTheoryAttempts: theoryAttempts.map(({ assignment, ...attempt }) => {
+        const snapshot = assignment.snapshot as {
+          title?: string;
+          questions?: Array<{ id: string; text: string; options: string[] }>;
+        };
+        return {
+          ...attempt,
+          assignment: {
+            id: assignment.id, callId: assignment.callId,
+            dojoId: assignment.dojoId, studentId: assignment.studentId,
+            title: snapshot.title,
+            questions: (snapshot.questions ?? []).map(q => ({
+              id: q.id, text: q.text, options: q.options,
+            })),
+          },
+        };
+      }),
+      familySurveyResponses: await this.prisma.familySurveyResponse.findMany({
+        where: { actorId: userId },
+        orderBy: { submittedAt: 'desc' },
+        take: 500,
+        select: {
+          id: true, answers: true, submittedAt: true,
+          survey: { select: { id: true, dojoId: true, title: true, questions: true, status: true } },
+        },
+      }),
+      equipmentMaintenanceActions: await this.prisma.stockMaintenanceHistory.findMany({
+        where: { actorId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+        select: { id: true, maintenanceId: true, action: true, note: true, changes: true, createdAt: true },
+      }),
       promotions: user.gradePromotions,
       orders: user.orders,
       sessions: user.refreshTokens,

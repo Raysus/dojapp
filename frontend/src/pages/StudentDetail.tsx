@@ -1,4 +1,5 @@
 import { PickupCard, LearningGoals, ExamReadiness } from '../components/StudentDevelopment';
+import { ExamTheoryPanel } from '../components/ExamTheoryPanel';
 import { FamilyReportEditor } from '../components/FamilyReports';
 import StudentAccessCard from "../components/StudentAccessCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -484,6 +485,7 @@ export default function StudentDetail() {
         {examError && !examCall?.called ? <p className="alert error" style={{ marginTop: 12 }}>{examError}</p> : null}
       </div>
 
+      {dojoId && studentId ? <div id="exam-theory"><ExamTheoryPanel dojoId={dojoId} studentId={studentId} /></div> : null}
       {examCall?.called ? (
         <div className="card">
           <h3>Resultado de examen</h3>

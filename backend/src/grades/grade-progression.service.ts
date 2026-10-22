@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertTheoryPassed } from '../exam-calls/exam-theory.rules';
 
 @Injectable()
 export class GradeProgressionService {
@@ -45,6 +47,23 @@ export class GradeProgressionService {
     const changed = fromGradeId !== params.toGradeId;
 
     const apply = async (tx: Prisma.TransactionClient) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${params.dojoId} FOR NO KEY UPDATE`;
+      const actual = await tx.studentGrade.findUnique({
+        where: { userId_dojoId: { userId: params.userId, dojoId: params.dojoId } },
+        include: { grade: { select: { order: true } } },
+      });
+      if ((actual?.gradeId ?? null) !== fromGradeId)
+        throw new ConflictException('El grado cambió en otra sesión. Actualiza antes de continuar.');
+      if (!actual || toGrade.order > actual.grade.order) {
+        const requiredCall = await tx.examCall.findFirst({
+          where: {
+            dojoId: params.dojoId, userId: params.userId,
+            status: 'PENDING', theoryRequired: true,
+          },
+          select: { id: true },
+        });
+        if (requiredCall) await assertTheoryPassed(tx, requiredCall.id, true);
+      }
       const studentGrade = await tx.studentGrade.upsert({
         where: {
           userId_dojoId: { userId: params.userId, dojoId: params.dojoId },

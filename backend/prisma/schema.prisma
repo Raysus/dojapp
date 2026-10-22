@@ -113,6 +113,8 @@ enum StudentAccessMode {
 }
 
 model User {
+  familySurveysCreated FamilySurvey[] @relation("FamilySurveyCreator")
+  familySurveyResponses FamilySurveyResponse[]
   careCases CareCase[]
   ongoingDocuments StudentDocument[]
   groupChanges GroupChangeRequest[]
@@ -335,6 +337,10 @@ model UserAvatar {
 }
 
 model Dojo {
+  examTheoryEnabled Boolean @default(false)
+  stockMaintenance StockMaintenance[]
+  familySurveys FamilySurvey[]
+  theoryQuestionnaires ExamTheoryQuestionnaire[]
   careCases CareCase[]
   studentDocuments StudentDocument[]
   groupChanges GroupChangeRequest[]
@@ -821,6 +827,9 @@ model StudentProgressSnapshot {
 }
 
 model ExamCall {
+  theoryRequired Boolean @default(false)
+  theoryDeadline DateTime?
+  theoryAssignment ExamTheoryAssignment?
   id                String         @id @default(uuid())
   dojoId            String
   userId            String
@@ -1931,6 +1940,7 @@ model CycleSession {
   @@unique([cycleId, date, slotId])
 }
 model StockItem {
+  maintenanceCases StockMaintenance[]
   minimumAvailable Int @default(0)
   maintenanceDate DateTime? @db.Date
   id String @id @default(uuid())
@@ -2117,4 +2127,120 @@ model DocumentNoticePreference {
  dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  @@id([dojoId,userId])
+}
+
+
+model ExamTheoryQuestionnaire {
+  id String @id @default(uuid())
+  dojoId String
+  gradeId String
+  version Int
+  required Boolean @default(true)
+  content Json
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdById String
+  createdAt DateTime @default(now())
+  @@unique([dojoId, gradeId, version])
+  @@index([dojoId, gradeId, createdAt])
+}
+
+model ExamTheoryAssignment {
+  id String @id @default(uuid())
+  callId String @unique
+  dojoId String
+  studentId String
+  snapshot Json
+  createdAt DateTime @default(now())
+  call ExamCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  attempts ExamTheoryAttempt[]
+  @@index([dojoId, studentId])
+}
+
+model ExamTheoryAttempt {
+  id String @id @default(uuid())
+  assignmentId String
+  number Int
+  answers Json
+  score Int?
+  passed Boolean?
+  startedById String
+  submittedById String?
+  supervised Boolean @default(false)
+  submittedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assignment ExamTheoryAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  @@unique([assignmentId, number])
+  @@index([assignmentId, submittedAt])
+}
+
+enum StockMaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+model StockMaintenance {
+  id String @id @default(uuid())
+  dojoId String
+  itemId String
+  title String
+  description String
+  status StockMaintenanceStatus @default(OPEN)
+  assignedToId String?
+  reviewDate DateTime? @db.Date
+  costClp Int @default(0)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  item StockItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  history StockMaintenanceHistory[]
+  @@index([dojoId, status, updatedAt])
+  @@index([itemId, createdAt])
+}
+model StockMaintenanceHistory {
+  id String @id @default(uuid())
+  maintenanceId String
+  actorId String
+  actorName String
+  action String
+  note String @default("")
+  changes Json
+  createdAt DateTime @default(now())
+  maintenance StockMaintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  @@index([maintenanceId, createdAt])
+}
+
+
+model FamilySurvey {
+  id String @id @default(uuid())
+  dojoId String
+  title String
+  description String @default("")
+  questions Json
+  status String @default("DRAFT")
+  closesOn DateTime? @db.Date
+  publishedAt DateTime?
+  closedAt DateTime?
+  archivedAt DateTime?
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("FamilySurveyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  responses FamilySurveyResponse[]
+  @@index([dojoId, status, createdAt])
+}
+
+model FamilySurveyResponse {
+  id String @id @default(uuid())
+  surveyId String
+  actorId String?
+  answers Json
+  submittedAt DateTime @default(now())
+  survey FamilySurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  @@unique([surveyId, actorId])
+  @@index([actorId, submittedAt])
 }

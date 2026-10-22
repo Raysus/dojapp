@@ -2,6 +2,10 @@ import { PlanningService } from './planning.service';
 import { CareService } from './care.service';
 import { StudentDocumentsService } from './student-documents.service';
 import { GroupChangesService } from './group-changes.service';
+import { MaintenanceService } from './maintenance.service';
+import { MaintenanceController } from './maintenance.controller';
+import { SurveysService } from './surveys.service';
+import { SurveysController, FamilySurveysController } from './surveys.controller';
 import {
   ContinuityController,
   BranchComparisonController,
@@ -41,6 +45,9 @@ import {
     PushModule,
   ],
   controllers: [
+    MaintenanceController,
+    SurveysController,
+    FamilySurveysController,
     ContinuityController,
     BranchComparisonController,
     StudentContinuityController,
@@ -55,6 +62,8 @@ import {
     CalendarFeedController,
   ],
   providers: [
+    MaintenanceService,
+    SurveysService,
     PlanningService,
     CareService,
     StudentDocumentsService,

@@ -1,5 +1,7 @@
 import {GroupChangeCard} from './ContinuityTools';
 import {StudentDocuments} from './StudentDocuments';
+import { FamilySurveys } from './FamilySurveys';
+import { ExamTheoryPanel } from './ExamTheoryPanel';
 import { LearningGoals, ExamReadiness } from './StudentDevelopment';
 import SchoolCalendar from './SchoolCalendar';
 import SchoolAnnouncements from './SchoolAnnouncements';
@@ -49,13 +51,14 @@ import MyTournamentCalls from './tournament/MyTournamentCalls';
 import { pendingDue } from '../platform/fees';
 import { ActionRow, SectionTabs, SectionTitle, Tile, TileGroup } from './AppUi';
 
-type Section = 'inicio' | 'material' | 'clases' | 'progreso';
+type Section = 'inicio' | 'material' | 'clases' | 'progreso' | 'encuestas';
 
 const SECTION_PATH: Record<Section, string> = {
   inicio: '/student',
   material: '/student/material',
   clases: '/student/clases',
   progreso: '/student/progreso',
+  encuestas: '/student/encuestas',
 };
 
 const SECTION_LABEL: Record<Section, string> = {
@@ -63,6 +66,7 @@ const SECTION_LABEL: Record<Section, string> = {
   material: 'Material',
   clases: 'Clases',
   progreso: 'Progreso',
+  encuestas: 'Encuestas',
 };
 
 /** Old links (push notices, bookmarks) used hashes on /student. */
@@ -734,10 +738,11 @@ export default function StudentDashboard() {
         <PageHeader title={section === 'inicio' ? 'Mi entrenamiento' : SECTION_LABEL[section]} />
       </div>
       {tabs}
-      {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
+      {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /><Link className="button secondary" to={SECTION_PATH.encuestas}>Encuestas de tu escuela</Link></> : null}
       {section === 'material' ? <MaterialSection data={data} /> : null}
+      {section === 'encuestas' ? data.stats.map(s => <div className="stack" key={s.dojoId}><h2>{s.dojoName}</h2><FamilySurveys dojoId={s.dojoId} /></div>) : null}
       {section === 'clases' ? <><ClassesSection data={data} studentId={userId} />{data.stats.map(s=><div className="stack" key={s.dojoId}><GroupChangeCard dojoId={s.dojoId} studentId={userId} /><StudentDocuments dojoId={s.dojoId} studentId={userId} /></div>)}</> : null}
-      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><div key={s.dojoId}>{data.stats.length > 1 ? <h3>{s.dojoName}</h3> : null}<LearningGoals dojoId={s.dojoId} studentId={userId}/><ExamReadiness dojoId={s.dojoId} studentId={userId}/><FamilyReports dojoId={s.dojoId} studentId={userId}/></div>)}</> : null}
+      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><div key={s.dojoId}>{data.stats.length > 1 ? <h3>{s.dojoName}</h3> : null}<LearningGoals dojoId={s.dojoId} studentId={userId}/><ExamReadiness dojoId={s.dojoId} studentId={userId}/><ExamTheoryPanel dojoId={s.dojoId} studentId={userId}/><FamilyReports dojoId={s.dojoId} studentId={userId}/></div>)}</> : null}
     </div>
   );
 }

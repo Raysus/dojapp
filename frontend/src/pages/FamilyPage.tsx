@@ -1,5 +1,7 @@
 import {GroupChangeCard} from '../components/ContinuityTools';
 import {StudentDocuments} from '../components/StudentDocuments';
+import { FamilySurveys } from '../components/FamilySurveys';
+import { ExamTheoryPanel } from '../components/ExamTheoryPanel';
 import { PickupCard, LearningGoals, ExamReadiness } from '../components/StudentDevelopment';
 import SchoolAnnouncements from '../components/SchoolAnnouncements';
 import FamilyAgenda from '../components/FamilyAgenda';
@@ -171,6 +173,7 @@ const VIEWS = {
   pagos: "Pagos",
   firmas: "Autorizaciones",
   documentos: "Documentos",
+  encuestas: "Encuestas",
 } as const;
 type View = keyof typeof VIEWS;
 export default function FamilyPage() {
@@ -347,6 +350,7 @@ export default function FamilyPage() {
             className="stack"
           >
             {view === "agenda" ? <FamilyAgenda /> : null}
+            {view === "encuestas" ? <FamilySurveys key={dojo.dojoId} dojoId={dojo.dojoId} /> : null}
             {view === "resumen" ? (
               <>
                 <section className="heroCard">
@@ -451,6 +455,7 @@ export default function FamilyPage() {
                 }
               />
               <LearningGoals dojoId={dojo.dojoId} studentId={selected.studentId}/><ExamReadiness dojoId={dojo.dojoId} studentId={selected.studentId}/>
+              <ExamTheoryPanel dojoId={dojo.dojoId} studentId={selected.studentId}/>
               <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /></>
             ) : null}
             {view === "pagos" ? (

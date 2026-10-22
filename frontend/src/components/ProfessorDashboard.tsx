@@ -1183,6 +1183,8 @@ export default function ProfessorDashboard() {
         <Tile to={`${dojoBase}/gestion/documentos`} icon={<IconSignature />} label="Documentos de alumnos" hint="Revisiones y vencimientos" /></> : null}
         <Tile to={`${dojoBase}/gestion/grupos`} icon={<IconCalendar />} label="Cambios de grupo" hint="Solicitudes de las familias" />
         <Tile to={`${dojoBase}/gestion/inventario`} icon={<IconClipboard />} label="Inventario" hint="Material y préstamos" />
+        <Tile to={`${dojoBase}/gestion/mantenimiento`} icon={<IconClipboard />} label="Mantenimiento" hint="Reparaciones e historial" />
+        {leadsSchool ? <Tile to={`${dojoBase}/gestion/encuestas`} icon={<IconClipboard />} label="Encuestas" hint="Opiniones de las familias" /> : null}
         <Tile to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} label="Presupuestos" hint="Planificado y realizado" />
         <Tile
           to={`${dojoBase}/finance`}

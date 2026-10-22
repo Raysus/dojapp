@@ -2,6 +2,7 @@ import { assertParticipation } from '../authorization/student-access';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { GradeProgressionService } from '../grades/grade-progression.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 import type { ExamResult } from './dto/resolve-exam.dto';
+import { theoryForNewCall, assertTheoryPassed } from './exam-theory.rules';
 import {
   finalScoreOf,
   newCertificateCode,
@@ -128,6 +130,14 @@ export class ExamCallsService {
 
     const call = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+      const staff = await tx.$queryRaw<
+        Array<{ id: string }>
+      >`SELECT "id" FROM "DojoMembership" WHERE "dojoId"=${dojoId} AND "userId"=${calledById} AND "role" IN ('PROFESSOR','INSTRUCTOR') FOR SHARE`;
+      if (!staff.length)
+        throw new ForbiddenException(
+          'Ya no tienes permiso para convocar alumnos en esta escuela',
+        );
+      await assertParticipation(tx, dojoId, [studentId]);
       const pending = await tx.examCall.findFirst({
         where: { dojoId, userId: studentId, status: ExamCallStatus.PENDING },
       });
@@ -136,8 +146,18 @@ export class ExamCallsService {
         targetGradeId ?? (await this.nextGradeId(dojoId, studentId, tx));
       const dojoRubrics = await tx.dojo.findUniqueOrThrow({
         where: { id: dojoId },
-        select: { examRubrics: true },
+        select: { examRubrics: true, styleId: true },
       });
+      if (
+        effectiveGradeId &&
+        !(await tx.grade.findFirst({
+          where: { id: effectiveGradeId, styleId: dojoRubrics.styleId },
+          select: { id: true },
+        }))
+      )
+        throw new BadRequestException(
+          'El grado objetivo ya no pertenece a esta escuela',
+        );
       const rubric = (
         dojoRubrics.examRubrics as Record<string, Prisma.JsonValue> | null
       )?.[effectiveGradeId ?? ''];
@@ -154,16 +174,55 @@ export class ExamCallsService {
         resolvedById: null,
       };
 
-      return pending
-        ? await tx.examCall.update({
-            where: { id: pending.id },
-            data,
-            include: { targetGrade: { select: { id: true, name: true } } },
-          })
-        : await tx.examCall.create({
-            data: { dojoId, userId: studentId, ...data },
-            include: { targetGrade: { select: { id: true, name: true } } },
-          });
+      // Re-sending the same call preserves its theory rules, deadline and attempts.
+      // A different target grade starts a new call and retains the old history.
+      if (pending && pending.targetGradeId === (effectiveGradeId ?? null)) {
+        return tx.examCall.update({
+          where: { id: pending.id },
+          data,
+          include: { targetGrade: { select: { id: true, name: true } } },
+        });
+      }
+      if (pending) {
+        await tx.examCall.update({
+          where: { id: pending.id },
+          data: {
+            status: ExamCallStatus.CANCELLED,
+            resolvedAt: new Date(),
+            resolvedById: calledById,
+          },
+        });
+      }
+      const theory = await theoryForNewCall(
+        tx,
+        dojoId,
+        effectiveGradeId ?? null,
+      );
+      const created = await tx.examCall.create({
+        data: {
+          dojoId,
+          userId: studentId,
+          ...data,
+          theoryRequired: Boolean(theory),
+          theoryDeadline: theory
+            ? new Date(
+                data.calledAt.getTime() + theory.daysToComplete * 86400000,
+              )
+            : null,
+        },
+        include: { targetGrade: { select: { id: true, name: true } } },
+      });
+      if (theory) {
+        await tx.examTheoryAssignment.create({
+          data: {
+            callId: created.id,
+            dojoId,
+            studentId,
+            snapshot: theory as unknown as Prisma.InputJsonValue,
+          },
+        });
+      }
+      return created;
     });
 
     void this.push.notifyExamCalled(call).catch(() => undefined);
@@ -276,8 +335,10 @@ export class ExamCallsService {
             throw new ConflictException(
               'La convocatoria cambió desde la descarga. Revisa el borrador con la versión actual.',
             );
-          if (result === 'PASSED')
+          if (result === 'PASSED') {
             await assertParticipation(tx, dojoId, [studentId]);
+            await assertTheoryPassed(tx, pending.id, pending.theoryRequired);
+          }
           const scores = normalizeScores(input.scores);
           let finalScore = finalScoreOf(scores, input.finalScore);
           if (pending.rubricSnapshot && result !== 'DEFERRED') {
@@ -433,6 +494,15 @@ export class ExamCallsService {
       include: {
         user: { select: { id: true, name: true, email: true } },
         targetGrade: { select: { id: true, name: true, order: true } },
+        theoryAssignment: {
+          select: {
+            attempts: {
+              where: { passed: true, submittedAt: { not: null } },
+              take: 1,
+              select: { id: true },
+            },
+          },
+        },
       },
     });
 
@@ -453,6 +523,11 @@ export class ExamCallsService {
         id: call.id,
         updatedAt: call.updatedAt.toISOString(),
         rubric: call.rubricSnapshot,
+        theory: {
+          required: call.theoryRequired,
+          passed: Boolean(call.theoryAssignment?.attempts.length),
+          deadline: call.theoryDeadline?.toISOString() ?? null,
+        },
         studentId: call.user.id,
         name: call.user.name,
         email: call.user.email,

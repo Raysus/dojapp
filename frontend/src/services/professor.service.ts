@@ -77,6 +77,7 @@ export type AttendanceByClass = {
 };
 
 export type ExamBoardPending = {
+  theory?: { required: boolean; passed: boolean; deadline: string | null };
   updatedAt: string;
   rubric: ExamRubric | null;
   id: string;
