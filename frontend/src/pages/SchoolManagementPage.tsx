@@ -1032,15 +1032,17 @@ function Budgets({ dojoId }: { dojoId: string }) {
 }
 export default function SchoolManagementPage() {
   const { dojoId = "", tool = "" } = useParams();
+  const online = useNetworkStatus();
   const [isProfessor, setIsProfessor] = useState(false);
   useEffect(() => {
     let live = true;
     setIsProfessor(false);
+    if (!online) return () => { live = false; };
     getMyDojos().then((rows: Array<{ id: string; myRole?: string }>) => {
       if (live) setIsProfessor(rows.some(row => row.id === dojoId && row.myRole === 'PROFESSOR'));
     }).catch(() => {});
     return () => { live = false; };
-  }, [dojoId]);
+  }, [dojoId, online]);
   const titles: Record<string, string> = {
     ciclos: "Ciclos de entrenamiento",
     inventario: "Inventario y préstamos",
