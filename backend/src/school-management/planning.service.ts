@@ -107,7 +107,13 @@ export class PlanningService {
   async branches(actorId: string, period: string) {
     const key = month(period),
       { from, to } = monthRange(key),
-      today = new Date(nowInChile().date);
+      today = new Date(nowInChile().date),
+      attendanceStart = new Date(`${key}-01T00:00:00.000Z`),
+      nextMonth = new Date(attendanceStart);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const attendanceEnd = new Date(
+      Math.min(nextMonth.getTime(), today.getTime()),
+    );
     const access = await this.prisma.dojoMembership.findMany({
       where: { userId: actorId, role: 'PROFESSOR' },
       select: { dojo: { select: { id: true, name: true } } },
@@ -125,13 +131,16 @@ export class PlanningService {
           select: { userId: true },
         }),
         this.prisma.attendance.findMany({
-          where: { dojoId: dojo.id, date: { gte: from, lte: to, lt: today } },
+          where: {
+            dojoId: dojo.id,
+            date: { gte: attendanceStart, lt: attendanceEnd },
+          },
           select: { userId: true, date: true, slotId: true, present: true },
         }),
         this.prisma.absenceNotice.findMany({
           where: {
             dojoId: dojo.id,
-            date: { gte: from, lte: to, lt: today },
+            date: { gte: attendanceStart, lt: attendanceEnd },
             status: 'JUSTIFIED',
           },
           select: { studentId: true, date: true, slotId: true },

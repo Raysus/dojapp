@@ -63,10 +63,14 @@ export function StudentDocuments({
   dojoId,
   studentId,
   staff = false,
+  revision = 0,
+  onChanged,
 }: {
   dojoId: string;
   studentId: string;
   staff?: boolean;
+  revision?: number;
+  onChanged?: () => void;
 }) {
   const base = staff
       ? `/dojos/${dojoId}/management/student-documents/${studentId}`
@@ -75,7 +79,7 @@ export function StudentDocuments({
       requirements: Requirement[];
       files: Doc[];
       canUpload: boolean;
-    }>(base);
+    }>(base, revision);
   const [requirement, setRequirement] = useState(""),
     [withdraw, setWithdraw] = useState<string | null>(null),
     [downloading, setDownloading] = useState(false);
@@ -166,6 +170,15 @@ export function StudentDocuments({
                   name="file"
                   accept="application/pdf,image/jpeg,image/png"
                   required
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    if (file && file.size > 3 * 1024 * 1024) {
+                      e.currentTarget.value = "";
+                      r.setError(
+                        "El archivo supera los 3 MB. Reduce su tamaño antes de adjuntarlo.",
+                      );
+                    }
+                  }}
                 />
               </label>
               <label className="fieldLabel">
@@ -266,10 +279,13 @@ export function StudentDocuments({
                           const v = Object.fromEntries(
                             new FormData(e.currentTarget).entries(),
                           );
-                          await r.act(`${base}/${d.id}/review`, {
-                            ...v,
-                            expectedUpdatedAt: d.updatedAt,
-                          });
+                          if (
+                            await r.act(`${base}/${d.id}/review`, {
+                              ...v,
+                              expectedUpdatedAt: d.updatedAt,
+                            })
+                          )
+                            onChanged?.();
                         }}
                       >
                         <label className="fieldLabel">
@@ -318,6 +334,7 @@ export function StudentDocumentsManager({ dojoId }: { dojoId: string }) {
   const base = `/dojos/${dojoId}/management`,
     r = useOperation<{ items: BoardItem[] }>(`${base}/student-documents`),
     [selected, setSelected] = useState(""),
+    [documentRevision, setDocumentRevision] = useState(0),
     q = useOperation<
       { id: string; title: string; forStudents: boolean; required: boolean }[]
     >(`${base}/requirements`);
@@ -347,8 +364,10 @@ export function StudentDocumentsManager({ dojoId }: { dojoId: string }) {
                       { enabled: e.target.checked },
                       "put",
                     )
-                  )
+                  ) {
                     r.refresh();
+                    setDocumentRevision((v) => v + 1);
+                  }
                 }}
               />{" "}
               {v.title} · {v.required ? "Obligatorio" : "Opcional"}
@@ -362,7 +381,14 @@ export function StudentDocumentsManager({ dojoId }: { dojoId: string }) {
         ) : null}
       </details>
       <DocumentNotices dojoId={dojoId} />
-      <button className="button secondary" onClick={r.refresh}>
+      <button
+        className="button secondary"
+        disabled={!r.online || r.busy}
+        onClick={() => {
+          r.refresh();
+          setDocumentRevision((v) => v + 1);
+        }}
+      >
         Actualizar estado documental
       </button>
       {r.data ? (
@@ -388,6 +414,8 @@ export function StudentDocumentsManager({ dojoId }: { dojoId: string }) {
               key={`${dojoId}:${selected}`}
               dojoId={dojoId}
               studentId={selected}
+              revision={documentRevision}
+              onChanged={r.refresh}
               staff
             />
           ) : null}

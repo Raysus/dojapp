@@ -106,6 +106,8 @@ ul {
 }
 
 .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -173,6 +175,8 @@ ul {
 .input,
 .select {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 42px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -375,6 +379,7 @@ ul {
 
 .pageHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
@@ -391,7 +396,8 @@ ul {
 }
 
 .pageHeaderAction {
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pageBack {
@@ -832,4 +838,28 @@ input[type='checkbox'] {
   height: 1px;
   background: var(--border);
   margin: 16px 0;
+}
+
+/* Flexible children must be able to shrink inside nested cards and form grids. */
+.stack,
+.row,
+.grid-2 > *,
+.stat-grid > *,
+.pageHeader > *,
+.attendanceRow-name {
+  min-width: 0;
+}
+
+.button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.attendanceRow-name {
+  overflow-wrap: anywhere;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }

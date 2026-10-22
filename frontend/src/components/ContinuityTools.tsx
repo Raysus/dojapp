@@ -582,7 +582,9 @@ export function GroupChangeCard({
           {open ? (
             <>
               {r.data.canRequest &&
-              !r.data.requests.some((c) => c.status === "PENDING") ? (
+              !r.data.requests.some((c) => c.status === "PENDING") &&
+              r.data.slots.some((s) => s.assigned) &&
+              r.data.slots.some((s) => !s.assigned) ? (
                 <form
                   className="stack"
                   onSubmit={async (e) => {
@@ -633,6 +635,12 @@ export function GroupChangeCard({
                 </form>
               ) : !r.data.canRequest ? (
                 <p>Esta gestión corresponde al apoderado adulto.</p>
+              ) : !r.data.requests.some((c) => c.status === "PENDING") ? (
+                <p>
+                  {r.data.slots.some((s) => s.assigned)
+                    ? "No hay otro grupo disponible para solicitar un cambio. Consulta al profesor por las alternativas."
+                    : "Todavía no tienes un grupo asignado. Pide al profesor que revise tu horario."}
+                </p>
               ) : null}
               {!r.data.requests.length ? (
                 <p>No hay solicitudes.</p>

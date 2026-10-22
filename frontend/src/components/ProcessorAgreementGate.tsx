@@ -6,7 +6,7 @@ import { getMyProfile } from '../services/users.service'
 
 /**
  * Blocks professor/admin app use until they accept the current processor agreement version.
- * Skips the agreement page itself and account/logout paths.
+ * Skips the agreement page and account page, where users can sign out.
  */
 export default function ProcessorAgreementGate({
   children,
@@ -21,10 +21,12 @@ export default function ProcessorAgreementGate({
     !!user && (user.role === 'PROFESSOR' || user.role === 'ADMIN')
   const userId = user?.sub
 
-  const onAgreementRoute = location.pathname.startsWith('/acuerdo-dojo')
+  const onExemptRoute =
+    location.pathname.startsWith('/acuerdo-dojo') ||
+    location.pathname === '/account' || location.pathname === '/account/'
 
   useEffect(() => {
-    if (!mustCheck || onAgreementRoute || !userId) return
+    if (!mustCheck || onExemptRoute || !userId) return
 
     let mounted = true
     void getMyProfile()
@@ -42,10 +44,10 @@ export default function ProcessorAgreementGate({
     return () => {
       mounted = false
     }
-  }, [mustCheck, onAgreementRoute, userId, location.pathname])
+  }, [mustCheck, onExemptRoute, userId, location.pathname])
 
   const needed = !!result && result.userId === userId && result.needed
-  if (!mustCheck || onAgreementRoute || !needed) return <>{children}</>
+  if (!mustCheck || onExemptRoute || !needed) return <>{children}</>
 
   return (
     <>

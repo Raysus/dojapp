@@ -13,10 +13,6 @@
     max-width: 480px;
     margin: 0 auto;
   }
-
-  .login-hero h1 {
-    font-size: clamp(2.6rem, 14vw, 3.4rem);
-  }
 }
 
 .login-hero {
@@ -204,4 +200,11 @@ button.login-forgot {
 .footer a {
   color: #d4b56a;
   text-decoration: none;
+}
+
+@media (max-width: 880px) {
+  .login-hero h1 {
+    font-size: clamp(2.6rem, 14vw, 3.4rem);
+    overflow-wrap: anywhere;
+  }
 }

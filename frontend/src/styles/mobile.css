@@ -126,6 +126,7 @@
 }
 
 .mobileTab {
+  min-width: 0;
   flex: 1;
   max-width: 120px;
   display: flex;
@@ -163,6 +164,8 @@
 }
 
 .mobileTabLabel {
+  overflow-wrap: anywhere;
+  text-align: center;
   line-height: 1.1;
 }
 
@@ -207,7 +210,7 @@
   padding: 12px 16px;
 }
 
-.mobileShell input,
+.mobileShell input:not([type='checkbox']):not([type='radio']):not([type='range']),
 .mobileShell select,
 .mobileShell textarea {
   min-height: 44px;
@@ -419,6 +422,8 @@
 }
 
 .tatamiPin {
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: fixed;
   inset: 0;
   z-index: 80;
@@ -430,6 +435,9 @@
 
 .tatamiPinCard {
   width: min(420px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -508,5 +516,51 @@ body.tatami-open .mobileMain {
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+}
+
+/* Keep compact actions usable with touch and avoid focus zoom on narrow forms. */
+@media (max-width: 768px), (pointer: coarse) {
+  .button,
+  .button.small,
+  .tabButton,
+  .sectionTabs .sectionTab,
+  .rosterFilters .filterChip,
+  .navLink,
+  .pickList label,
+  .tatamiSafety {
+    min-height: 44px;
+  }
+
+  .mobileTopBar-back,
+  .mobileTopBar-avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .iconButton {
+    width: 44px;
+  }
+
+  .input,
+  .select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dojo-cardHeader,
+  .content-listItem,
+  .event-actions,
+  .tatamiHead,
+  .tatamiHeadActions,
+  .familyConsents-toggle {
+    flex-wrap: wrap;
+  }
+
+  .dojo-cardTitle {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }

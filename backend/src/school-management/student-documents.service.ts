@@ -129,6 +129,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
       withdrawnAt: Date | null;
       status: string;
       validUntil: Date | null;
+      createdAt?: Date;
     },
   >(
     requirements: Array<{
@@ -161,7 +162,11 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
             (b.validUntil?.getTime() ?? Infinity) -
             (a.validUntil?.getTime() ?? Infinity),
         );
-      const chosen = good[0],
+      const latest = [...active].sort(
+          (a, b) =>
+            (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+        )[0],
+        chosen = good[0],
         pending = active.some((f) => f.status === 'PENDING'),
         near =
           chosen?.validUntil &&
@@ -182,7 +187,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
         state,
         validUntil: chosen?.validUntil ?? null,
         pending,
-        correction: active.some((f) => f.status === 'REUPLOAD'),
+        correction: latest?.status === 'REUPLOAD',
       };
     });
     return { requirements: states, files, today };
@@ -572,7 +577,15 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
           } else {
             const links = !isMinor(user.birthDate)
               ? await this.prisma.guardianLink.findMany({
-                  where: { dojoId: p.dojoId, guardianId: p.userId },
+                  where: {
+                    dojoId: p.dojoId,
+                    guardianId: p.userId,
+                    student: {
+                      dojoMemberships: {
+                        some: { dojoId: p.dojoId, role: 'STUDENT' },
+                      },
+                    },
+                  },
                   select: { studentId: true },
                 })
               : [];
@@ -584,19 +597,32 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
                   : []),
               ]),
             ];
+            let firstDueStudent: string | undefined;
             for (const id of ids) {
-              const data = await this.list(p.dojoId, id, p.userId);
+              let data: Awaited<ReturnType<StudentDocumentsService['list']>>;
+              try {
+                data = await this.list(p.dojoId, id, p.userId);
+              } catch (error) {
+                if (
+                  error instanceof ForbiddenException ||
+                  error instanceof NotFoundException
+                )
+                  continue;
+                throw error;
+              }
               if (
                 data.requirements.some(
                   (r) =>
                     ['MISSING', 'EXPIRED', 'EXPIRING'].includes(r.state) ||
                     r.correction,
                 )
-              )
+              ) {
                 needed = true;
+                firstDueStudent ??= id;
+              }
             }
-            url = links.length
-              ? `/familia?dojo=${p.dojoId}&ver=documentos`
+            url = links.some((l) => l.studentId === firstDueStudent)
+              ? `/familia?hijo=${firstDueStudent}&dojo=${p.dojoId}&ver=documentos`
               : '/student/clases';
           }
           if (needed && (await this.preference(p.dojoId, p.userId)).enabled)

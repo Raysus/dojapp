@@ -72,7 +72,7 @@ function useData<T>(url: string) {
   };
   return {
     data,
-    busy,
+    busy: busy || !online,
     act,
     version,
     refresh: () => setVersion((n) => n + 1),
@@ -882,6 +882,8 @@ function Budgets({ dojoId }: { dojoId: string }) {
         <input
           className="input"
           type="month"
+          min="2000-01"
+          max="2099-12"
           value={month}
           onChange={(e) => {
             if (e.target.value) setMonth(e.target.value);

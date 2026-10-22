@@ -57,6 +57,8 @@ jobs:
           printf 'CREATE DATABASE operations_qa;' | npx prisma db execute --stdin --schema prisma/schema.prisma
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx prisma migrate deploy
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa node test/operations-qa.cjs
+      - name: Verify student continuity operations
+        run: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx tsx scripts/qa-continuity-operations.ts
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
 
@@ -161,6 +163,7 @@ jobs:
       always() && !cancelled() &&
       needs.test-backend.result == 'success' &&
       needs.test-frontend.result == 'success' &&
+      (needs.mobile-android.result == 'success' || needs.mobile-android.result == 'skipped') &&
       (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     steps:

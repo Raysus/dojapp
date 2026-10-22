@@ -1,11 +1,11 @@
 import SchoolCalendar from '../components/SchoolCalendar';
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { IconDojo } from '../components/icons';
-import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { getNetworkErrorMessage, useNetworkStatus } from '../hooks/useNetworkStatus';
 import { saveScheduleCache } from '../platform/attendanceDraft';
 import { schoolBack } from '../platform/routes';
 import { WEEKDAYS, slotTimeLabel } from '../platform/schedule';
@@ -25,6 +25,12 @@ const NAME_IDEAS = ['Niños', 'Infantil', 'Juvenil', 'Adultos', 'Principiantes',
 
 export default function DojoSchedule() {
   const { dojoId } = useParams();
+  return <ScheduleEditor key={dojoId} dojoId={dojoId} />;
+}
+
+function ScheduleEditor({ dojoId }: { dojoId?: string }) {
+  const online = useNetworkStatus();
+  const nameInput = useRef<HTMLInputElement>(null);
   const [slots, setSlots] = useState<ClassSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,6 +42,8 @@ export default function DojoSchedule() {
   const [rosterSlotId, setRosterSlotId] = useState<string | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [savingRoster, setSavingRoster] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const busy = saving || savingRoster || archiving;
   const [rosterSearch, setRosterSearch] = useState('');
   const [studentsReady, setStudentsReady] = useState(false);
 
@@ -75,7 +83,16 @@ export default function DojoSchedule() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!dojoId) return;
+    if (!dojoId || busy || !online || loading) return;
+    if (!form.name.trim()) {
+      setError('Escribe un nombre para la clase.');
+      nameInput.current?.focus();
+      return;
+    }
+    if (form.endTime && form.endTime <= form.startTime) {
+      setError('La hora de término debe ser posterior a la hora de inicio.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -106,6 +123,8 @@ export default function DojoSchedule() {
   };
 
   const onEdit = (slot: ClassSlot) => {
+    if (busy || !online) return;
+    setError(null);
     setEditingId(slot.id);
     setNotice(null);
     setForm({
@@ -115,6 +134,9 @@ export default function DojoSchedule() {
       endTime: slot.endTime ?? '',
       capacity: slot.capacity?.toString() ?? '',
     });
+    // Keep focus inside the tap event so mobile browsers can open their keyboard.
+    nameInput.current?.focus();
+    nameInput.current?.scrollIntoView?.({ block: 'center' });
   };
 
   const onRoster = (slot: ClassSlot) => {
@@ -126,7 +148,7 @@ export default function DojoSchedule() {
   };
 
   const saveRoster = async (slot: ClassSlot) => {
-    if (!dojoId || !studentsReady) return;
+    if (!dojoId || !studentsReady || busy || !online) return;
     setSavingRoster(true);
     setError(null);
     try {
@@ -142,11 +164,12 @@ export default function DojoSchedule() {
   };
 
   const onArchive = async (slot: ClassSlot) => {
-    if (!dojoId) return;
+    if (!dojoId || busy || !online) return;
     const ok = window.confirm(
       `¿Quitar «${slot.name}» del horario? La asistencia ya tomada en esa clase se conserva.`,
     );
     if (!ok) return;
+    setArchiving(true);
     setError(null);
     try {
       await archiveClassSlot(dojoId, slot.id);
@@ -158,6 +181,8 @@ export default function DojoSchedule() {
       setNotice(`«${slot.name}» salió del horario.`);
     } catch (err) {
       setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo quitar la clase.');
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -169,6 +194,7 @@ export default function DojoSchedule() {
         back={schoolBack(dojoId)}
       />
 
+      {!online ? <p className="alert" role="status">Necesitas conexión para actualizar el horario y los grupos.</p> : null}
       {error ? (
         <div className="alert error" role="alert">
           {error}
@@ -182,6 +208,7 @@ export default function DojoSchedule() {
       <div className="card">
         <h3>{editingId ? 'Editar clase' : 'Agregar clase'}</h3>
         <form className="form" onSubmit={e => void onSubmit(e)} style={{ marginTop: 12 }}>
+          <fieldset disabled={busy || !online || loading} aria-label="Datos de la clase" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <div className="formGrid">
             <label className="fieldLabel">
               Día
@@ -201,6 +228,8 @@ export default function DojoSchedule() {
               Nombre
               <input
                 className="input"
+                type="text"
+                ref={nameInput}
                 value={form.name}
                 onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                 required
@@ -238,14 +267,16 @@ export default function DojoSchedule() {
               />
             </label>
           </div>
+          </fieldset>
           <div className="actionBar" style={{ marginTop: 14 }}>
-            <button className="button" type="submit" disabled={saving}>
+            <button className="button" type="submit" disabled={busy || !online || loading}>
               {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar al horario'}
             </button>
             {editingId ? (
               <button
                 className="button ghost"
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   setEditingId(null);
                   setForm(emptyForm);
@@ -283,7 +314,7 @@ export default function DojoSchedule() {
                         <small className="muted">{slot.rosterConfigured ? `${slot.studentIds.length}${slot.capacity ? `/${slot.capacity}` : ''} alumnos asignados` : 'Toda la escuela'} · {slot.waitlistStudentIds?.length ?? 0} en espera</small>
                       </div>
                       <div className="scheduleSlotActions">
-                        <button className="button ghost small" type="button" disabled={!studentsReady || savingRoster} onClick={() => onRoster(slot)}>
+                        <button className="button ghost small" type="button" disabled={!studentsReady || busy || !online} onClick={() => onRoster(slot)}>
                           {rosterSlotId === slot.id ? 'Cerrar lista' : 'Alumnos'}
                         </button>
                         <Link
@@ -292,12 +323,13 @@ export default function DojoSchedule() {
                         >
                           Lista
                         </Link>
-                        <button className="button ghost small" type="button" onClick={() => onEdit(slot)}>
+                        <button className="button ghost small" type="button" disabled={busy || !online} onClick={() => onEdit(slot)}>
                           Editar
                         </button>
                         <button
                           className="button ghost small"
                           type="button"
+                          disabled={busy || !online}
                           onClick={() => void onArchive(slot)}
                           aria-label={`Quitar ${slot.name} del horario`}
                         >
@@ -312,7 +344,7 @@ export default function DojoSchedule() {
                           <p className="muted">Los alumnos asignados conservan su lugar. Si se supera el cupo, los restantes quedan en espera y avanzan en orden cuando se libera un lugar.</p>
                         </div>
                         <label className="fieldLabel">Buscar alumno o grado<input className="input" value={rosterSearch} onChange={e => setRosterSearch(e.target.value)} /></label>
-                        <label className="fieldLabel">Copiar selección de otro grupo<select className="input" value="" onChange={e => { const source = slots.find(s => s.id === e.target.value); if (source) setSelectedStudentIds(new Set(source.rosterConfigured ? [...source.studentIds, ...(source.waitlistStudentIds ?? [])] : students.map(s => s.id))); }}><option value="">Elige una clase para copiar</option>{slots.filter(s => s.id !== slot.id).map(s => <option key={s.id} value={s.id}>{s.name} · {WEEKDAYS.find(d => d.value === s.weekday)?.label} · {s.startTime}</option>)}</select></label>
+                        <label className="fieldLabel">Copiar selección de otro grupo<select className="input" disabled={busy || !online} value="" onChange={e => { const source = slots.find(s => s.id === e.target.value); if (source) setSelectedStudentIds(new Set(source.rosterConfigured ? [...source.studentIds, ...(source.waitlistStudentIds ?? [])] : students.map(s => s.id))); }}><option value="">Elige una clase para copiar</option>{slots.filter(s => s.id !== slot.id).map(s => <option key={s.id} value={s.id}>{s.name} · {WEEKDAYS.find(d => d.value === s.weekday)?.label} · {s.startTime}</option>)}</select></label>
                         <p className="muted">Copiar reemplaza solo esta selección. Revisa los alumnos y guarda para aplicar. {selectedStudentIds.size} seleccionados{slot.capacity ? ` · Cupo: ${slot.capacity}` : ''}.</p>
                         <ul className="pickList">
                           {students.filter(student => `${student.name ?? ''} ${student.grade?.name ?? ''}`.toLocaleLowerCase('es').includes(rosterSearch.trim().toLocaleLowerCase('es'))).map(student => (
@@ -320,6 +352,7 @@ export default function DojoSchedule() {
                               <label>
                                 <input
                                   type="checkbox"
+                                  disabled={busy || !online}
                                   checked={selectedStudentIds.has(student.id)}
                                   onChange={() => setSelectedStudentIds(current => {
                                     const next = new Set(current);
@@ -335,10 +368,10 @@ export default function DojoSchedule() {
                           ))}
                         </ul>
                         <div className="actionBar">
-                          <button className="button small" type="button" disabled={savingRoster} onClick={() => void saveRoster(slot)}>
+                          <button className="button small" type="button" disabled={busy || !online} onClick={() => void saveRoster(slot)}>
                             {savingRoster ? 'Guardando…' : 'Guardar lista de clase'}
                           </button>
-                          <button className="button ghost small" type="button" onClick={() => onRoster(slot)}>Cancelar</button>
+                          <button className="button ghost small" type="button" disabled={busy} onClick={() => onRoster(slot)}>Cancelar</button>
                         </div>
                       </li>
                     ) : null}

@@ -209,3 +209,9 @@
 @keyframes landingBrandReveal { from { opacity: .5; } to { opacity: 1; } }
 @media (max-width: 850px) { .landingPreview-stage { width: 100%; max-width: 540px; justify-self: center; } .landingHero { padding-block: 44px; } }
 @media (prefers-reduced-motion: reduce) { .landingPreview-content { animation: none; } .landing .landingBtn-strike, .landingDetails details { transition: none; } }
+
+@media (max-width: 480px) {
+  .landingPreview-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
