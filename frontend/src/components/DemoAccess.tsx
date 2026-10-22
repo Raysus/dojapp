@@ -12,17 +12,17 @@ const CHOICES: Array<{ role: DemoRole; title: string; text: string }> = [
   {
     role: 'profesor',
     title: 'Profesor',
-    text: 'La escuela completa: lista, exámenes, material y mensualidades.',
+    text: 'Clases, alumnos, finanzas, evaluaciones y herramientas de gestión.',
   },
   {
     role: 'alumno',
     title: 'Alumno',
-    text: 'Tu grado, tu asistencia, el aviso de examen y la mensualidad.',
+    text: 'Material, progreso, evaluación, informes y pagos de ejemplo.',
   },
   {
     role: 'apoderado',
     title: 'Apoderado',
-    text: 'Una mamá con dos hijos en la escuela: grado, asistencia y autorizaciones.',
+    text: 'Dos hijos: clases, avances, documentos, pagos y encuestas.',
   },
 ];
 

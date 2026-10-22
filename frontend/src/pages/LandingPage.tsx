@@ -109,14 +109,14 @@ export default function LandingPage() {
               <p className="kicker">{APP_TAGLINE}</p>
               <h1>Menos planillas.<span>Más tatami.</span></h1>
               <p className="landingLead">Organiza tu escuela de artes marciales en un solo lugar.</p>
-              <p className="landingHero-description">Clases, inscripciones, familias y pagos. Prueba el ejemplo y descubre cómo puede ayudarte.</p>
+              <p className="landingHero-description">Clases, inscripciones, familias y pagos. Elige un perfil en el ejemplo y descubre dónde encontrar cada cosa.</p>
               <div className="landingActions">
                 <Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela</Link>
                 <DemoButton label="Conocer la app" />
               </div>
               <p className="landingSmall">Puedes empezar gratis.</p>
             </div>
-            <div className="landingPreview-stage"><span className="landingPreview-invite" aria-hidden="true">Explora las funciones</span><LandingPreview /></div>
+            <div className="landingPreview-stage"><span className="landingPreview-invite" aria-hidden="true">Elige un perfil y prueba sus menús</span><LandingPreview /></div>
           </div>
         </section>
 
@@ -133,8 +133,8 @@ export default function LandingPage() {
           <div className="landingInner">
             <h2 id="family-title">Un espacio para enseñar y otro para acompañar</h2>
             <div className="landingAudience">
-              <article><h3>Profesores e instructores</h3><p>Planifica entrenamientos y organiza el material de tus clases. El profesor a cargo revisa inscripciones, define presupuestos y comparte informes con las familias.</p></article>
-              <article><h3>Alumnos y apoderados</h3><p>Consulta horarios, material y avances desde tu cuenta. Los apoderados responsables gestionan los pagos y permisos de sus hijos.</p><Link className="landingTextLink" to="/login">Ya tengo una cuenta → Entrar</Link></article>
+              <article><h3>Profesores e instructores</h3><p>Empieza en Inicio con la próxima clase y los pendientes. Organiza tus Clases, consulta Alumnos y revisa Finanzas. En Más, las demás herramientas están agrupadas por tema.</p></article>
+              <article><h3>Alumnos y apoderados</h3><p>Encuentra el horario y el material en Clases, los avances e informes en Progreso, y los pagos, permisos y documentos en Gestiones. Los apoderados pueden cambiar de hijo desde su propia cuenta.</p><Link className="landingTextLink" to="/login">Ya tengo una cuenta → Entrar</Link></article>
             </div>
           </div>
         </section>

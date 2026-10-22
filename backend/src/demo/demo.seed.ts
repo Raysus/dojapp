@@ -11,11 +11,16 @@ import {
 } from '@prisma/client'
 import * as bcrypt from 'bcrypt'
 import { createHash, randomBytes } from 'crypto'
-import { addDays, startOfDay, subDays, subMonths } from 'date-fns'
+import { startOfDay, subDays, subMonths } from 'date-fns'
 import { CONSENT_KINDS, CONSENT_SOURCE, CONSENT_VERSIONS } from '../consents/consents.catalog'
 import { newCertificateCode } from '../exam-calls/exam-rubric'
 import { chileMonth, dueDate, monthlyAmount, periodLabel, periodStart } from '../fees/fees.util'
 import { PROCESSOR_AGREEMENT_VERSION } from '../users/users.controller'
+import { nowInChile } from '../schedule/schedule.util'
+import { seedDemoLearning } from './demo.learning.seed'
+import { seedDemoOperations } from './demo.operations.seed'
+import { seedDemoAdmissions } from './demo.admissions.seed'
+import { demoDayOffset, type DemoSeedDb } from './demo.seed-types'
 import {
   DEMO_DOJO_NAME,
   DEMO_DOJO_SLUG,
@@ -28,6 +33,7 @@ import {
   DEMO_STUDENTS,
   DEMO_STYLE,
   demoEmail,
+  isDemoEmail,
   type DemoRole,
 } from './demo.catalog'
 
@@ -46,12 +52,12 @@ function previousMonth(period: string): string {
 }
 
 /** 1 = lunes … 7 = domingo, like ClassSlot.weekday. */
-const isoWeekday = (date: Date) => ((date.getDay() + 6) % 7) + 1
+const isoWeekday = (date: Date) => ((date.getUTCDay() + 6) % 7) + 1
 
 /** First `weekday` at least `minDays` after `from`. */
 function nextWeekday(from: Date, weekday: number, minDays: number) {
-  const start = addDays(from, minDays)
-  return addDays(start, (weekday - isoWeekday(start) + 7) % 7)
+  const start = demoDayOffset(from, minDays)
+  return demoDayOffset(start, (weekday - isoWeekday(start) + 7) % 7)
 }
 
 export type DemoSeedResult = {
@@ -64,6 +70,23 @@ export type DemoSeedResult = {
  * dates is wiped and recreated around `now`, so the demo never looks stale.
  */
 export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Promise<DemoSeedResult> {
+  return prisma.$transaction(async tx => {
+    // Serialize resets across API instances and keep the example visible until the rebuild commits.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${DEMO_DOJO_SLUG}))::text AS lock`
+    return rebuildDemoSchool(tx, now)
+  }, { maxWait: 10_000, timeout: 60_000 })
+}
+
+async function rebuildDemoSchool(prisma: DemoSeedDb, now: Date): Promise<DemoSeedResult> {
+  const existing = await prisma.dojo.findUnique({
+    where: { slug: DEMO_DOJO_SLUG },
+    select: { memberships: { select: { user: { select: { email: true } } } },
+      guardianLinks: { select: { guardian: { select: { email: true } }, student: { select: { email: true } } } } },
+  })
+  if (existing && (existing.memberships.some(member => !isDemoEmail(member.user.email)) ||
+    existing.guardianLinks.some(link => !isDemoEmail(link.guardian.email) || !isDemoEmail(link.student.email)))) {
+    throw new Error('La escuela de ejemplo contiene cuentas ajenas a la demo; no se modificó.')
+  }
   const style = await prisma.style.findUnique({
     where: { name: DEMO_STYLE },
     include: {
@@ -75,7 +98,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
   }
   const grades = style.grades
   const period = chileMonth(now)
-  const today = startOfDay(now)
+  const today = new Date(`${nowInChile(now).date}T00:00:00.000Z`)
 
   const dojoData = {
     name: DEMO_DOJO_NAME,
@@ -145,30 +168,51 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
   )
   const userIds = [professor.id, guardian.id, ...students.map(s => s.id)]
 
-  await prisma.$transaction([
-    prisma.gradePromotion.deleteMany({ where: { dojoId } }),
-    prisma.examCall.deleteMany({ where: { dojoId } }),
-    prisma.attendance.deleteMany({ where: { dojoId } }),
-    prisma.ledgerEntry.deleteMany({ where: { dojoId } }),
-    prisma.dojoEvent.deleteMany({ where: { dojoId } }),
-    prisma.consentRecord.deleteMany({ where: { dojoId } }),
-    prisma.studentFee.deleteMany({ where: { dojoId } }),
-    prisma.feePlan.deleteMany({ where: { dojoId } }),
-    prisma.feeAgreement.deleteMany({ where: { dojoId } }),
-    prisma.classSlot.deleteMany({ where: { dojoId } }),
-    prisma.gradeRequirement.deleteMany({ where: { dojoId } }),
-    prisma.studentProfile.deleteMany({ where: { dojoId } }),
-    prisma.guardianLink.deleteMany({ where: { dojoId } }),
-    prisma.studentProgressSnapshot.deleteMany({ where: { dojoId } }),
-    prisma.stripeAward.deleteMany({ where: { dojoId } }),
-    prisma.studentFollowUp.deleteMany({ where: { dojoId } }),
-    prisma.budoRecord.deleteMany({ where: { dojoId } }),
-    prisma.studentContent.deleteMany({ where: { userId: { in: userIds } } }),
-    prisma.content.deleteMany({ where: { dojoId } }),
-    prisma.studentGrade.deleteMany({ where: { dojoId } }),
-    prisma.userStyle.deleteMany({ where: { userId: { in: userIds } } }),
-    prisma.dojoMembership.deleteMany({ where: { dojoId } }),
-  ])
+  // Dependencies are removed within the same transaction, scoped to the synthetic dojo.
+  await prisma.stockMaintenance.deleteMany({ where: { dojoId } })
+  await prisma.stockItem.deleteMany({ where: { dojoId } })
+  await prisma.familySurvey.deleteMany({ where: { dojoId } })
+  await prisma.examTheoryQuestionnaire.deleteMany({ where: { dojoId } })
+  await prisma.studentFamilyReport.deleteMany({ where: { dojoId } })
+  await prisma.learningGoal.deleteMany({ where: { dojoId } })
+  await prisma.examReadiness.deleteMany({ where: { dojoId } })
+  await prisma.careCase.deleteMany({ where: { dojoId } })
+  await prisma.studentDocument.deleteMany({ where: { dojoId } })
+  await prisma.groupChangeRequest.deleteMany({ where: { dojoId } })
+  await prisma.schoolAnnouncement.deleteMany({ where: { dojoId } })
+  await prisma.enrollmentRequest.deleteMany({ where: { dojoId } })
+  await prisma.enrollmentRequirement.deleteMany({ where: { dojoId } })
+  await prisma.trainingCycle.deleteMany({ where: { dojoId } })
+  await prisma.cycleTemplate.deleteMany({ where: { dojoId } })
+  await prisma.lessonPlan.deleteMany({ where: { dojoId } })
+  await prisma.classClosure.deleteMany({ where: { dojoId } })
+  await prisma.classException.deleteMany({ where: { dojoId } })
+  await prisma.trialOffer.deleteMany({ where: { dojoId } })
+  await prisma.budgetLine.deleteMany({ where: { dojoId } })
+  await prisma.pickupAuthorization.deleteMany({ where: { dojoId } })
+  await prisma.gradePromotion.deleteMany({ where: { dojoId } })
+  await prisma.examCall.deleteMany({ where: { dojoId } })
+  await prisma.absenceNotice.deleteMany({ where: { dojoId } })
+  await prisma.attendance.deleteMany({ where: { dojoId } })
+  await prisma.ledgerEntry.deleteMany({ where: { dojoId } })
+  await prisma.dojoEvent.deleteMany({ where: { dojoId } })
+  await prisma.consentRecord.deleteMany({ where: { dojoId } })
+  await prisma.studentFee.deleteMany({ where: { dojoId } })
+  await prisma.feePlan.deleteMany({ where: { dojoId } })
+  await prisma.feeAgreement.deleteMany({ where: { dojoId } })
+  await prisma.classSlot.deleteMany({ where: { dojoId } })
+  await prisma.gradeRequirement.deleteMany({ where: { dojoId } })
+  await prisma.studentProfile.deleteMany({ where: { dojoId } })
+  await prisma.guardianLink.deleteMany({ where: { dojoId } })
+  await prisma.studentProgressSnapshot.deleteMany({ where: { dojoId } })
+  await prisma.stripeAward.deleteMany({ where: { dojoId } })
+  await prisma.studentFollowUp.deleteMany({ where: { dojoId } })
+  await prisma.budoRecord.deleteMany({ where: { dojoId } })
+  await prisma.studentContent.deleteMany({ where: { content: { dojoId } } })
+  await prisma.content.deleteMany({ where: { dojoId } })
+  await prisma.studentGrade.deleteMany({ where: { dojoId } })
+  await prisma.userStyle.deleteMany({ where: { userId: { in: userIds }, styleId: style.id } })
+  await prisma.dojoMembership.deleteMany({ where: { dojoId } })
 
   await prisma.dojoSubscription.upsert({
     where: { dojoId },
@@ -229,6 +273,12 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
             startTime: slot.startTime,
             endTime: slot.endTime,
             name: slot.name,
+            rosterConfigured: true,
+            capacity: slot.kids === null ? 24 : 16,
+            studentIds: students.filter(student => !student.instructor &&
+              (slot.kids === null || student.kids === slot.kids) &&
+              !(slot.key === 'ninos-jue' && student.handle === 'martin.soto'))
+              .map(student => student.id),
           },
           select: { id: true },
         })
@@ -246,7 +296,7 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
     slotId: string
   }> = []
   for (let back = ATTENDANCE_WEEKS * 7; back >= 1; back--) {
-    const day = subDays(today, back)
+    const day = demoDayOffset(today, -back)
     for (const slot of slots.filter(sl => sl.weekday === isoWeekday(day))) {
       for (const s of students) {
         if (slot.kids !== null && slot.kids !== s.kids) continue
@@ -534,10 +584,16 @@ export async function seedDemoSchool(prisma: PrismaClient, now = new Date()): Pr
     category: 'equipamiento',
     title: 'Guantes y protecciones para niños',
     amountCents: 96_000,
-    occurredOn: subDays(today, 20),
-    paidOn: subDays(today, 20),
+    occurredOn: demoDayOffset(today, -20),
+    paidOn: demoDayOffset(today, -20),
   })
   await prisma.ledgerEntry.createMany({ data: ledger })
+
+  const context = { dojoId, professorId: professor.id, guardianId: guardian.id,
+    now, today, period, grades, students, slots }
+  await seedDemoOperations(prisma, context)
+  await seedDemoLearning(prisma, context)
+  await seedDemoAdmissions(prisma, context)
 
   return {
     dojoId,
