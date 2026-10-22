@@ -25,7 +25,7 @@ export default function ConsentsTermsPage() {
           <li>Participación en el dojo y lesiones son obligatorias para activar y mantener la participación. Fotografía y uso de imagen es opcional.</li>
           <li>
             Se guarda tu respuesta, sea cual sea, con fecha y versión del texto. Puedes cambiarla
-            cuando quieras desde <strong>Mi entrenamiento → Autorizaciones</strong> o <strong>Mi familia → Autorizaciones</strong>. Se conserva el historial de respuestas.
+            cuando quieras desde <strong>Mi entrenamiento → Gestiones → Autorizaciones</strong> o <strong>Mi familia → Gestiones → Autorizaciones</strong>. Se conserva el historial de respuestas.
           </li>
           <li>
             Rechazar o retirar fotografía y uso de imagen no afecta la matrícula ni la participación.

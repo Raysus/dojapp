@@ -102,7 +102,7 @@ export default function StudentConsentsPage() {
       <PageHeader
         title="Autorizaciones"
         subtitle="Participación y lesiones son obligatorias para participar. Fotografía y uso de imagen es opcional y modificable en cualquier momento."
-        back={{ to: '/student', label: 'Inicio' }}
+        back={{ to: '/student/gestiones', label: 'Gestiones' }}
       />
 
       {error ? <div className="alert error">{error}</div> : null}
@@ -160,7 +160,7 @@ export default function StudentConsentsPage() {
               disabled={form.saving || block.requiresGuardian}
             />
 
-            {block.requiresGuardian ? <p className="alert">Las autorizaciones de este alumno las responde su apoderado desde su propia cuenta, en Mi familia → Autorizaciones.</p> : <p className="muted">Respondes a tu nombre. Retirar una autorización obligatoria suspende la participación en el dojo.</p>}
+            {block.requiresGuardian ? <p className="alert">Las autorizaciones de este alumno las responde su apoderado desde su propia cuenta, en Mi familia → Gestiones → Autorizaciones.</p> : <p className="muted">Respondes a tu nombre. Retirar una autorización obligatoria suspende la participación en el dojo.</p>}
 
             {form.error ? <div className="alert error">{form.error}</div> : null}
             {form.success ? <div className="alert success">{form.success}</div> : null}

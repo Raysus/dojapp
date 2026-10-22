@@ -22,7 +22,7 @@ import { BudoBookCard } from "../components/MyBudoCard";
 import MyFeeCard from "../components/MyFeeCard";
 import MyTournamentCalls from "../components/tournament/MyTournamentCalls";
 import ClassRequestsCard from "../components/ClassRequestsCard";
-import { SectionTabs } from "../components/AppUi";
+import FamilyNavigation from "../components/FamilyNavigation";
 import LoadingCard from "../components/ui/LoadingCard";
 import PageHeader from "../components/ui/PageHeader";
 import EmptyState from "../components/ui/EmptyState";
@@ -165,23 +165,33 @@ function ChildConsents({
 }
 
 const VIEWS = {
-  resumen: "Resumen",
+  resumen: "Inicio",
   agenda: "Agenda familiar",
   material: "Material",
   clases: "Clases",
   progreso: "Progreso",
+  evaluacion: "Evaluación",
+  informes: "Informes",
   pagos: "Pagos",
   firmas: "Autorizaciones",
   documentos: "Documentos",
   encuestas: "Encuestas",
 } as const;
 type View = keyof typeof VIEWS;
+type FamilyArea = 'inicio' | 'clases' | 'progreso' | 'gestiones';
+const FAMILY_AREAS: { key: FamilyArea; label: string; first: View; views: View[] }[] = [
+  { key: 'inicio', label: 'Inicio', first: 'resumen', views: ['resumen'] },
+  { key: 'clases', label: 'Clases', first: 'clases', views: ['clases', 'agenda', 'material'] },
+  { key: 'progreso', label: 'Progreso', first: 'progreso', views: ['progreso', 'evaluacion', 'informes'] },
+  { key: 'gestiones', label: 'Gestiones', first: 'pagos', views: ['pagos', 'firmas', 'documentos', 'encuestas'] },
+];
 export default function FamilyPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const requestedView = params.get("ver") ?? "resumen";
   const view: View =
-    requestedView in VIEWS ? (requestedView as View) : "resumen";
+    Object.hasOwn(VIEWS, requestedView) ? (requestedView as View) : "resumen";
+  const area = FAMILY_AREAS.find(item => item.views.includes(view)) ?? FAMILY_AREAS[0];
   const [children, setChildren] = useState<Child[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -252,8 +262,8 @@ export default function FamilyPage() {
   return (
     <div className="screen">
       <PageHeader
-        title="Mi familia"
-        subtitle="Material, clases, progreso y pagos de tus hijos desde tu propia cuenta."
+        title={area.key === 'inicio' ? 'Mi familia' : area.label}
+        subtitle="Elige a tu hijo y encuentra sus clases, progreso y gestiones."
         action={
           user?.role === "STUDENT" ? (
             <Link className="button secondary" to="/student">
@@ -286,8 +296,7 @@ export default function FamilyPage() {
       ) : null}
       {selected && dojo ? (
         <>
-          <p><Link className="button secondary" to={familyUrl("agenda")}>Ver la agenda de todos mis hijos</Link></p>
-          <div className="card formGrid">
+          <div className="card formGrid familyNavigation-context">
             <label className="fieldLabel">
               Alumno
               <select
@@ -317,20 +326,16 @@ export default function FamilyPage() {
               </select>
             </label>
           </div>
-          <SectionTabs
-            label="Secciones de familia"
-            items={(Object.keys(VIEWS) as View[]).map((key) => ({
+          <FamilyNavigation
+            label={`Opciones de ${area.label.toLowerCase()}`}
+            sections={area.views.map(key => ({
               to: familyUrl(key),
-              label: VIEWS[key],
+              label: key === 'clases' ? 'Horario y actividades' : key === 'progreso' ? 'Mi avance' : VIEWS[key],
               active: key === view,
-              badge:
-                key === "firmas"
-                  ? dojo.consents?.pendingCount || undefined
-                  : undefined,
+              badge: key === 'firmas' ? dojo.consents?.pendingCount || undefined : undefined,
             }))}
           />
-          <SchoolAnnouncements key={dojo.dojoId} dojoId={dojo.dojoId} />
-          {view === "resumen" ? <PickupCard dojoId={dojo.dojoId} studentId={selected.studentId}/> : null}
+          {view === 'resumen' ? <SchoolAnnouncements key={dojo.dojoId} dojoId={dojo.dojoId} /> : null}
           {dojo.participation !== "ACTIVE" ? (
             <div className="alert" role="status">
               <strong>
@@ -347,7 +352,7 @@ export default function FamilyPage() {
           ) : null}
           <div
             key={`${selected.studentId}:${dojo.dojoId}:${view}`}
-            className="stack"
+            className="stack familyNavigation-content"
           >
             {view === "agenda" ? <FamilyAgenda /> : null}
             {view === "encuestas" ? <FamilySurveys key={dojo.dojoId} dojoId={dojo.dojoId} /> : null}
@@ -383,14 +388,15 @@ export default function FamilyPage() {
                     </div>
                   </div>
                   <div className="heroActions">
-                    <Link className="button gold" to={familyUrl("material")}>
-                      Ver material
+                    <Link className="button gold" to={familyUrl("clases")}>
+                      Ver clases
                     </Link>
                     <Link className="button onInk" to={familyUrl("progreso")}>
                       Ver progreso
                     </Link>
                   </div>
                 </section>
+                <PickupCard dojoId={dojo.dojoId} studentId={selected.studentId}/>
                 {dojo.stats?.examCall.called ? (
                   <div className="card">
                     <h3>
@@ -403,13 +409,15 @@ export default function FamilyPage() {
                       {dojo.stats.examCall.notes ||
                         "El profesor avisará fecha y hora."}
                     </p>
+                    <Link to={familyUrl('evaluacion')}>Ver preparación y evaluación</Link>
                   </div>
                 ) : null}
-                {dojo.schedule ? (
-                  <ScheduleCard block={dojo.schedule} showDojo={false} />
-                ) : null}
+                <div className="actionList">
+                  <Link className="button secondary" to={familyUrl('agenda')}>Agenda de todos mis hijos</Link>
+                  <Link className="button secondary" to={familyUrl('material')}>Material de estudio</Link>
+                </div>
                 <UpcomingEventsCard
-                  events={dojo.events}
+                  events={dojo.events.slice(0, 3)}
                   title="Próximas actividades"
                 />
               </>
@@ -454,10 +462,15 @@ export default function FamilyPage() {
                   <BudoBookCard results={dojo.tournaments} book={dojo.budo} />
                 }
               />
-              <LearningGoals dojoId={dojo.dojoId} studentId={selected.studentId}/><ExamReadiness dojoId={dojo.dojoId} studentId={selected.studentId}/>
-              <ExamTheoryPanel dojoId={dojo.dojoId} studentId={selected.studentId}/>
-              <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /></>
+              <LearningGoals dojoId={dojo.dojoId} studentId={selected.studentId}/>
+              </>
             ) : null}
+            {view === 'evaluacion' ? <>
+              <h2 className="familyNavigation-contentHeading">Preparación y evaluación</h2>
+              <ExamReadiness dojoId={dojo.dojoId} studentId={selected.studentId}/>
+              <ExamTheoryPanel dojoId={dojo.dojoId} studentId={selected.studentId}/>
+            </> : null}
+            {view === 'informes' ? <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /> : null}
             {view === "pagos" ? (
               <><FamilyPayments dojoId={dojo.dojoId}/>{dojo.fee ? (
                 <MyFeeCard

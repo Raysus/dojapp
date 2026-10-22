@@ -17,9 +17,11 @@ import { IconClipboard, IconRefresh, IconSignature, IconWallet } from "./icons";
 export default function ProfessorTaskInbox({
   dojoId,
   professor,
+  compact = false,
 }: {
   dojoId: string;
   professor: boolean;
+  compact?: boolean;
 }) {
   const { user } = useAuth();
   const [counts, setCounts] = useState({
@@ -120,7 +122,7 @@ export default function ProfessorTaskInbox({
           flexWrap: "wrap",
         }}
       >
-        <h3>Bandeja operativa</h3>
+        {!compact ? <h3>Tareas pendientes</h3> : null}
         <button
           className="button small ghost"
           type="button"

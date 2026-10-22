@@ -18,6 +18,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useCompactViewport } from '../hooks/useCompactViewport';
 import { useAuth } from '../auth/AuthContext';
 import { dojoIdFromPath, rememberDojoId } from '../platform/currentDojo';
+import '../styles/navigation-shell.css';
 
 function useTrackCurrentDojo() {
   const { user } = useAuth();

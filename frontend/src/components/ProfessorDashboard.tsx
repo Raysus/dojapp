@@ -2,7 +2,7 @@ import SchoolAnnouncements from './SchoolAnnouncements';
 import MonthlyOverview from './MonthlyOverview';
 import ClassPreparation from './ClassPreparation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   createDojoContent,
   getContentPublishOptions,
@@ -29,8 +29,8 @@ import { getDojoSchedule, type ClassSlot } from '../services/schedule.service';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { professorDojoPath } from '../platform/routes';
 import { getCurrentDojo, setCurrentDojo } from '../platform/currentDojo';
-import { slotStatus, slotTimeLabel, slotsForDate } from '../platform/schedule';
-import { formatEventWhen, isUpcomingEvent, timeInChile, todayInChile } from '../utils/eventFormat';
+import { slotsForDate } from '../platform/schedule';
+import { formatEventWhen, isUpcomingEvent, todayInChile } from '../utils/eventFormat';
 import { formatContentType } from '../utils/contentType';
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
@@ -39,7 +39,6 @@ import {
   IconBelt,
   IconBook,
   IconCalendar,
-  IconChart,
   IconCheck,
   IconClipboard,
   IconClock,
@@ -48,7 +47,6 @@ import {
   IconMedal,
   IconPlay,
   IconRefresh,
-  IconSignature,
   IconSwap,
   IconUser,
   IconUsers,
@@ -59,7 +57,9 @@ import ProfessorTaskInbox from './ProfessorTaskInbox';
 import FamilyShortcut from './FamilyShortcut';
 import SetupChecklist from './SetupChecklist';
 import EmailVerifyNotice from './EmailVerifyNotice';
-import { ActionRow, SectionTabs, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
+import { ActionRow, SectionTitle, Sheet, Tile, TileGroup } from './AppUi';
+import SchoolToolsDirectory from './SchoolToolsDirectory';
+import '../styles/sensei-dashboard.css';
 import { initialsOf } from './initials';
 import type { BillingUsage } from '../services/billing.service';
 import { apiErrorMessage } from '../utils/apiError';
@@ -87,14 +87,16 @@ type Dojo = {
   billing?: BillingUsage | null;
 };
 
-type Section = 'inicio' | 'alumnos' | 'material' | 'eventos' | 'herramientas';
+type Section = 'inicio' | 'clases' | 'alumnos' | 'finanzas' | 'material' | 'eventos' | 'herramientas';
 
 const SECTIONS: Array<{ key: Section; label: string; slug: string }> = [
   { key: 'inicio', label: 'Inicio', slug: '' },
+  { key: 'clases', label: 'Clases', slug: 'clases' },
   { key: 'alumnos', label: 'Alumnos', slug: 'alumnos' },
+  { key: 'finanzas', label: 'Finanzas', slug: 'finanzas' },
   { key: 'material', label: 'Material', slug: 'material' },
   { key: 'eventos', label: 'Eventos', slug: 'eventos' },
-  { key: 'herramientas', label: 'Escuela', slug: 'herramientas' },
+  { key: 'herramientas', label: 'Más', slug: 'herramientas' },
 ];
 
 function sectionPath(dojoId: string, key: Section) {
@@ -153,7 +155,6 @@ export default function ProfessorDashboard() {
   const [students, setStudents] = useState<DojoStudentListItem[]>([]);
   const [roster, setRoster] = useState<DojoProgressMetric[]>([]);
   const [noPublishIds, setNoPublishIds] = useState<Set<string>>(new Set());
-  const [consentPending, setConsentPending] = useState(0);
   const [feesMissing, setFeesMissing] = useState(false);
   const [newTrials, setNewTrials] = useState(0);
   const [grades, setGrades] = useState<Grade[]>([]);
@@ -162,6 +163,8 @@ export default function ProfessorDashboard() {
   const [events, setEvents] = useState<DojoEvent[]>([]);
   const [slots, setSlots] = useState<ClassSlot[]>([]);
   const [loadingDojos, setLoadingDojos] = useState(true);
+  const [dojoLoadError, setDojoLoadError] = useState<string | null>(null);
+  const [dojoLoadAttempt, setDojoLoadAttempt] = useState(0);
   const [loadingDojoData, setLoadingDojoData] = useState(false);
   const [showAddStudent, setShowAddStudent] = useState(false);
   const [showAddContent, setShowAddContent] = useState(false);
@@ -178,6 +181,8 @@ export default function ProfessorDashboard() {
   const [search, setSearch] = useState('');
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('todos');
   const navigate = useNavigate();
+  const location = useLocation();
+  const [showSetup, setShowSetup] = useState(false);
 
   const selectedDojo = routeDojoId ?? null;
   const section = (SECTIONS.find(s => s.slug === (routeSection ?? ''))?.key ??
@@ -192,17 +197,27 @@ export default function ProfessorDashboard() {
   const upcomingEvents = events.filter(e => isUpcomingEvent(e.date));
   const pastEvents = events.filter(e => !isUpcomingEvent(e.date));
   const todaySlots = slotsForDate(slots, todayInChile());
-  const chileNow = timeInChile();
+  useEffect(() => {
+    setShowSetup(section === 'herramientas' && location.hash === '#configuracion');
+  }, [section, selectedDojo, location.hash]);
 
   useEffect(() => {
+    let mounted = true;
+    setLoadingDojos(true);
+    setDojoLoadError(null);
     getMyDojos()
       .then((rows: Dojo[]) => {
+        if (!mounted) return;
         setDojos(rows);
         const remembered = getCurrentDojo();
         if (remembered && !rows.some(d => d.id === remembered.id)) setCurrentDojo(null);
       })
-      .finally(() => setLoadingDojos(false));
-  }, []);
+      .catch((error: unknown) => {
+        if (mounted) setDojoLoadError(getNetworkErrorMessage(error) ?? 'No pudimos cargar tus escuelas. Inténtalo nuevamente.');
+      })
+      .finally(() => { if (mounted) setLoadingDojos(false); });
+    return () => { mounted = false; };
+  }, [dojoLoadAttempt]);
 
   useEffect(() => {
     if (selectedDojo && selectedDojoName) {
@@ -234,7 +249,6 @@ export default function ProfessorDashboard() {
 
     let mounted = true;
     setNoPublishIds(new Set());
-    setConsentPending(0);
     setFeesMissing(false);
     setNewTrials(0);
     getFeesStatus(selectedDojo)
@@ -249,7 +263,6 @@ export default function ProfessorDashboard() {
         setNoPublishIds(
           new Set(overview.students.filter(s => !s.canPublishImage).map(s => s.userId)),
         );
-        setConsentPending(overview.students.filter(s => s.canParticipate === false).length);
       })
       .catch(() => undefined);
     getDojoSchedule(selectedDojo)
@@ -539,6 +552,16 @@ export default function ProfessorDashboard() {
   };
 
   if (loadingDojos) return <LoadingCard message="Cargando escuelas…" />;
+  if (dojoLoadError) return (
+    <div className="screen">
+      <EmptyState
+        icon={<IconDojo />}
+        title="No pudimos cargar tus escuelas"
+        description={dojoLoadError}
+        action={<button className="button" type="button" onClick={() => setDojoLoadAttempt(attempt => attempt + 1)}>Reintentar</button>}
+      />
+    </div>
+  );
 
   if (!selectedDojo) {
     if (dojos.length === 1) return <Navigate to={professorDojoPath(dojos[0].id)} replace />;
@@ -676,194 +699,84 @@ export default function ProfessorDashboard() {
     );
   };
 
+  const schoolAlerts = (
+    <section className="senseiPending card stack" aria-label="Pendientes de la escuela">
+      <SectionTitle>Requiere tu atención</SectionTitle>
+      <ProfessorTaskInbox key={selectedDojo} dojoId={selectedDojo} professor={selectedDojoRow?.myRole === 'PROFESSOR'} compact />
+      <div className="actionList">
+        {selectedBilling?.status === 'PAST_DUE' ? <ActionRow to={leadsSchool ? `${dojoBase}/plan` : undefined} icon={<IconWallet />} tone="strike" title="Revisar el pago del plan" detail={leadsSchool ? 'Consulta el estado de tu suscripción.' : 'Avísale al profesor responsable.'} /> : null}
+        {selectedBilling?.atCap ? <ActionRow to={leadsSchool ? `${dojoBase}/plan` : undefined} icon={<IconUsers />} title="Cupo de alumnos completo" detail={leadsSchool ? 'Revisa el plan antes de agregar alumnos.' : 'Avísale al profesor responsable.'} /> : null}
+        {leadsSchool && feesMissing ? <ActionRow to={`${dojoBase}/mensualidades`} icon={<IconWallet />} title="Define la mensualidad" detail="Configura los valores y convenios de tu escuela." /> : null}
+        {leadsSchool && newTrials ? <ActionRow to={`${dojoBase}/pagina`} icon={<IconUser />} title={`${newTrials} ${newTrials === 1 ? 'consulta' : 'consultas'} de clase de prueba`} detail="Contacta a las familias para coordinar." /> : null}
+      </div>
+    </section>
+  );
+
   const homeSection = (
     <>
-      <section className="heroCard" aria-label="Resumen de la escuela">
+      <section className="heroCard senseiHero" aria-label="Resumen de la escuela">
         <div>
-          <span className="heroKicker">Tu escuela</span>
+          <span className="heroKicker">Tu jornada</span>
           <h2 className="heroTitle">{selectedDojoName}</h2>
+          <p>Prepara la clase, registra la asistencia y revisa lo pendiente.</p>
         </div>
         <div className="heroMeta">
-          {todaySlots.length ? (
-            <span className="heroChip gold">
-              <IconClock /> Hoy: {todaySlots.map(s => `${s.name} ${slotTimeLabel(s)} · ${slotStatus(s, chileNow).toLowerCase()}`).join(' · ')}
-            </span>
-          ) : (
-            <span className="heroChip">
-              <IconClock /> Hoy no hay clases en el horario
-            </span>
-          )}
-          {selectedBilling ? (
-            <Link
-              to={leadsSchool ? `${dojoBase}/plan` : sectionPath(selectedDojo, 'alumnos')}
-              className="heroChip"
-            >
-              Plan {selectedBilling.planName} · {selectedBilling.used}
-              {selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''} alumnos
-            </Link>
-          ) : null}
-        </div>
-        <div className="heroStats">
-          <Link to={sectionPath(selectedDojo, 'alumnos')} className="heroStat">
-            <span className="heroStatValue">{loadingDojoData ? '…' : students.length}</span>
-            <span className="heroStatLabel">Alumnos</span>
-          </Link>
-          <Link to={`${dojoBase}/exams`} className="heroStat">
-            <span className="heroStatValue">{loadingDojoData ? '…' : readyCount}</span>
-            <span className="heroStatLabel">Listos para examen</span>
-          </Link>
-          <Link to={`${dojoBase}/seguimiento`} className="heroStat">
-            <span className="heroStatValue">{loadingDojoData ? '…' : inactiveCount}</span>
-            <span className="heroStatLabel">Inactivos</span>
-          </Link>
+          <Link className="heroChip" to={sectionPath(selectedDojo, 'clases')}><IconClock /> {todaySlots.length ? `${todaySlots.length} ${todaySlots.length === 1 ? 'clase' : 'clases'} en el horario habitual de hoy` : 'Consultar próximas clases'}</Link>
         </div>
         <div className="heroActions">
-          <Link className="button gold large" to={`${dojoBase}/attendance`}>
-            <IconCheck /> Pasar lista
-          </Link>
-          <Link className="button onInk large" to={`${dojoBase}/attendance?tatami=1`}>
-            <IconPlay /> Modo tatami
-          </Link>
+          <Link className="button gold large" to={`${dojoBase}/attendance`}><IconCheck /> Pasar lista</Link>
+          <Link className="button onInk large" to={`${dojoBase}/attendance?tatami=1`}><IconPlay /> Modo tatami</Link>
+        </div>
+        <div className="heroStats">
+          <Link to={sectionPath(selectedDojo, 'alumnos')} className="heroStat"><span className="heroStatValue">{loadingDojoData ? '…' : students.length}</span><span className="heroStatLabel">Alumnos</span></Link>
+          <Link to={`${dojoBase}/exams`} className="heroStat"><span className="heroStatValue">{loadingDojoData ? '…' : calledCount}</span><span className="heroStatLabel">Convocados a examen</span></Link>
+          <Link to={`${dojoBase}/seguimiento`} className="heroStat"><span className="heroStatValue">{loadingDojoData ? '…' : inactiveCount}</span><span className="heroStatLabel">Por acompañar</span></Link>
         </div>
       </section>
-
       {leadsSchool ? <EmailVerifyNotice /> : null}
+      {leadsSchool && !loadingDojoData && (!students.length || !slots.length) ? <ActionRow to={`${sectionPath(selectedDojo, 'herramientas')}#configuracion`} icon={<IconDojo />} title="Prepara tu escuela" detail="Revisa el horario, los alumnos y la configuración inicial." tone="gold" /> : null}
+      <div className="senseiDayGrid">
+        <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
+        {schoolAlerts}
+      </div>
       <SchoolAnnouncements key={selectedDojo} dojoId={selectedDojo} manage={leadsSchool} />
-      <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
-      {leadsSchool ? <><MonthlyOverview key={selectedDojo} dojoId={selectedDojo} /><SetupChecklist dojoId={selectedDojo} /></> : null}
-
-      <section className="stack" style={{ gap: 10 }}>
-        <SectionTitle>Pendientes</SectionTitle>
-        <ProfessorTaskInbox key={selectedDojo} dojoId={selectedDojo} professor={selectedDojoRow?.myRole === 'PROFESSOR'} />
-        <div className="actionList">
-          {selectedBilling?.status === 'PAST_DUE' ? (
-            <ActionRow
-              to={leadsSchool ? `${dojoBase}/plan` : undefined}
-              icon={<IconWallet />}
-              tone="strike"
-              title="No pudimos cobrar el plan"
-              detail={leadsSchool ? 'Revisa tu tarjeta en Mercado Pago.' : 'Avísale al sensei de la escuela.'}
-            />
-          ) : null}
-          {selectedBilling?.atCap ? (
-            <ActionRow
-              to={leadsSchool ? `${dojoBase}/plan` : undefined}
-              icon={<IconWallet />}
-              tone="strike"
-              title="Cupo de alumnos completo"
-              detail={
-                leadsSchool ? 'Sube de plan para agregar más alumnos.' : 'Avísale al sensei de la escuela.'
-              }
-            />
-          ) : null}
-          {feesMissing ? (
-            <ActionRow
-              to={`${dojoBase}/mensualidades`}
-              icon={<IconWallet />}
-              tone="strike"
-              title="Pon cuánto cuesta la mensualidad"
-              detail="La general y, si tienes, otros planes, precios o convenios."
-            />
-          ) : null}
-          {newTrials ? (
-            <ActionRow
-              to={`${dojoBase}/pagina`}
-              icon={<IconUser />}
-              tone="gold"
-              title={`${newTrials} ${
-                newTrials === 1 ? 'solicitud' : 'solicitudes'
-              } de clase de prueba`}
-              detail={`${newTrials === 1 ? 'Escríbele' : 'Escríbeles'} para coordinar la primera clase.`}
-            />
-          ) : null}
-          {calledCount ? (
-            <ActionRow
-              to={`${dojoBase}/exams`}
-              icon={<IconMedal />}
-              tone="gold"
-              title={`${calledCount} ${calledCount === 1 ? 'convocado' : 'convocados'} a examen`}
-              detail="Registra el resultado cuando rindan."
-            />
-          ) : null}
-          {readyCount ? (
-            <ActionRow
-              to={`${dojoBase}/exams`}
-              icon={<IconBelt />}
-              tone="tatami"
-              title={`${readyCount} ${
-                readyCount === 1 ? 'alumno listo' : 'alumnos listos'
-              } para rendir`}
-              detail="Cumplen los requisitos del siguiente grado."
-            />
-          ) : null}
-          {inactiveCount ? (
-            <ActionRow
-              to={`${dojoBase}/seguimiento`}
-              icon={<IconUsers />}
-              title={`${inactiveCount} ${
-                inactiveCount === 1 ? 'alumno no viene' : 'alumnos no vienen'
-              } hace tiempo`}
-              detail="Escríbeles antes de que se vayan."
-            />
-          ) : null}
-
-        </div>
-      </section>
-
-      <section className="stack" style={{ gap: 10 }}>
-        <SectionTitle action={<Link to={sectionPath(selectedDojo, 'eventos')}>Ver todos</Link>}>
-          Próximos eventos
-        </SectionTitle>
-        {upcomingEvents.length ? (
-          <div className="actionList">
-            {upcomingEvents.slice(0, 2).map(event => (
-              <ActionRow
-                key={event.id}
-                to={sectionPath(selectedDojo, 'eventos')}
-                icon={<IconFlag />}
-                title={event.title}
-                detail={`${formatEventWhen(event.date, event.time)}${
-                  event.place ? ` · ${event.place}` : ''
-                }`}
-              />
-            ))}
-          </div>
-        ) : (
-          <button className="emptyHint" type="button" onClick={() => openEventForm()}>
-            Sin eventos próximos. Toca para publicar uno.
-          </button>
-        )}
-      </section>
-
-      <TileGroup title="Accesos rápidos">
-        <Tile
-          to={sectionPath(selectedDojo, 'alumnos')}
-          icon={<IconUsers />}
-          label="Alumnos"
-          hint={`${students.length} en la escuela`}
-        />
-        <Tile
-          to={sectionPath(selectedDojo, 'material')}
-          icon={<IconBook />}
-          label="Material"
-          hint={`${contents.length} publicados`}
-        />
-        <Tile
-          to={`${dojoBase}/horario`}
-          icon={<IconCalendar />}
-          label="Horario"
-          hint="Clases de la semana"
-        />
-        <Tile
-          to={sectionPath(selectedDojo, 'herramientas')}
-          icon={<IconDojo />}
-          label="Todo"
-          hint="Más herramientas"
-          tone="gold"
-        />
-      </TileGroup>
-
+      {upcomingEvents.length ? <section className="stack" style={{ gap: 10 }}>
+        <SectionTitle action={<Link to={sectionPath(selectedDojo, 'eventos')}>Ver actividades</Link>}>Próximas actividades</SectionTitle>
+        <div className="actionList">{upcomingEvents.slice(0, 2).map(event => <ActionRow key={event.id} to={sectionPath(selectedDojo, 'eventos')} icon={<IconFlag />} title={event.title} detail={`${formatEventWhen(event.date, event.time)}${event.place ? ` · ${event.place}` : ''}`} />)}</div>
+      </section> : null}
       <FamilyShortcut />
+    </>
+  );
+
+  const classesSection = (
+    <>
+      <div className="senseiSectionIntro"><h2>Clases y enseñanza</h2><p className="muted">Prepara el entrenamiento y encuentra lo necesario para la jornada.</p></div>
+      <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
+      <TileGroup title="Organizar las clases">
+        <Tile to={`${dojoBase}/attendance`} icon={<IconCheck />} label="Asistencia" hint="Lista y cierre de clase" tone="gold" />
+        <Tile to={`${dojoBase}/horario`} icon={<IconCalendar />} label="Horario y grupos" hint="Días, horas y cupos" />
+        <Tile to={`${dojoBase}/planes-de-clase`} icon={<IconClipboard />} label="Planes de clase" hint="Preparar cada sesión" />
+        <Tile to={`${dojoBase}/gestion/ciclos`} icon={<IconCalendar />} label="Ciclos de entrenamiento" hint="Planificar varias semanas" />
+      </TileGroup>
+      <TileGroup title="Enseñar y evaluar">
+        <Tile to={sectionPath(selectedDojo, 'material')} icon={<IconBook />} label="Material de estudio" hint="Documentos, videos y apuntes" />
+        <Tile to={`${dojoBase}/exams`} icon={<IconMedal />} label="Exámenes" hint="Convocatorias, práctica y teoría" badge={calledCount || null} />
+        <Tile to={`${dojoBase}/grados`} icon={<IconBelt />} label="Grados y requisitos" hint="Preparación para el ascenso" />
+        <Tile to={sectionPath(selectedDojo, 'eventos')} icon={<IconFlag />} label="Actividades" hint="Eventos y seminarios" />
+      </TileGroup>
+    </>
+  );
+
+  const financesSection = (
+    <>
+      <div className="senseiSectionIntro"><h2>Finanzas de la escuela</h2><p className="muted">Consulta cobros, registra movimientos y revisa el presupuesto.</p></div>
+      <div className="actionList">
+        <ActionRow to={`${dojoBase}/mensualidades`} icon={<IconWallet />} title="Mensualidades y pagos" detail="Saldos, convenios y pagos de las familias." />
+        <ActionRow to={`${dojoBase}/finance`} icon={<IconClipboard />} title="Caja" detail="Ingresos, gastos y movimientos registrados." />
+        <ActionRow to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} title="Presupuestos" detail="Comparar lo planificado con lo realizado." />
+        {leadsSchool ? <ActionRow to={`${dojoBase}/gestion/sedes`} icon={<IconDojo />} title="Comparar escuelas" detail="Matrícula, asistencia y cifras de tus escuelas." /> : null}
+      </div>
+      {leadsSchool ? <MonthlyOverview key={selectedDojo} dojoId={selectedDojo} /> : null}
     </>
   );
 
@@ -906,7 +819,7 @@ export default function ProfessorDashboard() {
               aria-pressed={rosterFilter === f.key}
               onClick={() => setRosterFilter(f.key)}
             >
-              {f.label}
+              {f.label}{f.key === 'listos' ? ` (${readyCount})` : f.key === 'convocados' ? ` (${calledCount})` : f.key === 'inactivos' ? ` (${inactiveCount})` : ''}
             </button>
           ))}
         </div>
@@ -1100,156 +1013,18 @@ export default function ProfessorDashboard() {
 
   const toolsSection = (
     <>
-      <TileGroup title="Clases">
-        <Tile to={`${dojoBase}/gestion/ciclos`} icon={<IconCalendar />} label="Ciclos de entrenamiento" hint="Planificar varias semanas" />
-        <Tile
-          to={`${dojoBase}/attendance`}
-          icon={<IconCheck />}
-          label="Asistencia"
-          hint="Pasar lista"
-          tone="gold"
-        />
-        <Tile
-          to={`${dojoBase}/attendance?tatami=1`}
-          icon={<IconPlay />}
-          label="Modo tatami"
-          hint="Pantalla grande"
-        />
-        <Tile
-          to={`${dojoBase}/horario`}
-          icon={<IconCalendar />}
-          label="Horario"
-          hint="Clases de la semana"
-        />
-        <Tile
-          to={`${dojoBase}/planes-de-clase`}
-          icon={<IconClipboard />}
-          label="Planes de clase"
-          hint="Qué enseñar"
-        />
-      </TileGroup>
-      <TileGroup title="Alumnos">
-        <Tile
-          to={sectionPath(selectedDojo, 'alumnos')}
-          icon={<IconUsers />}
-          label="Alumnos"
-          hint={`${students.length} en total`}
-        />
-        <Tile
-          to={`${dojoBase}/seguimiento`}
-          icon={<IconUser />}
-          label="Seguimiento"
-          hint="Quién no viene"
-          badge={inactiveCount || null}
-        />
-        <Tile to={`${dojoBase}/grados`} icon={<IconBelt />} label="Grados" hint="Requisitos" />
-        <Tile
-          to={`${dojoBase}/exams`}
-          icon={<IconMedal />}
-          label="Examen"
-          hint="Convocar y aprobar"
-          badge={readyCount || null}
-        />
-        <Tile
-          to={`${dojoBase}/libreta`}
-          icon={<IconBook />}
-          label="Libreta de budo"
-          hint="Seminarios y cursos"
-        />
-      </TileGroup>
-      <TileGroup title="Comunicación">
-        <Tile
-          to={sectionPath(selectedDojo, 'eventos')}
-          icon={<IconFlag />}
-          label="Eventos"
-          hint={`${upcomingEvents.length} próximos`}
-        />
-        <Tile
-          to={sectionPath(selectedDojo, 'material')}
-          icon={<IconBook />}
-          label="Material"
-          hint={`${contents.length} publicados`}
-        />
-        <Tile
-          to={`${dojoBase}/consents`}
-          icon={<IconSignature />}
-          label="Autorizaciones"
-          hint="Firmas"
-          badge={consentPending || null}
-        />
-      </TileGroup>
-      <TileGroup title="Gestión">
-        {leadsSchool ? <><Tile to={`${dojoBase}/gestion/sedes`} icon={<IconClipboard />} label="Comparar escuelas" hint="Matrícula, asistencia y caja" />
-        <Tile to={`${dojoBase}/gestion/documentos`} icon={<IconSignature />} label="Documentos de alumnos" hint="Revisiones y vencimientos" /></> : null}
-        <Tile to={`${dojoBase}/gestion/grupos`} icon={<IconCalendar />} label="Cambios de grupo" hint="Solicitudes de las familias" />
-        <Tile to={`${dojoBase}/gestion/inventario`} icon={<IconClipboard />} label="Inventario" hint="Material y préstamos" />
-        <Tile to={`${dojoBase}/gestion/mantenimiento`} icon={<IconClipboard />} label="Mantenimiento" hint="Reparaciones e historial" />
-        {leadsSchool ? <Tile to={`${dojoBase}/gestion/encuestas`} icon={<IconClipboard />} label="Encuestas" hint="Opiniones de las familias" /> : null}
-        <Tile to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} label="Presupuestos" hint="Planificado y realizado" />
-        <Tile
-          to={`${dojoBase}/finance`}
-          icon={<IconWallet />}
-          label="Caja"
-          hint="Cobros y gastos"
-        />
-        <Tile
-          to={`${dojoBase}/actividad`}
-          icon={<IconClipboard />}
-          label="Actividad"
-          hint="Quién cambió qué"
-        />
-        <Tile
-          to={`${dojoBase}/mensualidades`}
-          icon={<IconWallet />}
-          label="Mensualidades"
-          hint="Planes y convenios"
-          badge={feesMissing ? '!' : null}
-        />
-        <Tile
-          to={`${dojoBase}/stats`}
-          icon={<IconChart />}
-          label="Estadísticas"
-          hint="Asistencia y avance"
-        />
-        <Tile to={`${dojoBase}/torneos`} icon={<IconMedal />} label="Torneos" hint="Resultados" />
-        {leadsSchool ? (
-          <Tile
-            to={`${dojoBase}/pagina`}
-            icon={<IconDojo />}
-            label="Página pública"
-            hint="Horario y clase de prueba"
-            badge={newTrials || null}
-          />
-        ) : null}
-      </TileGroup>
-      <TileGroup title="Escuela">
-        {leadsSchool ? (
-          <Tile
-            to={`${dojoBase}/plan`}
-            icon={<IconWallet />}
-            label="Plan"
-            hint={selectedBilling ? `${selectedBilling.planName} · ${selectedBilling.used}${selectedBilling.cap != null ? `/${selectedBilling.cap}` : ''}` : 'Cupo y pago'}
-          />
-        ) : null}
-        {leadsSchool ? (
-          <Tile to={`${dojoBase}/equipo`} icon={<IconUsers />} label="Equipo" hint="Instructores" />
-        ) : null}
-        {canSwitch ? (
-          <Tile
-            to="/professor"
-            icon={<IconSwap />}
-            label="Cambiar escuela"
-            hint={`${dojos.length} escuelas`}
-          />
-        ) : null}
-        <Tile
-          onClick={() => void refreshDojo()}
-          icon={<IconRefresh />}
-          label="Actualizar"
-          hint={loadingDojoData ? 'Cargando…' : 'Traer lo último'}
-        />
-        <Tile to="/ayuda" icon={<IconBook />} label="Ayuda" hint="Guías y soporte" />
-      </TileGroup>
+      <SchoolToolsDirectory dojoId={selectedDojo} canManage={leadsSchool} />
+      {leadsSchool ? <details id="configuracion" className="card senseiSetup" open={showSetup} onToggle={event => setShowSetup(event.currentTarget.open)}>
+        <summary>Configuración inicial de la escuela</summary>
+        {showSetup ? <div className="senseiSetup-body"><SetupChecklist dojoId={selectedDojo} /></div> : null}
+      </details> : null}
+      <section className="senseiUtilities" aria-label="Ayuda y preferencias de la escuela">
+        <Link className="button secondary" to="/sincronizacion">Centro de sincronización</Link>
+        <Link className="button secondary" to="/avisos">Avisos de asistencia</Link>
+        <Link className="button secondary" to="/ayuda"><IconBook /> Ayuda</Link>
+        {canSwitch ? <Link className="button secondary" to="/professor"><IconSwap /> Cambiar escuela</Link> : null}
+        <button className="button ghost" type="button" disabled={loadingDojoData} onClick={() => void refreshDojo()}><IconRefresh /> {loadingDojoData ? 'Actualizando…' : 'Actualizar escuela'}</button>
+      </section>
     </>
   );
 
@@ -1257,7 +1032,8 @@ export default function ProfessorDashboard() {
     <div className="screen">
       <div className="desktopOnly">
         <PageHeader
-          title={selectedDojoName ?? 'Escuela'}
+          title={SECTIONS.find(item => item.key === section)?.label ?? 'Escuela'}
+          subtitle={section === 'inicio' ? undefined : selectedDojoName}
           action={
             canSwitch ? (
               <Link className="button secondary" to="/professor">
@@ -1267,22 +1043,14 @@ export default function ProfessorDashboard() {
           }
         />
       </div>
-      <div className="desktopOnly">
-        <SectionTabs
-          label="Secciones de la escuela"
-          items={SECTIONS.map(s => ({
-            to: sectionPath(selectedDojo, s.key),
-            label: s.label,
-            active: s.key === section,
-            badge: s.key === 'herramientas' ? consentPending || undefined : undefined,
-          }))}
-        />
-      </div>
+
 
       {showAddStudent || showAddContent || showEventForm ? null : messages}
 
       {section === 'inicio' ? homeSection : null}
+      {section === 'clases' ? classesSection : null}
       {section === 'alumnos' ? studentsSection : null}
+      {section === 'finanzas' ? financesSection : null}
       {section === 'material' ? materialSection : null}
       {section === 'eventos' ? eventsSection : null}
       {section === 'herramientas' ? toolsSection : null}

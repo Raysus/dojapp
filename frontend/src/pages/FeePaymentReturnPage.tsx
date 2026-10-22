@@ -78,13 +78,14 @@ export default function FeePaymentReturnPage() {
     ? `/familia?hijo=${familyReturn.studentId}&dojo=${familyReturn.dojoId}&ver=pagos`
     : user?.role === "GUARDIAN"
       ? "/familia?ver=pagos"
-      : "/";
+      : user?.role === "STUDENT" ? "/student/gestiones" : "/";
+  const returnsToPayments = Boolean(familyReturn) || user?.role === 'GUARDIAN' || user?.role === 'STUDENT';
   const back = (
     <Link className="button" to={home}>
-      Volver al inicio
+      {returnsToPayments ? 'Volver a pagos' : 'Volver al inicio'}
     </Link>
   )
-  const header = <PageHeader title="Resultado del pago" back={{ to: home, label: 'Inicio' }} />
+  const header = <PageHeader title="Resultado del pago" back={{ to: home, label: returnsToPayments ? 'Pagos' : 'Inicio' }} />
 
   if (mandateId) {
     return (

@@ -1,0 +1,271 @@
+.schoolTools,
+.schoolToolsIntro,
+.schoolToolsSearch,
+.schoolToolsGroupText {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.schoolTools {
+  gap: 16px;
+}
+
+.schoolToolsIntro h2,
+.schoolToolsIntro p,
+.schoolToolsResults,
+.schoolToolsEmpty p {
+  margin: 0;
+}
+
+.schoolToolsIntro h2 {
+  font-size: 1.25rem;
+}
+
+.schoolToolsIntro p,
+.schoolToolsResults {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.schoolToolsSearch label {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.schoolToolsSearchRow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.schoolToolsSearchRow input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.schoolToolsSearchRow button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+.schoolToolsGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.schoolToolsGroup {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.schoolToolsGroup summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
+  padding: 16px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.schoolToolsGroup summary::-webkit-details-marker,
+.schoolRelatedMenu summary::-webkit-details-marker {
+  display: none;
+}
+
+.schoolToolsGroupText {
+  flex: 1;
+  gap: 4px;
+}
+
+.schoolToolsGroupTitle,
+.schoolToolsLinkTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.schoolToolsGroupHint,
+.schoolToolsLinkHint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.schoolToolsCount {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.schoolToolsChevron {
+  color: var(--gold);
+  font-size: 1.25rem;
+}
+
+.schoolToolsGroup[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.schoolToolsGroup[open] .schoolToolsChevron {
+  transform: rotate(180deg);
+}
+
+.schoolToolsLinks,
+.schoolRelatedMenu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schoolToolsLinks > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.schoolToolsLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.schoolToolsLink > span:first-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.schoolToolsLink > span:last-child {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+.schoolToolsLink:hover,
+.schoolToolsGroup summary:hover,
+.schoolRelatedMenu a:hover {
+  background: var(--primary-soft);
+}
+
+.schoolTools :is(a, button, input, summary):focus-visible,
+.schoolRelated :is(a, summary):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.schoolToolsEmpty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.schoolRelated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.schoolRelatedBack {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.schoolRelatedMenu {
+  flex: 1 1 250px;
+  min-width: 0;
+  max-width: 440px;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+
+.schoolRelatedMenu summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.schoolRelatedMenu summary::after {
+  content: '⌄';
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.schoolRelatedMenu ul {
+  border-top: 1px solid var(--border);
+}
+
+.schoolRelatedMenu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.schoolRelatedMenu a[aria-current='page'] {
+  border-left: 3px solid var(--gold);
+  padding-left: 11px;
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .schoolToolsGroups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schoolToolsGroup summary {
+    min-height: 76px;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .schoolRelatedMenu {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}

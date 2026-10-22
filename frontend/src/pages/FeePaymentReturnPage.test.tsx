@@ -36,7 +36,7 @@ describe('FeePaymentReturnPage', () => {
     expect(await screen.findByText('¡Pago recibido!')).toBeInTheDocument()
     expect(screen.getByText(/Pagaste la mensualidad de octubre 2026/)).toBeInTheDocument()
     expect(fees.syncFeeCheckout).toHaveBeenCalledWith('chk-1')
-    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/familia?hijo=kid&dojo=dojo-1&ver=pagos')
+    expect(screen.getByRole('link', { name: 'Volver a pagos' })).toHaveAttribute('href', '/familia?hijo=kid&dojo=dojo-1&ver=pagos')
   })
 
   it('tells the family nothing was charged when the payment failed', async () => {

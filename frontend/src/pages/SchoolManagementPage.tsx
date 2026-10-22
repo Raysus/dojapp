@@ -15,9 +15,10 @@ import {
 import { listLessonPlans } from "../services/lessonPlans.service";
 import { getDojoSchedule, type ClassSlot } from "../services/schedule.service";
 import PageHeader from "../components/ui/PageHeader";
-import { schoolBack } from "../platform/routes";
+import { getSchoolTools, SCHOOL_TOOL_GROUPS, schoolToolsPath } from "../platform/schoolTools";
 import { getMyDojos } from "../services/dojos.service";
 import { todayInChile } from "../utils/eventFormat";
+import '../styles/school-navigation.css';
 const money = (n: number) =>
   new Intl.NumberFormat("es-CL", {
     style: "currency",
@@ -1053,22 +1054,33 @@ export default function SchoolManagementPage() {
     mantenimiento: "Mantenimiento del material",
     encuestas: "Encuestas a las familias",
   };
+  const currentTool = getSchoolTools(dojoId, true).find(item => item.to === `/dojos/${dojoId}/gestion/${tool}`);
+  const currentGroup = SCHOOL_TOOL_GROUPS.find(group => group.id === currentTool?.group);
+  const relatedTools = getSchoolTools(dojoId, isProfessor).filter(item => item.group === currentGroup?.id);
   return (
     <div className="stack" key={`${dojoId}:${tool}`}>
       <PageHeader
         title={titles[tool] ?? "Gestión de la escuela"}
-        back={schoolBack(dojoId)}
+        subtitle={currentGroup?.label}
       />
-      <nav className="actionBar" aria-label="Herramientas de gestión">
-        {Object.entries(titles).filter(([key]) => isProfessor || !['sedes', 'documentos', 'encuestas'].includes(key)).map(([key, title]) => (
-          <Link
-            key={key}
-            className={`button ${key === tool ? "" : "secondary"}`}
-            to={`/dojos/${dojoId}/gestion/${key}`}
-          >
-            {title}
-          </Link>
-        ))}
+      <nav className="schoolRelated" aria-label="Navegación de herramientas de la escuela">
+        <Link className="schoolRelatedBack" to={schoolToolsPath(dojoId, currentGroup?.id)}>
+          ← {currentGroup ? `Volver a ${currentGroup.label.toLowerCase()}` : 'Todas las herramientas'}
+        </Link>
+        {currentGroup && relatedTools.length ? (
+          <details className="schoolRelatedMenu" key={`${dojoId}:${tool}`}>
+            <summary>Otras herramientas de {currentGroup.label.toLowerCase()}</summary>
+            <ul>
+              {relatedTools.map(item => (
+                <li key={item.key}>
+                  <Link to={item.to} aria-current={item.key === currentTool?.key ? 'page' : undefined}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </nav>
       {tool === "ciclos" ? (
         <Cycles dojoId={dojoId} />

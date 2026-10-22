@@ -5,7 +5,7 @@ import { titleForPath } from '../hooks/useDocumentTitle';
 import { useMyAvatar } from '../hooks/useMyAvatar';
 import { useCurrentDojo } from '../platform/currentDojo';
 import { IconBack, IconBrand } from './icons';
-import { isRootPath, parentPathFor } from './mobileTabBar.utils';
+import { defaultRouteFor, isRootPath, navigationRoleFor, parentPathFor } from './mobileTabBar.utils';
 import { initialsOf } from './initials';
 
 export default function MobileTopBar() {
@@ -18,7 +18,12 @@ export default function MobileTopBar() {
   if (!user) return null;
 
   const { pathname, search } = location;
-  const root = isRootPath(user.role, pathname, { dojoId: currentDojo?.id });
+  const navigationRole = navigationRoleFor(user.role, pathname);
+  const familyContext = navigationRole === 'GUARDIAN' && ['PROFESSOR', 'STUDENT'].includes(user.role);
+  const ownHome = user.role === 'PROFESSOR' && currentDojo?.id
+    ? `/professor/dojos/${currentDojo.id}`
+    : defaultRouteFor(user.role);
+  const root = isRootPath(navigationRole, pathname, { dojoId: currentDojo?.id });
   const title = titleForPath(pathname, search) ?? APP_NAME;
   const inDojo =
     user.role === 'PROFESSOR' &&
@@ -29,7 +34,7 @@ export default function MobileTopBar() {
   const goBack = () => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) navigate(-1);
-    else navigate(parentPathFor(user.role, pathname), { replace: true });
+    else navigate(parentPathFor(navigationRole, pathname, search), { replace: true });
   };
 
   return (
@@ -45,10 +50,22 @@ export default function MobileTopBar() {
           </button>
         )}
 
-        <div className="mobileTopBar-titles">
-          {subtitle ? <span className="mobileTopBar-kicker">{subtitle}</span> : null}
-          <span className="mobileTopBar-title">{title}</span>
-        </div>
+        {familyContext ? (
+          <Link className="mobileTopBar-titles shellMobileSchool shellMobileContextReturn" to={ownHome}>
+            <span className="mobileTopBar-kicker">{user.role === 'PROFESSOR' ? 'Volver a mi escuela' : 'Volver a mi entrenamiento'}</span>
+            <span className="mobileTopBar-title">{title}</span>
+          </Link>
+        ) : inDojo ? (
+          <Link className="mobileTopBar-titles shellMobileSchool" to="/professor" aria-label={`Cambiar escuela: ${subtitle}`}>
+            <span className="mobileTopBar-kicker">{subtitle} <span aria-hidden="true">⌄</span></span>
+            <span className="mobileTopBar-title">{title}</span>
+          </Link>
+        ) : (
+          <div className="mobileTopBar-titles">
+            {subtitle ? <span className="mobileTopBar-kicker">{subtitle}</span> : null}
+            <span className="mobileTopBar-title">{title}</span>
+          </div>
+        )}
 
         {pathname !== '/account' ? (
           <Link

@@ -21,7 +21,7 @@
       },
       {
         "title": "Después de crearla",
-        "text": "Al entrar verás «Pon en marcha tu escuela» en el Inicio, con los primeros pasos: el horario, la mensualidad, tu primer alumno y la página pública. Cada paso te lleva a su pantalla y la lista desaparece cuando terminas.",
+        "text": "En Más → Configuración inicial verás los primeros pasos: el horario, la mensualidad, tu primer alumno y la página pública. Si todavía no tienes alumnos u horario, también verás el acceso «Prepara tu escuela» en Inicio. Cada paso te lleva a su pantalla.",
         "notes": [
           "Si el nombre ya existe en Dojirapp, agrégale la comuna o ciudad, por ejemplo «Kaizen Ñuñoa».",
           "Solo aparecen las artes marciales que ya tienen sus grados cargados. Si no está la tuya, escríbenos."
@@ -38,7 +38,7 @@
       {
         "title": "Paso a paso",
         "steps": [
-          "En el Inicio, toca «Horario» en Accesos rápidos (o ve a Escuela → Clases → Horario).",
+          "Abre Clases → Horario y grupos.",
           "En «Agregar clase», elige el día, escribe el nombre (por ejemplo «Niños» o «Adultos») y la hora de inicio. La hora de término es opcional.",
           "Toca «Agregar al horario». Repite con cada clase de la semana."
         ]
@@ -52,7 +52,7 @@
         "notes": [
           "En la página pública de la escuela, si la publicas.",
           "Para los alumnos, en la pestaña «Clases»; para los apoderados, como «Próxima clase».",
-          "En tu Inicio, como «Hoy: …».",
+          "En Inicio, en el resumen del horario habitual y en la preparación de tu próxima clase.",
           "Mientras no haya clases en el horario, la asistencia funciona como una sola lista por día."
         ]
       }
@@ -67,7 +67,7 @@
       {
         "title": "La mensualidad general",
         "steps": [
-          "Ve a Escuela → Gestión → Mensualidades.",
+          "Ve a Finanzas → Mensualidades y pagos.",
           "En «¿Cuánto cuesta la mensualidad?», escribe el monto en pesos, sin puntos (por ejemplo 30000).",
           "Toca «Guardar mensualidad». Todos los alumnos quedan con esa mensualidad."
         ]
@@ -90,7 +90,7 @@
       },
       {
         "title": "Marcar lo pagado",
-        "text": "Los pagos por transferencia o en efectivo se marcan en la Caja (Escuela → Gestión → Caja) con «Marcar cobrado». Si conectas Mercado Pago, los pagos en línea quedan marcados solos."
+        "text": "Los pagos por transferencia o en efectivo se marcan en la Caja (Finanzas → Caja) con «Marcar cobrado». Si conectas Mercado Pago, los pagos en línea quedan marcados solos."
       },
       {
         "title": "Quién puede hacerlo",
@@ -178,7 +178,7 @@
       {
         "title": "Paso a paso",
         "steps": [
-          "En la pestaña Escuela, toca «Equipo».",
+          "Abre Más → Administración → Equipo docente.",
           "Toca «+ Instructor», escribe su nombre y correo, y toca «Agregar al equipo».",
           "Le llega un correo para crear su contraseña, válido por 7 días. Si ya da clases en otra escuela con Dojirapp, usa ese mismo correo: verá las dos escuelas en su panel."
         ]
@@ -244,17 +244,17 @@
     "sections": [
       {
         "title": "Requisitos de cada grado",
-        "text": "En Escuela → Alumnos → Grados pones, para cada grado, los meses, clases, edad o tiras que pides. Deja en blanco lo que no pidas y toca «Guardar requisitos»."
+        "text": "En Clases → Grados y requisitos pones, para cada grado, los meses, clases, edad o tiras que pides. Deja en blanco lo que no pidas y toca «Guardar requisitos»."
       },
       {
         "title": "Quién está listo",
-        "text": "En los planes Honbu y Red, la app marca «Listo» a quien cumple los requisitos del grado, tiene al menos 70% de asistencia y 80% del material. Lo ves en el filtro «Listos» de Alumnos y en tu Inicio."
+        "text": "En los planes Honbu y Red, la app marca «Listo» a quien cumple los requisitos del grado, tiene al menos 70% de asistencia y 80% del material. Lo ves en el filtro «Listos» de Alumnos."
       },
       {
         "title": "Llamar a examen y registrar el resultado",
         "steps": [
           "En la ficha del alumno, toca «Llamar a examen (siguiente grado)». Si tienen avisos activados, al alumno y a sus apoderados les llega una notificación.",
-          "El día del examen, ve a Escuela → Alumnos → Examen. Ahí están los convocados.",
+          "El día del examen, ve a Clases → Exámenes. Ahí están los convocados.",
           "Opcional: toca «Pauta» para poner notas de 1,0 a 7,0 y un comentario.",
           "Toca «Aprobó», «No aprobó» o «Aplazó». Si aprueba, sube de grado y se emite su diploma."
         ]
@@ -274,7 +274,7 @@
       {
         "title": "Paso a paso",
         "steps": [
-          "Ve a Escuela → Gestión → Página pública.",
+          "Ve a Más → Comunicación → Página pública.",
           "En «Lo que se ve», cuenta quiénes son y agrega dirección, comuna, WhatsApp, correo o Instagram. El nombre, el estilo y el horario salen de la escuela; los precios nunca se muestran.",
           "Marca «Recibir solicitudes de clase de prueba» si quieres recibirlas, y «Publicar la página».",
           "Toca «Guardar». Arriba aparece el enlace y el botón «Compartir enlace»."
@@ -307,7 +307,7 @@
       },
       {
         "title": "Revisar quién falta",
-        "text": "En Escuela → Comunicación → Autorizaciones ves cuántos alumnos respondieron todo, y la tarjeta «Antes de publicar fotos o videos» con quienes no pueden aparecer en redes. Puedes filtrar por pendientes y exportar a CSV."
+        "text": "En Más → Alumnos y familias → Autorizaciones ves cuántos alumnos respondieron todo, y la tarjeta «Antes de publicar fotos o videos» con quienes no pueden aparecer en redes. Puedes filtrar por pendientes y exportar a CSV."
       },
       {
         "title": "Registrar una autorización en papel",
@@ -333,7 +333,7 @@
       {
         "title": "Pagar o cambiar de plan",
         "steps": [
-          "En la pestaña Escuela, toca «Plan», o toca el plan en tu Inicio.",
+          "Abre Más → Administración → Plan de Dojirapp.",
           "Toca «Elegir este plan» (o «Cambiar a este plan»).",
           "Escribe el correo con el que entras a Mercado Pago. Tiene que ser el mismo, o el pago no pasa.",
           "Toca «Ir a Mercado Pago» y paga. Se cobra el primer mes hoy y luego cada mes de forma automática."
@@ -397,8 +397,8 @@
       {
         "title": "Dónde se ve",
         "notes": [
-          "Alumnos: en la pestaña «Clases», en «Tu mensualidad», con cada mes «Pagada», «Pendiente» o «Vencida».",
-          "Apoderados: en «Mi familia → Pagos», seleccionando el hijo y la escuela."
+          "Alumnos: en Gestiones → Pagos, con cada mes «Pagada», «Pendiente» o «Vencida».",
+          "Apoderados: en Mi familia → Gestiones → Pagos, seleccionando el hijo y la escuela."
         ]
       },
       {

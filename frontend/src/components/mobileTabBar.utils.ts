@@ -57,8 +57,64 @@ const ACCOUNT_TAB: TabItem = {
   match: pathname => pathname === '/account',
 };
 
-const DOJO_TOOL_ROUTE =
-  /^\/dojos\/[^/]+\/(horario|seguimiento|grados|torneos|libreta|planes-de-clase|exams|consents|finance|mensualidades|pagina|plan|stats|contents)(\/|$)/;
+const FAMILY_VIEWS = {
+  inicio: ['resumen'],
+  clases: ['clases', 'agenda', 'material'],
+  progreso: ['progreso', 'evaluacion', 'informes'],
+  gestiones: ['pagos', 'firmas', 'documentos', 'encuestas'],
+} as const;
+
+export function familyNavigationGroup(search = ''): keyof typeof FAMILY_VIEWS {
+  const view = queryParam(search, 'ver') ?? 'resumen';
+  return (Object.keys(FAMILY_VIEWS) as Array<keyof typeof FAMILY_VIEWS>).find(group =>
+    (FAMILY_VIEWS[group] as readonly string[]).includes(view),
+  ) ?? 'inicio';
+}
+
+/** Keep the selected child and school when changing family sections in either shell. */
+export function tabDestination(tab: Pick<TabItem, 'to'>, pathname: string, search = ''): string {
+  if (!pathname.startsWith('/familia') || !tab.to.startsWith('/familia')) return tab.to;
+  const [path, query = ''] = tab.to.split('?');
+  const target = new URLSearchParams(query);
+  const current = new URLSearchParams(search);
+  const familyContent = /^\/familia\/hijos\/([^/]+)\/dojos\/([^/]+)\//.exec(pathname);
+  for (const key of ['hijo', 'dojo']) {
+    const pathValue = familyContent?.[key === 'hijo' ? 1 : 2];
+    let decodedPathValue = pathValue;
+    try {
+      if (pathValue) decodedPathValue = decodeURIComponent(pathValue);
+    } catch {
+      // A malformed deep link must not prevent the shell from rendering.
+    }
+    const value = current.get(key) ?? decodedPathValue;
+    if (value) target.set(key, value);
+  }
+  return target.size ? `${path}?${target}` : path;
+}
+
+/** This selects links only; the authenticated role and permissions remain unchanged. */
+export function navigationRoleFor(role: string, pathname: string): string {
+  return pathname === '/familia' || pathname.startsWith('/familia/') ? 'GUARDIAN' : role;
+}
+
+function professorNavigationGroup(pathname: string): 'clases' | 'alumnos' | 'finanzas' | 'herramientas' {
+  const route = /^\/dojos\/[^/]+\/([^/]+)(?:\/([^/]+))?/.exec(pathname);
+  if (route) {
+    const [, section, tool] = route;
+    if (['attendance', 'horario', 'planes-de-clase', 'contents', 'exams', 'grados'].includes(section)) return 'clases';
+    if (['students', 'inscripciones', 'importar-alumnos', 'seguimiento', 'consents'].includes(section)) return 'alumnos';
+    if (['finance', 'mensualidades'].includes(section)) return 'finanzas';
+    if (section === 'gestion') {
+      if (tool === 'presupuestos') return 'finanzas';
+      if (['documentos', 'seguimiento'].includes(tool)) return 'alumnos';
+      if (['grupos', 'ciclos'].includes(tool)) return 'clases';
+    }
+  }
+  if (/^\/professor\/dojos\/[^/]+\/(clases|material|eventos)$/.test(pathname) || pathname === '/professor/attendance') return 'clases';
+  if (/^\/professor\/dojos\/[^/]+\/alumnos$/.test(pathname)) return 'alumnos';
+  if (/^\/professor\/dojos\/[^/]+\/finanzas$/.test(pathname)) return 'finanzas';
+  return 'herramientas';
+}
 
 export const ADMIN_SECTIONS = ['catalog', 'users', 'content', 'billing', 'monitoring'] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -75,16 +131,10 @@ export function getTabsForRole(role: string, options: TabOptions = {}): TabItem[
     return [
       { to: '/student', label: 'Inicio', icon: 'home', match: pathname => pathname === '/student' },
       {
-        to: '/student/material',
-        label: 'Material',
-        icon: 'book',
-        match: pathname => pathname === '/student/material',
-      },
-      {
         to: '/student/clases',
         label: 'Clases',
         icon: 'calendar',
-        match: pathname => pathname === '/student/clases',
+        match: pathname => pathname === '/student/clases' || pathname === '/student/material' || /^\/dojos\/[^/]+\/contents\//.test(pathname),
       },
       {
         to: '/student/progreso',
@@ -92,7 +142,12 @@ export function getTabsForRole(role: string, options: TabOptions = {}): TabItem[
         icon: 'medal',
         match: pathname => pathname === '/student/progreso',
       },
-      ACCOUNT_TAB,
+      {
+        to: '/student/gestiones',
+        label: 'Gestiones',
+        icon: 'grid',
+        match: pathname => ['/student/gestiones', '/student/encuestas', '/student/autorizaciones', '/pago-mensualidad'].includes(pathname),
+      },
     ];
   }
 
@@ -100,19 +155,30 @@ export function getTabsForRole(role: string, options: TabOptions = {}): TabItem[
     return [
       {
         to: '/familia',
-        label: 'Familia',
-        icon: 'family',
+        label: 'Inicio',
+        icon: 'home',
         match: (pathname, _hash, search) =>
-          pathname === '/familia' && queryParam(search, 'ver') !== 'firmas',
+          pathname === '/familia' && familyNavigationGroup(search) === 'inicio',
       },
       {
-        to: '/familia?ver=firmas',
-        label: 'Firmas',
-        icon: 'signature',
+        to: '/familia?ver=clases',
+        label: 'Clases',
+        icon: 'calendar',
         match: (pathname, _hash, search) =>
-          pathname === '/familia' && queryParam(search, 'ver') === 'firmas',
+          (pathname === '/familia' && familyNavigationGroup(search) === 'clases') || /^\/familia\/hijos\//.test(pathname),
       },
-      ACCOUNT_TAB,
+      {
+        to: '/familia?ver=progreso',
+        label: 'Progreso',
+        icon: 'medal',
+        match: (pathname, _hash, search) => pathname === '/familia' && familyNavigationGroup(search) === 'progreso',
+      },
+      {
+        to: '/familia?ver=pagos',
+        label: 'Gestiones',
+        icon: 'grid',
+        match: (pathname, _hash, search) => (pathname === '/familia' && familyNavigationGroup(search) === 'gestiones') || pathname === '/pago-mensualidad',
+      },
     ];
   }
 
@@ -141,31 +207,32 @@ export function getTabsForRole(role: string, options: TabOptions = {}): TabItem[
     return [
       { to: base, label: 'Inicio', icon: 'home', match: pathname => pathname === base },
       {
+        to: `${base}/clases`,
+        label: 'Clases',
+        icon: 'calendar',
+        match: pathname => professorNavigationGroup(pathname) === 'clases',
+      },
+      {
         to: `${base}/alumnos`,
         label: 'Alumnos',
         icon: 'users',
-        match: pathname =>
-          pathname === `${base}/alumnos` || /^\/dojos\/[^/]+\/students\//.test(pathname),
+        match: pathname => professorNavigationGroup(pathname) === 'alumnos',
       },
       {
-        to: `/dojos/${dojoId}/attendance`,
-        label: 'Asistencia',
-        icon: 'check',
-        match: pathname =>
-          pathname === '/professor/attendance' || /^\/dojos\/[^/]+\/attendance$/.test(pathname),
+        to: `${base}/finanzas`,
+        label: 'Finanzas',
+        icon: 'wallet',
+        match: pathname => professorNavigationGroup(pathname) === 'finanzas',
       },
       {
         to: `${base}/herramientas`,
-        label: 'Escuela',
+        label: 'Más',
         icon: 'grid',
         match: pathname =>
-          pathname === '/professor' ||
-          pathname === `${base}/herramientas` ||
-          pathname === `${base}/material` ||
-          pathname === `${base}/eventos` ||
-          DOJO_TOOL_ROUTE.test(pathname),
+          pathname !== base &&
+          (/^\/(?:professor\/)?dojos\//.test(pathname) || pathname === '/professor') &&
+          professorNavigationGroup(pathname) === 'herramientas',
       },
-      ACCOUNT_TAB,
     ];
   }
 
@@ -199,7 +266,7 @@ export function isTabActive(tab: TabItem, pathname: string, hash = '', search = 
 export function isRootPath(role: string, pathname: string, options: TabOptions = {}): boolean {
   if (pathname === '/account') return true;
   if (role === 'PROFESSOR' && pathname === '/professor') return true;
-  return getTabsForRole(role, options).some(tab => tab.to.split(/[?#]/)[0] === pathname);
+  return getTabsForRole(navigationRoleFor(role, pathname), options).some(tab => tab.to.split(/[?#]/)[0] === pathname);
 }
 
 export function defaultRouteFor(role?: string): string {
@@ -211,7 +278,10 @@ export function defaultRouteFor(role?: string): string {
 }
 
 /** Where the back button goes when there is no in-app history (deep link or push notice). */
-export function parentPathFor(role: string, pathname: string): string {
+export function parentPathFor(role: string, pathname: string, search = ''): string {
+  if (navigationRoleFor(role, pathname) === 'GUARDIAN' && pathname.startsWith('/familia/')) {
+    return tabDestination({ to: '/familia?ver=material' }, pathname, search);
+  }
   const dojoTool = /^\/dojos\/([^/]+)\/torneos\/[^/]+$/.exec(pathname);
   if (dojoTool) return `/dojos/${dojoTool[1]}/torneos`;
   const dojoRoute = /^\/(?:professor\/)?dojos\/([^/]+)\/([^/]+)/.exec(pathname);
@@ -219,11 +289,11 @@ export function parentPathFor(role: string, pathname: string): string {
     const [, dojoId, section] = dojoRoute;
     const base = `/professor/dojos/${dojoId}`;
     if (section === 'students') return `${base}/alumnos`;
-    if (section === 'contents') return `${base}/material`;
-    if (section === 'attendance' || pathname.startsWith('/professor/')) return base;
-    return `${base}/herramientas`;
+    if (pathname.startsWith('/professor/')) return base;
+    return `${base}/${professorNavigationGroup(pathname)}`;
   }
   if (dojoRoute && role === 'STUDENT' && dojoRoute[2] === 'contents') return '/student/material';
+  if (role === 'STUDENT' && pathname === '/student/autorizaciones') return '/student/gestiones';
   if (pathname.startsWith('/student/')) return '/student';
   return defaultRouteFor(role);
 }

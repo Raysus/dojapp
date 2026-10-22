@@ -1,0 +1,74 @@
+.familyNavigation {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.familyNavigation-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.familyNavigation-sections a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.familyNavigation-sections a.is-active {
+  border-bottom-color: var(--gold);
+  color: var(--text);
+}
+
+.familyNavigation-badge {
+  min-width: 20px;
+  border-radius: 20px;
+  padding: 2px 5px;
+  background: var(--gold);
+  color: #181818;
+  font-size: 12px;
+}
+
+.familyNavigation-select {
+  display: none;
+}
+
+.familyNavigation a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.familyNavigation-context {
+  align-items: end;
+}
+
+.familyNavigation-context .fieldLabel,
+.familyNavigation-content,
+.familyNavigation-content > * {
+  min-width: 0;
+}
+
+.familyNavigation-contentHeading {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .familyNavigation-sections {
+    display: none;
+  }
+
+  .familyNavigation-select {
+    display: grid;
+    gap: 6px;
+  }
+}

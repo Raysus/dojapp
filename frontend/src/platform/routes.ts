@@ -3,9 +3,9 @@ export function professorDojoPath(dojoId: string): string {
   return `/professor/dojos/${dojoId}`;
 }
 
-/** The "Escuela" tab, where every school tool is opened from. */
+/** The grouped tools directory in the sensei's "Más" area. */
 export function schoolBack(dojoId: string | undefined): { to: string; label: string } {
   return dojoId
-    ? { to: `${professorDojoPath(dojoId)}/herramientas`, label: 'Escuela' }
+    ? { to: `${professorDojoPath(dojoId)}/herramientas`, label: 'Herramientas' }
     : { to: '/professor', label: 'Escuelas' };
 }

@@ -200,6 +200,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     calledAt: Date
     notes: string | null
     targetGrade: { name: string } | null
+    theoryRequired?: boolean
   }) {
     try {
       if (!(await this.ensureKeys())) return
@@ -227,7 +228,10 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         await this.deliver(
           call.userId,
           stamp,
-          examNotice(base),
+          {
+            ...examNotice(base),
+            ...(call.theoryRequired ? { url: '/student/progreso?ver=evaluacion' } : {}),
+          },
           audience.devices.get(call.userId) ?? [],
         )
       }
@@ -240,7 +244,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           `${stamp}:${link.guardianId}`,
           {
             ...examNotice({ ...base, childName: link.student.name }),
-            url: `/familia?hijo=${call.userId}&dojo=${call.dojoId}&ver=progreso`,
+            url: `/familia?hijo=${call.userId}&dojo=${call.dojoId}&ver=${call.theoryRequired ? 'evaluacion' : 'progreso'}`,
           },
           audience.devices.get(link.guardianId) ?? [],
         )
@@ -295,8 +299,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
               body: 'Tienes un informe de progreso disponible. Entra para consultarlo.',
               url:
                 id === report.studentId
-                  ? '/student/progreso'
-                  : `/familia?hijo=${report.studentId}&dojo=${report.dojoId}&ver=progreso`,
+                  ? '/student/progreso?ver=informes'
+                  : `/familia?hijo=${report.studentId}&dojo=${report.dojoId}&ver=informes`,
             },
             audience.devices.get(id) ?? [],
           )

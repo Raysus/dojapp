@@ -49,15 +49,18 @@ import MyFeeCard from './MyFeeCard';
 import ClassRequestsCard from './ClassRequestsCard';
 import MyTournamentCalls from './tournament/MyTournamentCalls';
 import { pendingDue } from '../platform/fees';
-import { ActionRow, SectionTabs, SectionTitle, Tile, TileGroup } from './AppUi';
+import { ActionRow, SectionTitle, Tile, TileGroup } from './AppUi';
+import FamilyNavigation from './FamilyNavigation';
 
-type Section = 'inicio' | 'material' | 'clases' | 'progreso' | 'encuestas';
+type Section = 'inicio' | 'material' | 'clases' | 'progreso' | 'gestiones' | 'encuestas';
+type StudentArea = 'inicio' | 'clases' | 'progreso' | 'gestiones';
 
 const SECTION_PATH: Record<Section, string> = {
   inicio: '/student',
   material: '/student/material',
   clases: '/student/clases',
   progreso: '/student/progreso',
+  gestiones: '/student/gestiones',
   encuestas: '/student/encuestas',
 };
 
@@ -66,6 +69,7 @@ const SECTION_LABEL: Record<Section, string> = {
   material: 'Material',
   clases: 'Clases',
   progreso: 'Progreso',
+  gestiones: 'Gestiones',
   encuestas: 'Encuestas',
 };
 
@@ -85,6 +89,7 @@ function sectionFromPath(pathname: string): Section | null {
 }
 
 type DashboardData = {
+  dojos: { dojoId: string; dojoName: string }[];
   items: StudentContentsByDojo[];
   eventBlocks: StudentEventsByDojo[];
   stats: StudentStatsByDojo[];
@@ -298,7 +303,7 @@ function HomeSection({ data }: { data: DashboardData }) {
             ) : null}
             {examCall ? (
               <ActionRow
-                to={SECTION_PATH.progreso}
+                to={`${SECTION_PATH.progreso}?ver=evaluacion`}
                 icon={<IconMedal />}
                 tone="gold"
                 title="Estás llamado a examen"
@@ -311,7 +316,7 @@ function HomeSection({ data }: { data: DashboardData }) {
             ) : null}
             {feeDue ? (
               <ActionRow
-                to={SECTION_PATH.clases}
+                to={SECTION_PATH.gestiones}
                 icon={<IconWallet />}
                 tone={feeDue.overdue ? 'strike' : undefined}
                 title={`${feeDue.label} · ${feeDue.overdue ? 'vencido' : 'por pagar'}`}
@@ -384,16 +389,10 @@ function HomeSection({ data }: { data: DashboardData }) {
           badge={data.consentPending || null}
         />
         <Tile
-          to={SECTION_PATH.clases}
-          icon={<IconCalendar />}
-          label="Clases"
-          hint="Horario y eventos"
-        />
-        <Tile
-          to={SECTION_PATH.progreso}
-          icon={<IconMedal />}
-          label="Libreta"
-          hint="Grados y torneos"
+          to={SECTION_PATH.gestiones}
+          icon={<IconWallet />}
+          label="Gestiones"
+          hint="Pagos y documentos"
         />
         {data.childCount ? (
           <Tile to="/familia" icon={<IconFamily />} label="Mi familia" hint="Tus hijos" />
@@ -448,15 +447,7 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
   const withSlots = data.schedule.filter(block => block.slots.length);
   const multi = new Set([...data.schedule, ...data.eventBlocks].map(b => b.dojoId)).size > 1;
   const events = data.eventBlocks.filter(block => block.events.length);
-  const feeCards = data.fees.map(fee => (
-    <MyFeeCard
-      key={`fee-${fee.dojoId}`}
-      fee={fee}
-      studentId={studentId}
-      title={data.fees.length > 1 ? `Pagos · ${fee.dojoName}` : 'Tus pagos'}
-    />
-  ));
-  if (!withSlots.length && !events.length && !feeCards.length) {
+  if (!withSlots.length && !events.length) {
     return (
       <div className="stack"><MyTournamentCalls /><EmptyState
         icon={<IconCalendar />}
@@ -483,7 +474,6 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
           title={multi ? `Próximos eventos · ${block.dojoName}` : 'Próximos eventos'}
         />
       ))}
-      {feeCards}
     </>
   );
 }
@@ -596,6 +586,13 @@ export default function StudentDashboard() {
   const { user } = useAuth();
   const userId = user?.sub ?? '';
   const section = sectionFromPath(location.pathname) ?? 'inicio';
+  const area: StudentArea = section === 'material' ? 'clases' : section === 'encuestas' ? 'gestiones' : section;
+  const requestedView = new URLSearchParams(location.search).get('ver');
+  const view = section === 'material' ? 'material'
+    : section === 'encuestas' ? 'encuestas'
+    : area === 'progreso' ? (requestedView === 'evaluacion' || requestedView === 'informes' ? requestedView : 'avance')
+    : area === 'gestiones' ? (requestedView === 'documentos' || requestedView === 'encuestas' ? requestedView : 'pagos')
+    : 'horario';
   const cachedData = cache?.userId === userId ? cache.data : null;
   const [data, setData] = useState<DashboardData | null>(cachedData);
   const [loading, setLoading] = useState(!cachedData);
@@ -622,7 +619,13 @@ export default function StudentDashboard() {
         ]);
 
         if (!mounted) return;
+        const dojos = new Map<string, { dojoId: string; dojoName: string }>();
+        for (const dojo of profile?.dojos ?? []) dojos.set(dojo.id, { dojoId: dojo.id, dojoName: dojo.name });
+        for (const block of [...contents, ...s, ...upcoming, ...mySchedule, ...fees]) {
+          dojos.set(block.dojoId, { dojoId: block.dojoId, dojoName: block.dojoName });
+        }
         const next: DashboardData = {
+          dojos: [...dojos.values()],
           items: contents,
           eventBlocks: upcoming,
           stats: s,
@@ -677,25 +680,33 @@ export default function StudentDashboard() {
   }
   if (!data) return null;
 
-  const tabs = (
-    <div className="desktopOnly">
-      <SectionTabs
-        label="Secciones del alumno"
-        items={(Object.keys(SECTION_PATH) as Section[]).map(key => ({
-          to: SECTION_PATH[key],
-          label: SECTION_LABEL[key],
-          active: key === section,
-        }))}
-      />
-    </div>
+  const sections = area === 'clases' ? [
+    { to: SECTION_PATH.clases, label: 'Horario y actividades', active: view === 'horario' },
+    { to: SECTION_PATH.material, label: 'Material de estudio', active: view === 'material' },
+  ] : area === 'progreso' ? [
+    { to: SECTION_PATH.progreso, label: 'Mi avance', active: view === 'avance' },
+    { to: `${SECTION_PATH.progreso}?ver=evaluacion`, label: 'Evaluación', active: view === 'evaluacion' },
+    { to: `${SECTION_PATH.progreso}?ver=informes`, label: 'Informes', active: view === 'informes' },
+  ] : area === 'gestiones' ? [
+    { to: SECTION_PATH.gestiones, label: 'Pagos', active: view === 'pagos' },
+    { to: '/student/autorizaciones', label: 'Autorizaciones', active: false, badge: data.consentPending || undefined },
+    { to: `${SECTION_PATH.gestiones}?ver=documentos`, label: 'Documentos', active: view === 'documentos' },
+    { to: SECTION_PATH.encuestas, label: 'Encuestas', active: view === 'encuestas' },
+  ] : [];
+  const navigation = (
+    <FamilyNavigation
+      label={`Opciones de ${SECTION_LABEL[area].toLowerCase()}`}
+      sections={sections}
+    />
   );
 
-  if (!data.items.length && !data.eventBlocks.length && !data.stats.length) {
+  if (section === 'inicio' && !data.items.length && !data.eventBlocks.length && !data.stats.length) {
     return (
       <div className="screen">
         <div className="desktopOnly">
           <PageHeader title="Mi entrenamiento" />
         </div>
+        {navigation}
         <EmptyState
           icon={<IconDojo />}
           title={data.hasMembership ? 'Sin contenidos disponibles' : 'Sin escuela asignada'}
@@ -735,14 +746,50 @@ export default function StudentDashboard() {
   return (
     <div className="screen">
       <div className="desktopOnly">
-        <PageHeader title={section === 'inicio' ? 'Mi entrenamiento' : SECTION_LABEL[section]} />
+        <PageHeader title={area === 'inicio' ? 'Mi entrenamiento' : SECTION_LABEL[area]} />
       </div>
-      {tabs}
-      {section === 'inicio' ? <>{data.stats.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /><Link className="button secondary" to={SECTION_PATH.encuestas}>Encuestas de tu escuela</Link></> : null}
-      {section === 'material' ? <MaterialSection data={data} /> : null}
-      {section === 'encuestas' ? data.stats.map(s => <div className="stack" key={s.dojoId}><h2>{s.dojoName}</h2><FamilySurveys dojoId={s.dojoId} /></div>) : null}
-      {section === 'clases' ? <><ClassesSection data={data} studentId={userId} />{data.stats.map(s=><div className="stack" key={s.dojoId}><GroupChangeCard dojoId={s.dojoId} studentId={userId} /><StudentDocuments dojoId={s.dojoId} studentId={userId} /></div>)}</> : null}
-      {section === 'progreso' ? <><ProgressSection data={data} />{data.stats.map(s=><div key={s.dojoId}>{data.stats.length > 1 ? <h3>{s.dojoName}</h3> : null}<LearningGoals dojoId={s.dojoId} studentId={userId}/><ExamReadiness dojoId={s.dojoId} studentId={userId}/><ExamTheoryPanel dojoId={s.dojoId} studentId={userId}/><FamilyReports dojoId={s.dojoId} studentId={userId}/></div>)}</> : null}
+      {navigation}
+      <div className="stack familyNavigation-content">
+        {area === 'inicio' ? <>{data.dojos.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
+        {area === 'clases' && view === 'material' ? <MaterialSection data={data} /> : null}
+        {area === 'clases' && view === 'horario' ? <>
+          <ClassesSection data={data} studentId={userId} />
+          {data.dojos.map(s => <GroupChangeCard key={s.dojoId} dojoId={s.dojoId} studentId={userId} />)}
+        </> : null}
+        {area === 'progreso' && view === 'avance' ? <>
+          <ProgressSection data={data} />
+          {data.dojos.map(s => <div className="stack" key={s.dojoId}>
+            {data.dojos.length > 1 ? <h3>{s.dojoName}</h3> : null}
+            <LearningGoals dojoId={s.dojoId} studentId={userId}/>
+          </div>)}
+        </> : null}
+        {area === 'progreso' && view === 'evaluacion' ? <>
+          <h2 className="familyNavigation-contentHeading">Preparación y evaluación</h2>
+          {data.dojos.map(s => <div className="stack" key={s.dojoId}>
+            {data.dojos.length > 1 ? <h3>{s.dojoName}</h3> : null}
+            <ExamReadiness dojoId={s.dojoId} studentId={userId}/>
+            <ExamTheoryPanel dojoId={s.dojoId} studentId={userId}/>
+          </div>)}
+        </> : null}
+        {area === 'progreso' && view === 'informes' ? data.dojos.map(s => <div className="stack" key={s.dojoId}>
+          {data.dojos.length > 1 ? <h3>{s.dojoName}</h3> : null}
+          <FamilyReports dojoId={s.dojoId} studentId={userId}/>
+        </div>) : null}
+        {area === 'gestiones' && view === 'pagos' ? <>
+          <h2 className="familyNavigation-contentHeading">Pagos</h2>
+          {data.fees.length ? data.fees.map(fee => <MyFeeCard key={fee.dojoId} fee={fee} studentId={userId} title={data.fees.length > 1 ? `Pagos · ${fee.dojoName}` : 'Tus pagos'} />)
+            : <p className="emptyHint">Tu escuela aún no tiene cobros configurados para ti.</p>}
+        </> : null}
+        {area === 'gestiones' && view === 'documentos' ? data.dojos.map(s => <div className="stack" key={s.dojoId}>
+          {data.dojos.length > 1 ? <h3>{s.dojoName}</h3> : null}
+          <StudentDocuments dojoId={s.dojoId} studentId={userId}/>
+        </div>) : null}
+        {area === 'gestiones' && view === 'encuestas' ? data.dojos.map(s => <div className="stack" key={s.dojoId}>
+          {data.dojos.length > 1 ? <h2>{s.dojoName}</h2> : null}
+          <FamilySurveys dojoId={s.dojoId}/>
+        </div>) : null}
+        {!data.dojos.length && area !== 'inicio' && !(area === 'gestiones' && view === 'pagos') ? <p className="emptyHint">Cuando tu profesor te vincule a una escuela, verás aquí su información.</p> : null}
+      </div>
     </div>
   );
 }

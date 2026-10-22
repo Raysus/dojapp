@@ -1,0 +1,198 @@
+.shellHeader .appHeader-left {
+  min-width: 0;
+  gap: 24px;
+}
+
+.shellHeader .appHeader-right {
+  min-width: 0;
+  gap: 10px;
+}
+
+.shellHeader .nav {
+  gap: 3px;
+}
+
+.shellHeader .navLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 11px;
+}
+
+.shellSchoolSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 180px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.shellContextReturn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 155px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shellSchoolSwitch > span:first-child,
+.shellAccountName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shellAccountMenu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.shellAccountMenu > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 200px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--card);
+}
+
+.shellAccountMenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shellAccountAvatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--primary-soft);
+  font-size: 11px;
+}
+
+.shellAccountAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.shellAccountPanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: min(290px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--header-height) - 24px);
+  overflow-y: auto;
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+}
+
+.shellAccountIdentity {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shellAccountPanel > a,
+.shellAccountPanel > button,
+.shellAccountTheme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  text-align: left;
+}
+
+.shellAccountPanel > button {
+  width: 100%;
+  cursor: pointer;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.shellAccountPanel > a:hover,
+.shellAccountPanel > button:hover,
+.shellSchoolSwitch:hover {
+  background: var(--primary-soft);
+}
+
+.shellAccountMenu > summary:focus-visible,
+.shellAccountPanel > a:focus-visible,
+.shellAccountPanel > button:focus-visible,
+.shellSchoolSwitch:focus-visible,
+.shellContextReturn:focus-visible,
+.shellMobileSchool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.shellMobileContextReturn .mobileTopBar-kicker {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shellMobileSchool {
+  min-height: 44px;
+  align-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 1120px) {
+  .shellHeader .appHeader-left {
+    gap: 14px;
+  }
+
+  .shellSchoolSwitch {
+    max-width: 120px;
+  }
+
+  .shellAccountName {
+    display: none;
+  }
+
+  .shellHeader .navLink {
+    padding-inline: 9px;
+  }
+}

@@ -623,7 +623,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
             }
             url = links.some((l) => l.studentId === firstDueStudent)
               ? `/familia?hijo=${firstDueStudent}&dojo=${p.dojoId}&ver=documentos`
-              : '/student/clases';
+              : '/student/gestiones?ver=documentos';
           }
           if (needed && (await this.preference(p.dojoId, p.userId)).enabled)
             await this.push.notifyDocumentRenewals(

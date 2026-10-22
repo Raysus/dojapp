@@ -11,17 +11,16 @@ describe('mobileTabBar.utils', () => {
   it('returns student tabs', () => {
     expect(getTabsForRole('STUDENT').map(tab => tab.label)).toEqual([
       'Inicio',
-      'Material',
       'Clases',
       'Progreso',
-      'Cuenta',
+      'Gestiones',
     ]);
   });
 
   it('marks only the current student section', () => {
     const tabs = getTabsForRole('STUDENT');
     const active = tabs.filter(tab => tab.match?.('/student/material'));
-    expect(active.map(tab => tab.label)).toEqual(['Material']);
+    expect(active.map(tab => tab.label)).toEqual(['Clases']);
     expect(tabs[0].match?.('/student')).toBe(true);
   });
 
@@ -35,33 +34,34 @@ describe('mobileTabBar.utils', () => {
 
   it('gives the professor per-school tabs once a school is open', () => {
     const tabs = getTabsForRole('PROFESSOR', { dojoId: 'abc' });
-    expect(tabs.map(tab => tab.label)).toEqual(['Inicio', 'Alumnos', 'Asistencia', 'Escuela', 'Cuenta']);
+    expect(tabs.map(tab => tab.label)).toEqual(['Inicio', 'Clases', 'Alumnos', 'Finanzas', 'Más']);
     expect(tabs.map(tab => tab.to)).toEqual([
       '/professor/dojos/abc',
+      '/professor/dojos/abc/clases',
       '/professor/dojos/abc/alumnos',
-      '/dojos/abc/attendance',
+      '/professor/dojos/abc/finanzas',
       '/professor/dojos/abc/herramientas',
-      '/account',
     ]);
   });
 
-  it('keeps the school tools tab active inside each tool', () => {
-    const tools = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[3];
-    expect(tools.match?.('/dojos/abc/horario')).toBe(true);
-    expect(tools.match?.('/professor/dojos/abc/eventos')).toBe(true);
+  it('keeps additional school tools separate from class operations', () => {
+    const tools = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[4];
+    expect(tools.match?.('/dojos/abc/gestion/mantenimiento')).toBe(true);
+    expect(tools.match?.('/dojos/abc/horario')).toBe(false);
+    expect(tools.match?.('/professor/dojos/abc/eventos')).toBe(false);
     expect(tools.match?.('/dojos/abc/attendance')).toBe(false);
   });
 
   it('marks attendance route active for nested dojo attendance', () => {
-    const attendanceTab = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[2];
+    const attendanceTab = getTabsForRole('PROFESSOR', { dojoId: 'abc' })[1];
     expect(attendanceTab.match?.('/dojos/abc/attendance')).toBe(true);
   });
 
-  it('gives guardians family and signatures', () => {
+  it('groups guardian sections while retaining signatures', () => {
     const tabs = getTabsForRole('GUARDIAN');
-    expect(tabs.map(tab => tab.to)).toEqual(['/familia', '/familia?ver=firmas', '/account']);
+    expect(tabs.map(tab => tab.to)).toEqual(['/familia', '/familia?ver=clases', '/familia?ver=progreso', '/familia?ver=pagos']);
     expect(tabs[0].match?.('/familia', '', '')).toBe(true);
-    expect(tabs[1].match?.('/familia', '', '?ver=firmas')).toBe(true);
+    expect(tabs[3].match?.('/familia', '', '?ver=firmas')).toBe(true);
     expect(tabs[0].match?.('/familia', '', '?ver=firmas')).toBe(false);
   });
 
@@ -91,22 +91,22 @@ describe('mobileTabBar.utils', () => {
 
   it('falls back to the school home when there is no history', () => {
     expect(parentPathFor('PROFESSOR', '/dojos/abc/horario')).toBe(
-      '/professor/dojos/abc/herramientas',
+      '/professor/dojos/abc/clases',
     );
     expect(parentPathFor('PROFESSOR', '/dojos/abc/finance')).toBe(
-      '/professor/dojos/abc/herramientas',
+      '/professor/dojos/abc/finanzas',
     );
     expect(parentPathFor('PROFESSOR', '/dojos/abc/students/s1')).toBe(
       '/professor/dojos/abc/alumnos',
     );
     expect(parentPathFor('PROFESSOR', '/dojos/abc/contents/c1')).toBe(
-      '/professor/dojos/abc/material',
+      '/professor/dojos/abc/clases',
     );
-    expect(parentPathFor('PROFESSOR', '/dojos/abc/attendance')).toBe('/professor/dojos/abc');
+    expect(parentPathFor('PROFESSOR', '/dojos/abc/attendance')).toBe('/professor/dojos/abc/clases');
     expect(parentPathFor('PROFESSOR', '/professor/dojos/abc/herramientas')).toBe(
       '/professor/dojos/abc',
     );
     expect(parentPathFor('PROFESSOR', '/dojos/abc/torneos/t1')).toBe('/dojos/abc/torneos');
-    expect(parentPathFor('STUDENT', '/student/autorizaciones')).toBe('/student');
+    expect(parentPathFor('STUDENT', '/student/autorizaciones')).toBe('/student/gestiones');
   });
 });

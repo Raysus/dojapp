@@ -1,0 +1,20 @@
+.senseiDayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 20px;
+  align-items: start;
+}
+.senseiDayGrid > * { min-width: 0; }
+.senseiHero p { margin: 8px 0 0; }
+.senseiHero .heroActions .button { white-space: normal; min-height: 44px; }
+.senseiSectionIntro h2 { margin: 0; }
+.senseiSectionIntro p { margin: 8px 0 0; max-width: 65ch; }
+.senseiPending .sectionTitle h2 { font-size: 1.15rem; }
+.senseiPending .actionRow { padding-inline: 10px; }
+.senseiSetup > summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+.senseiSetup-body { margin-top: 20px; }
+.senseiUtilities { display: flex; flex-wrap: wrap; gap: 10px; }
+.senseiUtilities > * { min-height: 44px; max-width: 100%; }
+@media (max-width: 980px) {
+  .senseiDayGrid { grid-template-columns: minmax(0, 1fr); }
+}

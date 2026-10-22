@@ -23,16 +23,20 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: '/restablecer', title: 'Nueva contraseña' },
   { match: '/admin', title: 'Administración' },
   { match: '/professor/attendance', title: 'Asistencia' },
+  { match: /^\/professor\/dojos\/[^/]+\/clases$/, title: 'Clases' },
+  { match: /^\/professor\/dojos\/[^/]+\/finanzas$/, title: 'Finanzas' },
   { match: /^\/professor\/dojos\/[^/]+\/alumnos$/, title: 'Alumnos' },
   { match: /^\/professor\/dojos\/[^/]+\/material$/, title: 'Material' },
   { match: /^\/professor\/dojos\/[^/]+\/eventos$/, title: 'Eventos' },
-  { match: /^\/professor\/dojos\/[^/]+\/herramientas$/, title: 'Escuela' },
+  { match: /^\/professor\/dojos\/[^/]+\/herramientas$/, title: 'Más herramientas' },
   { match: /^\/professor\/dojos\//, title: 'Inicio' },
   { match: '/professor', title: 'Mis escuelas' },
   { match: '/student', title: 'Inicio' },
   { match: '/student/material', title: 'Material' },
   { match: '/student/clases', title: 'Clases y eventos' },
   { match: '/student/progreso', title: 'Mi progreso' },
+  { match: '/student/gestiones', title: 'Mis gestiones' },
+  { match: '/student/encuestas', title: 'Encuestas' },
   { match: '/account', title: 'Cuenta' },
   { match: '/unauthorized', title: 'Sin permiso' },
   { match: /^\/dojos\/[^/]+\/attendance$/, title: 'Asistencia' },
@@ -51,6 +55,7 @@ const TITLES: Array<{ match: RegExp | string; title: string }> = [
   { match: /^\/dojos\/[^/]+\/planes-de-clase$/, title: 'Planes de clase' },
   { match: /^\/dojos\/[^/]+\/equipo$/, title: 'Equipo' },
   { match: /^\/dojos\/[^/]+\/exams$/, title: 'Examen' },
+  { match: /^\/familia\/hijos\/[^/]+\/dojos\/[^/]+\/contents\//, title: 'Material' },
   { match: '/familia', title: 'Mi familia' },
   { match: '/pago-mensualidad', title: 'Pago de mensualidad' },
   { match: /^\/diploma\//, title: 'Diploma' },
@@ -68,10 +73,32 @@ const ADMIN_TITLES: Record<AdminSection, string> = {
   monitoring: 'Monitoreo',
 };
 
+const FAMILY_TITLES: Record<string, string> = {
+  resumen: 'Mi familia',
+  clases: 'Clases',
+  agenda: 'Agenda',
+  material: 'Material',
+  progreso: 'Progreso',
+  evaluacion: 'Evaluación teórica',
+  informes: 'Informes',
+  pagos: 'Pagos',
+  firmas: 'Autorizaciones',
+  documentos: 'Documentos',
+  encuestas: 'Encuestas',
+};
+
 export function titleForPath(pathname: string, search = ''): string | null {
   if (pathname === '/admin') return ADMIN_TITLES[adminSectionFrom(search)];
-  if (pathname === '/familia' && new URLSearchParams(search).get('ver') === 'firmas') {
-    return 'Firmas';
+  if (pathname === '/familia') {
+    return FAMILY_TITLES[new URLSearchParams(search).get('ver') ?? 'resumen'] ?? 'Mi familia';
+  }
+  if (pathname === '/student/progreso') {
+    const view = new URLSearchParams(search).get('ver');
+    return view === 'evaluacion' || view === 'informes' ? FAMILY_TITLES[view] : 'Mi progreso';
+  }
+  if (pathname === '/student/gestiones') {
+    const view = new URLSearchParams(search).get('ver');
+    return view === 'documentos' || view === 'encuestas' ? FAMILY_TITLES[view] : 'Pagos';
   }
   const found = TITLES.find(item =>
     typeof item.match === 'string' ? item.match === pathname : item.match.test(pathname),

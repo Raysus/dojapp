@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useCurrentDojo } from '../platform/currentDojo';
-import { getTabsForRole, isTabActive, shouldHideTabBar } from './mobileTabBar.utils';
+import { getTabsForRole, isTabActive, navigationRoleFor, shouldHideTabBar, tabDestination } from './mobileTabBar.utils';
 import TabIcon from './TabIcon';
 
 export default function MobileTabBar() {
@@ -11,20 +11,13 @@ export default function MobileTabBar() {
 
   if (!user || shouldHideTabBar(location.pathname, location.search)) return null;
 
-  const tabs = getTabsForRole(user.role, { dojoId: currentDojo?.id });
+  const tabs = getTabsForRole(navigationRoleFor(user.role, location.pathname), { dojoId: currentDojo?.id });
   if (!tabs.length) return null;
 
   return (
     <nav className="mobileTabBar" aria-label="Navegación principal">
       {tabs.map(tab => {
-        let destination = tab.to;
-        if (location.pathname.startsWith('/familia') && tab.to.startsWith('/familia')) {
-          const [path, query = ''] = tab.to.split('?');
-          const target = new URLSearchParams(query);
-          const current = new URLSearchParams(location.search);
-          for (const key of ['hijo', 'dojo']) { const value = current.get(key); if (value) target.set(key, value); }
-          destination = target.size ? `${path}?${target}` : path;
-        }
+        const destination = tabDestination(tab, location.pathname, location.search);
         const active = isTabActive(tab, location.pathname, location.hash, location.search);
         return (
           <Link

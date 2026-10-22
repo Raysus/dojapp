@@ -39,7 +39,7 @@ describe('Avisos de informes familiares', () => {
       'report:r:1:adult',
       expect.objectContaining({
         title: 'Nuevo informe del profesor',
-        url: '/familia?hijo=kid&dojo=dojo&ver=progreso',
+        url: '/familia?hijo=kid&dojo=dojo&ver=informes',
       }),
       [],
     );
