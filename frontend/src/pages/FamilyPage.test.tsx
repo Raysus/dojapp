@@ -87,7 +87,7 @@ describe('FamilyPage', () => {
     expect(screen.getByText("Sábado 10:00")).toBeInTheDocument();
     expect(screen.getByText(/8\/10 clases/)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Autorizaciones/ }),
+      screen.getByRole("link", { name: "Revisar autorizaciones" }),
     ).toBeInTheDocument();
   });
 
