@@ -122,7 +122,8 @@
 .landingPreview .landingPreview-feedback { min-height: 32px; font-size: .78rem; color: #44413c; padding-top: 12px; }
 .landingPreview .landingPreview-note { font-size: .75rem; color: #66635b; margin-top: 18px; }
 .landingPreview-bottom { display: grid; justify-items: stretch; gap: 10px; background: #ebeae9; border-top: 1px solid #d8d7d4; padding: 14px 20px; text-align: center; font-size: .72rem; color: #66635b; }
-.landingPreview .landingPreview-demo { border-color: #9b8b65; background: #fffefa; color: #433b29; font-size: .82rem; min-height: 44px; }
+.landing .landingPreview .button.landingPreview-demo { border-color: #9b8b65; background: #fffefa; color: #433b29; font-size: .82rem; min-height: 44px; }
+.landing .landingPreview .button.landingPreview-demo:hover:not(:disabled) { background: #efede5; color: #433b29; }
 .landingPreview-report, .landingPreview-placeholder { padding: 16px; background: #e8e8e6; border-radius: 12px; margin-top: 16px; font-size: .84rem; line-height: 1.6; }
 .landingPreview-report p { margin-top: 8px; }
 .landingPreview-total { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; }
@@ -169,8 +170,8 @@
 .landing h3 { font-weight: 600; }
 .landing .kicker { display: inline-block; padding-left: 12px; border-left: 3px solid #b49553; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
 .landing .button, .landingPreview button { border-radius: 7px; }
-.landing .landingBtn-strike { background: #c6a05a; border-color: #c6a05a; color: #1d1e19; box-shadow: none; transition: background .18s, border-color .18s; }
-.landing .landingBtn-strike:hover { background: #b9934d; border-color: #b9934d; }
+.landing .button.landingBtn-strike { background: #c6a05a; border-color: #c6a05a; color: #1d1e19; box-shadow: none; transition: background .18s, border-color .18s; }
+.landing .button.landingBtn-strike:hover:not(:disabled) { background: #b9934d; border-color: #b9934d; }
 .landingActions .button:not(.landingBtn-strike), .landingPlan .button.secondary { background: #fffefa; border-color: #b4b2a8; color: #34362c; }
 .landingActions .button:not(.landingBtn-strike):hover, .landingPlan .button.secondary:hover { background: #efede5; }
 .landingPreview-stage { position: relative; padding-top: 26px; }
@@ -222,7 +223,7 @@
 .publicShell .landing .landingCta p { color: #dedfd3; }
 @keyframes landingBrandReveal { from { opacity: .5; } to { opacity: 1; } }
 @media (max-width: 850px) { .landingPreview-stage { width: 100%; max-width: 540px; justify-self: center; } .landingHero { padding-block: 44px; } }
-@media (prefers-reduced-motion: reduce) { .landingPreview-content { animation: none; } .landing .landingBtn-strike, .landingDetails details { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .landingPreview-content { animation: none; } .landing .button.landingBtn-strike, .landingDetails details { transition: none; } }
 
 @media (max-width: 420px) {
   .landingPreview-profiles { padding-inline: 8px; gap: 2px; }

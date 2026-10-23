@@ -318,7 +318,9 @@
   border: 0;
 }
 
-.publicShell .button:hover:not(:disabled) {
+/* The landing supplies its own palette for its light sections. */
+.publicNav .button:hover:not(:disabled),
+.publicMain:not(.publicMain--wide) .button:hover:not(:disabled) {
   background: #e4ded2;
   color: #15120c;
 }
@@ -330,13 +332,16 @@
   box-shadow: none;
 }
 
-.publicShell .button.secondary:hover:not(:disabled) {
+.publicNav .button.secondary:hover:not(:disabled),
+.publicMain:not(.publicMain--wide) .button.secondary:hover:not(:disabled) {
   background: rgba(244, 241, 234, 0.08);
   color: #f4f1ea;
   border-color: rgba(244, 241, 234, 0.45);
 }
 
-.publicShell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+.publicNav :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.publicMain:not(.publicMain--wide) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.publicFoot :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-color: var(--gold-bright);
 }
 
