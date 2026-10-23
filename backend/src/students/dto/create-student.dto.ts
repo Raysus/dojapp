@@ -28,41 +28,41 @@ export class CreateStudentDto {
   @ValidateNested()
   @Type(() => AddGuardianDto)
   guardian?: AddGuardianDto;
-  @ValidateIf((o) => o.accessMode !== 'MANAGED')
+  @ValidateIf((o: CreateStudentDto) => o.accessMode !== 'MANAGED')
   @IsEmail()
-  email: string;
+  email?: string;
 
   @IsOptional()
   @MinLength(6)
   password?: string;
 
   @IsString()
-  name: string;
+  name!: string;
 
   @IsString()
   @MaxLength(20)
-  rut: string;
+  rut!: string;
 
   @IsUUID()
-  gradeId: string;
+  gradeId!: string;
 }
 
 export class ImportStudentRowDto {
   @IsString()
   @MinLength(2)
   @MaxLength(120)
-  name: string;
+  name!: string;
 
   @IsEmail()
   @MaxLength(200)
-  email: string;
+  email!: string;
 
   @IsString()
   @MaxLength(20)
-  rut: string;
+  rut!: string;
 
   @IsUUID()
-  gradeId: string;
+  gradeId!: string;
 }
 
 export class ImportStudentsDto {
@@ -71,17 +71,20 @@ export class ImportStudentsDto {
   @ArrayMaxSize(IMPORT_BATCH_MAX)
   @ValidateNested({ each: true })
   @Type(() => ImportStudentRowDto)
-  rows: ImportStudentRowDto[];
+  rows!: ImportStudentRowDto[];
 
   @IsBoolean()
-  sendInvites: boolean;
+  sendInvites!: boolean;
 
-  @Equals(true, { message: 'Confirma que tienes la autorización de los alumnos o sus tutores.' })
-  tutorOk: boolean;
+  @Equals(true, {
+    message:
+      'Confirma que tienes la autorización de los alumnos o sus tutores.',
+  })
+  tutorOk!: boolean;
 }
 
 export class SetStudentRutDto {
   @IsString()
   @MaxLength(20)
-  rut: string;
+  rut!: string;
 }

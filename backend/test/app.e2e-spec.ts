@@ -34,7 +34,8 @@ describe('Health (e2e)', () => {
       .get('/health')
       .expect(200)
       .expect((res) => {
-        expect(res.body.status ?? res.body.ok).toBeTruthy();
+        const body = res.body as { status?: unknown; ok?: unknown };
+        expect(body.status ?? body.ok).toBeTruthy();
       });
   });
 });

@@ -187,6 +187,11 @@ const FAMILY_AREAS: { key: FamilyArea; label: string; first: View; views: View[]
 ];
 export default function FamilyPage() {
   const { user } = useAuth();
+  const [revision, setRevision] = useState(0);
+  return <FamilyContent key={`${user?.sub}:${revision}`} onRetry={() => setRevision(v => v + 1)} />;
+}
+function FamilyContent({ onRetry }: { onRetry: () => void }) {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const requestedView = params.get("ver") ?? "resumen";
   const view: View =
@@ -195,12 +200,8 @@ export default function FamilyPage() {
   const [children, setChildren] = useState<Child[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let alive = true;
-    setLoading(true);
-    setChildren([]);
-    setError(null);
     getMyChildren()
       .then((rows) => {
         if (alive) setChildren(rows);
@@ -219,7 +220,7 @@ export default function FamilyPage() {
     return () => {
       alive = false;
     };
-  }, [user?.sub, revision]);
+  }, []);
   const selected =
     children.find((c) => c.studentId === params.get("hijo")) ?? children[0];
   const dojo =
@@ -281,7 +282,7 @@ export default function FamilyPage() {
           {error}
           <button
             className="button secondary"
-            onClick={() => setRevision((v) => v + 1)}
+            onClick={onRetry}
           >
             Reintentar
           </button>

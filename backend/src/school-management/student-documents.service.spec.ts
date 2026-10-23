@@ -1,3 +1,5 @@
+import { resolveAction } from '../../test/resolve-action';
+import { matching } from '../../test/matchers';
 import { ForbiddenException } from '@nestjs/common';
 import { StudentDocumentsService } from './student-documents.service';
 
@@ -35,7 +37,9 @@ describe('StudentDocumentsService', () => {
     jest.resetAllMocks();
     jest.useFakeTimers().setSystemTime(new Date('2026-10-22T12:15:00Z'));
     service = new StudentDocumentsService(prisma as never, push as never);
-    prisma.$transaction.mockImplementation((run) => run(prisma));
+    prisma.$transaction.mockImplementation(
+      (run: (client: typeof prisma) => Promise<unknown>) => run(prisma),
+    );
     prisma.$queryRaw.mockResolvedValue([]);
     prisma.enrollmentRequirement.findMany.mockResolvedValue([]);
     prisma.studentDocument.findMany.mockResolvedValue([]);
@@ -55,14 +59,14 @@ describe('StudentDocumentsService', () => {
       file('REUPLOAD', '2026-09-01'),
       file('ACCEPTED', '2026-10-01'),
     ];
-    const result = (service as any).states([requirement], files);
+    const result = service['states']([requirement], files);
     expect(result.requirements[0]).toMatchObject({
       state: 'CURRENT',
       correction: false,
     });
   });
   it('does not ask the family to correct a rejected old version while its replacement is pending', () => {
-    const result = (service as any).states(
+    const result = service['states'](
       [requirement],
       [file('REUPLOAD', '2026-09-01'), file('PENDING', '2026-10-01')],
     );
@@ -73,7 +77,7 @@ describe('StudentDocumentsService', () => {
     });
   });
   it('continues to surface a new correction request while the previous accepted file remains valid', () => {
-    const result = (service as any).states(
+    const result = service['states'](
       [requirement],
       [file('ACCEPTED', '2026-09-01'), file('REUPLOAD', '2026-10-01')],
     );
@@ -83,7 +87,7 @@ describe('StudentDocumentsService', () => {
     });
   });
   it('does not invalidate a valid document merely because a replacement awaits review', () => {
-    const result = (service as any).states(
+    const result = service['states'](
       [requirement],
       [file('PENDING', '2026-10-01'), file('ACCEPTED', '2026-09-01')],
     );
@@ -106,17 +110,19 @@ describe('StudentDocumentsService', () => {
       { studentId: 'old-child' },
       { studentId: 'current-child' },
     ]);
-    jest.spyOn(service, 'list').mockImplementation(async (_dojo, child) => {
-      if (child === 'old-child') throw new ForbiddenException();
-      return {
-        requirements: [{ state: 'MISSING', correction: false }],
-      } as never;
-    });
+    jest.spyOn(service, 'list').mockImplementation((_dojo, child) =>
+      resolveAction(() => {
+        if (child === 'old-child') throw new ForbiddenException();
+        return {
+          requirements: [{ state: 'MISSING', correction: false }],
+        } as never;
+      }),
+    );
     jest.spyOn(service, 'preference').mockResolvedValue({ enabled: true });
-    await (service as any).work();
+    await service['work']();
     expect(prisma.guardianLink.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
+      matching.objectContaining({
+        where: matching.objectContaining({
           student: {
             dojoMemberships: { some: { dojoId: 'dojo', role: 'STUDENT' } },
           },
@@ -171,7 +177,7 @@ describe('StudentDocumentsService', () => {
   });
   it('keeps notifications disabled unless the user opted in', async () => {
     prisma.documentNoticePreference.findMany.mockResolvedValue([]);
-    await (service as any).work();
+    await service['work']();
     expect(push.notifyDocumentRenewals).not.toHaveBeenCalled();
   });
 });

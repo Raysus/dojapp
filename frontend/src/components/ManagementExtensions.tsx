@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { familyError } from "../services/family-operations.service";
@@ -26,7 +26,7 @@ function usePanel<T>(load: () => Promise<T>, key: string) {
     return () => {
       live = false;
     };
-  }, [key, online, version]);
+  }, [load, key, online, version]);
   const act = async (path: string, body: unknown = {}, method = "post") => {
     if (busy || !online) return false;
     setBusy(true);
@@ -76,14 +76,14 @@ const fields = (f: HTMLFormElement) =>
   Object.fromEntries(new FormData(f)) as Record<string, string>;
 export function EnrollmentConfiguration({ dojoId }: { dojoId: string }) {
   const base = `/dojos/${dojoId}/management`,
-    r = usePanel(async () => {
+    r = usePanel(useCallback(async () => {
       const [a, b, slots] = await Promise.all([
         api.get<Requirement[]>(`${base}/requirements`),
         api.get<Array<{ slotId: string }>>(`${base}/trial-offers`),
         getDojoSchedule(dojoId),
       ]);
       return { requirements: a.data, offers: b.data, slots };
-    }, base);
+    }, [base, dojoId]), base);
   return (
     <section className="stack">
       {r.status}
@@ -235,13 +235,13 @@ export function FamilyTrialBooking({ token }: { token: string }) {
   const [date, setDate] = useState(todayInChile()),
     base = "/public/enrollments",
     r = usePanel(
-      async () =>
+      useCallback(async () =>
         (
           await api.post<TrialData>(`${base}/trial-availability`, {
             token,
             date,
           })
-        ).data,
+        ).data, [token, date]),
       `${token}:${date}`,
     );
   const max = new Date(
@@ -352,7 +352,7 @@ export function InventoryAlerts({
 }) {
   const base = `/dojos/${dojoId}/management`,
     r = usePanel(
-      async () =>
+      useCallback(async () =>
         (
           await api.get<{
             total: number;
@@ -364,7 +364,7 @@ export function InventoryAlerts({
               message: string;
             }>;
           }>(`${base}/inventory-alerts`)
-        ).data,
+        ).data, [base]),
       base,
     );
   return (
@@ -515,13 +515,13 @@ export function CycleTemplateLibrary({
   onCreated: () => void;
 }) {
   const base = `/dojos/${dojoId}/management`,
-    r = usePanel(async () => {
+    r = usePanel(useCallback(async () => {
       const [t, slots] = await Promise.all([
         api.get<Template[]>(`${base}/cycle-templates`),
         getDojoSchedule(dojoId),
       ]);
       return { templates: t.data, slots };
-    }, `${base}:${version}`),
+    }, [base, dojoId]), `${base}:${version}`),
     [search, setSearch] = useState("");
   return (
     <details className="card">

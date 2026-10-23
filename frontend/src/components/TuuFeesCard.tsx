@@ -90,7 +90,7 @@ function TuuConfiguration({ dojoId }: { dojoId: string }) {
           );
       });
     return () => {
-      generation.current++;
+      generation.current = generation.current + 1;
     };
   }, [dojoId, reload]);
 

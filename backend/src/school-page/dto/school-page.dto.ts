@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer'
+import { Transform } from 'class-transformer';
 import {
   Equals,
   IsBoolean,
@@ -14,62 +14,66 @@ import {
   Min,
   MinLength,
   ValidateIf,
-} from 'class-validator'
-import { TrialStatus } from '@prisma/client'
+} from 'class-validator';
+import { TrialStatus } from '@prisma/client';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 const blankToNull = ({ value }: { value: unknown }) => {
-  if (typeof value !== 'string') return value
-  const t = value.trim()
-  return t === '' ? null : t
-}
+  if (typeof value !== 'string') return value;
+  const t = value.trim();
+  return t === '' ? null : t;
+};
 
-const PHONE = /^\+?[\d\s()-]{8,20}$/
+const PHONE = /^\+?[\d\s()-]{8,20}$/;
 
 export class SchoolPageDto {
   @IsBoolean()
-  enabled: boolean
+  enabled!: boolean;
 
   @IsBoolean()
-  trialOpen: boolean
+  trialOpen!: boolean;
 
   @IsOptional()
   @Transform(blankToNull)
   @IsString()
   @MaxLength(1200)
-  about?: string | null
+  about?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @IsString()
   @MaxLength(160)
-  address?: string | null
+  address?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @IsString()
   @MaxLength(80)
-  city?: string | null
+  city?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf((_, v) => v !== null)
-  @Matches(PHONE, { message: 'El WhatsApp debe ser un número de teléfono, por ejemplo +56 9 1234 5678.' })
-  whatsapp?: string | null
+  @Matches(PHONE, {
+    message:
+      'El WhatsApp debe ser un número de teléfono, por ejemplo +56 9 1234 5678.',
+  })
+  whatsapp?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf((_, v) => v !== null)
   @IsEmail({}, { message: 'El correo no es válido.' })
   @MaxLength(120)
-  email?: string | null
+  email?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf((_, v) => v !== null)
   @IsString()
   @MaxLength(120)
-  instagram?: string | null
+  instagram?: string | null;
 }
 
 export class TrialRequestDto {
@@ -77,52 +81,54 @@ export class TrialRequestDto {
   @IsString()
   @MinLength(2, { message: 'Escribe tu nombre.' })
   @MaxLength(80)
-  name: string
+  name!: string;
 
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf((_, v) => v !== null)
   @IsEmail({}, { message: 'El correo no es válido.' })
   @MaxLength(120)
-  email?: string | null
+  email?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @ValidateIf((_, v) => v !== null)
   @Matches(PHONE, { message: 'El teléfono no es válido.' })
-  phone?: string | null
+  phone?: string | null;
 
   @IsBoolean()
-  forChild: boolean
+  forChild!: boolean;
 
   @IsOptional()
   @IsInt()
   @Min(3)
   @Max(99)
-  age?: number | null
+  age?: number | null;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== '')
   @IsUUID()
-  slotId?: string | null
+  slotId?: string | null;
 
   @IsOptional()
   @Transform(blankToNull)
   @IsString()
   @MaxLength(500)
-  message?: string | null
+  message?: string | null;
 
-  @Equals(true, { message: 'Acepta el aviso de privacidad para enviar la solicitud.' })
-  consent: boolean
+  @Equals(true, {
+    message: 'Acepta el aviso de privacidad para enviar la solicitud.',
+  })
+  consent!: boolean;
 
   /** Honeypot: people never see it, bots fill it. */
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  website?: string
+  website?: string;
 }
 
 export class TrialStatusDto {
   @IsEnum(TrialStatus)
-  status: TrialStatus
+  status!: TrialStatus;
 }

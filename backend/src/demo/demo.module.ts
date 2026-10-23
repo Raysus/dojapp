@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common'
-import { AuthModule } from '../auth/auth.module'
-import { PrismaModule } from '../prisma/prisma.module'
-import { AdminDemoController, DemoController } from './demo.controller'
-import { DemoService } from './demo.service'
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { PrismaModule } from '../prisma/prisma.module';
+import { AdminDemoController, DemoController } from './demo.controller';
+import { DemoService } from './demo.service';
 
 @Module({
   imports: [PrismaModule, AuthModule],

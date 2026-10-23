@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -12,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { DojoRole } from '@prisma/client';
-import * as QRCode from 'qrcode';
+import { toString as renderQrCode } from 'qrcode';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
@@ -62,37 +63,47 @@ export class PublicEnrollmentController {
 @DojoRoles(DojoRole.PROFESSOR)
 export class EnrollmentController {
   constructor(private readonly enrollment: EnrollmentService) {}
-  @Get('settings') settings(@Param('dojoId') dojoId: string, @Req() req) {
+  @Get('settings') settings(
+    @Param('dojoId') dojoId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.enrollment.settings(dojoId, req.user.sub);
   }
   @Put('settings') set(
     @Param('dojoId') dojoId: string,
     @Body() dto: EnrollmentSettingsDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.enrollment.setOpen(dojoId, req.user.sub, dto.open);
   }
   @Get('qr')
   @Header('Content-Type', 'image/svg+xml')
   @Header('Cache-Control', 'no-store')
-  async qr(@Param('dojoId') dojoId: string, @Req() req) {
+  async qr(@Param('dojoId') dojoId: string, @Req() req: AuthenticatedRequest) {
     const settings = await this.enrollment.settings(dojoId, req.user.sub);
-    return QRCode.toString(settings.url ?? '', { type: 'svg', margin: 2 });
+    return renderQrCode(settings.url ?? '', { type: 'svg', margin: 2 });
   }
   @Get() @Header('Cache-Control', 'no-store') list(
     @Param('dojoId') dojoId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.enrollment.list(dojoId, req.user.sub);
   }
   @Patch(':id/stage')
   @DojoRoles(DojoRole.PROFESSOR)
-  stage(@Param('dojoId') dojoId: string, @Param('id') id: string, @Body() dto: EnrollmentStageDto, @Req() req) { return this.enrollment.updateStage(dojoId, id, req.user.sub, dto); }
+  stage(
+    @Param('dojoId') dojoId: string,
+    @Param('id') id: string,
+    @Body() dto: EnrollmentStageDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.enrollment.updateStage(dojoId, id, req.user.sub, dto);
+  }
   @Patch(':id') review(
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
     @Body() dto: ReviewEnrollmentDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.enrollment.review(dojoId, id, req.user.sub, dto);
   }
@@ -106,7 +117,7 @@ export class StudentAccessController {
   read(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.access.read(dojoId, studentId, req.user.sub);
   }
@@ -116,7 +127,7 @@ export class StudentAccessController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Body() dto: StudentAccessDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.access.update(dojoId, studentId, req.user.sub, dto);
   }

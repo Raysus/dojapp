@@ -81,7 +81,7 @@ export default function EnrollmentAttachments({
     return () => {
       live = false;
     };
-  }, [open, online, base, token, retry, publicMode]);
+  }, [open, online, base, token, retry, publicMode, dojoId]);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");

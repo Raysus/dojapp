@@ -1,40 +1,42 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
-import { PaymentProvider, UserRole } from '@prisma/client'
-import { CatalogService } from '../catalog/catalog.service'
-import { PermissionsService } from '../authorization/permissions.service'
-import { PrismaService } from '../prisma/prisma.service'
-import { ShopService } from './shop.service'
+import { ForbiddenException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PaymentProvider, UserRole } from '@prisma/client';
+import { CatalogService } from '../catalog/catalog.service';
+import { PermissionsService } from '../authorization/permissions.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ShopService } from './shop.service';
 
 describe('ShopService', () => {
   const prisma = {
     order: { create: jest.fn(), findUnique: jest.fn() },
     product: { create: jest.fn(), findMany: jest.fn() },
-  }
+  };
   const catalog = {
     findChannel: jest.fn(),
     assertProductInChannel: jest.fn(),
-    toProductPublic: jest.fn((product) => ({
-      id: product.id,
-      slug: product.slug,
-      name: product.name,
-      description: product.description,
-      imageUrl: product.imageUrl,
-      organizationSlug: null,
-      dojoSlug: product.dojoId ? 'isshin-akira-temuco' : null,
-      featured: product.featured,
-      priceCents: product.priceCents,
-      currency: product.currency,
-    })),
-  }
+    toProductPublic: jest.fn(
+      (product: Parameters<CatalogService['toProductPublic']>[0]) => ({
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        organizationSlug: null,
+        dojoSlug: product.dojoId ? 'isshin-akira-temuco' : null,
+        featured: product.featured,
+        priceCents: product.priceCents,
+        currency: product.currency,
+      }),
+    ),
+  };
   const permissions = {
     assertInstructorInDojo: jest.fn(),
-  }
+  };
 
-  let shop: ShopService
+  let shop: ShopService;
 
   beforeEach(async () => {
-    jest.resetAllMocks()
+    jest.resetAllMocks();
     const module = await Test.createTestingModule({
       providers: [
         ShopService,
@@ -42,9 +44,9 @@ describe('ShopService', () => {
         { provide: CatalogService, useValue: catalog },
         { provide: PermissionsService, useValue: permissions },
       ],
-    }).compile()
-    shop = module.get(ShopService)
-  })
+    }).compile();
+    shop = module.get(ShopService);
+  });
 
   it('rejects checkout when the channel has shop disabled', async () => {
     catalog.findChannel.mockResolvedValue({
@@ -52,16 +54,16 @@ describe('ShopService', () => {
       slug: 'dojapp-android',
       shopEnabled: false,
       shopCurrency: 'CLP',
-    })
+    });
 
     await expect(
       shop.checkout({
         channel: 'dojapp-android',
         items: [{ productId: 'p1', quantity: 1 }],
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException)
-    expect(prisma.order.create).not.toHaveBeenCalled()
-  })
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.order.create).not.toHaveBeenCalled();
+  });
 
   it('creates a pending order with payment provider NONE', async () => {
     catalog.findChannel.mockResolvedValue({
@@ -69,13 +71,13 @@ describe('ShopService', () => {
       slug: 'temuco-web',
       shopEnabled: true,
       shopCurrency: 'CLP',
-    })
+    });
     catalog.assertProductInChannel.mockResolvedValue({
       id: 'p-gi',
       name: 'Gi Isshin Akira',
       priceCents: 45000,
       currency: 'CLP',
-    })
+    });
     prisma.order.create.mockResolvedValue({
       id: 'ord-1',
       status: 'PENDING',
@@ -91,19 +93,19 @@ describe('ShopService', () => {
         },
       ],
       payment: { provider: PaymentProvider.NONE, status: 'PENDING' },
-    })
+    });
 
     const result = await shop.checkout({
       channel: 'temuco-web',
       items: [{ productId: 'p-gi', quantity: 1 }],
       buyerEmail: 'alumno@dojo.cl',
-    })
+    });
 
-    expect(result.data.status).toBe('PENDING')
-    expect(result.data.payment.provider).toBe(PaymentProvider.NONE)
-    expect(result.data.payment.checkoutUrl).toBeNull()
-    expect(prisma.order.create).toHaveBeenCalled()
-  })
+    expect(result.data.status).toBe('PENDING');
+    expect(result.data.payment.provider).toBe(PaymentProvider.NONE);
+    expect(result.data.payment.checkoutUrl).toBeNull();
+    expect(prisma.order.create).toHaveBeenCalled();
+  });
 
   it('forbids a professor from creating an association-only product', async () => {
     await expect(
@@ -116,7 +118,7 @@ describe('ShopService', () => {
         },
         { sub: 'user-1', role: UserRole.PROFESSOR },
       ),
-    ).rejects.toBeInstanceOf(ForbiddenException)
-    expect(prisma.product.create).not.toHaveBeenCalled()
-  })
-})
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.product.create).not.toHaveBeenCalled();
+  });
+});

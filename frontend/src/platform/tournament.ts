@@ -111,3 +111,10 @@ export function matchesByRound(matches: TournamentMatch[]) {
 export function isBye(match: TournamentMatch) {
   return match.round === 1 && Boolean(match.akaEntryId) && !match.aoEntryId
 }
+
+export const clockText = (ms: number) => {
+  const s = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(s / 60)
+    .toString()
+    .padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+};

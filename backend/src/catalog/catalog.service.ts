@@ -2,53 +2,46 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common'
-import {
-  Channel,
-  Dojo,
-  Organization,
-  Prisma,
-  Product,
-} from '@prisma/client'
-import { PrismaService } from '../prisma/prisma.service'
+} from '@nestjs/common';
+import { Channel, Dojo, Organization, Prisma, Product } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   catalogProductWhere,
   isProductVisibleToChannel,
   type CatalogChannel,
-} from './catalog-filter'
-import { ok } from './envelope'
-import type {
-  ChannelPublic,
-  ProductPublic,
-} from './public-types'
+} from './catalog-filter';
+import { ok } from './envelope';
+import type { ChannelPublic, ProductPublic } from './public-types';
 
 type ChannelRecord = Channel & {
-  organization: Pick<Organization, 'slug'> | null
-  dojo: (Pick<Dojo, 'slug' | 'organizationId'> & {
-    organization: Pick<Organization, 'slug'> | null
-  }) | null
-}
+  organization: Pick<Organization, 'slug'> | null;
+  dojo:
+    | (Pick<Dojo, 'slug' | 'organizationId'> & {
+        organization: Pick<Organization, 'slug'> | null;
+      })
+    | null;
+};
 
 type ProductRecord = Product & {
-  organization: Pick<Organization, 'slug'> | null
-  dojo: Pick<Dojo, 'slug'> | null
-}
+  organization: Pick<Organization, 'slug'> | null;
+  dojo: Pick<Dojo, 'slug'> | null;
+};
 
 @Injectable()
 export class CatalogService {
   constructor(private prisma: PrismaService) {}
 
   async getPublicChannel(slug: string) {
-    const channel = await this.findChannel(slug)
+    const channel = await this.findChannel(slug);
     return ok({
       channel: this.toChannelPublic(channel),
       products: await this.listVisibleProducts(channel),
-    })
+    });
   }
 
   async listPublicProducts(channelSlug: string) {
-    const channel = await this.findChannel(channelSlug)
-    return ok(await this.listVisibleProducts(channel))
+    const channel = await this.findChannel(channelSlug);
+    return ok(await this.listVisibleProducts(channel));
   }
 
   async findChannel(slug: string): Promise<ChannelRecord> {
@@ -64,11 +57,11 @@ export class CatalogService {
           },
         },
       },
-    })
+    });
     if (!channel) {
-      throw new NotFoundException(`Canal no encontrado: ${slug}`)
+      throw new NotFoundException(`Canal no encontrado: ${slug}`);
     }
-    return channel
+    return channel;
   }
 
   toCatalogChannel(channel: ChannelRecord): CatalogChannel {
@@ -77,13 +70,13 @@ export class CatalogService {
       dojoId: channel.dojoId,
       organizationId: channel.organizationId,
       dojoOrganizationId: channel.dojo?.organizationId ?? null,
-    }
+    };
   }
 
   async listVisibleProducts(channel: ChannelRecord): Promise<ProductPublic[]> {
     const where = catalogProductWhere(
       this.toCatalogChannel(channel),
-    ) as Prisma.ProductWhereInput
+    ) as Prisma.ProductWhereInput;
 
     const rows = await this.prisma.product.findMany({
       where,
@@ -92,16 +85,13 @@ export class CatalogService {
         dojo: { select: { slug: true } },
       },
       orderBy: [{ featured: 'desc' }, { name: 'asc' }],
-    })
+    });
 
     return rows
       .filter((product) =>
-        isProductVisibleToChannel(
-          this.toCatalogChannel(channel),
-          product,
-        ),
+        isProductVisibleToChannel(this.toCatalogChannel(channel), product),
       )
-      .map((product) => this.toProductPublic(product))
+      .map((product) => this.toProductPublic(product));
   }
 
   async assertProductInChannel(channel: ChannelRecord, productId: string) {
@@ -111,18 +101,16 @@ export class CatalogService {
         organization: { select: { slug: true } },
         dojo: { select: { slug: true } },
       },
-    })
+    });
     if (!product) {
-      throw new NotFoundException('Producto no encontrado')
+      throw new NotFoundException('Producto no encontrado');
     }
-    if (
-      !isProductVisibleToChannel(this.toCatalogChannel(channel), product)
-    ) {
+    if (!isProductVisibleToChannel(this.toCatalogChannel(channel), product)) {
       throw new BadRequestException(
         'Ese producto no está a la venta en este canal',
-      )
+      );
     }
-    return product
+    return product;
   }
 
   toChannelPublic(channel: ChannelRecord): ChannelPublic {
@@ -149,7 +137,7 @@ export class CatalogService {
         !Array.isArray(channel.presentation)
           ? (channel.presentation as Record<string, unknown>)
           : null,
-    }
+    };
   }
 
   toProductPublic(product: ProductRecord): ProductPublic {
@@ -164,6 +152,6 @@ export class CatalogService {
       featured: product.featured,
       priceCents: product.priceCents,
       currency: product.currency,
-    }
+    };
   }
 }

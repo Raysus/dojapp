@@ -1,3 +1,6 @@
+import { resolveAction } from '../../test/resolve-action';
+import { matching } from '../../test/matchers';
+import type { ClassSlot } from '@prisma/client';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import * as access from '../authorization/student-access';
 import { GroupChangesService } from './group-changes.service';
@@ -19,7 +22,19 @@ describe('GroupChangesService', () => {
     note: 'Cambio coordinado con la familia',
     expectedUpdatedAt: changedAt.toISOString(),
   };
-  let source: any, target: any;
+  type Slot = Pick<
+    ClassSlot,
+    | 'id'
+    | 'name'
+    | 'weekday'
+    | 'startTime'
+    | 'endTime'
+    | 'rosterConfigured'
+    | 'studentIds'
+    | 'waitlistStudentIds'
+    | 'capacity'
+  >;
+  let source: Slot, target: Slot;
   const tx = {
     $queryRaw: jest.fn(),
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
@@ -65,11 +80,16 @@ describe('GroupChangesService', () => {
       waitlistStudentIds: [],
       capacity: 2,
     };
-    prisma.$transaction.mockImplementation((run) => run(tx));
+    prisma.$transaction.mockImplementation(
+      (run: (client: typeof tx) => Promise<unknown>) => run(tx),
+    );
     tx.$queryRaw.mockResolvedValue([]);
-    tx.dojoMembership.findUnique.mockImplementation(({ where }) => ({
-      role: where.userId_dojoId.userId === 'teacher' ? 'PROFESSOR' : 'STUDENT',
-    }));
+    tx.dojoMembership.findUnique.mockImplementation(
+      ({ where }: { where: { userId_dojoId: { userId: string } } }) => ({
+        role:
+          where.userId_dojoId.userId === 'teacher' ? 'PROFESSOR' : 'STUDENT',
+      }),
+    );
     tx.dojoMembership.findMany.mockResolvedValue(
       ['kid', 'targetKid', 'queued', 'makeupKid'].map((userId) => ({ userId })),
     );
@@ -82,10 +102,13 @@ describe('GroupChangesService', () => {
       accessMode: 'INDEPENDENT',
     });
     tx.guardianLink.findUnique.mockResolvedValue({ id: 'link' });
-    tx.classSlot.findFirst.mockImplementation(({ where }) =>
-      where.id === 'source' ? source : target,
+    tx.classSlot.findFirst.mockImplementation(
+      ({ where }: { where: { id: string } }) =>
+        where.id === 'source' ? source : target,
     );
-    tx.classSlot.findMany.mockImplementation(async () => [source, target]);
+    tx.classSlot.findMany.mockImplementation(() =>
+      resolveAction(() => [source, target]),
+    );
     tx.groupChangeRequest.findFirst.mockResolvedValue(request);
     tx.groupChangeRequest.findMany.mockResolvedValue([request]);
     tx.groupChangeRequest.count.mockResolvedValue(0);
@@ -116,27 +139,34 @@ describe('GroupChangesService', () => {
   });
   it('counts duplicate confirmed recoveries for one pupil only once', async () => {
     target.capacity = 3;
-    tx.absenceNotice.findMany.mockImplementation(async ({ where }) =>
-      where.makeupSlotId === 'target'
-        ? [1, 2].map(() => ({
-            studentId: 'makeupKid',
-            makeupDate: new Date('2026-10-27'),
-          }))
-        : [],
+    tx.absenceNotice.findMany.mockImplementation(
+      ({
+        where,
+      }: {
+        where: { makeupSlotId?: string; makeupStatus?: string };
+      }) =>
+        resolveAction(() =>
+          where.makeupSlotId === 'target'
+            ? [1, 2].map(() => ({
+                studentId: 'makeupKid',
+                makeupDate: new Date('2026-10-27'),
+              }))
+            : [],
+        ),
     );
     await expect(
       service.review('dojo', 'teacher', 'request', input),
     ).resolves.toEqual({ ok: true });
     expect(tx.classSlot.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+      matching.objectContaining({
         where: { id: 'target' },
-        data: expect.objectContaining({ studentIds: ['targetKid', 'kid'] }),
+        data: matching.objectContaining({ studentIds: ['targetKid', 'kid'] }),
       }),
     );
     expect(tx.classSlot.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+      matching.objectContaining({
         where: { id: 'source' },
-        data: expect.objectContaining({
+        data: matching.objectContaining({
           studentIds: ['queued'],
           waitlistStudentIds: [],
         }),
@@ -145,16 +175,23 @@ describe('GroupChangesService', () => {
   });
   it('keeps the source waiting list pending when a confirmed recovery still needs its seat', async () => {
     source.capacity = 1;
-    tx.absenceNotice.findMany.mockImplementation(async ({ where }) =>
-      where.makeupSlotId === 'source' && where.makeupStatus === 'CONFIRMED'
-        ? [{ studentId: 'makeupKid', makeupDate: new Date('2026-10-26') }]
-        : [],
+    tx.absenceNotice.findMany.mockImplementation(
+      ({
+        where,
+      }: {
+        where: { makeupSlotId?: string; makeupStatus?: string };
+      }) =>
+        resolveAction(() =>
+          where.makeupSlotId === 'source' && where.makeupStatus === 'CONFIRMED'
+            ? [{ studentId: 'makeupKid', makeupDate: new Date('2026-10-26') }]
+            : [],
+        ),
     );
     await service.review('dojo', 'teacher', 'request', input);
     expect(tx.classSlot.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+      matching.objectContaining({
         where: { id: 'source' },
-        data: expect.objectContaining({
+        data: matching.objectContaining({
           studentIds: [],
           waitlistStudentIds: ['queued'],
         }),

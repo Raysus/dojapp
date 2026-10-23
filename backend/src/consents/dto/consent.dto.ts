@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer'
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -9,15 +9,15 @@ import {
   IsString,
   MaxLength,
   ValidateNested,
-} from 'class-validator'
-import { CONSENT_KINDS, type ConsentKind } from '../consents.catalog'
+} from 'class-validator';
+import { CONSENT_KINDS, type ConsentKind } from '../consents.catalog';
 
 export class ConsentDecisionDto {
   @IsIn(CONSENT_KINDS as unknown as string[])
-  kind!: ConsentKind
+  kind!: ConsentKind;
 
   @IsBoolean()
-  granted!: boolean
+  granted!: boolean;
 }
 
 class ConsentDecisionsBase {
@@ -26,27 +26,27 @@ class ConsentDecisionsBase {
   @ArrayMaxSize(CONSENT_KINDS.length)
   @ValidateNested({ each: true })
   @Type(() => ConsentDecisionDto)
-  decisions!: ConsentDecisionDto[]
+  decisions!: ConsentDecisionDto[];
 
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  signerName?: string
+  signerName?: string;
 
   @IsOptional()
   @IsBoolean()
-  signerIsGuardian?: boolean
+  signerIsGuardian?: boolean;
 }
 
 export class SaveMyConsentsDto extends ConsentDecisionsBase {
   @IsString()
   @MaxLength(64)
-  dojoId!: string
+  dojoId!: string;
 }
 
 export class RecordStudentConsentsDto extends ConsentDecisionsBase {
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  note?: string
+  note?: string;
 }

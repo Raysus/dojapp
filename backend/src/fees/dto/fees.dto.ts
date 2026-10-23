@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer'
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -11,10 +11,14 @@ import {
   Min,
   MinLength,
   ValidateIf,
-} from 'class-validator'
+} from 'class-validator';
 
-export const AGREEMENT_MODES = ['PERCENT_OFF', 'AMOUNT_OFF', 'FIXED_PRICE'] as const
-export type AgreementModeInput = (typeof AGREEMENT_MODES)[number]
+export const AGREEMENT_MODES = [
+  'PERCENT_OFF',
+  'AMOUNT_OFF',
+  'FIXED_PRICE',
+] as const;
+export type AgreementModeInput = (typeof AGREEMENT_MODES)[number];
 
 export class FeeSettingsDto {
   @IsOptional()
@@ -22,70 +26,70 @@ export class FeeSettingsDto {
   @IsInt()
   @Min(1)
   @Max(31)
-  dueDay?: number
+  dueDay?: number;
 
   @IsOptional()
   @IsBoolean()
-  autoDues?: boolean
+  autoDues?: boolean;
 }
 
 export class FeePlanDto {
   @IsString()
   @MinLength(1)
   @MaxLength(60)
-  name!: string
+  name!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  description?: string
+  description?: string;
 
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(10_000_000)
-  amountCents!: number
+  amountCents!: number;
 
   @IsOptional()
   @IsBoolean()
-  isDefault?: boolean
+  isDefault?: boolean;
 }
 
 export class FeeAgreementDto {
   @IsString()
   @MinLength(1)
   @MaxLength(60)
-  name!: string
+  name!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  description?: string
+  description?: string;
 
   @IsIn(AGREEMENT_MODES)
-  mode!: AgreementModeInput
+  mode!: AgreementModeInput;
 
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(10_000_000)
-  value!: number
+  value!: number;
 }
 
 export class StudentFeeDto {
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsString()
-  planId?: string | null
+  planId?: string | null;
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsString()
-  agreementId?: string | null
+  agreementId?: string | null;
 }
 
 export class GenerateDuesDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}$/)
-  period?: string
+  period?: string;
 }

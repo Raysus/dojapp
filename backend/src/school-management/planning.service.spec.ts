@@ -1,3 +1,4 @@
+import { matching } from '../../test/matchers';
 import { BadRequestException } from '@nestjs/common';
 import { PlanningService } from './planning.service';
 
@@ -48,18 +49,20 @@ describe('PlanningService', () => {
       authz as never,
       management as never,
     );
-    prisma.dojoMembership.findMany.mockImplementation(({ where }) =>
-      where.role === 'PROFESSOR'
-        ? [{ dojo: { id: 'dojo', name: 'Escuela' } }]
-        : [{ userId: 'kid' }],
+    prisma.dojoMembership.findMany.mockImplementation(
+      ({ where }: { where: { role: string } }) =>
+        where.role === 'PROFESSOR'
+          ? [{ dojo: { id: 'dojo', name: 'Escuela' } }]
+          : [{ userId: 'kid' }],
     );
-    prisma.attendance.findMany.mockImplementation(({ where }) =>
-      records.filter(
-        (r) =>
-          r.date >= where.date.gte &&
-          (!where.date.lte || r.date <= where.date.lte) &&
-          r.date < where.date.lt,
-      ),
+    prisma.attendance.findMany.mockImplementation(
+      ({ where }: { where: { date: { gte: Date; lte?: Date; lt: Date } } }) =>
+        records.filter(
+          (r) =>
+            r.date >= where.date.gte &&
+            (!where.date.lte || r.date <= where.date.lte) &&
+            r.date < where.date.lt,
+        ),
     );
     prisma.absenceNotice.findMany.mockResolvedValue([]);
     prisma.ledgerEntry.findMany.mockResolvedValue([]);
@@ -75,8 +78,8 @@ describe('PlanningService', () => {
       attendance: 67,
     });
     expect(prisma.attendance.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
+      matching.objectContaining({
+        where: matching.objectContaining({
           date: {
             gte: new Date('2026-09-01T00:00:00Z'),
             lt: new Date('2026-10-01T00:00:00Z'),
@@ -87,7 +90,13 @@ describe('PlanningService', () => {
   });
   it('keeps today and future attendance outside the historical comparison', async () => {
     await service.branches('teacher', '2026-10');
-    expect(prisma.attendance.findMany.mock.calls[0][0].where.date).toEqual({
+    expect(
+      (
+        (prisma.attendance.findMany.mock.calls as unknown[][])[0][0] as {
+          where: { date: unknown };
+        }
+      ).where.date,
+    ).toEqual({
       gte: new Date('2026-10-01T00:00:00Z'),
       lt: new Date('2026-10-22T00:00:00Z'),
     });

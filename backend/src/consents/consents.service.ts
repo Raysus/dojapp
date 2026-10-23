@@ -1,7 +1,10 @@
 import { MailService } from '../mail/mail.service';
 import { appPublicUrl, enrollmentReviewedEmail } from '../mail/mail.templates';
 import { isDemoEmail } from '../demo/demo.catalog';
-import { guardianManaged, isManagedEmail } from '../authorization/student-access';
+import {
+  guardianManaged,
+  isManagedEmail,
+} from '../authorization/student-access';
 import {
   BadRequestException,
   ForbiddenException,
@@ -25,21 +28,21 @@ import {
   ConsentDecisionDto,
   RecordStudentConsentsDto,
   SaveMyConsentsDto,
-} from './dto/consent.dto'
+} from './dto/consent.dto';
 
 function uniqueByKind(decisions: ConsentDecisionDto[]) {
-  const byKind = new Map<string, ConsentDecisionDto>()
-  for (const d of decisions) byKind.set(d.kind, d)
-  return [...byKind.values()]
+  const byKind = new Map<string, ConsentDecisionDto>();
+  for (const d of decisions) byKind.set(d.kind, d);
+  return [...byKind.values()];
 }
 
 function signer(dto: { signerName?: string; signerIsGuardian?: boolean }) {
-  const signerName = dto.signerName?.trim() || null
-  const signerIsGuardian = !!dto.signerIsGuardian
+  const signerName = dto.signerName?.trim() || null;
+  const signerIsGuardian = !!dto.signerIsGuardian;
   if (signerIsGuardian && !signerName) {
-    throw new BadRequestException('Indica el nombre del tutor/a que autoriza')
+    throw new BadRequestException('Indica el nombre del tutor/a que autoriza');
   }
-  return { signerName, signerIsGuardian }
+  return { signerName, signerIsGuardian };
 }
 
 @Injectable()
@@ -55,20 +58,23 @@ export class ConsentsService {
       where: { userId, role: DojoRole.STUDENT },
       select: { dojo: { select: { id: true, name: true } } },
       orderBy: { dojo: { name: 'asc' } },
-    })
-    if (!memberships.length) return []
+    });
+    if (!memberships.length) return [];
 
-    const account = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { birthDate: true, accessMode: true } })
+    await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { birthDate: true, accessMode: true },
+    });
     const records = await this.prisma.consentRecord.findMany({
-      where: { userId, dojoId: { in: memberships.map(m => m.dojo.id) } },
+      where: { userId, dojoId: { in: memberships.map((m) => m.dojo.id) } },
       orderBy: { createdAt: 'desc' },
-    })
+    });
 
     return memberships.map(({ dojo }) => {
       const consents = currentForUser(
         userId,
-        records.filter(r => r.dojoId === dojo.id),
-      )
+        records.filter((r) => r.dojoId === dojo.id),
+      );
       return {
         dojoId: dojo.id,
         dojoName: dojo.name,
@@ -124,8 +130,14 @@ export class ConsentsService {
   ) {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "DojoMembership" WHERE "dojoId" = ${dojoId} AND "userId" = ${userId} FOR UPDATE`;
-      const latest = await tx.consentRecord.findFirst({ where: { userId, dojoId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-      const decidedAt = new Date(Math.max(Date.now(), (latest?.createdAt.getTime() ?? 0) + 1))
+      const latest = await tx.consentRecord.findFirst({
+        where: { userId, dojoId },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      const decidedAt = new Date(
+        Math.max(Date.now(), (latest?.createdAt.getTime() ?? 0) + 1),
+      );
       const data = uniqueByKind(decisions).map((d) => ({
         userId,
         dojoId,
@@ -206,19 +218,19 @@ export class ConsentsService {
         where: { dojoId },
         orderBy: { createdAt: 'desc' },
       }),
-    ])
+    ]);
 
-    const students = memberships.map(m => ({
+    const students = memberships.map((m) => ({
       userId: m.user.id,
       name: m.user.name,
       email: isManagedEmail(m.user.email) ? '' : m.user.email,
-    }))
-    const names = new Map(students.map(s => [s.userId, s.name]))
-    const current = records.filter(r => names.has(r.userId))
+    }));
+    const names = new Map(students.map((s) => [s.userId, s.name]));
+    const current = records.filter((r) => names.has(r.userId));
 
     return {
       ...summarizeConsents(students, current),
-      recent: current.slice(0, 12).map(r => ({
+      recent: current.slice(0, 12).map((r) => ({
         id: r.id,
         userId: r.userId,
         name: names.get(r.userId) ?? '',
@@ -229,35 +241,37 @@ export class ConsentsService {
         signerIsGuardian: r.signerIsGuardian,
         createdAt: r.createdAt.toISOString(),
       })),
-    }
+    };
   }
 
   async studentHistory(dojoId: string, studentId: string) {
-    const membership = await this.authz.assertStudentInDojo(studentId, dojoId)
+    const membership = await this.authz.assertStudentInDojo(studentId, dojoId);
 
     const records = await this.prisma.consentRecord.findMany({
       where: { userId: studentId, dojoId },
       orderBy: { createdAt: 'desc' },
       take: 300,
-    })
+    });
 
-    const recorderIds = [...new Set(records.map(r => r.recordedById))]
+    const recorderIds = [...new Set(records.map((r) => r.recordedById))];
     const recorders = recorderIds.length
       ? await this.prisma.user.findMany({
           where: { id: { in: recorderIds } },
           select: { id: true, name: true },
         })
-      : []
-    const recorderName = new Map(recorders.map(u => [u.id, u.name]))
+      : [];
+    const recorderName = new Map(recorders.map((u) => [u.id, u.name]));
 
     return {
       student: {
         id: membership.user.id,
         name: membership.user.name,
-        email: isManagedEmail(membership.user.email) ? '' : membership.user.email,
+        email: isManagedEmail(membership.user.email)
+          ? ''
+          : membership.user.email,
       },
       current: currentForUser(studentId, records),
-      history: records.map(r => ({
+      history: records.map((r) => ({
         id: r.id,
         kind: r.kind,
         granted: r.granted,
@@ -270,7 +284,7 @@ export class ConsentsService {
         recordedBy: recorderName.get(r.recordedById) ?? null,
         createdAt: r.createdAt.toISOString(),
       })),
-    }
+    };
   }
 
   async recordForStudent(
@@ -279,9 +293,9 @@ export class ConsentsService {
     studentId: string,
     dto: RecordStudentConsentsDto,
   ) {
-    await this.authz.assertStudentInDojo(studentId, dojoId)
-    const who = signer(dto)
-    const note = dto.note?.trim() || null
+    await this.authz.assertStudentInDojo(studentId, dojoId);
+    const who = signer(dto);
+    const note = dto.note?.trim() || null;
 
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: studentId },
@@ -317,6 +331,6 @@ export class ConsentsService {
       note,
     );
 
-    return this.studentHistory(dojoId, studentId)
+    return this.studentHistory(dojoId, studentId);
   }
 }

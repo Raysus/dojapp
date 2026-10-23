@@ -1,6 +1,7 @@
+import { useAsyncResource } from '../hooks/useAsyncResource';
 import CalendarSubscription from './CalendarSubscription';
 import { groupAgenda, agendaCalendar, type AgendaItem } from '../platform/familyAgenda';
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 import { apiErrorMessage } from "../utils/apiError";
@@ -20,31 +21,14 @@ const labels: Record<string, string> = {
   TOURNAMENT: "Torneo",
 };
 export default function FamilyAgenda() {
-  const [data, setData] = useState<Agenda | null>(null),
-    [error, setError] = useState(""),
-    [retry, setRetry] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [limit, setLimit] = useState(12);
   const [exportNotice, setExportNotice] = useState("");
   const [child, setChild] = useState(""),
     [kind, setKind] = useState("");
-  useEffect(() => setLimit(12), [child, kind, retry]);
-  useEffect(() => {
-    let live = true;
-    setData(null);
-    setError("");
-    api
-      .get<Agenda>("/guardians/me/children/agenda")
-      .then((r) => {
-        if (live) setData(r.data);
-      })
-      .catch((e) => {
-        if (live)
-          setError(apiErrorMessage(e) ?? "No se pudo cargar la agenda.");
-      });
-    return () => {
-      live = false;
-    };
-  }, [retry]);
+  const load = useCallback(async () => (await api.get<Agenda>('/guardians/me/children/agenda')).data, []);
+  const { data, error: loadError } = useAsyncResource(load, true, retry);
+  const error = loadError ? apiErrorMessage(loadError) ?? 'No se pudo cargar la agenda.' : '';
   const children = data?.children?.map(c => [c.id, c.name]) ?? [
     ...new Map(
       data?.items.map((i) => [i.studentId, i.childName]) ?? [],
@@ -68,7 +52,7 @@ export default function FamilyAgenda() {
           <select
             className="input"
             value={child}
-            onChange={(e) => setChild(e.target.value)}
+            onChange={(e) => { setChild(e.target.value); setLimit(12); }}
           >
             <option value="">Todos mis hijos</option>
             {children.map(([id, name]) => (
@@ -83,7 +67,7 @@ export default function FamilyAgenda() {
           <select
             className="input"
             value={kind}
-            onChange={(e) => setKind(e.target.value)}
+            onChange={(e) => { setKind(e.target.value); setLimit(12); }}
           >
             <option value="">Todas las actividades</option>
             {Object.entries(labels).map(([key, label]) => (
@@ -97,7 +81,7 @@ export default function FamilyAgenda() {
       <button
         type="button"
         className="button ghost small"
-        onClick={() => setRetry((v) => v + 1)}
+        onClick={() => { setRetry((v) => v + 1); setLimit(12); }}
       >
         Actualizar agenda
       </button>

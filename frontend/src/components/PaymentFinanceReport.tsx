@@ -33,7 +33,7 @@ export default function PaymentFinanceReport({ dojoId }: { dojoId?: string }) {
     try { const res = await api.get<Report>(base, { params: { month } }); if (generation === request.current) setData(res.data) }
     catch (e) { if (generation === request.current) setError(apiErrorMessage(e) ?? 'No pudimos cargar el desglose de pagos.') }
   }, [base, month])
-  useEffect(() => { setLimit(10); void load(); return () => { request.current++ } }, [load])
+  useEffect(() => { setLimit(10); void load(); return () => { request.current = request.current + 1 } }, [load])
   const refresh = async (id: string) => {
     setBusy(id); setError(null)
     try { await api.post(`${base}/${id}/refresh`); await load() }

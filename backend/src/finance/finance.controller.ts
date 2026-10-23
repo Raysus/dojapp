@@ -1,11 +1,27 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
-import { DojoRole } from '@prisma/client'
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
-import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator'
-import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from './finance.catalog'
-import { FinanceService } from './finance.service'
-import { CreateLedgerDto, ListLedgerQueryDto, UpdateLedgerDto } from './dto/ledger.dto'
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { DojoRole } from '@prisma/client';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
+import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from './finance.catalog';
+import { FinanceService } from './finance.service';
+import {
+  CreateLedgerDto,
+  ListLedgerQueryDto,
+  UpdateLedgerDto,
+} from './dto/ledger.dto';
 
 @Controller('dojos/:dojoId/finance')
 @UseGuards(JwtAuthGuard, DojoRoleGuard)
@@ -17,15 +33,15 @@ export class FinanceController {
   summary(
     @Param('dojoId') dojoId: string,
     @Query() query: ListLedgerQueryDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.finance.summary(dojoId, req.user.sub, query)
+    return this.finance.summary(dojoId, req.user.sub, query);
   }
 
   @Get('catalog')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   catalog() {
-    return { income: INCOME_CATEGORIES, expense: EXPENSE_CATEGORIES }
+    return { income: INCOME_CATEGORIES, expense: EXPENSE_CATEGORIES };
   }
 
   @Get('entries')
@@ -33,9 +49,9 @@ export class FinanceController {
   list(
     @Param('dojoId') dojoId: string,
     @Query() query: ListLedgerQueryDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.finance.list(dojoId, req.user.sub, query)
+    return this.finance.list(dojoId, req.user.sub, query);
   }
 
   @Post('entries')
@@ -43,9 +59,9 @@ export class FinanceController {
   create(
     @Param('dojoId') dojoId: string,
     @Body() dto: CreateLedgerDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.finance.create(dojoId, req.user.sub, dto)
+    return this.finance.create(dojoId, req.user.sub, dto);
   }
 
   @Patch('entries/:entryId')
@@ -54,9 +70,9 @@ export class FinanceController {
     @Param('dojoId') dojoId: string,
     @Param('entryId') entryId: string,
     @Body() dto: UpdateLedgerDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.finance.update(dojoId, entryId, req.user.sub, dto)
+    return this.finance.update(dojoId, entryId, req.user.sub, dto);
   }
 
   @Delete('entries/:entryId')
@@ -64,8 +80,8 @@ export class FinanceController {
   remove(
     @Param('dojoId') dojoId: string,
     @Param('entryId') entryId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.finance.remove(dojoId, entryId, req.user.sub)
+    return this.finance.remove(dojoId, entryId, req.user.sub);
   }
 }

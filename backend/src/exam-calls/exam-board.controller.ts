@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -24,7 +25,7 @@ export class ExamBoardController {
 
   @Get('exam-rubrics')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  rubrics(@Param('dojoId') dojoId: string, @Req() req) {
+  rubrics(@Param('dojoId') dojoId: string, @Req() req: AuthenticatedRequest) {
     return this.examCalls.getRubrics(dojoId, req.user.sub);
   }
 
@@ -34,14 +35,14 @@ export class ExamBoardController {
     @Param('dojoId') dojoId: string,
     @Param('gradeId') gradeId: string,
     @Body() body: unknown,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.examCalls.saveRubric(dojoId, gradeId, req.user.sub, body);
   }
 
   @Get('exam-board')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  listBoard(@Param('dojoId') dojoId: string, @Req() req) {
+  listBoard(@Param('dojoId') dojoId: string, @Req() req: AuthenticatedRequest) {
     return this.examCalls.listBoard(dojoId, req.user.sub);
   }
 
@@ -51,7 +52,7 @@ export class ExamBoardController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Body() dto: ResolveExamDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.examCalls.resolveResult(
       dojoId,

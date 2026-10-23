@@ -1,3 +1,4 @@
+import { safeDocumentFilename } from '../common/document-filename';
 import {
   BadRequestException,
   ConflictException,
@@ -304,8 +305,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
         'El archivo debe ser un PDF, JPG o PNG válido',
       );
     const base =
-        file.originalname
-          .replace(/[\x00-\x1f\x7f/\\\u202a-\u202e\u2066-\u2069]/g, '_')
+        safeDocumentFilename(file.originalname)
           .replace(/\.[^.]*$/, '')
           .slice(0, 100) || 'documento',
       name =

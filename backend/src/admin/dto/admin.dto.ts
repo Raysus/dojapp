@@ -16,33 +16,43 @@ import { Type } from 'class-transformer';
 import { DojoRole, UserRole } from '@prisma/client';
 
 export class RegistryUsersQueryDto {
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page: number = 1;
 
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
   pageSize: number = 20;
 
-  @IsOptional() @IsString() @MaxLength(120)
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
   q?: string;
 
-  @IsOptional() @IsEnum(UserRole)
+  @IsOptional()
+  @IsEnum(UserRole)
   role?: UserRole;
 }
 
 export class CreateAdminUserDto {
   @IsEmail()
-  email: string;
+  email!: string;
 
   @IsString()
   @MinLength(6)
-  password: string;
+  password!: string;
 
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @IsEnum(UserRole)
-  role: UserRole;
+  role!: UserRole;
 
   @IsOptional()
   @IsUUID()
@@ -59,10 +69,10 @@ export class CreateAdminUserDto {
 
 export class AssignUserToDojoDto {
   @IsUUID()
-  dojoId: string;
+  dojoId!: string;
 
   @IsEnum(DojoRole)
-  dojoRole: DojoRole;
+  dojoRole!: DojoRole;
 
   @ValidateIf((o: AssignUserToDojoDto) => o.dojoRole === DojoRole.STUDENT)
   @IsUUID()
@@ -72,10 +82,10 @@ export class AssignUserToDojoDto {
 export class CreateAdminContentDto {
   @IsString()
   @MinLength(1)
-  title: string;
+  title!: string;
 
   @IsEnum(['PDF', 'VIDEO', 'TEXT', 'LINK'] as const)
-  type: 'PDF' | 'VIDEO' | 'TEXT' | 'LINK';
+  type!: 'PDF' | 'VIDEO' | 'TEXT' | 'LINK';
 
   @ValidateIf((o: CreateAdminContentDto) => o.type !== 'TEXT')
   @IsString()
@@ -98,7 +108,7 @@ export class CreateAdminContentDto {
 export class CreateStyleDto {
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @IsOptional()
   @IsString()
@@ -108,24 +118,24 @@ export class CreateStyleDto {
 export class CreateDojoDto {
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @IsUUID()
-  styleId: string;
+  styleId!: string;
 }
 
 export class CreateGradeDto {
   @IsUUID()
-  styleId: string;
+  styleId!: string;
 
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  order: number;
+  order!: number;
 }
 
 export class UpdateAdminUserDto {
@@ -191,7 +201,7 @@ export class UpdateGradeDto {
 export class CreateOrganizationDto {
   @IsString()
   @MinLength(1)
-  name: string;
+  name!: string;
 
   @IsOptional()
   @IsString()
@@ -205,7 +215,7 @@ export class CreateOrganizationDto {
 
 export class OrganizationRepresentativeDto {
   @IsUUID()
-  userId: string;
+  userId!: string;
 }
 
 export class UpdateOrganizationDto {

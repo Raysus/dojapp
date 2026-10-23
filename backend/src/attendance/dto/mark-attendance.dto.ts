@@ -1,32 +1,41 @@
-import { IsBoolean, IsOptional, IsUUID, IsDateString, IsString, MaxLength, IsInt, Min } from 'class-validator'
+import {
+  IsBoolean,
+  IsOptional,
+  IsUUID,
+  IsDateString,
+  IsString,
+  MaxLength,
+  IsInt,
+  Min,
+} from 'class-validator';
 
 export class MarkAttendanceDto {
-    @IsOptional()
-    @IsInt()
-    @Min(0)
-    expectedVersion?: number | null
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedVersion?: number | null;
 
-    @IsUUID()
-    userId: string
+  @IsUUID()
+  userId!: string;
 
-    @IsBoolean()
-    present: boolean
+  @IsBoolean()
+  present!: boolean;
 
-    @IsOptional()
-    @IsBoolean()
-    late?: boolean
+  @IsOptional()
+  @IsBoolean()
+  late?: boolean;
 
-    @IsOptional()
-    @IsString()
-    @MaxLength(280)
-    note?: string
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  note?: string;
 
-    @IsOptional()
-    @IsDateString()
-    date?: string
+  @IsOptional()
+  @IsDateString()
+  date?: string;
 
-    @IsOptional()
-    @IsString()
-    @MaxLength(64)
-    slotId?: string
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  slotId?: string;
 }

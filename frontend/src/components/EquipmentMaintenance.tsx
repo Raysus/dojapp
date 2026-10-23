@@ -1,6 +1,7 @@
+import { useOperation } from '../hooks/useOperation';
 import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { useOperation, OperationStatus } from "./ContinuityTools";
+import { OperationStatus } from "./ContinuityTools";
 
 type Status = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CANCELLED";
 type Person = { id: string; name: string };

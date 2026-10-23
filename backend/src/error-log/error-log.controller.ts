@@ -1,13 +1,24 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common'
-import { Throttle } from '@nestjs/throttler'
-import { UserRole } from '@prisma/client'
-import type { Request } from 'express'
-import { Public } from '../auth/decorators/public.decorator'
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
-import { Roles } from '../authorization/decorators/roles.decorator'
-import { RolesGuard } from '../authorization/guards/roles.guard'
-import { ClientErrorDto } from './client-error.dto'
-import { ErrorLogService } from './error-log.service'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { UserRole } from '@prisma/client';
+import type { Request } from 'express';
+import { Public } from '../auth/decorators/public.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Roles } from '../authorization/decorators/roles.decorator';
+import { RolesGuard } from '../authorization/guards/roles.guard';
+import { ClientErrorDto } from './client-error.dto';
+import { ErrorLogService } from './error-log.service';
 
 @Controller('errors')
 export class ErrorLogController {
@@ -25,20 +36,20 @@ export class ErrorLogController {
       path: dto.path,
       release: dto.release,
       userAgent: req.headers['user-agent'] ?? null,
-    })
+    });
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get()
   list(@Query('all') all?: string) {
-    return this.errors.list(all === '1')
+    return this.errors.list(all === '1');
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Post(':id/resolve')
   resolve(@Param('id', ParseUUIDPipe) id: string) {
-    return this.errors.resolve(id)
+    return this.errors.resolve(id);
   }
 }

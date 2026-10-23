@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useAsyncResource } from '../hooks/useAsyncResource';
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 type Data = {
@@ -16,26 +17,11 @@ type Data = {
   }>;
 };
 export default function AttendanceAlerts({ dojoId }: { dojoId: string }) {
-  const [data, setData] = useState<Data | null>(null),
-    [failed, setFailed] = useState(false),
-    [retry, setRetry] = useState(0),
+  const [retry, setRetry] = useState(0),
     [filter, setFilter] = useState("all");
-  useEffect(() => {
-    let live = true;
-    setData(null);
-    setFailed(false);
-    api
-      .get<Data>(`/dojos/${dojoId}/follow-ups/attendance-alerts`)
-      .then((r) => {
-        if (live) setData(r.data);
-      })
-      .catch(() => {
-        if (live) setFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [dojoId, retry]);
+  const load = useCallback(async () => (await api.get<Data>(`/dojos/${dojoId}/follow-ups/attendance-alerts`)).data, [dojoId]);
+  const { data, error } = useAsyncResource(load, true, retry);
+  const failed = error !== null;
   const rows =
     data?.items.filter(
       (i) =>

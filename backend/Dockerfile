@@ -7,7 +7,7 @@ COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-RUN npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 
@@ -25,7 +25,7 @@ COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-RUN npm install --omit=dev --no-audit --no-fund \
+RUN npm ci --omit=dev --no-audit --no-fund \
   && npm install --no-save --no-audit --no-fund tsx@4.23.1 \
   && npx prisma generate \
   && npm cache clean --force

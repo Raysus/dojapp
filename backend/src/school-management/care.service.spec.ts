@@ -1,3 +1,4 @@
+import { matching } from '../../test/matchers';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CareService } from './care.service';
 
@@ -20,7 +21,9 @@ describe('CareService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers().setSystemTime(new Date('2026-10-22T15:00:00Z'));
-    prisma.$transaction.mockImplementation((run) => run(tx));
+    prisma.$transaction.mockImplementation(
+      (run: (client: typeof tx) => Promise<unknown>) => run(tx),
+    );
     tx.$queryRaw.mockResolvedValue([]);
     tx.dojoMembership.findUnique.mockResolvedValue({ role: 'PROFESSOR' });
     tx.dojoMembership.findFirst.mockResolvedValue({ id: 'membership' });
@@ -76,8 +79,8 @@ describe('CareService', () => {
       outcome: 'RETURNED',
     });
     expect(tx.careCase.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        update: expect.objectContaining({
+      matching.objectContaining({
+        update: matching.objectContaining({
           status: 'RESOLVED',
           outcome: 'RETURNED',
           nextContactDate: null,

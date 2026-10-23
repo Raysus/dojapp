@@ -23,13 +23,17 @@ describe('HealthController', () => {
   });
 
   it('rejects db probes without a configured token', async () => {
-    await expect(controller.db('anything')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(controller.db('anything')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('rejects db probes with a wrong token', async () => {
     process.env.HEALTH_PROBE_TOKEN = 'secret';
-    await expect(controller.db('nope')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(controller.db('nope')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('allows db probes with the matching token', async () => {

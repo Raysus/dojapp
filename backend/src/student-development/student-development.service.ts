@@ -172,32 +172,30 @@ export class StudentDevelopmentService {
       where: { dojoId: dojoId, studentId: studentId },
       include: { guardian: { select: { birthDate: true } } },
     });
-    const items = await Promise.all(
-      rows.map(async (r) => ({
-        ...r,
-        authorizedBy: names.get(r.createdById) ?? 'Apoderado',
-        collections: r.collections.map((c) => ({
-          ...c,
-          recordedBy: names.get(c.recordedById) ?? 'Instructor',
-          voidedBy: c.voidedById
-            ? (names.get(c.voidedById) ?? 'Instructor')
-            : null,
-        })),
-        validUntil: r.validUntil.toISOString().slice(0, 10),
-        valid:
-          minor &&
-          !r.revokedAt &&
-          r.validUntil.toISOString().slice(0, 10) >= today &&
-          issuers.some(
-            (link) =>
-              link.id === r.guardianLinkId &&
-              link.guardianId === r.createdById &&
-              !isMinor(link.guardian.birthDate),
-          ),
-        canRevoke:
-          !r.revokedAt && (access.professor || actorId === r.createdById),
+    const items = rows.map((r) => ({
+      ...r,
+      authorizedBy: names.get(r.createdById) ?? 'Apoderado',
+      collections: r.collections.map((c) => ({
+        ...c,
+        recordedBy: names.get(c.recordedById) ?? 'Instructor',
+        voidedBy: c.voidedById
+          ? (names.get(c.voidedById) ?? 'Instructor')
+          : null,
       })),
-    );
+      validUntil: r.validUntil.toISOString().slice(0, 10),
+      valid:
+        minor &&
+        !r.revokedAt &&
+        r.validUntil.toISOString().slice(0, 10) >= today &&
+        issuers.some(
+          (link) =>
+            link.id === r.guardianLinkId &&
+            link.guardianId === r.createdById &&
+            !isMinor(link.guardian.birthDate),
+        ),
+      canRevoke:
+        !r.revokedAt && (access.professor || actorId === r.createdById),
+    }));
     await this.access(dojoId, studentId, actorId);
     return {
       minor,

@@ -1,4 +1,8 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { DojoRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
@@ -11,7 +15,11 @@ import {
   type ContentScopeDojo,
 } from './content-visibility';
 
-const DOJO_SCOPE_SELECT = { id: true, styleId: true, organizationId: true } as const;
+const DOJO_SCOPE_SELECT = {
+  id: true,
+  styleId: true,
+  organizationId: true,
+} as const;
 
 @Injectable()
 export class ContentsService {
@@ -33,20 +41,33 @@ export class ContentsService {
   async representedOrganization(userId: string, dojo: ContentScopeDojo) {
     if (!dojo.organizationId) return null;
     const rep = await this.prisma.organizationRepresentative.findUnique({
-      where: { organizationId_userId: { organizationId: dojo.organizationId, userId } },
+      where: {
+        organizationId_userId: { organizationId: dojo.organizationId, userId },
+      },
       select: { organization: { select: { id: true, name: true } } },
     });
     return rep?.organization ?? null;
   }
 
   async publishOptions(dojoId: string, userId: string) {
-    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.INSTRUCTOR, DojoRole.PROFESSOR]);
+    await this.authz.assertDojoRole(userId, dojoId, [
+      DojoRole.INSTRUCTOR,
+      DojoRole.PROFESSOR,
+    ]);
     const dojo = await this.scopeDojo(dojoId);
     return { organization: await this.representedOrganization(userId, dojo) };
   }
 
-  async create(dojoId: string, userId: string, data: CreateContentDto, gradeId = data.gradeId) {
-    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.INSTRUCTOR, DojoRole.PROFESSOR]);
+  async create(
+    dojoId: string,
+    userId: string,
+    data: CreateContentDto,
+    gradeId = data.gradeId,
+  ) {
+    await this.authz.assertDojoRole(userId, dojoId, [
+      DojoRole.INSTRUCTOR,
+      DojoRole.PROFESSOR,
+    ]);
     const dojo = await this.scopeDojo(dojoId);
 
     if (gradeId) {
@@ -151,7 +172,7 @@ export class ContentsService {
       include: { grade: true, dojo: { select: DOJO_SCOPE_SELECT } },
     });
     const allowed = studentGrades.some(
-      sg =>
+      (sg) =>
         isContentInDojoScope(content, sg.dojo) &&
         isContentOpenToGrade(content.grade?.order ?? null, sg.grade.order),
     );
@@ -187,7 +208,7 @@ export class ContentsService {
       },
     });
 
-    return contents.map(content => ({
+    return contents.map((content) => ({
       id: content.id,
       title: content.title,
       type: content.type,
@@ -199,7 +220,12 @@ export class ContentsService {
     await this.authz.assertStudentInDojo(userId, dojoId);
   }
 
-  async createForGrade(dojoId: string, gradeId: string, userId: string, dto: CreateContentDto) {
+  async createForGrade(
+    dojoId: string,
+    gradeId: string,
+    userId: string,
+    dto: CreateContentDto,
+  ) {
     return this.create(dojoId, userId, dto, gradeId);
   }
 

@@ -1,12 +1,12 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator'
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class StartCheckoutDto {
   @IsString()
   @MinLength(2)
   @MaxLength(40)
-  planSlug: string
+  planSlug!: string;
 
   @IsEmail()
   @MaxLength(160)
-  payerEmail: string
+  payerEmail!: string;
 }

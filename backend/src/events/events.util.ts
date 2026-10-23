@@ -4,15 +4,15 @@ export function todayInChile(now = new Date()): string {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now)
+  }).format(now);
 }
 
 export function isUpcomingDate(date: string, today = todayInChile()): boolean {
-  return date.slice(0, 10) >= today
+  return date.slice(0, 10) >= today;
 }
 
 export function emptyToNull(value?: string | null): string | null {
-  if (value == null) return null
-  const trimmed = value.trim()
-  return trimmed.length ? trimmed : null
+  if (value == null) return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
 }

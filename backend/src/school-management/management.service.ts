@@ -332,7 +332,7 @@ export class ManagementService {
   async inventory(dojoId: string, actorId: string, focus?: string) {
     await this.authz.assertInstructorInDojo(actorId, dojoId);
     const rows = await this.prisma.stockItem.findMany({
-      where: { dojoId, ...(focus ? {id:focus} : {}) },
+      where: { dojoId, ...(focus ? { id: focus } : {}) },
       orderBy: { name: 'asc' },
       take: 250,
     });
@@ -387,8 +387,16 @@ export class ManagementService {
         category: this.text(dto.category),
         quantity: dto.quantity,
         note: dto.note.trim(),
-        ...(dto.minimumAvailable !== undefined ? {minimumAvailable:dto.minimumAvailable}:{}),
-        ...(dto.maintenanceDate !== undefined ? {maintenanceDate:dto.maintenanceDate?this.date(dto.maintenanceDate):null}:{}),
+        ...(dto.minimumAvailable !== undefined
+          ? { minimumAvailable: dto.minimumAvailable }
+          : {}),
+        ...(dto.maintenanceDate !== undefined
+          ? {
+              maintenanceDate: dto.maintenanceDate
+                ? this.date(dto.maintenanceDate)
+                : null,
+            }
+          : {}),
       };
       if (id) {
         await tx.$queryRaw`SELECT "id" FROM "StockItem" WHERE "id"=${id} AND "dojoId"=${dojoId} FOR UPDATE`;
@@ -434,7 +442,7 @@ export class ManagementService {
           },
         });
       }
-      await this.audit(tx, dojoId, actorId, 'StockItem', id!, 'STOCK_SAVED');
+      await this.audit(tx, dojoId, actorId, 'StockItem', id, 'STOCK_SAVED');
       return { id };
     });
   }

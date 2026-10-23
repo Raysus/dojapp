@@ -1,5 +1,9 @@
 import {
-  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsUUID,
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsUUID,
   IsBoolean,
   IsIn,
   IsOptional,
@@ -39,6 +43,10 @@ export class FeeCheckoutDto {
 }
 
 export class FamilyCheckoutDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ArrayUnique() @IsUUID('4', { each: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
   entryIds!: string[];
 }

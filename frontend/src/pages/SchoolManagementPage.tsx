@@ -1,9 +1,10 @@
+import { useAsyncResource } from '../hooks/useAsyncResource';
 import {BudgetProjection,BranchComparison,GroupChangesInbox} from '../components/ContinuityTools';
 import {StudentDocumentsManager} from '../components/StudentDocuments';
 import { EquipmentMaintenance } from '../components/EquipmentMaintenance';
 import { SurveyManager } from '../components/FamilySurveys';
 import {CycleTemplateLibrary,SaveCycleTemplate,InventoryAlerts} from '../components/ManagementExtensions';
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/axios";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
@@ -1034,16 +1035,12 @@ function Budgets({ dojoId }: { dojoId: string }) {
 export default function SchoolManagementPage() {
   const { dojoId = "", tool = "" } = useParams();
   const online = useNetworkStatus();
-  const [isProfessor, setIsProfessor] = useState(false);
-  useEffect(() => {
-    let live = true;
-    setIsProfessor(false);
-    if (!online) return () => { live = false; };
-    getMyDojos().then((rows: Array<{ id: string; myRole?: string }>) => {
-      if (live) setIsProfessor(rows.some(row => row.id === dojoId && row.myRole === 'PROFESSOR'));
-    }).catch(() => {});
-    return () => { live = false; };
-  }, [dojoId, online]);
+  const loadRole = useCallback(async () => {
+    const rows = await getMyDojos() as Array<{ id: string; myRole?: string }>;
+    return rows.some(row => row.id === dojoId && row.myRole === 'PROFESSOR');
+  }, [dojoId]);
+  const { data: professorRole } = useAsyncResource(loadRole, online);
+  const isProfessor = professorRole === true;
   const titles: Record<string, string> = {
     ciclos: "Ciclos de entrenamiento",
     inventario: "Inventario y préstamos",

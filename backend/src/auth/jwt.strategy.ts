@@ -2,20 +2,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { UserRole } from '@prisma/client';
+import type { AccessTokenPayload } from './authenticated-request';
 
-const JWT_SECRET = process.env.JWT_SECRET
-if (!JWT_SECRET) {
-  throw new Error('Missing JWT_SECRET environment variable')
+function jwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('Missing JWT_SECRET environment variable');
+  return secret;
 }
 
-type JwtPayload = {
-  sub: string
-  email: string
-  role: UserRole
-  name?: string
-  type?: string
-}
+const JWT_SECRET = jwtSecret();
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -24,12 +19,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: JWT_SECRET,
-    })
+    });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(payload: AccessTokenPayload) {
     if (payload.type !== 'access') {
-      throw new UnauthorizedException('Token de acceso requerido')
+      throw new UnauthorizedException('Token de acceso requerido');
     }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },

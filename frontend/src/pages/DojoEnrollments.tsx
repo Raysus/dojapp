@@ -1,7 +1,8 @@
+import { ENROLLMENT_STAGES } from '../platform/enrollmentStage';
 import {EnrollmentConfiguration} from '../components/ManagementExtensions';
 import EnrollmentAttachments from '../components/EnrollmentAttachments';
 import TrialBooking from '../components/TrialBooking';
-import EnrollmentStage, { ENROLLMENT_STAGES } from '../components/EnrollmentStage';
+import EnrollmentStage from '../components/EnrollmentStage';
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/axios";

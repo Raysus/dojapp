@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -38,19 +39,19 @@ export class ExtensionsController {
   @Get('requirements')
   @DojoRoles(DojoRole.PROFESSOR)
   @Header('Cache-Control', 'no-store')
-  requirements(@Param('dojoId') d: string, @Req() r) {
+  requirements(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.service.requirements(d, r.user.sub);
   }
   @Post('requirements') @DojoRoles(DojoRole.PROFESSOR) requirement(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: RequirementDto,
   ) {
     return this.service.addRequirement(d, r.user.sub, b);
   }
   @Post('requirements/:id/archive') @DojoRoles(DojoRole.PROFESSOR) archive(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
   ) {
     return this.service.archiveRequirement(d, r.user.sub, id);
@@ -58,12 +59,12 @@ export class ExtensionsController {
   @Get('trial-offers')
   @DojoRoles(DojoRole.PROFESSOR)
   @Header('Cache-Control', 'no-store')
-  offers(@Param('dojoId') d: string, @Req() r) {
+  offers(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.service.offers(d, r.user.sub);
   }
   @Put('trial-offers') @DojoRoles(DojoRole.PROFESSOR) saveOffers(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: TrialOffersDto,
   ) {
     return this.service.saveOffers(d, r.user.sub, b);
@@ -71,14 +72,14 @@ export class ExtensionsController {
   @Get('cycle-templates')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   @Header('Cache-Control', 'no-store')
-  templates(@Param('dojoId') d: string, @Req() r) {
+  templates(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.service.templates(d, r.user.sub);
   }
   @Post('cycles/:id/template')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   template(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() b: TemplateDto,
   ) {
@@ -88,7 +89,7 @@ export class ExtensionsController {
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   archiveTemplate(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
   ) {
     return this.service.archiveTemplate(d, r.user.sub, id);
@@ -96,12 +97,16 @@ export class ExtensionsController {
   @Get('inventory-alerts')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   @Header('Cache-Control', 'no-store')
-  inventoryAlerts(@Param('dojoId') d: string, @Req() r) {
+  inventoryAlerts(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.alerts.list(d, r.user.sub);
   }
   @Put('inventory-alerts/preference')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  preference(@Param('dojoId') d: string, @Req() r, @Body() b: StockAlertsDto) {
+  preference(
+    @Param('dojoId') d: string,
+    @Req() r: AuthenticatedRequest,
+    @Body() b: StockAlertsDto,
+  ) {
     return this.alerts.preference(d, r.user.sub, b.enabled);
   }
 }

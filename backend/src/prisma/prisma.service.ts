@@ -4,10 +4,8 @@ import { PrismaClient } from '@prisma/client';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy {
-  student: any;
-  professor: any;
-
+  implements OnModuleInit, OnModuleDestroy
+{
   constructor() {
     super({
       omit: {

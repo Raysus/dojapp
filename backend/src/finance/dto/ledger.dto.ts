@@ -1,86 +1,96 @@
-import { Type } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, IsUUID } from 'class-validator'
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+  IsUUID,
+} from 'class-validator';
 
 export class CreateLedgerDto {
   @IsOptional()
   @IsUUID()
-  studentId?: string
+  studentId?: string;
 
   @IsIn(['INCOME', 'EXPENSE'])
-  kind!: 'INCOME' | 'EXPENSE'
+  kind!: 'INCOME' | 'EXPENSE';
 
   @IsString()
   @MaxLength(40)
-  category!: string
+  category!: string;
 
   @IsString()
   @MaxLength(120)
-  title!: string
+  title!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  note?: string
+  note?: string;
 
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  amountCents!: number
+  amountCents!: number;
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  occurredOn?: string
+  occurredOn?: string;
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  dueOn?: string
+  dueOn?: string;
 
   @IsOptional()
   @Type(() => Boolean)
   @IsBoolean()
-  paid?: boolean
+  paid?: boolean;
 }
 
 export class UpdateLedgerDto {
   @IsOptional()
   @IsIn(['PENDING', 'PAID', 'CANCELLED'])
-  status?: 'PENDING' | 'PAID' | 'CANCELLED'
+  status?: 'PENDING' | 'PAID' | 'CANCELLED';
 
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  title?: string
+  title?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  note?: string
+  note?: string;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  amountCents?: number
+  amountCents?: number;
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  occurredOn?: string
+  occurredOn?: string;
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  dueOn?: string
+  dueOn?: string;
 }
 
 export class ListLedgerQueryDto {
   @IsOptional()
   @IsIn(['dojo', 'organization'])
-  scope?: 'dojo' | 'organization'
+  scope?: 'dojo' | 'organization';
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}$/)
-  month?: string
+  month?: string;
 
   @IsOptional()
   @IsIn(['INCOME', 'EXPENSE'])
-  kind?: 'INCOME' | 'EXPENSE'
+  kind?: 'INCOME' | 'EXPENSE';
 }

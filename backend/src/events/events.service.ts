@@ -1,34 +1,38 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, UserRole } from '@prisma/client'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { parseDay } from '../finance/finance.util'
-import { PrismaService } from '../prisma/prisma.service'
-import { CreateEventDto, UpdateEventDto } from './dto/event.dto'
-import { emptyToNull, isUpcomingDate, todayInChile } from './events.util'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DojoRole, UserRole } from '@prisma/client';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { parseDay } from '../finance/finance.util';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateEventDto, UpdateEventDto } from './dto/event.dto';
+import { emptyToNull, isUpcomingDate, todayInChile } from './events.util';
 
 export type PublicDojoEvent = {
-  id: string
-  dojoId: string
-  title: string
-  body: string
-  date: string
-  time: string | null
-  place: string | null
-  createdAt: string
-  updatedAt: string
-}
+  id: string;
+  dojoId: string;
+  title: string;
+  body: string;
+  date: string;
+  time: string | null;
+  place: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 type EventRow = {
-  id: string
-  dojoId: string
-  title: string
-  body: string
-  date: Date
-  time: string | null
-  place: string | null
-  createdAt: Date
-  updatedAt: Date
-}
+  id: string;
+  dojoId: string;
+  title: string;
+  body: string;
+  date: Date;
+  time: string | null;
+  place: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 function toPublic(row: EventRow): PublicDojoEvent {
   return {
@@ -41,7 +45,7 @@ function toPublic(row: EventRow): PublicDojoEvent {
     place: row.place,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-  }
+  };
 }
 
 @Injectable()
@@ -52,59 +56,59 @@ export class EventsService {
   ) {}
 
   async listForDojo(dojoId: string, userId: string, upcoming?: boolean) {
-    await this.assertMember(userId, dojoId)
+    await this.assertMember(userId, dojoId);
     const rows = await this.prisma.dojoEvent.findMany({
       where: { dojoId },
       orderBy: [{ date: 'asc' }, { time: 'asc' }],
-    })
-    const mapped = rows.map(toPublic)
-    if (!upcoming) return mapped
-    const today = todayInChile()
-    return mapped.filter(item => isUpcomingDate(item.date, today))
+    });
+    const mapped = rows.map(toPublic);
+    if (!upcoming) return mapped;
+    const today = todayInChile();
+    return mapped.filter((item) => isUpcomingDate(item.date, today));
   }
 
   async listMine(userId: string) {
     const memberships = await this.prisma.dojoMembership.findMany({
       where: { userId, role: DojoRole.STUDENT },
       select: { dojoId: true, dojo: { select: { id: true, name: true } } },
-    })
-    if (!memberships.length) return []
+    });
+    if (!memberships.length) return [];
 
-    const today = todayInChile()
+    const today = todayInChile();
     const rows = await this.prisma.dojoEvent.findMany({
       where: {
-        dojoId: { in: memberships.map(item => item.dojoId) },
+        dojoId: { in: memberships.map((item) => item.dojoId) },
         date: { gte: parseDay(today) },
       },
       orderBy: [{ date: 'asc' }, { time: 'asc' }],
-    })
+    });
 
-    const byDojo = new Map<string, PublicDojoEvent[]>()
+    const byDojo = new Map<string, PublicDojoEvent[]>();
     for (const row of rows) {
-      const list = byDojo.get(row.dojoId) ?? []
-      list.push(toPublic(row))
-      byDojo.set(row.dojoId, list)
+      const list = byDojo.get(row.dojoId) ?? [];
+      list.push(toPublic(row));
+      byDojo.set(row.dojoId, list);
     }
 
     return memberships
-      .map(item => ({
+      .map((item) => ({
         dojoId: item.dojo.id,
         dojoName: item.dojo.name,
         events: byDojo.get(item.dojo.id) ?? [],
       }))
-      .filter(block => block.events.length > 0)
+      .filter((block) => block.events.length > 0);
   }
 
   async create(dojoId: string, userId: string, dto: CreateEventDto) {
-    await this.assertStaff(userId, dojoId)
-    const title = dto.title.trim()
-    if (!title) throw new BadRequestException('El título es obligatorio')
+    await this.assertStaff(userId, dojoId);
+    const title = dto.title.trim();
+    if (!title) throw new BadRequestException('El título es obligatorio');
 
     const dojo = await this.prisma.dojo.findUnique({
       where: { id: dojoId },
       select: { id: true },
-    })
-    if (!dojo) throw new NotFoundException('Dojo no existe')
+    });
+    if (!dojo) throw new NotFoundException('Dojo no existe');
 
     const row = await this.prisma.dojoEvent.create({
       data: {
@@ -116,68 +120,76 @@ export class EventsService {
         place: emptyToNull(dto.place),
         createdById: userId,
       },
-    })
-    return toPublic(row)
+    });
+    return toPublic(row);
   }
 
-  async update(dojoId: string, eventId: string, userId: string, dto: UpdateEventDto) {
-    await this.assertStaff(userId, dojoId)
+  async update(
+    dojoId: string,
+    eventId: string,
+    userId: string,
+    dto: UpdateEventDto,
+  ) {
+    await this.assertStaff(userId, dojoId);
     const existing = await this.prisma.dojoEvent.findFirst({
       where: { id: eventId, dojoId },
-    })
-    if (!existing) throw new NotFoundException('El evento no existe')
+    });
+    if (!existing) throw new NotFoundException('El evento no existe');
 
     const data: {
-      title?: string
-      body?: string
-      date?: Date
-      time?: string | null
-      place?: string | null
-    } = {}
+      title?: string;
+      body?: string;
+      date?: Date;
+      time?: string | null;
+      place?: string | null;
+    } = {};
 
     if (dto.title != null) {
-      const title = dto.title.trim()
-      if (!title) throw new BadRequestException('El título es obligatorio')
-      data.title = title
+      const title = dto.title.trim();
+      if (!title) throw new BadRequestException('El título es obligatorio');
+      data.title = title;
     }
-    if (dto.body != null) data.body = dto.body.trim()
-    if (dto.date != null) data.date = parseDay(dto.date)
-    if (dto.time !== undefined) data.time = emptyToNull(dto.time)
-    if (dto.place !== undefined) data.place = emptyToNull(dto.place)
+    if (dto.body != null) data.body = dto.body.trim();
+    if (dto.date != null) data.date = parseDay(dto.date);
+    if (dto.time !== undefined) data.time = emptyToNull(dto.time);
+    if (dto.place !== undefined) data.place = emptyToNull(dto.place);
 
     const row = await this.prisma.dojoEvent.update({
       where: { id: eventId },
       data,
-    })
-    return toPublic(row)
+    });
+    return toPublic(row);
   }
 
   async remove(dojoId: string, eventId: string, userId: string) {
-    await this.assertStaff(userId, dojoId)
+    await this.assertStaff(userId, dojoId);
     const existing = await this.prisma.dojoEvent.findFirst({
       where: { id: eventId, dojoId },
       select: { id: true },
-    })
-    if (!existing) throw new NotFoundException('El evento no existe')
-    await this.prisma.dojoEvent.delete({ where: { id: eventId } })
-    return { ok: true }
+    });
+    if (!existing) throw new NotFoundException('El evento no existe');
+    await this.prisma.dojoEvent.delete({ where: { id: eventId } });
+    return { ok: true };
   }
 
   private async assertStaff(userId: string, dojoId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { role: true },
-    })
-    if (user?.role === UserRole.ADMIN) return
-    await this.authz.assertDojoRole(userId, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR])
+    });
+    if (user?.role === UserRole.ADMIN) return;
+    await this.authz.assertDojoRole(userId, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
   }
 
   private async assertMember(userId: string, dojoId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { role: true },
-    })
-    if (user?.role === UserRole.ADMIN) return
-    await this.authz.assertUserInDojo(userId, dojoId)
+    });
+    if (user?.role === UserRole.ADMIN) return;
+    await this.authz.assertUserInDojo(userId, dojoId);
   }
 }

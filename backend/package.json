@@ -16,12 +16,15 @@
     "deploy:migrate": "prisma migrate deploy",
     "seed:catalog": "tsx prisma/seed-catalog.ts",
     "deploy:seed": "dotenv -e .env -- tsx prisma/seed.ts",
-    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
+    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "lint:ci": "npm run lint -- --max-warnings=0",
+    "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@nest-lab/throttler-storage-redis": "^1.2.0",
@@ -60,8 +63,10 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.10.7",
+    "@types/passport-jwt": "^4.0.1",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^6.0.2",
+    "@types/web-push": "^3.6.4",
     "braces": "file:vendor/braces",
     "dotenv-cli": "^11.0.0",
     "eslint": "^9.18.0",
@@ -98,10 +103,69 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^src/(.*)$": "<rootDir>/$1"
+    },
+    "coverageReporters": [
+      "text",
+      "json",
+      "json-summary",
+      "lcov"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 33,
+        "branches": 28,
+        "functions": 29,
+        "lines": 33
+      },
+      "./src/authorization/guards/*.ts": {
+        "statements": 100,
+        "branches": 85,
+        "functions": 100,
+        "lines": 100
+      },
+      "./src/auth/auth.service.ts": {
+        "statements": 60,
+        "branches": 55,
+        "functions": 75,
+        "lines": 60
+      },
+      "./src/attendance/attendance.service.ts": {
+        "statements": 80,
+        "branches": 65,
+        "functions": 75,
+        "lines": 80
+      },
+      "./src/fee-payments/fee-payments.service.ts": {
+        "statements": 55,
+        "branches": 49,
+        "functions": 54,
+        "lines": 57
+      },
+      "./src/fee-payments/fee-payment-accounts.ts": {
+        "statements": 90,
+        "branches": 78,
+        "functions": 88,
+        "lines": 95
+      },
+      "./src/fee-payments/fee-payment-settings.ts": {
+        "statements": 100,
+        "branches": 88,
+        "functions": 100,
+        "lines": 100
+      },
+      "./src/fee-payments/payment-finance.service.ts": {
+        "statements": 85,
+        "branches": 75,
+        "functions": 85,
+        "lines": 85
+      },
+      "./src/enrollment/enrollment.service.ts": {
+        "statements": 80,
+        "branches": 68,
+        "functions": 75,
+        "lines": 80
+      }
     }
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",

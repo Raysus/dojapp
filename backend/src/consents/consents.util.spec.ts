@@ -1,5 +1,9 @@
-import { CONSENT_KINDS, CONSENT_VERSIONS } from './consents.catalog'
-import { currentForUser, latestByUserKind, summarizeConsents } from './consents.util'
+import { CONSENT_KINDS, CONSENT_VERSIONS } from './consents.catalog';
+import {
+  currentForUser,
+  latestByUserKind,
+  summarizeConsents,
+} from './consents.util';
 
 const rec = (
   userId: string,
@@ -16,7 +20,7 @@ const rec = (
   signerName: null,
   signerIsGuardian: false,
   createdAt: new Date(createdAt),
-})
+});
 
 describe('consents.util', () => {
   it('keeps the most recent decision per user and kind', () => {
@@ -43,7 +47,7 @@ describe('consents.util', () => {
     const students = [
       { userId: 'a', name: 'Ana', email: 'a@x.cl' },
       { userId: 'b', name: 'Beto', email: 'b@x.cl' },
-    ]
+    ];
     const records = [
       ...CONSENT_KINDS.map((kind) => rec('a', kind, true, '2026-09-20')),
       rec('b', 'IMAGE_USE', false, '2026-09-21'),
@@ -62,6 +66,6 @@ describe('consents.util', () => {
     });
     expect(summary.students.find((s) => s.userId === 'b')?.pendingCount).toBe(
       CONSENT_KINDS.length - 1,
-    )
-  })
-})
+    );
+  });
+});

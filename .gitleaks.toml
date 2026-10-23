@@ -1,0 +1,19 @@
+title = 'Dojirapp source secret scanning'
+[extend]
+useDefault = true
+
+# These two literals are intentionally nonfunctional test-only shared secrets.
+# Both the exact file and exact secret must match; new files/values still fail.
+[[allowlists]]
+description = 'Gateway unit-test dummy secret'
+condition = 'AND'
+paths = ['''(^|/)deploy/mantenedor-gateway/server\.test\.mjs$''']
+regexTarget = 'secret'
+regexes = ['''^test-internal-secret-32-characters-long$''']
+
+[[allowlists]]
+description = 'Disposable maintainer QA dummy secret'
+condition = 'AND'
+paths = ['''(^|/)scripts/test-mantenedor-isolated\.py$''']
+regexTarget = 'secret'
+regexes = ['''^disposable-qa-internal-secret-1234567890$''']

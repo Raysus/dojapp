@@ -1,35 +1,22 @@
+import { useAsyncResource } from '../hooks/useAsyncResource';
 import { api } from "../api/axios";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   familyError,
   money,
   readFamily,
-  type FamilySummary,
 } from "../services/family-operations.service";
 export default function FamilyPayments({ dojoId }: { dojoId: string }) {
-  const [data, setData] = useState<FamilySummary | null>(null),
-    [error, setError] = useState("");
+  return <SchoolFamilyPayments key={dojoId} dojoId={dojoId} />;
+}
+function SchoolFamilyPayments({ dojoId }: { dojoId: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState("");
   const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setData(null);
-    setSelected([]);
-    setPayError("");
-    setError("");
-    readFamily(dojoId)
-      .then((v) => {
-        if (live) setData(v);
-      })
-      .catch((e) => {
-        if (live) setError(familyError(e));
-      });
-    return () => {
-      live = false;
-    };
-  }, [dojoId, retry]);
+  const load = useCallback(() => readFamily(dojoId), [dojoId]);
+  const { data, error: loadError } = useAsyncResource(load, true, retry);
+  const error = loadError ? familyError(loadError) : '';
   const payable =
     data?.children.flatMap((c) =>
       c.paymentResponsible
@@ -60,7 +47,7 @@ export default function FamilyPayments({ dojoId }: { dojoId: string }) {
           {error}{" "}
           <button
             className="button ghost"
-            onClick={() => setRetry((v) => v + 1)}
+            onClick={() => { setRetry((v) => v + 1); setSelected([]); setPayError(''); }}
           >
             Reintentar
           </button>

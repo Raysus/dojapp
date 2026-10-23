@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -57,7 +58,7 @@ export class ContinuityController {
   ) {}
   @Post('budgets/copy') @DojoRoles(DojoRole.PROFESSOR) copy(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: CopyBudgetDto,
   ) {
     return this.planning.copy(d, r.user.sub, b);
@@ -67,7 +68,7 @@ export class ContinuityController {
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   forecast(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Query('month') month: string,
   ) {
     return this.planning.forecast(d, r.user.sub, month ?? '');
@@ -75,13 +76,17 @@ export class ContinuityController {
   @Get('care')
   @Header('Cache-Control', 'no-store')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  cases(@Param('dojoId') d: string, @Req() r) {
+  cases(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.care.board(d, r.user.sub);
   }
   @Get('care/:studentId/history')
   @Header('Cache-Control', 'no-store')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  history(@Param('dojoId') d: string, @Param('studentId') s: string, @Req() r) {
+  history(
+    @Param('dojoId') d: string,
+    @Param('studentId') s: string,
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.care.history(d, r.user.sub, s);
   }
   @Put('care/:studentId')
@@ -89,7 +94,7 @@ export class ContinuityController {
   saveCase(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: CareCaseDto,
   ) {
     return this.care.save(d, r.user.sub, s, b);
@@ -97,13 +102,17 @@ export class ContinuityController {
   @Get('student-documents')
   @Header('Cache-Control', 'no-store')
   @DojoRoles(DojoRole.PROFESSOR)
-  docBoard(@Param('dojoId') d: string, @Req() r) {
+  docBoard(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.documents.board(d, r.user.sub);
   }
   @Get('student-documents/:studentId')
   @Header('Cache-Control', 'no-store')
   @DojoRoles(DojoRole.PROFESSOR)
-  docList(@Param('dojoId') d: string, @Param('studentId') s: string, @Req() r) {
+  docList(
+    @Param('dojoId') d: string,
+    @Param('studentId') s: string,
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.documents.list(d, s, r.user.sub, true);
   }
   @Get('student-documents/:studentId/:id/download')
@@ -112,7 +121,7 @@ export class ContinuityController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Res() response: Response,
   ) {
     fileResponse(
@@ -126,7 +135,7 @@ export class ContinuityController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: StudentDocumentReviewDto,
   ) {
     return this.documents.review(d, s, r.user.sub, id, b);
@@ -134,7 +143,7 @@ export class ContinuityController {
   @Put('requirements/:id/student-scope') @DojoRoles(DojoRole.PROFESSOR) scope(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: EnabledDto,
   ) {
     return this.documents.scope(d, r.user.sub, id, b.enabled);
@@ -142,7 +151,7 @@ export class ContinuityController {
   @Get('group-changes')
   @Header('Cache-Control', 'no-store')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  groupBoard(@Param('dojoId') d: string, @Req() r) {
+  groupBoard(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.groups.board(d, r.user.sub);
   }
   @Post('group-changes/:id/review')
@@ -150,7 +159,7 @@ export class ContinuityController {
   groupReview(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: ReviewGroupDto,
   ) {
     return this.groups.review(d, r.user.sub, id, b);
@@ -161,7 +170,7 @@ export class ContinuityController {
 export class BranchComparisonController {
   constructor(private readonly planning: PlanningService) {}
   @Get('branches') @Header('Cache-Control', 'no-store') branches(
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Query('month') month: string,
   ) {
     return this.planning.branches(r.user.sub, month ?? '');
@@ -177,7 +186,7 @@ export class StudentContinuityController {
   @Get('documents') @Header('Cache-Control', 'no-store') list(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.documents.list(d, s, r.user.sub);
   }
@@ -191,7 +200,7 @@ export class StudentContinuityController {
   upload(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: StudentDocumentUploadDto,
     @UploadedFile() f: { buffer: Buffer; size: number; originalname: string },
   ) {
@@ -201,7 +210,7 @@ export class StudentContinuityController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.documents.withdraw(d, s, r.user.sub, id);
   }
@@ -209,7 +218,7 @@ export class StudentContinuityController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Res() response: Response,
   ) {
     fileResponse(response, await this.documents.download(d, s, r.user.sub, id));
@@ -217,7 +226,7 @@ export class StudentContinuityController {
   @Get('group-changes') @Header('Cache-Control', 'no-store') groupList(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.groups.list(d, s, r.user.sub);
   }
@@ -226,7 +235,7 @@ export class StudentContinuityController {
   groupRequest(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: ChangeGroupDto,
   ) {
     return this.groups.request(d, s, r.user.sub, b);
@@ -235,7 +244,7 @@ export class StudentContinuityController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.groups.cancel(d, s, r.user.sub, id);
   }
@@ -246,11 +255,15 @@ export class DocumentNoticesController {
   constructor(private readonly documents: StudentDocumentsService) {}
   @Get() @Header('Cache-Control', 'no-store') read(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.documents.preference(d, r.user.sub);
   }
-  @Put() save(@Param('dojoId') d: string, @Req() r, @Body() b: EnabledDto) {
+  @Put() save(
+    @Param('dojoId') d: string,
+    @Req() r: AuthenticatedRequest,
+    @Body() b: EnabledDto,
+  ) {
     return this.documents.preference(d, r.user.sub, b.enabled);
   }
 }

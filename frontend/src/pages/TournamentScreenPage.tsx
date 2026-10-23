@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/axios";
-import { clockText } from "../components/tournament/RefereeDesk";
+import { clockText } from "../platform/tournament";
 type ScreenMatch = {
   id: string;
   code: string;

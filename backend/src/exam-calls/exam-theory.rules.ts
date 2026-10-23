@@ -95,7 +95,10 @@ export function theoryAnswers(
 ) {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new BadRequestException('Respuestas inválidas');
-  const answers: Record<string, number> = Object.create(null);
+  const answers: Record<string, number> = Object.create(null) as Record<
+    string,
+    number
+  >;
   const all = new Map(content.questions.map((q) => [q.id, q]));
   for (const [id, choice] of Object.entries(value)) {
     const q = all.get(id);

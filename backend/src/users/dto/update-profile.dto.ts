@@ -1,4 +1,11 @@
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const PHONE = /^$|^\+?[0-9 ()-]{6,20}$/;
 
@@ -21,12 +28,16 @@ export class UpdateProfileDto {
   /** Empty string clears the field. */
   @IsOptional()
   @IsString()
-  @Matches(PHONE, { message: 'Escribe el teléfono con números, por ejemplo +56 9 1234 5678' })
+  @Matches(PHONE, {
+    message: 'Escribe el teléfono con números, por ejemplo +56 9 1234 5678',
+  })
   phone?: string;
 
   @IsOptional()
   @IsString()
-  @Matches(/^$|^\d{4}-\d{2}-\d{2}$/, { message: 'Fecha de nacimiento inválida' })
+  @Matches(/^$|^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Fecha de nacimiento inválida',
+  })
   birthDate?: string;
 
   @IsOptional()
@@ -48,5 +59,5 @@ export class UpdateProfileDto {
 export class UpdateAvatarDto {
   @IsString()
   @MaxLength(120_000)
-  dataUrl: string;
+  dataUrl!: string;
 }

@@ -1,31 +1,37 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class CreateBillingInquiryDto {
   @IsString()
   @MinLength(2)
   @MaxLength(80)
-  name: string
+  name!: string;
 
   @IsString()
   @MinLength(2)
   @MaxLength(120)
-  dojoName: string
+  dojoName!: string;
 
   @IsEmail()
-  email: string
+  email!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(80)
-  style?: string
+  style?: string;
 
   @IsString()
   @MinLength(2)
   @MaxLength(40)
-  planSlug: string
+  planSlug!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(800)
-  message?: string
+  message?: string;
 }

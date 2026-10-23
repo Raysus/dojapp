@@ -49,17 +49,22 @@ import { ErrorLogModule } from './error-log/error-log.module';
 import { AuditModule } from './audit/audit.module';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 
-const redisUrl = process.env.REDIS_URL
+const redisUrl = process.env.REDIS_URL;
 if (process.env.NODE_ENV === 'production' && !redisUrl) {
-  throw new Error('REDIS_URL must be configured in production')
+  throw new Error('REDIS_URL must be configured in production');
 }
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
+    }),
     ThrottlerModule.forRoot({
       throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
-      ...(redisUrl ? { storage: new ThrottlerStorageRedisService(redisUrl) } : {}),
+      ...(redisUrl
+        ? { storage: new ThrottlerStorageRedisService(redisUrl) }
+        : {}),
     }),
     PrismaModule,
     MailModule,
