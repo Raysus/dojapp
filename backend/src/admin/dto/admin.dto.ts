@@ -7,11 +7,27 @@ import {
   IsString,
   IsUUID,
   Min,
+  Max,
+  MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DojoRole, UserRole } from '@prisma/client';
+
+export class RegistryUsersQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page: number = 1;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100)
+  pageSize: number = 20;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  q?: string;
+
+  @IsOptional() @IsEnum(UserRole)
+  role?: UserRole;
+}
 
 export class CreateAdminUserDto {
   @IsEmail()

@@ -3,8 +3,21 @@ import { PrismaService } from '../prisma/prisma.service'
 import { uniqueDojoSlug } from '../common/slug'
 import { BillingService } from '../billing/billing.service'
 import * as bcrypt from 'bcrypt'
-import { DojoRole, UserRole } from '@prisma/client'
+import { DojoRole, UserRole, Prisma } from '@prisma/client'
+import { RegistryUsersQueryDto } from './dto/admin.dto'
 import { APP_PROFILES, CONTENT_TYPES, DOJO_PROFILES } from './ops.catalog'
+
+// Keep public demonstration accounts out of operational totals and search.
+const operationalUsers: Prisma.UserWhereInput = { NOT: { OR: [
+  { email: { endsWith: '@demo.dojirapp.cl', mode: 'insensitive' } },
+  { AND: [{ email: { startsWith: 'demo.', mode: 'insensitive' } }, { email: { endsWith: '@dojirapp.cl', mode: 'insensitive' } }] },
+  { email: { in: ['alumno@dojo.cl', 'sensei@dojo.cl', 'admin@dojo.cl'], mode: 'insensitive' } },
+] } }
+const registrySelect = {
+  id: true, name: true, email: true, role: true, createdAt: true,
+  dojoMemberships: { select: { dojoId: true, role: true, dojo: { select: { name: true } } } },
+  studentGrades: { select: { dojoId: true, gradeId: true, grade: { select: { name: true, order: true } } } },
+} satisfies Prisma.UserSelect
 
 @Injectable()
 export class AdminService {
@@ -18,6 +31,42 @@ export class AdminService {
       ok: true,
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
+    }
+  }
+
+  async registryUsers(query: RegistryUsersQueryDto) {
+    const page = query.page ?? 1, pageSize = query.pageSize ?? 20
+    const q = query.q?.trim()
+    const where: Prisma.UserWhereInput = { AND: [operationalUsers,
+      ...(q ? [{ OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { email: { contains: q, mode: 'insensitive' as const } }] }] : []),
+      ...(query.role ? [{ role: query.role }] : []),
+    ] }
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({ where, select: registrySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.user.count({ where }),
+    ])
+    return { items, total, page, pageSize }
+  }
+
+  async registryUser(id: string) {
+    const user = await this.prisma.user.findFirst({ where: { AND: [{ id }, operationalUsers] }, select: { ...registrySelect, mfaEnabledAt: true, _count: { select: { attendances: true, contentsCreated: true } } } })
+    if (!user) throw new NotFoundException('La cuenta no está disponible en el registro operativo')
+    const { mfaEnabledAt, ...safe } = user
+    return { ...safe, mfaEnabled: Boolean(mfaEnabledAt) }
+  }
+
+  async registrySummary() {
+    const [users, unassigned, adminsWithoutMfa, dojos, unresolvedErrors, privacy] = await this.prisma.$transaction([
+      this.prisma.user.count({ where: operationalUsers }),
+      this.prisma.user.count({ where: { AND: [operationalUsers, { dojoMemberships: { none: {} }, role: { not: 'ADMIN' } }] } }),
+      this.prisma.user.count({ where: { AND: [operationalUsers, { role: 'ADMIN', mfaEnabledAt: null }] } }),
+      this.prisma.dojo.findMany({ select: { id: true, name: true, slug: true, _count: { select: { memberships: true } }, memberships: { where: { role: 'PROFESSOR' }, select: { userId: true }, take: 1 } } }),
+      this.prisma.appError.count({ where: { resolvedAt: null } }),
+      this.prisma.privacyRequest.count({ where: { status: 'OPEN' } }),
+    ])
+    return { users, unassigned, adminsWithoutMfa, unresolvedErrors, privacy,
+      dojos: dojos.length, schools: dojos.map(d => ({ id: d.id, name: d.name, systemDemo: d.slug === 'demo-kaizen', members: d._count.memberships, withoutProfessor: d.memberships.length === 0 })),
+      generatedAt: new Date().toISOString(),
     }
   }
 
@@ -121,6 +170,7 @@ export class AdminService {
       select: {
         id: true,
         name: true,
+        slug: true,
         styleId: true,
         organizationId: true,
         style: { select: { id: true, name: true } },

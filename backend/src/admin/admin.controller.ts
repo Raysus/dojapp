@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, ParseUUIDPipe, UseGuards } from '@nestjs/common'
 import { UserRole } from '@prisma/client'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { Roles } from '../authorization/decorators/roles.decorator'
@@ -18,6 +18,7 @@ import {
   UpdateGradeDto,
   UpdateOrganizationDto,
   UpdateStyleDto,
+  RegistryUsersQueryDto,
 } from './dto/admin.dto'
 
 @Controller('admin')
@@ -39,6 +40,21 @@ export class AdminController {
   @Get('stats')
   async stats() {
     return this.adminService.stats()
+  }
+
+  @Get('registry/users')
+  registryUsers(@Query() query: RegistryUsersQueryDto) {
+    return this.adminService.registryUsers(query)
+  }
+
+  @Get('registry/users/:id')
+  registryUser(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminService.registryUser(id)
+  }
+
+  @Get('registry/summary')
+  registrySummary() {
+    return this.adminService.registrySummary()
   }
 
   @Get('users')
