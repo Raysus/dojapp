@@ -52,8 +52,11 @@ export async function assertParticipation(
 ) {
   for (const studentId of [...new Set(ids)].sort()) {
     // Serialize with consent withdrawal when called inside a transaction.
-    const memberships = await db.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "DojoMembership" WHERE "dojoId" = ${dojoId} AND "userId" = ${studentId} AND "role" = 'STUDENT' FOR UPDATE`;
-    if (!memberships.length) throw new ForbiddenException('El alumno ya no pertenece a esta escuela');
+    const memberships = await db.$queryRaw<
+      Array<{ id: string }>
+    >`SELECT "id" FROM "DojoMembership" WHERE "dojoId" = ${dojoId} AND "userId" = ${studentId} AND "role" = 'STUDENT' FOR UPDATE`;
+    if (!memberships.length)
+      throw new ForbiddenException('El alumno ya no pertenece a esta escuela');
     if ((await participationState(db, dojoId, studentId)) !== 'ACTIVE') {
       throw new ForbiddenException({
         code: 'CONSENTS_REQUIRED',

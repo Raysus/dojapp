@@ -5,7 +5,10 @@ import { GroupChangesService } from './group-changes.service';
 import { MaintenanceService } from './maintenance.service';
 import { MaintenanceController } from './maintenance.controller';
 import { SurveysService } from './surveys.service';
-import { SurveysController, FamilySurveysController } from './surveys.controller';
+import {
+  SurveysController,
+  FamilySurveysController,
+} from './surveys.controller';
 import {
   ContinuityController,
   BranchComparisonController,

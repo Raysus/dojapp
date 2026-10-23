@@ -35,6 +35,7 @@ const EMPTY = {
 export default function EnrollmentPage() {
   const { slug = "" } = useParams();
   const { user } = useAuth();
+  const actorId = user?.sub;
   const [school, setSchool] = useState<Awaited<
     ReturnType<typeof enrollmentForm>
   > | null>(null);
@@ -54,7 +55,7 @@ export default function EnrollmentPage() {
         if (alive)
           setError(apiErrorMessage(e) ?? "No se pudo cargar el formulario.");
       });
-    if (user)
+    if (actorId)
       getMyProfile()
         .then((profile) => {
           if (alive)
@@ -69,7 +70,7 @@ export default function EnrollmentPage() {
     return () => {
       alive = false;
     };
-  }, [slug, user?.sub]);
+  }, [slug, actorId]);
   const set = <K extends keyof typeof EMPTY>(
     key: K,
     value: (typeof EMPTY)[K],

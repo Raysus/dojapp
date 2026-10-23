@@ -1,7 +1,10 @@
-import type { MailMessage } from './mail.service'
+import type { MailMessage } from './mail.service';
 
 export function appPublicUrl() {
-  return (process.env.APP_PUBLIC_URL?.trim() || 'https://dojirapp.cl').replace(/\/+$/, '')
+  return (process.env.APP_PUBLIC_URL?.trim() || 'https://dojirapp.cl').replace(
+    /\/+$/,
+    '',
+  );
 }
 
 function escapeHtml(value: string) {
@@ -10,11 +13,19 @@ function escapeHtml(value: string) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+    .replace(/'/g, '&#39;');
 }
 
-function layout(opts: { title: string; paragraphs: string[]; cta: string; link: string; footer: string }) {
-  const body = opts.paragraphs.map(p => `<p style="margin:0 0 14px">${p}</p>`).join('')
+function layout(opts: {
+  title: string;
+  paragraphs: string[];
+  cta: string;
+  link: string;
+  footer: string;
+}) {
+  const body = opts.paragraphs
+    .map((p) => `<p style="margin:0 0 14px">${p}</p>`)
+    .join('');
   return `<!doctype html>
 <html lang="es"><body style="margin:0;background:#f7f4ee;font-family:Arial,Helvetica,sans-serif;color:#1b1b18">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px">
@@ -28,24 +39,28 @@ ${body}
 <p style="margin:0 0 14px;font-size:13px;color:#5f5a52">Si el botón no funciona, copia este enlace en el navegador:<br><span style="word-break:break-all">${opts.link}</span></p>
 </td></tr>
 <tr><td style="padding:14px 28px 24px;font-size:12px;color:#7a746a;border-top:1px solid #eee7da">${opts.footer}</td></tr>
-</table></td></tr></table></body></html>`
+</table></td></tr></table></body></html>`;
 }
 
 export function inviteEmail(opts: {
-  to: string
-  name: string
-  schoolName: string
-  link: string
-  days: number
-  childName?: string
-  instructor?: boolean
+  to: string;
+  name: string;
+  schoolName: string;
+  link: string;
+  days: number;
+  childName?: string;
+  instructor?: boolean;
 }): MailMessage {
-  const name = escapeHtml(opts.name)
-  const school = escapeHtml(opts.schoolName)
-  const child = opts.childName ? escapeHtml(opts.childName) : null
-  const subject = `${opts.schoolName} te invitó a Dojirapp`
-  const as = child ? `apoderado/a de ${child}` : opts.instructor ? 'instructor/a' : 'alumno'
-  const footer = `Recibes este correo porque ${school} te agregó como ${as}. Si no corresponde, ignóralo: sin crear la contraseña la cuenta no se puede usar.`
+  const name = escapeHtml(opts.name);
+  const school = escapeHtml(opts.schoolName);
+  const child = opts.childName ? escapeHtml(opts.childName) : null;
+  const subject = `${opts.schoolName} te invitó a Dojirapp`;
+  const as = child
+    ? `apoderado/a de ${child}`
+    : opts.instructor
+      ? 'instructor/a'
+      : 'alumno';
+  const footer = `Recibes este correo porque ${school} te agregó como ${as}. Si no corresponde, ignóralo: sin crear la contraseña la cuenta no se puede usar.`;
   return {
     to: opts.to,
     subject,
@@ -71,11 +86,16 @@ export function inviteEmail(opts: {
       '',
       `Si no corresponde, ignora este correo.`,
     ].join('\n'),
-  }
+  };
 }
 
-export function resetEmail(opts: { to: string; name: string; link: string; validFor: string }): MailMessage {
-  const name = escapeHtml(opts.name)
+export function resetEmail(opts: {
+  to: string;
+  name: string;
+  link: string;
+  validFor: string;
+}): MailMessage {
+  const name = escapeHtml(opts.name);
   return {
     to: opts.to,
     subject: 'Restablece tu contraseña de Dojirapp',
@@ -87,7 +107,8 @@ export function resetEmail(opts: { to: string; name: string; link: string; valid
       ],
       cta: 'Elegir nueva contraseña',
       link: opts.link,
-      footer: 'Si no lo pediste, ignora este correo: tu contraseña actual sigue funcionando.',
+      footer:
+        'Si no lo pediste, ignora este correo: tu contraseña actual sigue funcionando.',
     }),
     text: [
       `Hola, ${opts.name}`,
@@ -97,22 +118,22 @@ export function resetEmail(opts: { to: string; name: string; link: string; valid
       '',
       'Si no lo pediste, ignora este correo.',
     ].join('\n'),
-  }
+  };
 }
 
 /** With `confirm`, the link confirms the email; otherwise it just opens the school. */
 export function welcomeSchoolEmail(opts: {
-  to: string
-  name: string
-  schoolName: string
-  link: string
-  confirm?: boolean
+  to: string;
+  name: string;
+  schoolName: string;
+  link: string;
+  confirm?: boolean;
 }): MailMessage {
-  const name = escapeHtml(opts.name)
-  const school = escapeHtml(opts.schoolName)
+  const name = escapeHtml(opts.name);
+  const school = escapeHtml(opts.schoolName);
   const intro = opts.confirm
     ? 'Confirma tu correo para poder invitar a tu equipo, alumnos y apoderados.'
-    : 'Entra con este correo y la contraseña que elegiste.'
+    : 'Entra con este correo y la contraseña que elegiste.';
   return {
     to: opts.to,
     subject: opts.confirm
@@ -137,11 +158,16 @@ export function welcomeSchoolEmail(opts: {
       '',
       'Si no creaste esta cuenta, escríbenos a contacto@dojirapp.cl.',
     ].join('\n'),
-  }
+  };
 }
 
-export function verifyEmailMessage(opts: { to: string; name: string; link: string; days: number }): MailMessage {
-  const name = escapeHtml(opts.name)
+export function verifyEmailMessage(opts: {
+  to: string;
+  name: string;
+  link: string;
+  days: number;
+}): MailMessage {
+  const name = escapeHtml(opts.name);
   return {
     to: opts.to,
     subject: 'Confirma tu correo en Dojirapp',
@@ -163,13 +189,17 @@ export function verifyEmailMessage(opts: { to: string; name: string; link: strin
       '',
       'Si no lo pediste, ignora este correo.',
     ].join('\n'),
-  }
+  };
 }
 
 /** Goes to the previous address, the only one the real owner may still control. */
-export function emailChangedEmail(opts: { to: string; name: string; newEmail: string }): MailMessage {
-  const name = escapeHtml(opts.name)
-  const newEmail = escapeHtml(opts.newEmail)
+export function emailChangedEmail(opts: {
+  to: string;
+  name: string;
+  newEmail: string;
+}): MailMessage {
+  const name = escapeHtml(opts.name);
+  const newEmail = escapeHtml(opts.newEmail);
   return {
     to: opts.to,
     subject: 'Cambiaste tu correo en Dojirapp',
@@ -189,43 +219,50 @@ export function emailChangedEmail(opts: { to: string; name: string; newEmail: st
       `El correo de tu cuenta de Dojirapp ahora es ${opts.newEmail}.`,
       'Si no fuiste tú, escríbenos de inmediato a contacto@dojirapp.cl para recuperar tu cuenta.',
     ].join('\n'),
-  }
+  };
 }
 
 export function paymentAccountEmail(opts: {
-  to: string
-  name: string
-  schoolName: string
-  byName: string
-  nickname: string | null
-  action: 'connected' | 'changed' | 'disconnected'
-  link: string
+  to: string;
+  name: string;
+  schoolName: string;
+  byName: string;
+  nickname: string | null;
+  action: 'connected' | 'changed' | 'disconnected';
+  link: string;
 }): MailMessage {
-  const school = escapeHtml(opts.schoolName)
-  const describe = (by: string, schoolName: string, nickname: string | null) => {
-    const account = nickname ? ` (${nickname})` : ''
+  const school = escapeHtml(opts.schoolName);
+  const describe = (
+    by: string,
+    schoolName: string,
+    nickname: string | null,
+  ) => {
+    const account = nickname ? ` (${nickname})` : '';
     return {
       connected: `${by} conectó una cuenta de Mercado Pago${account} a ${schoolName}. Desde ahora las mensualidades pagadas en línea llegan a esa cuenta.`,
       changed: `${by} cambió la cuenta de Mercado Pago de ${schoolName}${account ? ` por otra${account}` : ''}. Desde ahora las mensualidades pagadas en línea llegan a la cuenta nueva.`,
       disconnected: `${by} desconectó Mercado Pago de ${schoolName}. Las familias ya no pueden pagar en línea.`,
-    }[opts.action]
-  }
+    }[opts.action];
+  };
   const what = describe(
     escapeHtml(opts.byName),
     `<strong>${school}</strong>`,
     opts.nickname ? escapeHtml(opts.nickname) : null,
-  )
+  );
   const subject = {
     connected: `${opts.schoolName}: se conectó una cuenta de cobro`,
     changed: `${opts.schoolName}: cambió la cuenta que recibe las mensualidades`,
     disconnected: `${opts.schoolName}: se desconectó el cobro en línea`,
-  }[opts.action]
+  }[opts.action];
   return {
     to: opts.to,
     subject,
     html: layout({
       title: `Hola, ${escapeHtml(opts.name)}`,
-      paragraphs: [what, 'Si no reconoces este cambio, revísalo en Mensualidades y escríbenos de inmediato a contacto@dojirapp.cl.'],
+      paragraphs: [
+        what,
+        'Si no reconoces este cambio, revísalo en Mensualidades y escríbenos de inmediato a contacto@dojirapp.cl.',
+      ],
       cta: 'Revisar Mensualidades',
       link: opts.link,
       footer: `Recibes este correo porque eres profesor de ${school}. Avisamos cada cambio en la cuenta de cobro.`,
@@ -237,33 +274,43 @@ export function paymentAccountEmail(opts: {
       '',
       `Si no reconoces este cambio, revísalo en ${opts.link} y escríbenos a contacto@dojirapp.cl.`,
     ].join('\n'),
-  }
+  };
 }
 
-export function adminAlertEmail(opts: { subject: string; lines: string[] }): MailMessage {
-  const to = process.env.ADMIN_ALERT_EMAIL?.trim() || 'contacto@dojirapp.cl'
+export function adminAlertEmail(opts: {
+  subject: string;
+  lines: string[];
+}): MailMessage {
+  const to = process.env.ADMIN_ALERT_EMAIL?.trim() || 'contacto@dojirapp.cl';
   return {
     to,
     subject: `[Dojirapp] ${opts.subject}`,
     html: `<!doctype html><html lang="es"><body style="font-family:Arial,Helvetica,sans-serif">${opts.lines
-      .map(line => `<p>${escapeHtml(line)}</p>`)
+      .map((line) => `<p>${escapeHtml(line)}</p>`)
       .join('')}</body></html>`,
     text: opts.lines.join('\n'),
-  }
+  };
 }
 
 export function trialRequestEmail(opts: {
-  to: string
-  name: string
-  schoolName: string
-  link: string
-  request: { name: string; forChild: boolean; age: number | null; slotLabel: string | null }
+  to: string;
+  name: string;
+  schoolName: string;
+  link: string;
+  request: {
+    name: string;
+    forChild: boolean;
+    age: number | null;
+    slotLabel: string | null;
+  };
 }): MailMessage {
   const who = opts.request.forChild
     ? `para su hijo o hija${opts.request.age ? ` de ${opts.request.age} años` : ''}`
-    : `para entrenar${opts.request.age ? ` (${opts.request.age} años)` : ''}`
-  const slot = opts.request.slotLabel ? ` Le acomoda: ${opts.request.slotLabel}.` : ''
-  const summary = `${opts.request.name} pidió una clase de prueba ${who}.${slot}`
+    : `para entrenar${opts.request.age ? ` (${opts.request.age} años)` : ''}`;
+  const slot = opts.request.slotLabel
+    ? ` Le acomoda: ${opts.request.slotLabel}.`
+    : '';
+  const summary = `${opts.request.name} pidió una clase de prueba ${who}.${slot}`;
   return {
     to: opts.to,
     subject: `Nueva solicitud de clase de prueba en ${opts.schoolName}`,
@@ -277,13 +324,24 @@ export function trialRequestEmail(opts: {
       link: opts.link,
       footer: `Recibes este correo porque eres profesor de ${escapeHtml(opts.schoolName)} y su página pública recibe solicitudes. Puedes cerrarlas en la misma página.`,
     }),
-    text: [`Hola, ${opts.name}`, '', summary, '', `Ver la solicitud: ${opts.link}`].join('\n'),
-  }
+    text: [
+      `Hola, ${opts.name}`,
+      '',
+      summary,
+      '',
+      `Ver la solicitud: ${opts.link}`,
+    ].join('\n'),
+  };
 }
 
-export function addedToTeamEmail(opts: { to: string; name: string; schoolName: string; link: string }): MailMessage {
-  const name = escapeHtml(opts.name)
-  const school = escapeHtml(opts.schoolName)
+export function addedToTeamEmail(opts: {
+  to: string;
+  name: string;
+  schoolName: string;
+  link: string;
+}): MailMessage {
+  const name = escapeHtml(opts.name);
+  const school = escapeHtml(opts.schoolName);
   return {
     to: opts.to,
     subject: `${opts.schoolName} te sumó como instructor/a`,
@@ -304,7 +362,7 @@ export function addedToTeamEmail(opts: { to: string; name: string; schoolName: s
       '',
       'Si no corresponde, pídele a la escuela que te quite o escríbenos a contacto@dojirapp.cl.',
     ].join('\n'),
-  }
+  };
 }
 
 export function enrollmentEmail(opts: {

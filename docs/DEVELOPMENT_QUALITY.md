@@ -1,0 +1,152 @@
+# Controles de calidad de desarrollo
+
+El workflow `.github/workflows/deploy.yml` comprueba tipos, compilación, lint,
+cobertura, operaciones PostgreSQL, navegador y seguridad. El despliegue depende
+de `Test API`, `Test web`, `Security checks` y
+`Browser with real API and PostgreSQL`, además del resultado móvil cuando procede.
+
+## Lint y tipos
+
+`npm run lint:ci` en cada proyecto ejecuta ESLint con `--max-warnings=0`.
+No quedan baselines ni excepciones de deuda previa. `lint:fix` del backend
+aplica correcciones explícitamente; CI no modifica fuentes.
+
+El backend activa `strict: true`, incluidos `strictFunctionTypes`,
+`strictPropertyInitialization` y `useUnknownInCatchVariables`, además de
+`noFallthroughCasesInSwitch`. Los campos obligatorios de DTO que completa Nest
+usan asignación definida (`!`); los decoradores y el ValidationPipe siguen
+validando los valores recibidos. No se asignan valores ficticios por defecto. Los controladores protegidos reciben
+`AuthenticatedRequest`, que comparte los claims con la estrategia JWT.
+Los tipos no reemplazan guards ni validación de entradas.
+
+Los mocks declaran los campos del contrato que verifican. Los matchers de Jest
+se importan desde `backend/test/matchers.ts` para no propagar `any` a estructuras
+anidadas. `resolve-action.ts` permite dobles con resultado/promesa y rechazo
+explícito, conservando el orden de sus efectos sin un `async` vacío.
+
+## Cobertura
+
+`npm run test:cov` mide y hace cumplir umbrales. Las fuentes sin pruebas también
+cuentan; no se eliminan del informe para mejorar los porcentajes.
+
+El backend tiene un mínimo global y umbrales separados para los guards de
+permisos, login, asistencia, inscripciones y pagos, conexión de cuentas, configuración y conciliación financiera. Los
+porcentajes exactos de cada dimensión están en `backend/package.json`.
+Jest calcula el grupo global excluyendo los grupos con mínimos propios.
+
+El frontend exige mínimos globales y controles específicos para guards,
+borradores de asistencia y sincronización. Los valores están en
+`frontend/vitest.config.ts`. Los guards deben tener 100% en las cuatro métricas.
+
+Las nuevas regresiones verifican autorizaciones y documentos de inscripción,
+verificación de correo, rechazo de accesos ajenos, reintentos de aprobación,
+pagos familiares, confirmaciones duplicadas, devoluciones y conciliación.
+La integración `test/operations-qa.cjs` comprueba la primera matrícula y el alta
+manual de un menor sin suscripción previa, la aprobación repetida en paralelo
+y el rollback de perfiles cuando no quedan cupos. Las comprobaciones del plan
+usan la misma transacción que mantiene el bloqueo de la escuela, evitando
+esperas contra sus propias claves foráneas.
+Inscripciones exige al menos 80% de líneas y el servicio principal de pagos 57%;
+el mínimo global de líneas, excluidos los grupos propios de Jest, es 33%.
+
+Los mínimos parten de lo medido: la cobertura global todavía es limitada.
+Protegen contra retrocesos y deben elevarse cuando se agreguen pruebas; no son
+una certificación de calidad o ausencia de fallos. Los informes locales se
+guardan en `coverage/`, ignorado por Git.
+
+## Navegador y PostgreSQL
+
+`npm --prefix frontend run test:e2e` verifica contratos de interfaz con una API
+simulada. Para el recorrido completo, instala Chromium y ejecuta desde la raíz:
+
+```sh
+npm --prefix frontend exec -- playwright install chromium
+./scripts/test-browser-real.sh
+```
+
+El script crea un PostgreSQL desechable en un puerto aleatorio y lo elimina al
+salir. La API aplica migraciones solo si la URL apunta a loopback y la base se
+llama exactamente `dojirapp_browser_qa`. No se reutilizan cuentas operacionales.
+La API usa JWT, guards, validación y Prisma reales. En modo `test` no carga `.env`;
+se desactivan tareas automáticas. El transporte de correo se sustituye por un
+buzón local en `frontend/.tmp/browser-mailbox.json` y Mercado Pago por un
+proveedor simulado en memoria. No se envían correos ni se hacen cargos externos.
+La misma función `configureApp` instala validación, filtros, CORS y cabeceras de
+seguridad tanto en producción como en el servidor de pruebas.
+
+Las pruebas verifican login, asistencia persistente en una sesión nueva,
+borradores después de recargar, sincronización al reconectar y respuestas
+401/403 de la API para anónimos, alumnos y profesores sin membresía.
+También recorren el formulario público, la verificación por enlace del buzón
+local, las etapas de revisión y aprobación del profesor y sus reintentos.
+Un alumno inicia checkout desde la interfaz y la confirmación del proveedor
+simulado persiste en la base real y se conserva al recargar. No se simulan los
+endpoints de Dojirapp; estas pruebas no certifican un pago externo real. La recarga offline permite descargar el shell de
+Vite manteniendo `navigator.onLine` en falso; no verifica la caché del service
+worker ni las funciones nativas en dispositivos físicos.
+
+Cuando la cuota de almacenamiento de GitHub lo permite, los fallos conservan
+capturas y trazas durante siete días en los artefactos
+`browser-test-diagnostics` o `real-browser-test-diagnostics` de GitHub Actions.
+La exportación de diagnósticos y cobertura es opcional: un fallo de cuota queda
+como aviso y no sustituye ni desactiva las comprobaciones obligatorias de tipos,
+lint, compilación, pruebas, cobertura y seguridad. Los artefactos de la APK
+conservan su carácter obligatorio cuando se solicita esa compilación.
+Los casos de red se ejecutan en serie para evitar interferencia de la emulación
+de conexión entre contextos Chromium. La suite real guarda sus trazas en
+`test-results-real/`, separada de `test-results/` de la suite con API simulada;
+esto evita que una ejecución borre artefactos de la otra. Ejecuta ambos comandos
+en serie durante la validación local. Los puertos 3309 y 4174 deben estar libres;
+los servidores no se reutilizan.
+
+## Dependencias y secretos
+
+Dependabot revisa npm, GitHub Actions y las imágenes Docker semanalmente. Las
+actualizaciones menores y de parche de npm se agrupan; las mayores se revisan
+por separado. No hay fusión automática. Configuración:
+`.github/dependabot.yml`; referencia: [opciones de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
+
+CI ejecuta `npm audit --audit-level=high` para backend y frontend, incluidas las
+dependencias de desarrollo. Fallan los avisos altos o críticos; los moderados y
+bajos siguen siendo revisables en el informe completo.
+
+`python3 scripts/scan-secrets.py` copia únicamente fuentes versionadas y nuevas
+no ignoradas a una carpeta temporal; excluye `.env`, cachés y dependencias por
+las reglas de Git. Usa la imagen oficial de [Gitleaks](https://github.com/gitleaks/gitleaks),
+fijada por digest. Nunca muestra los campos Secret o Finding del informe.
+`--self-test` debe detectar una credencial sintética antes del escaneo normal.
+
+El archivo `.gitleaks.toml` solo exceptúa dos literales de pruebas conocidos;
+deben coincidir tanto el archivo exacto como el valor exacto. No se excluyen
+carpetas completas de pruebas. Este control escanea el estado actual del código,
+no el historial Git completo. Un secreto real detectado requiere rotación,
+aunque luego se quite del código.
+
+## Estructura y revisión
+
+Los formularios de alumno, material y evento del profesor viven en
+`frontend/src/components/professor/`, con estado y props tipados. El panel
+coordina sus solicitudes. La conexión de cuentas de pago y sus avisos están en
+`fee-payment-accounts.ts`, separada de los cobros y de su configuración.
+Esta separación puede continuarse por dominio; no sustituye una revisión de
+reglas de negocio y concurrencia al modificar pagos o asistencia.
+
+## Protección de main
+
+La consulta de protección y rulesets a GitHub el 23 de octubre de 2026 devolvió
+HTTP 403: el repositorio necesita un plan compatible para habilitar esas
+funciones siendo privado. No se cambió su visibilidad ni se configuró una
+protección que GitHub rechazó.
+
+Cuando esté disponible, exigir los cuatro checks indicados al inicio y una
+revisión antes de fusionar, sin desactivar verificaciones para dependencias.
+Mientras tanto, CI controla el despliegue, pero no puede garantizar el bloqueo
+de fusiones en GitHub. El archivo de workflow por sí solo no impone esa regla.
+
+## Validaciones que requieren otros entornos
+
+La caché del service worker y las funciones nativas siguen pendientes de
+comprobación con el paquete instalado en un teléfono. Tuu conserva el bloqueo
+externo descrito en [TUU_PAYMENTS.md](TUU_PAYMENTS.md). Los cambios locales solo
+se consideran publicados cuando se fusionan y el despliegue termina; subir una
+rama o abrir un PR no confirma su publicación.

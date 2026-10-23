@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useAsyncResource } from '../hooks/useAsyncResource';
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/axios'
 import { formatClp } from '../brand'
@@ -14,12 +15,9 @@ function monthInChile() {
 }
 export default function MonthlyOverview({ dojoId }: { dojoId: string }) {
   const [open, setOpen] = useState(false), [month, setMonth] = useState(monthInChile), [retry, setRetry] = useState(0)
-  const [data, setData] = useState<Overview | null>(null), [error, setError] = useState('')
-  useEffect(() => {
-    let live = true; setData(null); setError('')
-    if (open) api.get<Overview>(`/dojos/${dojoId}/monthly-overview`, { params: { month } }).then(r => { if (live) setData(r.data) }).catch(e => { if (live) setError(apiErrorMessage(e) ?? 'No se pudo cargar el resumen.') })
-    return () => { live = false }
-  }, [dojoId, month, open, retry])
+  const load = useCallback(async () => (await api.get<Overview>(`/dojos/${dojoId}/monthly-overview`, { params: { month } })).data, [dojoId, month]);
+  const { data, error: loadError } = useAsyncResource(load, open, retry);
+  const error = loadError ? apiErrorMessage(loadError) ?? 'No se pudo cargar el resumen.' : '';
   return <section className="card stack" aria-label="Resumen mensual de la escuela">
     <button type="button" className="button secondary" aria-expanded={open} onClick={() => setOpen(v => !v)}>Resumen del mes</button>
     {open && <>

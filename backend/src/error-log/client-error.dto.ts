@@ -1,23 +1,23 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class ClientErrorDto {
   @IsString()
   @MinLength(1)
   @MaxLength(2000)
-  message: string
+  message!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(8000)
-  stack?: string
+  stack?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  path?: string
+  path?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  release?: string
+  release?: string;
 }

@@ -1,8 +1,9 @@
+import { useOperation } from '../hooks/useOperation';
 import { useState } from "react";
 import { api } from "../api/axios";
 import { familyError } from "../services/family-operations.service";
 import { todayInChile } from "../utils/eventFormat";
-import { useOperation, OperationStatus } from "./ContinuityTools";
+import { OperationStatus } from "./ContinuityTools";
 const states: Record<string, string> = {
   CURRENT: "Vigente",
   EXPIRING: "Vence dentro de 30 días",

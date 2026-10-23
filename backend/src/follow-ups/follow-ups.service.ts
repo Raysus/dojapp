@@ -1,15 +1,15 @@
-import { attendanceAlert } from './attendance-alerts'
-import { nowInChile } from '../schedule/schedule.util'
-import { Injectable } from '@nestjs/common'
-import { DojoRole, TrialStatus } from '@prisma/client'
-import { subDays } from 'date-fns'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { emptyToNull } from '../events/events.util'
-import { PrismaService } from '../prisma/prisma.service'
-import { ScheduleService } from '../schedule/schedule.service'
-import { nextClass } from '../schedule/schedule.util'
-import { classifyFollowUp } from './follow-ups.rules'
-import { CreateFollowUpDto } from './dto/follow-up.dto'
+import { attendanceAlert } from './attendance-alerts';
+import { nowInChile } from '../schedule/schedule.util';
+import { Injectable } from '@nestjs/common';
+import { DojoRole, TrialStatus } from '@prisma/client';
+import { subDays } from 'date-fns';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { emptyToNull } from '../events/events.util';
+import { PrismaService } from '../prisma/prisma.service';
+import { ScheduleService } from '../schedule/schedule.service';
+import { nextClass } from '../schedule/schedule.util';
+import { classifyFollowUp } from './follow-ups.rules';
+import { CreateFollowUpDto } from './dto/follow-up.dto';
 
 @Injectable()
 export class FollowUpsService {
@@ -20,7 +20,7 @@ export class FollowUpsService {
   ) {}
 
   async list(dojoId: string, requesterId: string, now = new Date()) {
-    await this.authz.assertInstructorInDojo(requesterId, dojoId)
+    await this.authz.assertInstructorInDojo(requesterId, dojoId);
 
     const [
       dojo,
@@ -103,26 +103,26 @@ export class FollowUpsService {
           createdAt: true,
         },
       }),
-    ])
+    ]);
 
     const lastPresentBy = new Map(
       lastPresent.map((r) => [r.userId, r._max.date]),
-    )
-    const recentBy = new Map(recent.map((r) => [r.userId, r._count._all]))
-    const firstSeenBy = new Map(firstSeen.map((r) => [r.userId, r._min.date]))
-    const profileBy = new Map(profiles.map((p) => [p.userId, p]))
-    const contactBy = new Map(contacts.map((c) => [c.userId, c]))
-    let trackingSince: Date | null = null
+    );
+    const recentBy = new Map(recent.map((r) => [r.userId, r._count._all]));
+    const firstSeenBy = new Map(firstSeen.map((r) => [r.userId, r._min.date]));
+    const profileBy = new Map(profiles.map((p) => [p.userId, p]));
+    const contactBy = new Map(contacts.map((c) => [c.userId, c]));
+    let trackingSince: Date | null = null;
     for (const row of firstSeen) {
-      const d = row._min.date
-      if (d && (!trackingSince || d < trackingSince)) trackingSince = d
+      const d = row._min.date;
+      if (d && (!trackingSince || d < trackingSince)) trackingSince = d;
     }
 
     const items = memberships.flatMap((m) => {
-      const first = firstSeenBy.get(m.userId)
-      const joinedAt = first && first < m.createdAt ? first : m.createdAt
-      const lastPresentAt = lastPresentBy.get(m.userId) ?? null
-      const contact = contactBy.get(m.userId)
+      const first = firstSeenBy.get(m.userId);
+      const joinedAt = first && first < m.createdAt ? first : m.createdAt;
+      const lastPresentAt = lastPresentBy.get(m.userId) ?? null;
+      const contact = contactBy.get(m.userId);
       const rule = classifyFollowUp(
         {
           joinedAt,
@@ -132,12 +132,12 @@ export class FollowUpsService {
           trackingSince,
         },
         now,
-      )
-      if (!rule.kind) return []
-      const profile = profileBy.get(m.userId)
-      const ownPhone = m.user.phone?.trim() || null
+      );
+      if (!rule.kind) return [];
+      const profile = profileBy.get(m.userId);
+      const ownPhone = m.user.phone?.trim() || null;
       const emergencyPhone =
-        profile?.emergencyPhone ?? m.user.emergencyPhone ?? null
+        profile?.emergencyPhone ?? m.user.emergencyPhone ?? null;
       return [
         {
           userId: m.userId,
@@ -161,13 +161,13 @@ export class FollowUpsService {
               }
             : null,
         },
-      ]
-    })
+      ];
+    });
 
     const byName = (a: { name: string }, b: { name: string }) =>
-      a.name.localeCompare(b.name, 'es')
+      a.name.localeCompare(b.name, 'es');
     const pending = (x: { recentlyContacted: boolean }) =>
-      x.recentlyContacted ? 1 : 0
+      x.recentlyContacted ? 1 : 0;
 
     const beginners = items
       .filter((x) => x.kind === 'beginner')
@@ -177,7 +177,7 @@ export class FollowUpsService {
           Number(b.atRisk) - Number(a.atRisk) ||
           a.daysSinceJoined - b.daysSinceJoined ||
           byName(a, b),
-      )
+      );
     // Recent drop-outs first: they are the easiest to bring back.
     const inactive = items
       .filter((x) => x.kind === 'inactive')
@@ -186,9 +186,9 @@ export class FollowUpsService {
           pending(a) - pending(b) ||
           (a.daysSincePresent ?? 9999) - (b.daysSincePresent ?? 9999) ||
           byName(a, b),
-      )
+      );
 
-    const next = nextClass(slots, now)
+    const next = nextClass(slots, now);
     return {
       dojoName: dojo?.name ?? '',
       hasAttendance: trackingSince !== null,
@@ -214,13 +214,13 @@ export class FollowUpsService {
         status: t.status,
         createdAt: t.createdAt.toISOString(),
       })),
-    }
+    };
   }
 
   async attendanceAlerts(dojoId: string, actorId: string, now = new Date()) {
-    await this.authz.assertInstructorInDojo(actorId, dojoId)
-    const today = nowInChile(now).date
-    const from = new Date(new Date(today).getTime() - 28 * 86400000)
+    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    const today = nowInChile(now).date;
+    const from = new Date(new Date(today).getTime() - 28 * 86400000);
     const [members, records, justified] = await Promise.all([
       this.prisma.dojoMembership.findMany({
         where: { dojoId, role: DojoRole.STUDENT },
@@ -238,7 +238,7 @@ export class FollowUpsService {
         },
         select: { studentId: true, date: true, slotId: true },
       }),
-    ])
+    ]);
     const items = members
       .flatMap((m) => {
         const stats = attendanceAlert(
@@ -253,23 +253,23 @@ export class FollowUpsService {
                   (!a.slotId || a.slotId === r.slotId),
               ),
             })),
-        )
+        );
         return stats.consecutiveAlert || stats.lowAttendance
           ? [{ userId: m.userId, name: m.user.name, ...stats }]
-          : []
+          : [];
       })
       .sort(
         (a, b) =>
           Number(b.consecutiveAlert) - Number(a.consecutiveAlert) ||
           (a.percentage ?? 100) - (b.percentage ?? 100) ||
           a.name.localeCompare(b.name, 'es'),
-      )
-    return { from: from.toISOString().slice(0, 10), until: today, items }
+      );
+    return { from: from.toISOString().slice(0, 10), until: today, items };
   }
 
   async record(dojoId: string, requesterId: string, dto: CreateFollowUpDto) {
-    await this.authz.assertInstructorInDojo(requesterId, dojoId)
-    await this.authz.assertStudentInDojo(dto.userId, dojoId)
+    await this.authz.assertInstructorInDojo(requesterId, dojoId);
+    await this.authz.assertStudentInDojo(dto.userId, dojoId);
     const row = await this.prisma.studentFollowUp.create({
       data: {
         dojoId,
@@ -283,12 +283,12 @@ export class FollowUpsService {
         note: true,
         contactedBy: { select: { name: true } },
       },
-    })
+    });
     return {
       id: row.id,
       at: row.contactedAt.toISOString(),
       by: row.contactedBy.name,
       note: row.note,
-    }
+    };
   }
 }

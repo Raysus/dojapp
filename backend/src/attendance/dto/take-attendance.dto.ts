@@ -1,29 +1,37 @@
-import { IsArray, IsBoolean, IsDateString, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator'
-import { Type } from 'class-transformer'
+import {
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class AttendanceRecordDto {
-    @IsString()
-    userId: string
+  @IsString()
+  userId!: string;
 
-    @IsBoolean()
-    present: boolean
+  @IsBoolean()
+  present!: boolean;
 
-    @IsOptional()
-    @IsBoolean()
-    late?: boolean
+  @IsOptional()
+  @IsBoolean()
+  late?: boolean;
 
-    @IsOptional()
-    @IsString()
-    @MaxLength(280)
-    note?: string
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  note?: string;
 }
 
 export class TakeAttendanceDto {
-    @IsDateString()
-    date: string
+  @IsDateString()
+  date!: string;
 
-    @IsArray()
-    @ValidateNested({ each: true })
-    @Type(() => AttendanceRecordDto)
-    records: AttendanceRecordDto[]
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AttendanceRecordDto)
+  records!: AttendanceRecordDto[];
 }

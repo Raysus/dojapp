@@ -1,4 +1,11 @@
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export const PRIVACY_REQUEST_KINDS = [
   'acceso',
@@ -8,22 +15,22 @@ export const PRIVACY_REQUEST_KINDS = [
   'portabilidad',
   'limitacion',
   'otro',
-] as const
+] as const;
 
 export class CreatePrivacyRequestDto {
   @IsIn(PRIVACY_REQUEST_KINDS)
-  kind: (typeof PRIVACY_REQUEST_KINDS)[number]
+  kind!: (typeof PRIVACY_REQUEST_KINDS)[number];
 
   @IsString()
   @MinLength(2)
   @MaxLength(120)
-  name: string
+  name!: string;
 
   @IsEmail()
-  email: string
+  email!: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(2000)
-  detail?: string
+  detail?: string;
 }

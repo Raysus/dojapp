@@ -1,10 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing'
-import { AuthorizationService } from '../authorization/authorization.service'
-import { DojosController } from './dojos.controller'
-import { DojosService } from './dojos.service'
+import { Test, TestingModule } from '@nestjs/testing';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { DojosController } from './dojos.controller';
+import { DojosService } from './dojos.service';
 
 describe('DojosController', () => {
-  let controller: DojosController
+  let controller: DojosController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -13,12 +13,12 @@ describe('DojosController', () => {
         { provide: DojosService, useValue: {} },
         { provide: AuthorizationService, useValue: {} },
       ],
-    }).compile()
+    }).compile();
 
-    controller = module.get<DojosController>(DojosController)
-  })
+    controller = module.get<DojosController>(DojosController);
+  });
 
   it('should be defined', () => {
-    expect(controller).toBeDefined()
-  })
-})
+    expect(controller).toBeDefined();
+  });
+});

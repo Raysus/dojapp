@@ -40,7 +40,8 @@ import {
   unusablePasswordHash,
 } from '../auth/password-tokens.service';
 
-const INVALID_RUT = 'El RUT no es válido. Revisa el número y el dígito verificador.';
+const INVALID_RUT =
+  'El RUT no es válido. Revisa el número y el dígito verificador.';
 
 const INVITE_SPACING_MS = 600;
 
@@ -54,27 +55,13 @@ function httpMessage(error: HttpException): string {
   const body = error.getResponse();
   if (typeof body === 'string') return body;
   const message = (body as { message?: string | string[] }).message;
-  return Array.isArray(message) ? message.join('. ') : message ?? error.message;
+  return Array.isArray(message)
+    ? message.join('. ')
+    : (message ?? error.message);
 }
 
 const RUT_TAKEN =
   'Ese RUT ya tiene una cuenta en Dojirapp con otro correo. Pídele a la persona el correo con el que entra y agrégala con ese.';
-
-type StudentDojoContents = {
-  dojoId: string;
-  dojoName: string;
-  grade: string;
-  contents: {
-    id: string;
-    title: string;
-    type: ContentType;
-    url: string | null;
-    body: string | null;
-    gradeId: string | null;
-    styleId: string;
-    createdById: string;
-  }[];
-};
 
 type StudentContentsByDojo = {
   dojoId: string;
@@ -95,44 +82,43 @@ type StudentContentsByDojo = {
 };
 
 export type StudentStatsByDojo = {
-  dojoId: string
-  dojoName: string
-  grade: string
+  dojoId: string;
+  dojoName: string;
+  grade: string;
   progress: {
-    completed: number
-    total: number
-    percentage: number
-  }
+    completed: number;
+    total: number;
+    percentage: number;
+  };
   attendance: {
-    attendedClasses: number
-    totalClasses: number
-    percentage: number
-  }
+    attendedClasses: number;
+    totalClasses: number;
+    percentage: number;
+  };
   examCall: {
-    called: boolean
-    calledAt: string | null
-    targetGrade: string | null
-    targetGradeId: string | null
-    notes: string | null
-  }
+    called: boolean;
+    calledAt: string | null;
+    targetGrade: string | null;
+    targetGradeId: string | null;
+    notes: string | null;
+  };
   gradeHistory: Array<{
-    id: string
-    promotedAt: string
-    fromGrade: string | null
-    toGrade: string
-    promotedBy: string
-    viaExam: boolean
-    certificateCode: string | null
-    finalScore: number | null
-  }>
-  stripes: { count: number; max: number }
+    id: string;
+    promotedAt: string;
+    fromGrade: string | null;
+    toGrade: string;
+    promotedBy: string;
+    viaExam: boolean;
+    certificateCode: string | null;
+    finalScore: number | null;
+  }>;
+  stripes: { count: number; max: number };
   nextGrade: {
-    name: string
-    requirementsMet: boolean
-    gaps: string[]
-  } | null
-}
-
+    name: string;
+    requirementsMet: boolean;
+    gaps: string[];
+  } | null;
+};
 
 @Injectable()
 export class StudentsService {
@@ -148,7 +134,7 @@ export class StudentsService {
     private billing: BillingService,
     private passwordTokens: PasswordTokensService,
     private gradeRules: GradeRulesService,
-  ) { }
+  ) {}
 
   getMyInfo(userId: string) {
     return this.prisma.user.findUnique({
@@ -167,19 +153,16 @@ export class StudentsService {
           },
         },
       },
-    })
+    });
   }
 
   async getByIdForProfessor(
     studentUserId: string,
     dojoId: string,
-    authUser: { sub: string; role: UserRole }
+    authUser: { sub: string; role: UserRole },
   ) {
     // 🔐 permiso real
-    await this.authz.assertInstructorInDojo(
-      authUser.sub,
-      dojoId
-    )
+    await this.authz.assertInstructorInDojo(authUser.sub, dojoId);
 
     const student = await this.prisma.user.findUnique({
       where: { id: studentUserId },
@@ -207,14 +190,14 @@ export class StudentsService {
           select: { role: true },
         },
       },
-    })
+    });
 
     if (!student) {
-      throw new NotFoundException('Alumno no encontrado')
+      throw new NotFoundException('Alumno no encontrado');
     }
 
     if (!student.dojoMemberships.length) {
-      throw new NotFoundException('Alumno no pertenece a esta escuela')
+      throw new NotFoundException('Alumno no pertenece a esta escuela');
     }
 
     const [examCall, gradeHistory, examHistory, shared] = await Promise.all([
@@ -222,7 +205,7 @@ export class StudentsService {
       this.grades.listHistory(dojoId, studentUserId),
       this.examCalls.listHistory(dojoId, studentUserId),
       inAnotherSchool(this.prisma, studentUserId, dojoId),
-    ])
+    ]);
 
     return {
       id: student.id,
@@ -235,7 +218,7 @@ export class StudentsService {
       grade: student.studentGrades[0]?.grade ?? null,
       studentContents: student.studentContents,
       examCall,
-      gradeHistory: gradeHistory.map(row => ({
+      gradeHistory: gradeHistory.map((row) => ({
         id: row.id,
         promotedAt: row.promotedAt.toISOString(),
         fromGrade: row.fromGrade?.name ?? null,
@@ -244,7 +227,7 @@ export class StudentsService {
         viaExam: Boolean(row.examCallId),
         certificateCode: row.examCall?.certificateCode ?? null,
       })),
-      examHistory: examHistory.map(row => ({
+      examHistory: examHistory.map((row) => ({
         id: row.id,
         status: row.status,
         calledAt: row.calledAt.toISOString(),
@@ -258,21 +241,20 @@ export class StudentsService {
         certificateCode: row.certificateCode,
         certificateNumber: row.certificateNumber,
       })),
-    }
+    };
   }
 
   async promoteStudent(
     dojoId: string,
     studentId: string,
     newGradeId: string,
-    performedById: string
+    performedById: string,
   ) {
     // 1. Validar permisos (profesor/instructor)
-    await this.authz.assertDojoRole(
-      performedById,
-      dojoId,
-      [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR]
-    );
+    await this.authz.assertDojoRole(performedById, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
 
     // 2. Obtener dojo + estilo
     const dojo = await this.prisma.dojo.findUnique({
@@ -315,7 +297,7 @@ export class StudentsService {
     // 6. Validar progresión
     if (newGrade.order <= userStyle.grade.order) {
       throw new BadRequestException(
-        'El nuevo grado debe ser superior al actual'
+        'El nuevo grado debe ser superior al actual',
       );
     }
 
@@ -376,7 +358,7 @@ export class StudentsService {
     }
 
     const membership = student.dojoMemberships.find(
-      m => m.role === DojoRole.STUDENT,
+      (m) => m.role === DojoRole.STUDENT,
     );
 
     if (!membership) {
@@ -394,7 +376,12 @@ export class StudentsService {
       throw new ForbiddenException('El estudiante no tiene grado asignado');
     }
     return this.prisma.content.findMany({
-      where: { AND: [dojoContentWhere(membership.dojo), { gradeId: grade.id, staffOnly: false }] },
+      where: {
+        AND: [
+          dojoContentWhere(membership.dojo),
+          { gradeId: grade.id, staffOnly: false },
+        ],
+      },
       orderBy: {
         title: 'asc',
       },
@@ -425,7 +412,7 @@ export class StudentsService {
           where: { userId, completed: true },
           select: { contentId: true },
         })
-      ).map(x => x.contentId),
+      ).map((x) => x.contentId),
     );
 
     const results: StudentContentsByDojo[] = [];
@@ -440,7 +427,7 @@ export class StudentsService {
         dojoId: studentGrade.dojo.id,
         dojoName: studentGrade.dojo.name,
         grade: studentGrade.grade.name,
-        contents: contents.map(c => ({
+        contents: contents.map((c) => ({
           ...c,
           completed: completedIds.has(c.id),
         })),
@@ -458,7 +445,7 @@ export class StudentsService {
    * - Attendance is computed over the sessions of the classes the student attends (see summarizeAttendance).
    */
   async getMyStats(userId: string): Promise<StudentStatsByDojo[]> {
-    const visible = await this.getAvailableContents(userId)
+    const visible = await this.getAvailableContents(userId);
 
     // Completed content ids for the user (global across dojos/styles)
     const completedIds = new Set(
@@ -468,9 +455,9 @@ export class StudentsService {
           select: { contentId: true },
         })
       ).map((x) => x.contentId),
-    )
+    );
 
-    const dojoIds = visible.map((v) => v.dojoId)
+    const dojoIds = visible.map((v) => v.dojoId);
     const [sessionsAll, ownPresent] = await Promise.all([
       this.prisma.attendance.groupBy({
         by: ['dojoId', 'date', 'slotId'],
@@ -480,7 +467,7 @@ export class StudentsService {
         where: { dojoId: { in: dojoIds }, userId, present: true },
         select: { dojoId: true, userId: true, date: true, slotId: true },
       }),
-    ])
+    ]);
 
     const attendanceByDojo = new Map(
       dojoIds.map((dojoId) => [
@@ -490,9 +477,12 @@ export class StudentsService {
           ownPresent.filter((r) => r.dojoId === dojoId),
         ).forUser(userId),
       ]),
-    )
+    );
 
-    const examCallsByDojo = await this.examCalls.getPendingByDojos(userId, dojoIds)
+    const examCallsByDojo = await this.examCalls.getPendingByDojos(
+      userId,
+      dojoIds,
+    );
     const promotions = dojoIds.length
       ? await this.prisma.gradePromotion.findMany({
           where: { userId, dojoId: { in: dojoIds } },
@@ -504,10 +494,10 @@ export class StudentsService {
             examCall: { select: { certificateCode: true, finalScore: true } },
           },
         })
-      : []
-    const historyByDojo = new Map<string, StudentStatsByDojo['gradeHistory']>()
+      : [];
+    const historyByDojo = new Map<string, StudentStatsByDojo['gradeHistory']>();
     for (const row of promotions) {
-      const list = historyByDojo.get(row.dojoId) ?? []
+      const list = historyByDojo.get(row.dojoId) ?? [];
       list.push({
         id: row.id,
         promotedAt: row.promotedAt.toISOString(),
@@ -517,28 +507,32 @@ export class StudentsService {
         viaExam: Boolean(row.examCallId),
         certificateCode: row.examCall?.certificateCode ?? null,
         finalScore: row.examCall?.finalScore ?? null,
-      })
-      historyByDojo.set(row.dojoId, list)
+      });
+      historyByDojo.set(row.dojoId, list);
     }
 
     const evaluations = new Map(
       await Promise.all(
         dojoIds.map(
-          async (dojoId) => [dojoId, (await this.gradeRules.evaluate(dojoId, [userId])).get(userId)] as const,
+          async (dojoId) =>
+            [
+              dojoId,
+              (await this.gradeRules.evaluate(dojoId, [userId])).get(userId),
+            ] as const,
         ),
       ),
-    )
+    );
 
     return visible.map((v) => {
-      const evaluation = evaluations.get(v.dojoId)
-      const total = v.contents.length
-      const completed = v.contents.filter((c) => completedIds.has(c.id)).length
-      const percentage = total ? Math.round((completed / total) * 100) : 0
+      const evaluation = evaluations.get(v.dojoId);
+      const total = v.contents.length;
+      const completed = v.contents.filter((c) => completedIds.has(c.id)).length;
+      const percentage = total ? Math.round((completed / total) * 100) : 0;
 
-      const ownAttendance = attendanceByDojo.get(v.dojoId)
-      const totalClasses = ownAttendance?.total ?? 0
-      const attendedClasses = ownAttendance?.attended ?? 0
-      const attendancePercentage = ownAttendance?.percentage ?? 0
+      const ownAttendance = attendanceByDojo.get(v.dojoId);
+      const totalClasses = ownAttendance?.total ?? 0;
+      const attendedClasses = ownAttendance?.attended ?? 0;
+      const attendancePercentage = ownAttendance?.percentage ?? 0;
 
       return {
         dojoId: v.dojoId,
@@ -562,7 +556,10 @@ export class StudentsService {
           notes: null,
         },
         gradeHistory: historyByDojo.get(v.dojoId) ?? [],
-        stripes: { count: evaluation?.stripes ?? 0, max: evaluation?.maxStripes ?? 0 },
+        stripes: {
+          count: evaluation?.stripes ?? 0,
+          max: evaluation?.maxStripes ?? 0,
+        },
         nextGrade: evaluation?.nextGrade
           ? {
               name: evaluation.nextGrade.name,
@@ -570,8 +567,8 @@ export class StudentsService {
               gaps: evaluation.requirements?.gaps ?? [],
             }
           : null,
-      }
-    })
+      };
+    });
   }
   /**
    * Professor/Instructor helper: list the contents that are visible for a given student in a dojo
@@ -585,7 +582,10 @@ export class StudentsService {
     authUser: { sub: string; role: UserRole },
   ) {
     // Permiso: profesor/instructor en la escuela
-    await this.authz.assertDojoRole(authUser.sub, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR]);
+    await this.authz.assertDojoRole(authUser.sub, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
 
     // Grado del estudiante en esta escuela
     const sg = await this.prisma.studentGrade.findUnique({
@@ -597,7 +597,9 @@ export class StudentsService {
     });
 
     if (!sg) {
-      throw new NotFoundException('El alumno no tiene grado asignado en esta escuela');
+      throw new NotFoundException(
+        'El alumno no tiene grado asignado en esta escuela',
+      );
     }
 
     const contents = await this.prisma.content.findMany({
@@ -613,10 +615,6 @@ export class StudentsService {
       contents,
     };
   }
-
-
-
-
 
   async getContentsForStudent(userId: string) {
     return this.getAvailableContents(userId);
@@ -640,7 +638,9 @@ export class StudentsService {
       where: { id: gradeId },
     });
     if (!grade || grade.styleId !== dojo.styleId) {
-      throw new BadRequestException('El grado no corresponde al estilo de la escuela');
+      throw new BadRequestException(
+        'El grado no corresponde al estilo de la escuela',
+      );
     }
 
     return this.grades.setCurrentGrade({
@@ -655,7 +655,10 @@ export class StudentsService {
   async createSnapshot(userId: string, dojoId: string) {
     const studentGrade = await this.prisma.studentGrade.findUnique({
       where: { userId_dojoId: { userId, dojoId } },
-      include: { grade: true, dojo: { select: { id: true, styleId: true, organizationId: true } } },
+      include: {
+        grade: true,
+        dojo: { select: { id: true, styleId: true, organizationId: true } },
+      },
     });
 
     if (!studentGrade) return;
@@ -669,7 +672,7 @@ export class StudentsService {
       where: {
         userId,
         completed: true,
-        contentId: { in: contents.map(c => c.id) },
+        contentId: { in: contents.map((c) => c.id) },
       },
     });
 
@@ -692,7 +695,6 @@ export class StudentsService {
     dojoId: string,
     studentId: string,
   ): Promise<StudentProgressHistory[]> {
-
     await this.authz.assertInstructorInDojo(professorId, dojoId);
 
     const snapshots = await this.prisma.studentProgressSnapshot.findMany({
@@ -708,7 +710,7 @@ export class StudentsService {
       },
     });
 
-    return snapshots.map(s => ({
+    return snapshots.map((s) => ({
       date: s.createdAt,
       grade: s.grade?.name ?? null,
       percentage: s.percentage,
@@ -735,7 +737,10 @@ export class StudentsService {
         userId,
         dojo: { styleId: content.styleId },
       },
-      include: { grade: true, dojo: { select: { id: true, styleId: true, organizationId: true } } },
+      include: {
+        grade: true,
+        dojo: { select: { id: true, styleId: true, organizationId: true } },
+      },
     });
 
     if (studentGrades.length === 0 || content.staffOnly) {
@@ -864,7 +869,9 @@ export class StudentsService {
         );
       return this.addManagedStudent(dojoId, actorUserId, dto);
     }
-    const email = dto.email.trim().toLowerCase();
+    const email = dto.email?.trim().toLowerCase();
+    if (!email)
+      throw new BadRequestException('Indica un correo personal válido');
     if (isManagedEmail(email))
       throw new BadRequestException('Usa un correo personal válido');
     const name = dto.name.trim();
@@ -897,13 +904,17 @@ export class StudentsService {
       }),
       this.prisma.user.findUnique({ where: { rut }, select: { id: true } }),
     ]);
-    if (rutOwner && rutOwner.id !== found?.id) throw new ConflictException(RUT_TAKEN);
+    if (rutOwner && rutOwner.id !== found?.id)
+      throw new ConflictException(RUT_TAKEN);
     if (found?.rut && found.rut !== rut) {
-      throw new ConflictException('Ese correo ya está registrado con otro RUT. Revisa los datos.');
+      throw new ConflictException(
+        'Ese correo ya está registrado con otro RUT. Revisa los datos.',
+      );
     }
     // An account without RUT can only be taken over by a school it already belongs to;
     // otherwise any instructor could attach (and then read and edit) someone else's account.
-    const linkedHere = found && !found.rut ? await this.isLinkedToDojo(found.id, dojoId) : false;
+    const linkedHere =
+      found && !found.rut ? await this.isLinkedToDojo(found.id, dojoId) : false;
     if (found && !found.rut && !linkedHere) {
       throw new ConflictException(
         'Ese correo ya tiene una cuenta en Dojirapp. Escríbenos a contacto@dojirapp.cl para sumarla a tu escuela.',
@@ -916,7 +927,9 @@ export class StudentsService {
         })
       : null;
     if (currentMembership && currentMembership.role !== DojoRole.STUDENT) {
-      throw new ConflictException('Esa persona ya es parte del equipo de esta escuela');
+      throw new ConflictException(
+        'Esa persona ya es parte del equipo de esta escuela',
+      );
     }
     let user = found
       ? { id: found.id, email: found.email, name: found.name, role: found.role }
@@ -951,11 +964,15 @@ export class StudentsService {
       if (opts.deferInvite) {
         invitation = 'pending';
       } else if (!temporary) {
-        invitation = (await this.passwordTokens.sendInvite(user, dojo.name)) ? 'sent' : 'failed';
+        invitation = (await this.passwordTokens.sendInvite(user, dojo.name))
+          ? 'sent'
+          : 'failed';
       }
     } else {
       if (user.role === UserRole.ADMIN) {
-        throw new BadRequestException('No se puede agregar un administrador como alumno');
+        throw new BadRequestException(
+          'No se puede agregar un administrador como alumno',
+        );
       }
       // The account belongs to the person, not to this school: keep its name. Reaching this point
       // means the RUT matched or the account is already linked here (see linkedHere above).
@@ -964,7 +981,9 @@ export class StudentsService {
           where: { id: user.id },
           data: {
             ...(linkedHere ? { rut } : {}),
-            ...(user.role === UserRole.GUARDIAN ? { role: UserRole.STUDENT } : {}),
+            ...(user.role === UserRole.GUARDIAN
+              ? { role: UserRole.STUDENT }
+              : {}),
           },
           select: { id: true, email: true, name: true, role: true },
         });
@@ -1007,7 +1026,10 @@ export class StudentsService {
     if (isDemoEmail(email) || isManagedEmail(email))
       throw new BadRequestException('Usa el correo personal del apoderado');
     const mode = dto.accessMode === 'SHARED' ? 'SHARED' : 'MANAGED';
-    if (mode === 'SHARED' && !this.passwordTokens.mailEnabled) throw new BadRequestException('El acceso compartido necesita el envío de correos para invitar al alumno');
+    if (mode === 'SHARED' && !this.passwordTokens.mailEnabled)
+      throw new BadRequestException(
+        'El acceso compartido necesita el envío de correos para invitar al alumno',
+      );
     const childId = randomUUID();
     const childEmail =
       mode === 'MANAGED'
@@ -1050,7 +1072,7 @@ export class StudentsService {
         (await tx.user.findUnique({ where: { email: childEmail } }))
       )
         throw new ConflictException('El correo del alumno ya tiene una cuenta');
-      await this.billing.assertCanAddStudentSeat(dojoId);
+      await this.billing.assertCanAddStudentSeat(dojoId, undefined, tx);
       let parent = await tx.user.findUnique({ where: { email } });
       const newParent = !parent;
       if (
@@ -1133,7 +1155,11 @@ export class StudentsService {
       ))
         ? 'sent'
         : 'failed';
-    if (mode === 'SHARED' && !await this.passwordTokens.sendInvite(result.child, result.dojo.name)) invitation = 'failed';
+    if (
+      mode === 'SHARED' &&
+      !(await this.passwordTokens.sendInvite(result.child, result.dojo.name))
+    )
+      invitation = 'failed';
     return {
       ...result.child,
       email: result.parent.email,
@@ -1146,13 +1172,25 @@ export class StudentsService {
    * Enrolls a batch from a spreadsheet. Each row goes through addStudentToDojo, so the same
    * checks apply; one bad row never stops the rest.
    */
-  async importStudents(dojoId: string, actorUserId: string, dto: ImportStudentsDto) {
-    await this.authz.assertDojoRole(actorUserId, dojoId, [DojoRole.PROFESSOR, DojoRole.INSTRUCTOR]);
+  async importStudents(
+    dojoId: string,
+    actorUserId: string,
+    dto: ImportStudentsDto,
+  ) {
+    await this.authz.assertDojoRole(actorUserId, dojoId, [
+      DojoRole.PROFESSOR,
+      DojoRole.INSTRUCTOR,
+    ]);
     if (!this.passwordTokens.mailEnabled) {
-      throw new ServiceUnavailableException('El envío de correos no está activo: agrega a los alumnos uno por uno.');
+      throw new ServiceUnavailableException(
+        'El envío de correos no está activo: agrega a los alumnos uno por uno.',
+      );
     }
     await this.passwordTokens.assertSchoolCanInvite(dojoId);
-    const dojo = await this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { name: true } });
+    const dojo = await this.prisma.dojo.findUnique({
+      where: { id: dojoId },
+      select: { name: true },
+    });
     if (!dojo) throw new NotFoundException('La escuela no existe');
 
     const seen = new Set<string>();
@@ -1163,15 +1201,21 @@ export class StudentsService {
       const email = row.email.trim().toLowerCase();
       const rut = normalizeRut(row.rut);
       const keys = [`e:${email}`, ...(rut ? [`r:${rut}`] : [])];
-      if (keys.some(key => seen.has(key))) {
-        results.push({ index, status: 'error', message: 'Está repetido en el archivo.' });
+      if (keys.some((key) => seen.has(key))) {
+        results.push({
+          index,
+          status: 'error',
+          message: 'Está repetido en el archivo.',
+        });
         continue;
       }
-      keys.forEach(key => seen.add(key));
+      keys.forEach((key) => seen.add(key));
 
       const member = await this.prisma.user.findUnique({
         where: { email },
-        select: { dojoMemberships: { where: { dojoId }, select: { role: true } } },
+        select: {
+          dojoMemberships: { where: { dojoId }, select: { role: true } },
+        },
       });
       if (member?.dojoMemberships.length) {
         results.push({ index, status: 'already' });
@@ -1185,13 +1229,21 @@ export class StudentsService {
           { name: row.name, email, rut: row.rut, gradeId: row.gradeId },
           { deferInvite: true },
         );
-        if (added.invitation === 'pending') invites.push({ id: added.id, email: added.email, name: added.name });
-        results.push({ index, status: added.invitation === 'pending' ? 'created' : 'enrolled' });
+        if (added.invitation === 'pending')
+          invites.push({ id: added.id, email: added.email, name: added.name });
+        results.push({
+          index,
+          status: added.invitation === 'pending' ? 'created' : 'enrolled',
+        });
       } catch (error) {
         const message =
-          error instanceof HttpException ? httpMessage(error) : 'No se pudo agregar. Intenta de nuevo.';
+          error instanceof HttpException
+            ? httpMessage(error)
+            : 'No se pudo agregar. Intenta de nuevo.';
         if (!(error instanceof HttpException)) {
-          this.logger.warn(`Import row failed in ${dojoId}: ${(error as Error).message}`);
+          this.logger.warn(
+            `Import row failed in ${dojoId}: ${(error as Error).message}`,
+          );
         }
         results.push({ index, status: 'error', message });
       }
@@ -1204,17 +1256,28 @@ export class StudentsService {
   }
 
   /** One invitation at a time, so a big import stays under the mail provider's rate limit. */
-  private queueInvite(user: { id: string; email: string; name: string }, schoolName: string) {
-    this.inviteQueue.push(() => this.passwordTokens.sendInvite(user, schoolName));
+  private queueInvite(
+    user: { id: string; email: string; name: string },
+    schoolName: string,
+  ) {
+    this.inviteQueue.push(() =>
+      this.passwordTokens.sendInvite(user, schoolName),
+    );
     if (!this.drainingInvites) void this.drainInvites();
   }
 
   private async drainInvites() {
     this.drainingInvites = true;
     try {
-      for (let job = this.inviteQueue.shift(); job; job = this.inviteQueue.shift()) {
-        await job().catch(error => this.logger.warn(`Import invite failed: ${(error as Error).message}`));
-        await new Promise(resolve => setTimeout(resolve, INVITE_SPACING_MS));
+      for (
+        let job = this.inviteQueue.shift();
+        job;
+        job = this.inviteQueue.shift()
+      ) {
+        await job().catch((error) =>
+          this.logger.warn(`Import invite failed: ${(error as Error).message}`),
+        );
+        await new Promise((resolve) => setTimeout(resolve, INVITE_SPACING_MS));
       }
     } finally {
       this.drainingInvites = false;
@@ -1242,7 +1305,9 @@ export class StudentsService {
       DojoRole.INSTRUCTOR,
     ]);
     if (!this.passwordTokens.mailEnabled) {
-      throw new ServiceUnavailableException('El envío de correos no está activo todavía.');
+      throw new ServiceUnavailableException(
+        'El envío de correos no está activo todavía.',
+      );
     }
     await this.passwordTokens.assertSchoolCanInvite(dojoId);
 
@@ -1251,29 +1316,47 @@ export class StudentsService {
       select: {
         role: true,
         dojo: { select: { name: true } },
-        user: { select: { id: true, email: true, name: true, role: true, rut: true } },
+        user: {
+          select: { id: true, email: true, name: true, role: true, rut: true },
+        },
       },
     });
     if (!membership || membership.role !== DojoRole.STUDENT) {
       throw new NotFoundException('Alumno no encontrado en esta escuela');
     }
     if (membership.user.role !== UserRole.STUDENT) {
-      throw new BadRequestException('Solo se puede enviar el enlace a cuentas de alumno');
+      throw new BadRequestException(
+        'Solo se puede enviar el enlace a cuentas de alumno',
+      );
     }
 
-    const hasSignedIn = (await this.prisma.refreshToken.count({ where: { userId: studentId } })) > 0;
+    const hasSignedIn =
+      (await this.prisma.refreshToken.count({ where: { userId: studentId } })) >
+      0;
     if (!hasSignedIn && !membership.user.rut) {
       throw new BadRequestException(
         'Falta el RUT del alumno. Agrégalo en su ficha antes de enviar la invitación.',
       );
     }
     const sent = hasSignedIn
-      ? await this.passwordTokens.sendReset(membership.user, STAFF_RESET_TTL_HOURS * 60)
-      : await this.passwordTokens.sendInvite(membership.user, membership.dojo.name);
+      ? await this.passwordTokens.sendReset(
+          membership.user,
+          STAFF_RESET_TTL_HOURS * 60,
+        )
+      : await this.passwordTokens.sendInvite(
+          membership.user,
+          membership.dojo.name,
+        );
     if (!sent) {
-      throw new ServiceUnavailableException('No se pudo enviar el correo. Intenta de nuevo en unos minutos.');
+      throw new ServiceUnavailableException(
+        'No se pudo enviar el correo. Intenta de nuevo en unos minutos.',
+      );
     }
-    return { ok: true, kind: hasSignedIn ? 'reset' : 'invite', email: membership.user.email };
+    return {
+      ok: true,
+      kind: hasSignedIn ? 'reset' : 'invite',
+      email: membership.user.email,
+    };
   }
 
   /**
@@ -1286,7 +1369,10 @@ export class StudentsService {
         where: { userId_dojoId: { userId, dojoId } },
         select: { role: true },
       }),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      }),
       this.prisma.guardianLink.findMany({
         where: { guardianId: userId },
         select: { dojoId: true },
@@ -1297,11 +1383,16 @@ export class StudentsService {
     return (
       user?.role === UserRole.GUARDIAN &&
       linkDojos.length > 0 &&
-      linkDojos.every(link => link.dojoId === dojoId)
+      linkDojos.every((link) => link.dojoId === dojoId)
     );
   }
 
-  async setStudentRut(dojoId: string, actorUserId: string, studentId: string, input: string) {
+  async setStudentRut(
+    dojoId: string,
+    actorUserId: string,
+    studentId: string,
+    input: string,
+  ) {
     await this.authz.assertDojoRole(actorUserId, dojoId, [
       DojoRole.PROFESSOR,
       DojoRole.INSTRUCTOR,
@@ -1318,7 +1409,10 @@ export class StudentsService {
     if (!rut) throw new BadRequestException(INVALID_RUT);
     const [owner, student, shared] = await Promise.all([
       this.prisma.user.findUnique({ where: { rut }, select: { id: true } }),
-      this.prisma.user.findUnique({ where: { id: studentId }, select: { rut: true } }),
+      this.prisma.user.findUnique({
+        where: { id: studentId },
+        select: { rut: true },
+      }),
       inAnotherSchool(this.prisma, studentId, dojoId),
     ]);
     if (student?.rut === rut) return { rut };
@@ -1328,7 +1422,9 @@ export class StudentsService {
       );
     }
     if (owner && owner.id !== studentId) {
-      throw new ConflictException('Ese RUT ya está en otra cuenta de Dojirapp. Revisa el número.');
+      throw new ConflictException(
+        'Ese RUT ya está en otra cuenta de Dojirapp. Revisa el número.',
+      );
     }
 
     await this.prisma.user.update({ where: { id: studentId }, data: { rut } });

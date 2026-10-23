@@ -37,3 +37,11 @@ keystore.properties
 *.njsproj
 *.sln
 *.sw?
+
+# Browser test artifacts
+playwright-report/
+test-results/
+
+coverage/
+playwright-report-real/
+test-results-real/

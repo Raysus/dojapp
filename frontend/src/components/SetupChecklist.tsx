@@ -17,13 +17,16 @@ type Step = {
 
 /** Live setup status with one recommended next step and optional details. */
 export default function SetupChecklist({ dojoId }: { dojoId: string }) {
+  const [retry, setRetry] = useState(0);
+  return <SetupChecklistContent key={`${dojoId}:${retry}`} dojoId={dojoId} onRetry={() => setRetry(v => v + 1)} />;
+}
+function SetupChecklistContent({ dojoId, onRetry }: { dojoId: string; onRetry: () => void }) {
   const [extra, setExtra] = useState<{
     dojoId: string;
     enrollment: boolean | null;
     pending: number | null;
   } | null>(null);
   const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [loaded, setLoaded] = useState<{
     dojoId: string;
@@ -32,10 +35,6 @@ export default function SetupChecklist({ dojoId }: { dojoId: string }) {
 
   useEffect(() => {
     let mounted = true;
-    setError(false);
-    setExtra(null);
-    setLoaded(null);
-    setExpanded(false);
     void Promise.allSettled([
       getEnrollmentSettings(dojoId),
       getDojoConsents(dojoId),
@@ -59,7 +58,7 @@ export default function SetupChecklist({ dojoId }: { dojoId: string }) {
     return () => {
       mounted = false;
     };
-  }, [dojoId, retry]);
+  }, [dojoId]);
 
   const setup = loaded?.dojoId === dojoId ? loaded.setup : null;
   if (!setup)
@@ -75,7 +74,7 @@ export default function SetupChecklist({ dojoId }: { dojoId: string }) {
             <button
               type="button"
               className="button secondary"
-              onClick={() => setRetry((v) => v + 1)}
+              onClick={onRetry}
             >
               Reintentar
             </button>
@@ -188,7 +187,7 @@ export default function SetupChecklist({ dojoId }: { dojoId: string }) {
           <button
             type="button"
             className="button ghost small"
-            onClick={() => setRetry((v) => v + 1)}
+            onClick={onRetry}
           >
             Reintentar
           </button>

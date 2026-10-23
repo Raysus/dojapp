@@ -11,74 +11,74 @@ import {
   Min,
   MinLength,
   ValidateNested,
-} from 'class-validator'
-import { Type } from 'class-transformer'
-import { Visibility } from '@prisma/client'
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { Visibility } from '@prisma/client';
 
 export class CheckoutItemDto {
   @IsUUID()
-  productId: string
+  productId!: string;
 
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  quantity: number
+  quantity!: number;
 }
 
 export class CheckoutDto {
   @IsString()
   @MinLength(1)
-  channel: string
+  channel!: string;
 
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CheckoutItemDto)
-  items: CheckoutItemDto[]
+  items!: CheckoutItemDto[];
 
   @IsOptional()
   @IsEmail()
-  buyerEmail?: string
+  buyerEmail?: string;
 }
 
 export class CreateProductDto {
   @IsString()
-  slug: string
+  slug!: string;
 
   @IsString()
-  name: string
-
-  @IsOptional()
-  @IsString()
-  description?: string
+  name!: string;
 
   @IsOptional()
   @IsString()
-  imageUrl?: string
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
 
   @IsOptional()
   @IsUUID()
-  organizationId?: string
+  organizationId?: string;
 
   @IsOptional()
   @IsUUID()
-  dojoId?: string
+  dojoId?: string;
 
   @IsOptional()
   @IsEnum(Visibility)
-  visibility?: Visibility
+  visibility?: Visibility;
 
   @IsOptional()
   @Type(() => Boolean)
   @IsBoolean()
-  featured?: boolean
+  featured?: boolean;
 
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  priceCents: number
+  priceCents!: number;
 
   @IsOptional()
   @IsString()
-  currency?: string
+  currency?: string;
 }

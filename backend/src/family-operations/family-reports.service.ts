@@ -106,8 +106,12 @@ export class FamilyReportsService {
         goals: dto.goals.trim(),
         snapshot: snapshot as Prisma.InputJsonValue,
         publishedAt: dto.publish ? new Date() : null,
-        noticePending: dto.publish ? (!current?.publishedAt || current.noticePending) : false,
-        noticeVersion: (current?.noticeVersion ?? 0) + (dto.publish && !current?.publishedAt ? 1 : 0),
+        noticePending: dto.publish
+          ? !current?.publishedAt || current.noticePending
+          : false,
+        noticeVersion:
+          (current?.noticeVersion ?? 0) +
+          (dto.publish && !current?.publishedAt ? 1 : 0),
       };
       const report = await tx.studentFamilyReport.upsert({
         where: {

@@ -14,7 +14,7 @@ export const APP_PROFILES = [
     name: 'Alumno',
     blurb: 'Ve su ficha, su asistencia y el material hasta su grado.',
   },
-] as const
+] as const;
 
 export const DOJO_PROFILES = [
   {
@@ -35,11 +35,11 @@ export const DOJO_PROFILES = [
     blurb: 'En la lista de la sede. Ocupa un cupo del plan.',
     occupiesStudentSeat: true,
   },
-] as const
+] as const;
 
 export const CONTENT_TYPES = [
   { id: 'TEXT', name: 'Texto' },
   { id: 'PDF', name: 'PDF' },
   { id: 'VIDEO', name: 'Video' },
   { id: 'LINK', name: 'Enlace' },
-] as const
+] as const;

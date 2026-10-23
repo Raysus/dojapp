@@ -1,6 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { DojoRole, PaymentProvider, SubscriptionStatus } from '@prisma/client'
-import { PrismaService } from '../prisma/prisma.service'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  DojoRole,
+  PaymentProvider,
+  SubscriptionStatus,
+  type Prisma,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   BILLING_PLANS,
   DEFAULT_PLAN_SLUG,
@@ -8,28 +17,28 @@ import {
   PLAN_CAPABILITIES,
   planHasCapability,
   type PlanCapability,
-} from './plans.catalog'
-import { isMercadoPagoEnabled } from './mercadopago.client'
+} from './plans.catalog';
+import { isMercadoPagoEnabled } from './mercadopago.client';
 
 export type BillingUsage = {
-  dojoId: string
-  planId: string
-  planSlug: string
-  planName: string
-  priceCents: number
-  currency: string
-  requiresQuote: boolean
-  used: number
-  cap: number | null
-  atCap: boolean
-  status: SubscriptionStatus
-  capabilities: PlanCapability[]
-  provider: PaymentProvider
-  nextChargeAt: Date | null
-  endsAt: Date | null
-  payerEmail: string | null
-  onlinePayments: boolean
-}
+  dojoId: string;
+  planId: string;
+  planSlug: string;
+  planName: string;
+  priceCents: number;
+  currency: string;
+  requiresQuote: boolean;
+  used: number;
+  cap: number | null;
+  atCap: boolean;
+  status: SubscriptionStatus;
+  capabilities: PlanCapability[];
+  provider: PaymentProvider;
+  nextChargeAt: Date | null;
+  endsAt: Date | null;
+  payerEmail: string | null;
+  onlinePayments: boolean;
+};
 
 @Injectable()
 export class BillingService {
@@ -51,29 +60,33 @@ export class BillingService {
         highlighted: true,
         features: true,
       },
-    })
+    });
 
-    return plans.map(plan => ({
+    return plans.map((plan) => ({
       ...plan,
       features: Array.isArray(plan.features) ? plan.features : [],
-    }))
+    }));
   }
 
-  async ensureDefaultSubscription(dojoId: string) {
-    const existing = await this.prisma.dojoSubscription.findUnique({
+  async ensureDefaultSubscription(
+    dojoId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const existing = await db.dojoSubscription.findUnique({
       where: { dojoId },
-    })
-    if (existing && !(existing.endsAt && existing.endsAt <= new Date())) return existing
+    });
+    if (existing && !(existing.endsAt && existing.endsAt <= new Date()))
+      return existing;
 
-    const plan = await this.prisma.billingPlan.findUnique({
+    const plan = await db.billingPlan.findUnique({
       where: { slug: DEFAULT_PLAN_SLUG },
-    })
+    });
     if (!plan) {
-      throw new BadRequestException('No hay un plan gratuito configurado')
+      throw new BadRequestException('No hay un plan gratuito configurado');
     }
 
     if (existing) {
-      return this.prisma.dojoSubscription.update({
+      return db.dojoSubscription.update({
         where: { dojoId },
         data: {
           planId: plan.id,
@@ -84,32 +97,35 @@ export class BillingService {
           nextChargeAt: null,
           endsAt: null,
         },
-      })
+      });
     }
 
-    return this.prisma.dojoSubscription.create({
+    return db.dojoSubscription.create({
       data: { dojoId, planId: plan.id, status: SubscriptionStatus.ACTIVE },
-    })
+    });
   }
 
-  async getUsage(dojoId: string): Promise<BillingUsage> {
-    await this.ensureDefaultSubscription(dojoId)
+  async getUsage(
+    dojoId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<BillingUsage> {
+    await this.ensureDefaultSubscription(dojoId, db);
 
     const [subscription, used] = await Promise.all([
-      this.prisma.dojoSubscription.findUnique({
+      db.dojoSubscription.findUnique({
         where: { dojoId },
         include: { plan: true },
       }),
-      this.prisma.dojoMembership.count({
+      db.dojoMembership.count({
         where: { dojoId, role: DojoRole.STUDENT },
       }),
-    ])
+    ]);
 
     if (!subscription) {
-      throw new NotFoundException('La escuela no existe')
+      throw new NotFoundException('La escuela no existe');
     }
 
-    const cap = subscription.plan.maxActiveStudents
+    const cap = subscription.plan.maxActiveStudents;
     return {
       dojoId,
       planId: subscription.plan.id,
@@ -128,74 +144,97 @@ export class BillingService {
       endsAt: subscription.endsAt,
       payerEmail: subscription.payerEmail,
       onlinePayments: isMercadoPagoEnabled(),
-    }
+    };
   }
 
-  async hasCapability(dojoId: string, capability: PlanCapability): Promise<boolean> {
-    await this.ensureDefaultSubscription(dojoId)
+  async hasCapability(
+    dojoId: string,
+    capability: PlanCapability,
+  ): Promise<boolean> {
+    await this.ensureDefaultSubscription(dojoId);
     const subscription = await this.prisma.dojoSubscription.findUnique({
       where: { dojoId },
       select: {
         status: true,
         plan: { select: { slug: true } },
       },
-    })
+    });
     if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE) {
-      return false
+      return false;
     }
-    return planHasCapability(subscription.plan.slug, capability)
+    return planHasCapability(subscription.plan.slug, capability);
   }
 
-  async assertCanAddStudentSeat(dojoId: string, userId?: string) {
+  /** Pass the current transaction when holding school locks, including first-plan creation. */
+  async assertCanAddStudentSeat(
+    dojoId: string,
+    userId?: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     if (userId) {
-      const membership = await this.prisma.dojoMembership.findUnique({
+      const membership = await db.dojoMembership.findUnique({
         where: { userId_dojoId: { userId, dojoId } },
         select: { role: true },
-      })
-      if (membership?.role === DojoRole.STUDENT) return
+      });
+      if (membership?.role === DojoRole.STUDENT) return;
     }
 
-    const usage = await this.getUsage(dojoId)
+    const usage = await this.getUsage(dojoId, db);
     if (usage.status !== SubscriptionStatus.ACTIVE) {
       throw new BadRequestException(
         'La suscripción de esta escuela no está activa. Pide reactivarla desde el panel de administración.',
-      )
+      );
     }
     if (usage.atCap) {
       throw new BadRequestException(
         `El plan ${usage.planName} admite hasta ${usage.cap} alumnos en lista. Revisa los planes o pide un cupo mayor.`,
-      )
+      );
     }
   }
 
   async assignPlan(dojoId: string, planId: string, notes?: string) {
     const [dojo, plan] = await Promise.all([
-      this.prisma.dojo.findUnique({ where: { id: dojoId }, select: { id: true } }),
+      this.prisma.dojo.findUnique({
+        where: { id: dojoId },
+        select: { id: true },
+      }),
       this.prisma.billingPlan.findUnique({ where: { id: planId } }),
-    ])
-    if (!dojo) throw new NotFoundException('La escuela no existe')
-    if (!plan || !plan.active) throw new BadRequestException('Plan inválido')
+    ]);
+    if (!dojo) throw new NotFoundException('La escuela no existe');
+    if (!plan || !plan.active) throw new BadRequestException('Plan inválido');
 
     return this.prisma.dojoSubscription.upsert({
       where: { dojoId },
-      update: { planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null, endsAt: null },
-      create: { dojoId, planId, status: SubscriptionStatus.ACTIVE, notes: notes ?? null },
+      update: {
+        planId,
+        status: SubscriptionStatus.ACTIVE,
+        notes: notes ?? null,
+        endsAt: null,
+      },
+      create: {
+        dojoId,
+        planId,
+        status: SubscriptionStatus.ACTIVE,
+        notes: notes ?? null,
+      },
       include: { plan: true },
-    })
+    });
   }
 
   async createInquiry(body: {
-    name: string
-    dojoName: string
-    email: string
-    style?: string
-    planSlug: string
-    message?: string
+    name: string;
+    dojoName: string;
+    email: string;
+    style?: string;
+    planSlug: string;
+    message?: string;
   }) {
     const plan =
-      BILLING_PLANS.find(p => p.slug === body.planSlug) ??
-      (await this.prisma.billingPlan.findUnique({ where: { slug: body.planSlug } }))
-    if (!plan) throw new BadRequestException('Plan de interés inválido')
+      BILLING_PLANS.find((p) => p.slug === body.planSlug) ??
+      (await this.prisma.billingPlan.findUnique({
+        where: { slug: body.planSlug },
+      }));
+    if (!plan) throw new BadRequestException('Plan de interés inválido');
 
     return this.prisma.billingInquiry.create({
       data: {
@@ -206,14 +245,14 @@ export class BillingService {
         planSlug: body.planSlug,
         message: body.message?.trim() || null,
       },
-    })
+    });
   }
 
   listInquiries() {
     return this.prisma.billingInquiry.findMany({
       orderBy: { createdAt: 'desc' },
       take: 100,
-    })
+    });
   }
 
   listDojoSubscriptions() {
@@ -246,6 +285,6 @@ export class BillingService {
         },
       },
       take: 200,
-    })
+    });
   }
 }

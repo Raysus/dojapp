@@ -1,3 +1,4 @@
+import { safeDocumentFilename } from '../common/document-filename';
 import {
   BadRequestException,
   ConflictException,
@@ -118,8 +119,7 @@ export class EnrollmentExtrasService {
         'El archivo debe ser un PDF, JPG o PNG válido',
       );
     const cleanName =
-      file.originalname
-        .replace(/[\x00-\x1f\x7f/\\\u202a-\u202e\u2066-\u2069]/g, '_')
+      safeDocumentFilename(file.originalname)
         .replace(/\.[^.]*$/, '')
         .slice(0, 100) || 'documento';
     const name =
@@ -180,7 +180,7 @@ export class EnrollmentExtrasService {
         validUntil &&
         (!Number.isFinite(validUntil.getTime()) ||
           validUntil.toISOString().slice(0, 10) !== metadata!.validUntil ||
-          metadata!.validUntil! < nowInChile().date)
+          metadata!.validUntil < nowInChile().date)
       )
         throw new BadRequestException(
           'Indica una fecha de vencimiento vigente',

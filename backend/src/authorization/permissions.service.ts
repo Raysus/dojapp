@@ -1,15 +1,10 @@
-import { ForbiddenException, Injectable } from '@nestjs/common'
-import { PrismaService } from '../prisma/prisma.service'
-import { DojoRole } from '@prisma/client'
-
-type MembershipArgs = {
-  select?: Record<string, any>
-  include?: Record<string, any>
-}
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { DojoRole } from '@prisma/client';
 
 @Injectable()
 export class PermissionsService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   /**
    * Get dojo membership (optionally with select/include).
@@ -29,66 +24,69 @@ export class PermissionsService {
           },
         },
       },
-    })
+    });
   }
 
-
   async assertUserInDojo(userId: string, dojoId: string, roles?: DojoRole[]) {
-    const membership = await this.getMembership(userId, dojoId)
+    const membership = await this.getMembership(userId, dojoId);
 
     if (!membership) {
-      throw new ForbiddenException('No perteneces a esta escuela')
+      throw new ForbiddenException('No perteneces a esta escuela');
     }
 
     if (roles && roles.length > 0 && !roles.includes(membership.role)) {
-      throw new ForbiddenException('No tienes permisos suficientes')
+      throw new ForbiddenException('No tienes permisos suficientes');
     }
 
-    return membership
+    return membership;
   }
 
-  async assertDojoRole(userId: string, dojoId: string, allowedRoles: DojoRole[]) {
-    const membership = await this.getMembership(userId, dojoId)
+  async assertDojoRole(
+    userId: string,
+    dojoId: string,
+    allowedRoles: DojoRole[],
+  ) {
+    const membership = await this.getMembership(userId, dojoId);
 
     if (!membership || !allowedRoles.includes(membership.role)) {
-      throw new ForbiddenException()
+      throw new ForbiddenException();
     }
 
-    return membership
+    return membership;
   }
 
   async assertInstructorInDojo(userId: string, dojoId: string) {
-    const membership = await this.getMembership(userId, dojoId)
+    const membership = await this.getMembership(userId, dojoId);
 
     const allowedRoles = new Set<DojoRole>([
       DojoRole.PROFESSOR,
       DojoRole.INSTRUCTOR,
-    ])
+    ]);
 
     if (!membership || !allowedRoles.has(membership.role)) {
-      throw new ForbiddenException('No tienes permisos en esta escuela')
+      throw new ForbiddenException('No tienes permisos en esta escuela');
     }
 
-    return membership
+    return membership;
   }
 
   async assertProfessorInDojo(userId: string, dojoId: string) {
-    const membership = await this.getMembership(userId, dojoId)
+    const membership = await this.getMembership(userId, dojoId);
 
     if (!membership || membership.role !== DojoRole.PROFESSOR) {
-      throw new ForbiddenException('No tienes acceso a esta escuela')
+      throw new ForbiddenException('No tienes acceso a esta escuela');
     }
 
-    return membership
+    return membership;
   }
 
   async assertStudentInDojo(studentUserId: string, dojoId: string) {
-    const membership = await this.getMembership(studentUserId, dojoId)
+    const membership = await this.getMembership(studentUserId, dojoId);
 
     if (!membership || membership.role !== DojoRole.STUDENT) {
-      throw new ForbiddenException('El usuario no es alumno de la escuela')
+      throw new ForbiddenException('El usuario no es alumno de la escuela');
     }
 
-    return membership
+    return membership;
   }
 }

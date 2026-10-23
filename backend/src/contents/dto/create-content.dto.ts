@@ -1,15 +1,22 @@
 import { ContentType } from '@prisma/client';
-import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 
 export const CONTENT_SCOPES = ['DOJO', 'ORGANIZATION'] as const;
 export type ContentScope = (typeof CONTENT_SCOPES)[number];
 
 export class CreateContentDto {
   @IsString()
-  title: string;
+  title!: string;
 
   @IsEnum(ContentType)
-  type: ContentType;
+  type!: ContentType;
 
   @IsOptional()
   @IsString()

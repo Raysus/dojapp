@@ -1,4 +1,13 @@
-import { Controller, Get, Param, Post, Body, Req, UseGuards } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
+import {
+  Controller,
+  Get,
+  Param,
+  Post,
+  Body,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { DojoRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
@@ -16,7 +25,10 @@ export class ContentsController {
    */
   @Get()
   @DojoRoles(DojoRole.STUDENT, DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  listVisible(@Param('dojoId') dojoId: string, @Req() req) {
+  listVisible(
+    @Param('dojoId') dojoId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.contentsService.getByDojo(dojoId, req.user.sub);
   }
 
@@ -25,7 +37,11 @@ export class ContentsController {
    */
   @Post()
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  create(@Param('dojoId') dojoId: string, @Body() dto: CreateContentDto, @Req() req) {
+  create(
+    @Param('dojoId') dojoId: string,
+    @Body() dto: CreateContentDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.contentsService.create(dojoId, req.user.sub, dto);
   }
 
@@ -34,7 +50,10 @@ export class ContentsController {
    */
   @Post(':contentId/complete')
   @DojoRoles(DojoRole.STUDENT)
-  complete(@Param('contentId') contentId: string, @Req() req) {
+  complete(
+    @Param('contentId') contentId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.contentsService.completeContent(contentId, req.user.sub);
   }
 
@@ -47,9 +66,14 @@ export class ContentsController {
     @Param('dojoId') dojoId: string,
     @Param('gradeId') gradeId: string,
     @Body() dto: CreateContentDto,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.contentsService.createForGrade(dojoId, gradeId, req.user.sub, dto);
+    return this.contentsService.createForGrade(
+      dojoId,
+      gradeId,
+      req.user.sub,
+      dto,
+    );
   }
 
   /**
@@ -57,7 +81,10 @@ export class ContentsController {
    */
   @Get('grades/:gradeId')
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  listByGrade(@Param('dojoId') dojoId: string, @Param('gradeId') gradeId: string) {
+  listByGrade(
+    @Param('dojoId') dojoId: string,
+    @Param('gradeId') gradeId: string,
+  ) {
     return this.contentsService.getByGrade(dojoId, gradeId);
   }
 }
@@ -70,7 +97,7 @@ export class ContentOptionsController {
   /** Where this professor may publish: own school always, organization if they represent it. */
   @Get()
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
-  options(@Param('dojoId') dojoId: string, @Req() req) {
+  options(@Param('dojoId') dojoId: string, @Req() req: AuthenticatedRequest) {
     return this.contentsService.publishOptions(dojoId, req.user.sub);
   }
 }

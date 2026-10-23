@@ -27,15 +27,15 @@ export const VERIFY_TTL_DAYS = 7;
 
 const INVALID_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.';
 export const UNVERIFIED_SCHOOL =
-  'Confirma tu correo para enviar invitaciones. Te mandamos el enlace al crear la escuela; puedes pedirlo de nuevo desde el aviso en tu panel.'
+  'Confirma tu correo para enviar invitaciones. Te mandamos el enlace al crear la escuela; puedes pedirlo de nuevo desde el aviso en tu panel.';
 
 export function hashPasswordToken(raw: string) {
-  return createHash('sha256').update(raw).digest('hex')
+  return createHash('sha256').update(raw).digest('hex');
 }
 
 /** Random password nobody knows: the account stays unusable until the invite is accepted. */
 export async function unusablePasswordHash() {
-  return bcrypt.hash(randomBytes(32).toString('base64url'), 10)
+  return bcrypt.hash(randomBytes(32).toString('base64url'), 10);
 }
 
 @Injectable()
@@ -46,7 +46,7 @@ export class PasswordTokensService {
   ) {}
 
   get mailEnabled() {
-    return this.mail.enabled
+    return this.mail.enabled;
   }
 
   async issue(userId: string, purpose: TokenPurpose, ttlMs: number) {
@@ -60,10 +60,14 @@ export class PasswordTokensService {
       );
     const now = new Date();
     await this.prisma.passwordToken.updateMany({
-      where: { userId, usedAt: null, purpose: purpose === 'VERIFY' ? 'VERIFY' : { not: 'VERIFY' } },
+      where: {
+        userId,
+        usedAt: null,
+        purpose: purpose === 'VERIFY' ? 'VERIFY' : { not: 'VERIFY' },
+      },
       data: { usedAt: now },
-    })
-    const raw = randomBytes(32).toString('base64url')
+    });
+    const raw = randomBytes(32).toString('base64url');
     await this.prisma.passwordToken.create({
       data: {
         userId,
@@ -71,16 +75,24 @@ export class PasswordTokensService {
         tokenHash: hashPasswordToken(raw),
         expiresAt: new Date(now.getTime() + ttlMs),
       },
-    })
-    return raw
+    });
+    return raw;
   }
 
   private linkFor(raw: string) {
-    return `${appPublicUrl()}/restablecer?token=${encodeURIComponent(raw)}`
+    return `${appPublicUrl()}/restablecer?token=${encodeURIComponent(raw)}`;
   }
 
-  async sendInvite(user: { id: string; email: string; name: string }, schoolName: string, childName?: string) {
-    const raw = await this.issue(user.id, 'INVITE', INVITE_TTL_DAYS * 24 * 60 * 60 * 1000)
+  async sendInvite(
+    user: { id: string; email: string; name: string },
+    schoolName: string,
+    childName?: string,
+  ) {
+    const raw = await this.issue(
+      user.id,
+      'INVITE',
+      INVITE_TTL_DAYS * 24 * 60 * 60 * 1000,
+    );
     return this.mail.send(
       inviteEmail({
         to: user.email,
@@ -90,11 +102,18 @@ export class PasswordTokensService {
         days: INVITE_TTL_DAYS,
         childName,
       }),
-    )
+    );
   }
 
-  async sendInstructorInvite(user: { id: string; email: string; name: string }, schoolName: string) {
-    const raw = await this.issue(user.id, 'INVITE', INVITE_TTL_DAYS * 24 * 60 * 60 * 1000)
+  async sendInstructorInvite(
+    user: { id: string; email: string; name: string },
+    schoolName: string,
+  ) {
+    const raw = await this.issue(
+      user.id,
+      'INVITE',
+      INVITE_TTL_DAYS * 24 * 60 * 60 * 1000,
+    );
     return this.mail.send(
       inviteEmail({
         to: user.email,
@@ -104,16 +123,28 @@ export class PasswordTokensService {
         days: INVITE_TTL_DAYS,
         instructor: true,
       }),
-    )
+    );
   }
 
-  async sendReset(user: { id: string; email: string; name: string }, ttlMinutes = RESET_TTL_MINUTES) {
-    const raw = await this.issue(user.id, 'RESET', ttlMinutes * 60 * 1000)
+  async sendReset(
+    user: { id: string; email: string; name: string },
+    ttlMinutes = RESET_TTL_MINUTES,
+  ) {
+    const raw = await this.issue(user.id, 'RESET', ttlMinutes * 60 * 1000);
     const validFor =
-      ttlMinutes % 60 === 0 && ttlMinutes >= 120 ? `${ttlMinutes / 60} horas` : ttlMinutes === 60 ? '1 hora' : `${ttlMinutes} minutos`
+      ttlMinutes % 60 === 0 && ttlMinutes >= 120
+        ? `${ttlMinutes / 60} horas`
+        : ttlMinutes === 60
+          ? '1 hora'
+          : `${ttlMinutes} minutos`;
     return this.mail.send(
-      resetEmail({ to: user.email, name: user.name, link: this.linkFor(raw), validFor }),
-    )
+      resetEmail({
+        to: user.email,
+        name: user.name,
+        link: this.linkFor(raw),
+        validFor,
+      }),
+    );
   }
 
   /** Always resolves the same way so the endpoint does not reveal which emails exist. */
@@ -132,8 +163,11 @@ export class PasswordTokensService {
     return { ok: true };
   }
 
-  private async findUsable(raw: string, kind: 'password' | 'verify' = 'password') {
-    if (!raw) return null
+  private async findUsable(
+    raw: string,
+    kind: 'password' | 'verify' = 'password',
+  ) {
+    if (!raw) return null;
     const token = await this.prisma.passwordToken.findUnique({
       where: { tokenHash: hashPasswordToken(raw) },
       include: {
@@ -154,11 +188,11 @@ export class PasswordTokensService {
   }
 
   verifyLinkFor(raw: string) {
-    return `${appPublicUrl()}/verificar-correo?token=${encodeURIComponent(raw)}`
+    return `${appPublicUrl()}/verificar-correo?token=${encodeURIComponent(raw)}`;
   }
 
   issueVerify(userId: string) {
-    return this.issue(userId, 'VERIFY', VERIFY_TTL_DAYS * 24 * 60 * 60 * 1000)
+    return this.issue(userId, 'VERIFY', VERIFY_TTL_DAYS * 24 * 60 * 60 * 1000);
   }
 
   /** Resends the confirmation link to whoever is signed in; a no-op once the email is confirmed. */
@@ -166,54 +200,77 @@ export class PasswordTokensService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, name: true, emailVerifiedAt: true },
-    })
-    if (!user || user.emailVerifiedAt) return { ok: true, alreadyVerified: true }
-    if (!this.mail.enabled) throw new BadRequestException('El envío de correos no está activo todavía.')
-    const raw = await this.issueVerify(user.id)
+    });
+    if (!user || user.emailVerifiedAt)
+      return { ok: true, alreadyVerified: true };
+    if (!this.mail.enabled)
+      throw new BadRequestException(
+        'El envío de correos no está activo todavía.',
+      );
+    const raw = await this.issueVerify(user.id);
     const sent = await this.mail.send(
-      verifyEmailMessage({ to: user.email, name: user.name, link: this.verifyLinkFor(raw), days: VERIFY_TTL_DAYS }),
-    )
-    if (!sent) throw new BadRequestException('No se pudo enviar el correo. Intenta de nuevo en unos minutos.')
-    return { ok: true, alreadyVerified: false, email: user.email }
+      verifyEmailMessage({
+        to: user.email,
+        name: user.name,
+        link: this.verifyLinkFor(raw),
+        days: VERIFY_TTL_DAYS,
+      }),
+    );
+    if (!sent)
+      throw new BadRequestException(
+        'No se pudo enviar el correo. Intenta de nuevo en unos minutos.',
+      );
+    return { ok: true, alreadyVerified: false, email: user.email };
   }
 
   async verifyEmail(raw: string) {
-    const token = await this.findUsable(raw, 'verify')
-    if (!token) throw new BadRequestException(INVALID_LINK)
-    const now = new Date()
+    const token = await this.findUsable(raw, 'verify');
+    if (!token) throw new BadRequestException(INVALID_LINK);
+    const now = new Date();
     await this.prisma.$transaction([
-      this.prisma.passwordToken.update({ where: { id: token.id }, data: { usedAt: now } }),
+      this.prisma.passwordToken.update({
+        where: { id: token.id },
+        data: { usedAt: now },
+      }),
       this.prisma.user.updateMany({
-        where: { id: token.userId, email: token.user.email, emailVerifiedAt: null },
+        where: {
+          id: token.userId,
+          email: token.user.email,
+          emailVerifiedAt: null,
+        },
         data: { emailVerifiedAt: now },
       }),
-    ])
-    return { ok: true, email: token.user.email }
+    ]);
+    return { ok: true, email: token.user.email };
   }
 
   /** Invitations carry the school's name to any address, so only schools with a confirmed professor send them. */
   async assertSchoolCanInvite(dojoId: string) {
     const verified = await this.prisma.dojoMembership.count({
-      where: { dojoId, role: DojoRole.PROFESSOR, user: { emailVerifiedAt: { not: null } } },
-    })
-    if (!verified) throw new ForbiddenException(UNVERIFIED_SCHOOL)
+      where: {
+        dojoId,
+        role: DojoRole.PROFESSOR,
+        user: { emailVerifiedAt: { not: null } },
+      },
+    });
+    if (!verified) throw new ForbiddenException(UNVERIFIED_SCHOOL);
   }
 
   async inspect(raw: string) {
-    const token = await this.findUsable(raw)
-    if (!token) throw new BadRequestException(INVALID_LINK)
+    const token = await this.findUsable(raw);
+    if (!token) throw new BadRequestException(INVALID_LINK);
     return {
       purpose: token.purpose as PasswordTokenPurpose,
       name: token.user.name,
       email: token.user.email,
-    }
+    };
   }
 
   async consume(raw: string, newPassword: string) {
-    const token = await this.findUsable(raw)
-    if (!token) throw new BadRequestException(INVALID_LINK)
-    const now = new Date()
-    const password = await bcrypt.hash(newPassword, 10)
+    const token = await this.findUsable(raw);
+    if (!token) throw new BadRequestException(INVALID_LINK);
+    const now = new Date();
+    const password = await bcrypt.hash(newPassword, 10);
     await this.prisma.$transaction([
       this.prisma.passwordToken.updateMany({
         where: { userId: token.userId, usedAt: null },
@@ -231,7 +288,7 @@ export class PasswordTokensService {
         where: { userId: token.userId, revokedAt: null },
         data: { revokedAt: now },
       }),
-    ])
-    return { ok: true, email: token.user.email }
+    ]);
+    return { ok: true, email: token.user.email };
   }
 }

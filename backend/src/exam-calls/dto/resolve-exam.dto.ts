@@ -55,7 +55,7 @@ export class ResolveExamDto {
   expectedUpdatedAt?: string;
 
   @IsIn(EXAM_RESULTS)
-  result: ExamResult;
+  result!: ExamResult;
 
   @IsOptional()
   @IsString()

@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { MonthlyOverviewService } from './monthly-overview.service';
 import {
   Body,
@@ -25,20 +26,20 @@ import {
 @DojoRoles(DojoRole.PROFESSOR)
 export class FamilyPaymentsController {
   constructor(private readonly payments: FamilyPaymentsService) {}
-  @Get() list(@Param('dojoId') d: string, @Req() r) {
+  @Get() list(@Param('dojoId') d: string, @Req() r: AuthenticatedRequest) {
     return this.payments.families(d, r.user.sub);
   }
   @Get(':guardianId/payments') read(
     @Param('dojoId') d: string,
     @Param('guardianId') g: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.payments.summary(d, g, r.user.sub, true);
   }
   @Post(':guardianId/payments') register(
     @Param('dojoId') d: string,
     @Param('guardianId') g: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: FamilyPaymentDto,
   ) {
     return this.payments.register(d, g, r.user.sub, dto);
@@ -46,7 +47,7 @@ export class FamilyPaymentsController {
   @Post(':guardianId/agreement') agreement(
     @Param('dojoId') d: string,
     @Param('guardianId') g: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: FamilyAgreementDto,
   ) {
     return this.payments.agreement(d, g, r.user.sub, dto);
@@ -59,13 +60,16 @@ export class FamilyReadController {
     private readonly payments: FamilyPaymentsService,
     private readonly reports: FamilyReportsService,
   ) {}
-  @Get('payments/:dojoId') paymentsRead(@Param('dojoId') d: string, @Req() r) {
+  @Get('payments/:dojoId') paymentsRead(
+    @Param('dojoId') d: string,
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.payments.summary(d, r.user.sub, r.user.sub);
   }
   @Get('reports/:dojoId/:studentId') reportsRead(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.reports.published(d, s, r.user.sub);
   }
@@ -80,7 +84,7 @@ export class FamilyReportsController {
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
     @Query('period') p: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.reports.read(d, s, r.user.sub, p);
   }
@@ -89,7 +93,7 @@ export class FamilyReportsController {
   save(
     @Param('dojoId') d: string,
     @Param('studentId') s: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: FamilyReportDto,
   ) {
     return this.reports.save(d, s, r.user.sub, dto);
@@ -102,7 +106,11 @@ export class MonthlyOverviewController {
   constructor(private readonly overview: MonthlyOverviewService) {}
   @Get()
   @DojoRoles(DojoRole.PROFESSOR)
-  read(@Param('dojoId') dojoId: string, @Query('month') month: string | undefined, @Req() req) {
-    return this.overview.read(dojoId, req.user.sub, month)
+  read(
+    @Param('dojoId') dojoId: string,
+    @Query('month') month: string | undefined,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.overview.read(dojoId, req.user.sub, month);
   }
 }

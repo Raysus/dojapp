@@ -1,3 +1,4 @@
+import { matching } from '../../test/matchers';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
@@ -27,17 +28,17 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     mail.send.mockReset().mockResolvedValue(true);
-    passwordTokens.resendVerification.mockReset().mockResolvedValue({ ok: true });
+    passwordTokens.resendVerification
+      .mockReset()
+      .mockResolvedValue({ ok: true });
     prisma = {
       passwordToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       user: {
-        findUniqueOrThrow: jest
-          .fn()
-          .mockResolvedValue({
-            accessMode: 'INDEPENDENT',
-            birthDate: new Date('1990-01-01'),
-          }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          accessMode: 'INDEPENDENT',
+          birthDate: new Date('1990-01-01'),
+        }),
         findUnique: jest.fn(),
         findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn(({ data }) =>
@@ -56,13 +57,18 @@ describe('UsersService', () => {
           }),
         ),
       },
-      userAvatar: { upsert: jest.fn().mockResolvedValue({ updatedAt: new Date() }) },
+      userAvatar: {
+        upsert: jest.fn().mockResolvedValue({ updatedAt: new Date() }),
+      },
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: PrismaService, useValue: prisma },
-        { provide: AuthService, useValue: { issueTokensForUser: jest.fn().mockResolvedValue({}) } },
+        {
+          provide: AuthService,
+          useValue: { issueTokensForUser: jest.fn().mockResolvedValue({}) },
+        },
         { provide: PasswordTokensService, useValue: passwordTokens },
         { provide: MailService, useValue: mail },
       ],
@@ -77,7 +83,13 @@ describe('UsersService', () => {
       commune: '',
       birthDate: '2001-04-05',
     });
-    expect(prisma.user.update.mock.calls[0][0].data).toEqual({
+    expect(
+      (
+        (prisma.user.update.mock.calls as unknown[][])[0][0] as {
+          data: unknown;
+        }
+      ).data,
+    ).toEqual({
       phone: '+56 9 1234 5678',
       commune: null,
       birthDate: new Date('2001-04-05T00:00:00Z'),
@@ -95,44 +107,72 @@ describe('UsersService', () => {
     });
 
     it('asks for the current password', async () => {
-      await expect(service.updateMe('u1', { email: 'otra@correo.cl' })).rejects.toThrow('contraseña actual');
+      await expect(
+        service.updateMe('u1', { email: 'otra@correo.cl' }),
+      ).rejects.toThrow('contraseña actual');
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('refuses a wrong password before revealing whether the new email is taken', async () => {
       prisma.user.findFirst.mockResolvedValue({ id: 'u2' });
       await expect(
-        service.updateMe('u1', { email: 'otra@correo.cl', currentPassword: 'mala' }),
+        service.updateMe('u1', {
+          email: 'otra@correo.cl',
+          currentPassword: 'mala',
+        }),
       ).rejects.toThrow('no es correcta');
       expect(prisma.user.findFirst).not.toHaveBeenCalled();
     });
 
     it('signs out other devices, warns the old address and confirms the new one', async () => {
-      await service.updateMe('u1', { email: 'Otra@Correo.cl', currentPassword: 'secreta1' });
-      expect(prisma.user.update.mock.calls[0][0].data).toMatchObject({
+      await service.updateMe('u1', {
+        email: 'Otra@Correo.cl',
+        currentPassword: 'secreta1',
+      });
+      expect(
+        (
+          (prisma.user.update.mock.calls as unknown[][])[0][0] as {
+            data: unknown;
+          }
+        ).data,
+      ).toMatchObject({
         email: 'otra@correo.cl',
         emailVerifiedAt: null,
       });
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: 'u1', revokedAt: null } }),
+        matching.objectContaining({ where: { userId: 'u1', revokedAt: null } }),
       );
       expect(mail.send).toHaveBeenCalledWith(
-        expect.objectContaining({ to: 'ana@correo.cl', subject: 'Cambiaste tu correo en Dojirapp' }),
+        matching.objectContaining({
+          to: 'ana@correo.cl',
+          subject: 'Cambiaste tu correo en Dojirapp',
+        }),
       );
       expect(passwordTokens.resendVerification).toHaveBeenCalledWith('u1');
     });
 
     it('does not ask for the password when the email stays the same', async () => {
-      await service.updateMe('u1', { email: 'ana@correo.cl', name: 'Ana María' });
-      expect(prisma.user.update.mock.calls[0][0].data).toEqual({ name: 'Ana María' });
+      await service.updateMe('u1', {
+        email: 'ana@correo.cl',
+        name: 'Ana María',
+      });
+      expect(
+        (
+          (prisma.user.update.mock.calls as unknown[][])[0][0] as {
+            data: unknown;
+          }
+        ).data,
+      ).toEqual({
+        name: 'Ana María',
+      });
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
   });
 
   it('rejects a birth date in the future', async () => {
-    await expect(service.updateMe('u1', { birthDate: '2999-01-01' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.updateMe('u1', { birthDate: '2999-01-01' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('stores a real image as the profile photo', async () => {
@@ -142,9 +182,9 @@ describe('UsersService', () => {
 
   it('rejects a file that only claims to be an image', async () => {
     const fake = Buffer.from('<svg onload=alert(1)>').toString('base64');
-    await expect(service.setAvatar('u1', `data:image/png;base64,${fake}`)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.setAvatar('u1', `data:image/png;base64,${fake}`),
+    ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
       service.setAvatar('u1', `data:image/svg+xml;base64,${fake}`),
     ).rejects.toBeInstanceOf(BadRequestException);

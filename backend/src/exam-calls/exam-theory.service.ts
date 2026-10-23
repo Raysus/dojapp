@@ -13,11 +13,7 @@ import {
   isMinor,
 } from '../authorization/student-access';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  theoryAnswers,
-  validateTheory,
-  type TheoryContent,
-} from './exam-theory.rules';
+import { theoryAnswers, validateTheory } from './exam-theory.rules';
 
 @Injectable()
 export class ExamTheoryService {

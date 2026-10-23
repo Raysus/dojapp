@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -19,12 +20,12 @@ export class ExamTheoryController {
   constructor(private readonly theory: ExamTheoryService) {}
   @Get('settings')
   @Header('Cache-Control', 'no-store')
-  settings(@Param('dojoId') dojo: string, @Req() req) {
+  settings(@Param('dojoId') dojo: string, @Req() req: AuthenticatedRequest) {
     return this.theory.settings(dojo, req.user.sub);
   }
   @Put('settings') saveSettings(
     @Param('dojoId') dojo: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
     return this.theory.saveSettings(dojo, req.user.sub, body);
@@ -32,7 +33,7 @@ export class ExamTheoryController {
   @Put('questionnaires/:gradeId') saveQuestionnaire(
     @Param('dojoId') dojo: string,
     @Param('gradeId') grade: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
     return this.theory.saveQuestionnaire(dojo, grade, req.user.sub, body);
@@ -42,7 +43,7 @@ export class ExamTheoryController {
   view(
     @Param('dojoId') dojo: string,
     @Param('studentId') student: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.theory.view(dojo, student, req.user.sub);
   }
@@ -52,7 +53,7 @@ export class ExamTheoryController {
     @Param('dojoId') dojo: string,
     @Param('studentId') student: string,
     @Param('callId') call: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.theory.start(dojo, student, call, req.user.sub);
   }
@@ -62,7 +63,7 @@ export class ExamTheoryController {
     @Param('dojoId') dojo: string,
     @Param('studentId') student: string,
     @Param('attemptId') attempt: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
     return this.theory.saveAttempt(
@@ -80,7 +81,7 @@ export class ExamTheoryController {
     @Param('dojoId') dojo: string,
     @Param('studentId') student: string,
     @Param('attemptId') attempt: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
     return this.theory.saveAttempt(

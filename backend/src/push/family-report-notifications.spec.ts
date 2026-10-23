@@ -1,3 +1,4 @@
+import { matching } from '../../test/matchers';
 import { PushService } from './push.service';
 describe('Avisos de informes familiares', () => {
   const report = {
@@ -18,15 +19,15 @@ describe('Avisos de informes familiares', () => {
   };
   let service: PushService;
   let deliver: jest.Mock;
+  const audience = jest.fn();
   beforeEach(() => {
     jest.resetAllMocks();
     service = new PushService(prisma as never);
-    (service as any).ensureKeys = jest.fn().mockResolvedValue(true);
-    (service as any).audience = jest
-      .fn()
-      .mockResolvedValue({ prefs: new Map(), devices: new Map() });
+    service['ensureKeys'] = jest.fn().mockResolvedValue(true);
+    audience.mockResolvedValue({ prefs: new Map(), devices: new Map() });
+    service['audience'] = audience;
     deliver = jest.fn().mockResolvedValue(true);
-    (service as any).deliver = deliver;
+    service['deliver'] = deliver;
     prisma.studentFamilyReport.findMany.mockResolvedValue([report]);
     prisma.studentFamilyReport.findFirst.mockResolvedValue(report);
     prisma.dojoMembership.findUnique.mockResolvedValue({ role: 'STUDENT' });
@@ -37,7 +38,7 @@ describe('Avisos de informes familiares', () => {
     expect(deliver).toHaveBeenCalledWith(
       'adult',
       'report:r:1:adult',
-      expect.objectContaining({
+      matching.objectContaining({
         title: 'Nuevo informe del profesor',
         url: '/familia?hijo=kid&dojo=dojo&ver=informes',
       }),
@@ -62,7 +63,7 @@ describe('Avisos de informes familiares', () => {
     expect(deliver).not.toHaveBeenCalled();
   });
   it('respeta la preferencia de exámenes e informes', async () => {
-    (service as any).audience.mockResolvedValue({
+    audience.mockResolvedValue({
       prefs: new Map([
         ['kid', { examOn: false }],
         ['adult', { examOn: false }],

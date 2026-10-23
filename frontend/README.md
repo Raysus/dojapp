@@ -1,73 +1,59 @@
-# React + TypeScript + Vite
+# Web y aplicación móvil de Dojirapp
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19, TypeScript, Vite y Capacitor. Consulta la preparación de la API y la
+base de datos en el [README principal](../README.md).
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+cp .env.example .env
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Configura `VITE_API_URL=http://localhost:3000`. Las variables `VITE_*` terminan en
+el cliente: nunca contienen secretos. Para Android se dispone de
+`VITE_API_URL_ANDROID`; para producción, `VITE_API_URL_PRODUCTION`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+`npm run build` comprueba TypeScript y genera `dist/`. Los comandos móviles están
+en `package.json`; Android requiere además Java/SDK y la configuración propia
+del entorno. Los keystores y sus contraseñas no se versionan.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Organización
+
+- `pages/` y `components/`: rutas y vistas. Los formularios del profesor se separan
+  en `components/professor/`; las solicitudes y mutaciones permanecen en el panel.
+- `services/`: contratos HTTP y sincronización.
+- `platform/`: persistencia offline, borradores, conflictos y adaptación nativa.
+- `guards/`: restricciones de navegación; la API vuelve a validar permisos.
+- `hooks/useAsyncResource.ts`: carga asociada a una consulta; oculta resultados
+  de otra consulta e ignora respuestas que llegan después de cambiar de contexto.
+
+Antes de agregar un estado o efecto, revisa si puede derivarse de los datos o
+actualizarse en el evento que lo origina. Los datos y borradores deben permanecer
+asociados a la cuenta y escuela correctas.
+
+## Validación
+
+```sh
+npm run lint:ci
+npm run test:cov -- --maxWorkers=2
+npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+- Vitest prueba componentes, reglas y persistencia local; exige los mínimos de
+  `vitest.config.ts`, incluidos guardias y sincronización offline.
+- `test:e2e` usa Chromium y una API simulada para verificar contratos de interfaz.
+- Desde la raíz, `scripts/test-browser-real.sh` usa API, JWT y PostgreSQL reales.
+  Esa suite verifica persistencia en una sesión nueva, borrador tras recarga,
+  sincronización y rechazo de usuarios anónimos, alumnos y profesores ajenos.
+  Incluye inscripción, verificación de correo y aprobación de matrícula, además
+  del inicio y confirmación de un pago. El buzón de correo es local y el proveedor
+  de pagos se simula; no hay mensajes ni cargos externos.
+
+La recarga offline permite descargar el shell de Vite, manteniendo el estado de
+conexión en falso. No certifica la caché del service worker ni reemplaza una
+prueba en dispositivos físicos. Capturas y trazas de fallos están en
+`test-results/`, `test-results-real/` y los informes de Playwright; todos se ignoran en Git.

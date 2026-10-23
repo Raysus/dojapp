@@ -17,10 +17,11 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 
 const AVATAR_MAX_BYTES = 80_000;
 const AVATAR_SIGNATURES: Record<string, (b: Buffer) => boolean> = {
-  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  'image/png': b => b.subarray(0, 4).toString('hex') === '89504e47',
-  'image/webp': b =>
-    b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP',
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b.subarray(0, 4).toString('hex') === '89504e47',
+  'image/webp': (b) =>
+    b.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    b.subarray(8, 12).toString('ascii') === 'WEBP',
 };
 
 type PersonalRow = {
@@ -48,7 +49,12 @@ function personalDataFrom(dto: UpdateProfileDto): Partial<PersonalRow> {
     const trimmed = value.trim();
     return trimmed ? trimmed : null;
   };
-  for (const key of ['phone', 'commune', 'emergencyName', 'emergencyPhone'] as const) {
+  for (const key of [
+    'phone',
+    'commune',
+    'emergencyName',
+    'emergencyPhone',
+  ] as const) {
     const value = text(dto[key]);
     if (value !== undefined) out[key] = value;
   }
@@ -69,7 +75,8 @@ function personalDataFrom(dto: UpdateProfileDto): Partial<PersonalRow> {
 }
 
 function parseAvatar(dataUrl: string) {
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  const match =
+    /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!match) throw new BadRequestException('La foto debe ser JPG, PNG o WebP');
   const data = Buffer.from(match[2], 'base64');
   if (!data.length || data.length > AVATAR_MAX_BYTES) {
@@ -161,7 +168,7 @@ export class UsersService {
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
     const gradeByDojo = new Map(
-      user.studentGrades.map(sg => [sg.dojoId, sg.grade]),
+      user.studentGrades.map((sg) => [sg.dojoId, sg.grade]),
     );
 
     return {
@@ -177,7 +184,7 @@ export class UsersService {
       rut: user.rut,
       profile: profileOf(user),
       avatarUpdatedAt: user.avatar?.updatedAt ?? null,
-      dojos: user.dojoMemberships.map(m => ({
+      dojos: user.dojoMemberships.map((m) => ({
         id: m.dojo.id,
         name: m.dojo.name,
         role: m.role,
@@ -227,12 +234,18 @@ export class UsersService {
         'La fecha de nacimiento de un perfil gestionado la revisa la escuela con su apoderado.',
       );
 
-    if (name === undefined && email === undefined && !Object.keys(personal).length) {
+    if (
+      name === undefined &&
+      email === undefined &&
+      !Object.keys(personal).length
+    ) {
       throw new BadRequestException('No hay campos para actualizar');
     }
 
     if (name !== undefined && name.length < 2) {
-      throw new BadRequestException('El nombre debe tener al menos 2 caracteres');
+      throw new BadRequestException(
+        'El nombre debe tener al menos 2 caracteres',
+      );
     }
 
     let previous: { email: string; name: string } | null = null;
@@ -244,7 +257,9 @@ export class UsersService {
       if (current && current.email !== email) {
         // A stolen session must not be enough to take the account over.
         if (!dto.currentPassword) {
-          throw new BadRequestException('Para cambiar tu correo, escribe tu contraseña actual.');
+          throw new BadRequestException(
+            'Para cambiar tu correo, escribe tu contraseña actual.',
+          );
         }
         if (!(await bcrypt.compare(dto.currentPassword, current.password))) {
           throw new BadRequestException('La contraseña actual no es correcta.');
@@ -291,13 +306,34 @@ export class UsersService {
         data: { revokedAt: now },
       });
       void this.mail
-        .send(emailChangedEmail({ to: previous.email, name: previous.name, newEmail: updated.email }))
+        .send(
+          emailChangedEmail({
+            to: previous.email,
+            name: previous.name,
+            newEmail: updated.email,
+          }),
+        )
         .catch(() => undefined);
-      void this.passwordTokens.resendVerification(userId).catch(() => undefined);
+      void this.passwordTokens
+        .resendVerification(userId)
+        .catch(() => undefined);
     }
 
-    const { phone, birthDate, commune, emergencyName, emergencyPhone, ...user } = updated;
-    const profile = profileOf({ phone, birthDate, commune, emergencyName, emergencyPhone });
+    const {
+      phone,
+      birthDate,
+      commune,
+      emergencyName,
+      emergencyPhone,
+      ...user
+    } = updated;
+    const profile = profileOf({
+      phone,
+      birthDate,
+      commune,
+      emergencyName,
+      emergencyPhone,
+    });
     const tokens = await this.authService.issueTokensForUser(userId);
     return { user: { ...user, profile }, ...tokens };
   }
@@ -372,10 +408,26 @@ export class UsersService {
         pickupAuthorizations: { include: { collections: true } },
         learningGoals: { include: { reviews: true } },
         examReadiness: true,
-        calendarSubscriptions: { select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } },
+        calendarSubscriptions: {
+          select: {
+            id: true,
+            createdAt: true,
+            expiresAt: true,
+            revokedAt: true,
+          },
+        },
         announcementPreferences: true,
-        announcementDispatches: { select: { announcementId: true, channel: true, status: true, createdAt: true } },
-        announcementReceipts: { select: { announcementId: true, readAt: true, audienceRole: true } },
+        announcementDispatches: {
+          select: {
+            announcementId: true,
+            channel: true,
+            status: true,
+            createdAt: true,
+          },
+        },
+        announcementReceipts: {
+          select: { announcementId: true, readAt: true, audienceRole: true },
+        },
         id: true,
         email: true,
         name: true,
@@ -404,9 +456,18 @@ export class UsersService {
         absenceNotices: {
           orderBy: { date: 'desc' },
           take: 500,
-          select: { date: true, slotId: true, reason: true, status: true, reviewNote: true,
-            makeupDate: true, makeupSlotId: true, makeupStatus: true, createdAt: true,
-            dojo: { select: { id: true, name: true } } },
+          select: {
+            date: true,
+            slotId: true,
+            reason: true,
+            status: true,
+            reviewNote: true,
+            makeupDate: true,
+            makeupSlotId: true,
+            makeupStatus: true,
+            createdAt: true,
+            dojo: { select: { id: true, name: true } },
+          },
         },
         attendances: {
           orderBy: { date: 'desc' },
@@ -458,7 +519,13 @@ export class UsersService {
             currency: true,
             buyerEmail: true,
             createdAt: true,
-            items: { select: { nameSnapshot: true, quantity: true, unitPriceCents: true } },
+            items: {
+              select: {
+                nameSnapshot: true,
+                quantity: true,
+                unitPriceCents: true,
+              },
+            },
           },
         },
         refreshTokens: {
@@ -531,10 +598,22 @@ export class UsersService {
       orderBy: { createdAt: 'desc' },
       take: 500,
       select: {
-        id: true, number: true, answers: true, score: true, passed: true,
-        supervised: true, createdAt: true, submittedAt: true,
+        id: true,
+        number: true,
+        answers: true,
+        score: true,
+        passed: true,
+        supervised: true,
+        createdAt: true,
+        submittedAt: true,
         assignment: {
-          select: { id: true, callId: true, dojoId: true, studentId: true, snapshot: true },
+          select: {
+            id: true,
+            callId: true,
+            dojoId: true,
+            studentId: true,
+            snapshot: true,
+          },
         },
       },
     });
@@ -566,11 +645,15 @@ export class UsersService {
         return {
           ...attempt,
           assignment: {
-            id: assignment.id, callId: assignment.callId,
-            dojoId: assignment.dojoId, studentId: assignment.studentId,
+            id: assignment.id,
+            callId: assignment.callId,
+            dojoId: assignment.dojoId,
+            studentId: assignment.studentId,
             title: snapshot.title,
-            questions: (snapshot.questions ?? []).map(q => ({
-              id: q.id, text: q.text, options: q.options,
+            questions: (snapshot.questions ?? []).map((q) => ({
+              id: q.id,
+              text: q.text,
+              options: q.options,
             })),
           },
         };
@@ -580,16 +663,34 @@ export class UsersService {
         orderBy: { submittedAt: 'desc' },
         take: 500,
         select: {
-          id: true, answers: true, submittedAt: true,
-          survey: { select: { id: true, dojoId: true, title: true, questions: true, status: true } },
+          id: true,
+          answers: true,
+          submittedAt: true,
+          survey: {
+            select: {
+              id: true,
+              dojoId: true,
+              title: true,
+              questions: true,
+              status: true,
+            },
+          },
         },
       }),
-      equipmentMaintenanceActions: await this.prisma.stockMaintenanceHistory.findMany({
-        where: { actorId: userId },
-        orderBy: { createdAt: 'desc' },
-        take: 500,
-        select: { id: true, maintenanceId: true, action: true, note: true, changes: true, createdAt: true },
-      }),
+      equipmentMaintenanceActions:
+        await this.prisma.stockMaintenanceHistory.findMany({
+          where: { actorId: userId },
+          orderBy: { createdAt: 'desc' },
+          take: 500,
+          select: {
+            id: true,
+            maintenanceId: true,
+            action: true,
+            note: true,
+            changes: true,
+            createdAt: true,
+          },
+        }),
       promotions: user.gradePromotions,
       orders: user.orders,
       sessions: user.refreshTokens,
@@ -598,16 +699,49 @@ export class UsersService {
       calendarSubscriptions: user.calendarSubscriptions ?? [],
       announcementPreferences: user.announcementPreferences ?? [],
       announcementDeliveries: user.announcementDispatches ?? [],
-      studentDocuments: await this.prisma.studentDocument.findMany({where:{studentId:userId},select:{id:true,dojoId:true,name:true,mime:true,size:true,requirementId:true,validUntil:true,status:true,reviewNote:true,withdrawnAt:true,createdAt:true,updatedAt:true}}),
-      groupChangeRequests: await this.prisma.groupChangeRequest.findMany({where:{OR:[{studentId:userId},{requestedById:userId}]}}),
-      studentCareCases: await this.prisma.careCase.findMany({where:{studentId:userId}}),
-      documentNoticePreferences: await this.prisma.documentNoticePreference.findMany({where:{userId},select:{dojoId:true,enabled:true}}),
-      inventoryAlertPreferences: await this.prisma.stockAlertPreference.findMany({where:{userId},select:{dojoId:true,enabled:true}}),
-      equipmentLoans: await this.prisma.stockLoan.findMany({ where: { studentId: userId }, include: { item: { select: { name: true, dojoId: true } } } }),
-      pickupAuthorizations: user.pickupAuthorizations ?? [],
-      issuedPickupAuthorizations: await this.prisma.pickupAuthorization.findMany({
-        where: { createdById: userId }, include: { collections: true },
+      studentDocuments: await this.prisma.studentDocument.findMany({
+        where: { studentId: userId },
+        select: {
+          id: true,
+          dojoId: true,
+          name: true,
+          mime: true,
+          size: true,
+          requirementId: true,
+          validUntil: true,
+          status: true,
+          reviewNote: true,
+          withdrawnAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
+      groupChangeRequests: await this.prisma.groupChangeRequest.findMany({
+        where: { OR: [{ studentId: userId }, { requestedById: userId }] },
+      }),
+      studentCareCases: await this.prisma.careCase.findMany({
+        where: { studentId: userId },
+      }),
+      documentNoticePreferences:
+        await this.prisma.documentNoticePreference.findMany({
+          where: { userId },
+          select: { dojoId: true, enabled: true },
+        }),
+      inventoryAlertPreferences:
+        await this.prisma.stockAlertPreference.findMany({
+          where: { userId },
+          select: { dojoId: true, enabled: true },
+        }),
+      equipmentLoans: await this.prisma.stockLoan.findMany({
+        where: { studentId: userId },
+        include: { item: { select: { name: true, dojoId: true } } },
+      }),
+      pickupAuthorizations: user.pickupAuthorizations ?? [],
+      issuedPickupAuthorizations:
+        await this.prisma.pickupAuthorization.findMany({
+          where: { createdById: userId },
+          include: { collections: true },
+        }),
       learningGoals: user.learningGoals ?? [],
       examReadiness: user.examReadiness ?? [],
       fees: user.studentFees,
@@ -615,7 +749,22 @@ export class UsersService {
       privacyRequests,
       enrollmentRequests: await this.prisma.enrollmentRequest.findMany({
         where: { OR: [{ contactEmail: user.email }, { studentId: userId }] },
-        include: { documents: { select: { id: true, name: true, mime: true, size: true, status: true, requirementId:true, validUntil:true, reviewNote: true, createdAt: true, withdrawnAt: true } } },
+        include: {
+          documents: {
+            select: {
+              id: true,
+              name: true,
+              mime: true,
+              size: true,
+              status: true,
+              requirementId: true,
+              validUntil: true,
+              reviewNote: true,
+              createdAt: true,
+              withdrawnAt: true,
+            },
+          },
+        },
         omit: { tokenHash: true, tokenExpiresAt: true },
         orderBy: { createdAt: 'desc' },
         take: 200,

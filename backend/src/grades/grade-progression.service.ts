@@ -49,16 +49,22 @@ export class GradeProgressionService {
     const apply = async (tx: Prisma.TransactionClient) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${params.dojoId} FOR NO KEY UPDATE`;
       const actual = await tx.studentGrade.findUnique({
-        where: { userId_dojoId: { userId: params.userId, dojoId: params.dojoId } },
+        where: {
+          userId_dojoId: { userId: params.userId, dojoId: params.dojoId },
+        },
         include: { grade: { select: { order: true } } },
       });
       if ((actual?.gradeId ?? null) !== fromGradeId)
-        throw new ConflictException('El grado cambió en otra sesión. Actualiza antes de continuar.');
+        throw new ConflictException(
+          'El grado cambió en otra sesión. Actualiza antes de continuar.',
+        );
       if (!actual || toGrade.order > actual.grade.order) {
         const requiredCall = await tx.examCall.findFirst({
           where: {
-            dojoId: params.dojoId, userId: params.userId,
-            status: 'PENDING', theoryRequired: true,
+            dojoId: params.dojoId,
+            userId: params.userId,
+            status: 'PENDING',
+            theoryRequired: true,
           },
           select: { id: true },
         });

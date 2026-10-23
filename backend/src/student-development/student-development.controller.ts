@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -26,7 +27,7 @@ export class StudentDevelopmentController {
   pickups(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.pickups(dojoId, studentId, r.user.sub);
   }
@@ -34,7 +35,7 @@ export class StudentDevelopmentController {
   addPickup(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: PickupDto,
   ) {
     return this.service.addPickup(dojoId, studentId, r.user.sub, dto);
@@ -44,7 +45,7 @@ export class StudentDevelopmentController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.revokePickup(dojoId, studentId, r.user.sub, id);
   }
@@ -53,7 +54,7 @@ export class StudentDevelopmentController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.collect(dojoId, studentId, r.user.sub, id);
   }
@@ -62,7 +63,7 @@ export class StudentDevelopmentController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: VoidCollectionDto,
   ) {
     return this.service.voidCollection(dojoId, studentId, r.user.sub, id, dto);
@@ -72,7 +73,7 @@ export class StudentDevelopmentController {
   goals(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.goals(dojoId, studentId, r.user.sub);
   }
@@ -80,7 +81,7 @@ export class StudentDevelopmentController {
   addGoal(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: GoalDto,
   ) {
     return this.service.addGoal(dojoId, studentId, r.user.sub, dto);
@@ -90,7 +91,7 @@ export class StudentDevelopmentController {
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: GoalReviewDto,
   ) {
     return this.service.reviewGoal(dojoId, studentId, r.user.sub, id, dto);
@@ -100,7 +101,7 @@ export class StudentDevelopmentController {
   readiness(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.readiness(dojoId, studentId, r.user.sub);
   }
@@ -108,7 +109,7 @@ export class StudentDevelopmentController {
   saveReadiness(
     @Param('dojoId') dojoId: string,
     @Param('studentId') studentId: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() dto: ReadinessDto,
   ) {
     return this.service.saveReadiness(dojoId, studentId, r.user.sub, dto);

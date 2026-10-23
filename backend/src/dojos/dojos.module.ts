@@ -6,12 +6,8 @@ import { AuthorizationModule } from 'src/authorization/authorization.module';
 import { BillingModule } from '../billing/billing.module';
 
 @Module({
-  imports: [
-    PrismaModule,
-    AuthorizationModule,
-    BillingModule,
-  ],
+  imports: [PrismaModule, AuthorizationModule, BillingModule],
   providers: [DojosService],
-  controllers: [DojosController]
+  controllers: [DojosController],
 })
-export class DojosModule { }
+export class DojosModule {}

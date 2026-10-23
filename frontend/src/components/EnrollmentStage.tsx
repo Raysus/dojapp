@@ -1,14 +1,9 @@
+import { ENROLLMENT_STAGES } from '../platform/enrollmentStage';
 import { useEffect, useState } from 'react'
 import { api } from '../api/axios'
 import { apiErrorMessage } from '../utils/apiError'
 import { todayInChile } from '../utils/eventFormat'
 import type { EnrollmentRow } from '../services/enrollment.service'
-export const ENROLLMENT_STAGES: Record<string, string> = {
-  NEW: 'Solicitud nueva',
-  DOCUMENTS: 'Documentación pendiente',
-  TRIAL: 'Clase de prueba',
-  READY: 'Lista para matricular',
-}
 export default function EnrollmentStage({
   dojoId,
   row,

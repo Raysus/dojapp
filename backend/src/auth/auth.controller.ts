@@ -1,6 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { Public } from './decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -11,48 +17,48 @@ class MfaCodeDto {
   @IsString()
   @MinLength(6)
   @MaxLength(20)
-  code: string;
+  code!: string;
 }
 
 class MfaLoginDto extends MfaCodeDto {
   @IsString()
   @MinLength(20)
   @MaxLength(1000)
-  mfa_token: string;
+  mfa_token!: string;
 }
 
 class MfaDisableDto extends MfaCodeDto {
   @IsString()
   @MinLength(1)
   @MaxLength(128)
-  password: string;
+  password!: string;
 }
 
 type AuthedRequest = { user: { sub: string } };
 
 class ForgotPasswordDto {
   @IsEmail()
-  email: string;
+  email!: string;
 }
 
 class PasswordTokenDto {
   @IsString()
   @MinLength(20)
   @MaxLength(200)
-  token: string;
+  token!: string;
 }
 
 class ResetPasswordDto extends PasswordTokenDto {
   @IsString()
   @MinLength(8)
   @MaxLength(128)
-  password: string;
+  password!: string;
 }
 
 class RefreshDto {
   @IsString()
   @MinLength(10)
-  refresh_token: string;
+  refresh_token!: string;
 }
 
 class LogoutDto {

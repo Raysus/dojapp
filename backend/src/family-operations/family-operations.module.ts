@@ -18,6 +18,10 @@ import {
     FamilyReadController,
     FamilyReportsController,
   ],
-  providers: [MonthlyOverviewService, FamilyPaymentsService, FamilyReportsService],
+  providers: [
+    MonthlyOverviewService,
+    FamilyPaymentsService,
+    FamilyReportsService,
+  ],
 })
 export class FamilyOperationsModule {}

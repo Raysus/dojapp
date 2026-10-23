@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -62,13 +63,13 @@ export class ManagementController {
   constructor(private readonly service: ManagementService) {}
   @Get('cycles') @Header('Cache-Control', 'no-store') cycles(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.cycles(d, r.user.sub);
   }
   @Post('cycles') createCycle(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: CycleDto,
   ) {
     return this.service.createCycle(d, r.user.sub, b);
@@ -76,28 +77,28 @@ export class ManagementController {
   @Post('cycles/:id/apply') apply(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.applyCycle(d, r.user.sub, id);
   }
   @Post('cycles/:id/archive') archive(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.archiveCycle(d, r.user.sub, id);
   }
   @Post('cycle-sessions/:id/review') review(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: CycleReviewDto,
   ) {
     return this.service.reviewSession(d, r.user.sub, id, b);
   }
   @Get('inventory') @Header('Cache-Control', 'no-store') inventory(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Query('focus') focus?: string,
   ) {
     return this.service.inventory(d, r.user.sub, focus);
@@ -105,13 +106,13 @@ export class ManagementController {
   @Get('inventory/:id') @Header('Cache-Control', 'no-store') item(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.itemDetail(d, r.user.sub, id);
   }
   @Post('inventory') stock(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: StockDto,
   ) {
     return this.service.saveStock(d, r.user.sub, b);
@@ -119,7 +120,7 @@ export class ManagementController {
   @Put('inventory/:id') updateStock(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: StockDto,
   ) {
     return this.service.saveStock(d, r.user.sub, b, id);
@@ -127,7 +128,7 @@ export class ManagementController {
   @Post('inventory/:id/loans') loan(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: LoanDto,
   ) {
     return this.service.loan(d, r.user.sub, id, b);
@@ -135,28 +136,28 @@ export class ManagementController {
   @Post('inventory/:id/archive') archiveStock(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.archiveStock(d, r.user.sub, id);
   }
   @Post('loans/:id/return') returned(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: ReturnDto,
   ) {
     return this.service.returnLoan(d, r.user.sub, id, b);
   }
   @Get('budgets') @Header('Cache-Control', 'no-store') budgets(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Query('month') month: string,
   ) {
     return this.service.budgets(d, r.user.sub, month ?? '');
   }
   @Put('budgets') @DojoRoles(DojoRole.PROFESSOR) budget(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: BudgetDto,
   ) {
     return this.service.saveBudget(d, r.user.sub, b);
@@ -170,7 +171,7 @@ export class EnrollmentExtrasController {
   @Get('documents') @Header('Cache-Control', 'no-store') documents(
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.staffDocuments(d, r.user.sub, e);
   }
@@ -178,7 +179,7 @@ export class EnrollmentExtrasController {
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Res() response: Response,
   ) {
     download(response, await this.service.staffDownload(d, r.user.sub, e, id));
@@ -187,7 +188,7 @@ export class EnrollmentExtrasController {
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: DocumentReviewDto,
   ) {
     return this.service.reviewDocument(d, r.user.sub, e, id, b);
@@ -195,7 +196,7 @@ export class EnrollmentExtrasController {
   @Get('trial-availability') @Header('Cache-Control', 'no-store') availability(
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Query('date') date: string,
   ) {
     return this.service.availability(d, r.user.sub, e, date ?? '');
@@ -203,7 +204,7 @@ export class EnrollmentExtrasController {
   @Post('trial') reserve(
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: TrialBookingDto,
   ) {
     return this.service.reserve(d, r.user.sub, e, b);
@@ -211,7 +212,7 @@ export class EnrollmentExtrasController {
   @Post('trial/cancel') cancel(
     @Param('dojoId') d: string,
     @Param('enrollmentId') e: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.cancel(d, r.user.sub, e);
   }
@@ -264,13 +265,13 @@ export class BroadcastController {
   constructor(private readonly service: BroadcastService) {}
   @Get('notice-preferences') @Header('Cache-Control', 'no-store') preference(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
   ) {
     return this.service.preference(d, r.user.sub);
   }
   @Put('notice-preferences') preferenceSave(
     @Param('dojoId') d: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: NoticePreferenceDto,
   ) {
     return this.service.savePreference(d, r.user.sub, b);
@@ -279,7 +280,11 @@ export class BroadcastController {
   @UseGuards(DojoRoleGuard)
   @DojoRoles(DojoRole.PROFESSOR)
   @Header('Cache-Control', 'no-store')
-  report(@Param('dojoId') d: string, @Param('id') id: string, @Req() r) {
+  report(
+    @Param('dojoId') d: string,
+    @Param('id') id: string,
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.service.report(d, r.user.sub, id);
   }
   @Post('announcements/:id/delivery')
@@ -289,7 +294,7 @@ export class BroadcastController {
   queue(
     @Param('dojoId') d: string,
     @Param('id') id: string,
-    @Req() r,
+    @Req() r: AuthenticatedRequest,
     @Body() b: BroadcastDto,
   ) {
     return this.service.queue(d, r.user.sub, id, b);
@@ -299,13 +304,20 @@ export class BroadcastController {
 @UseGuards(JwtAuthGuard)
 export class CalendarSubscriptionsController {
   constructor(private readonly service: CalendarSubscriptionsService) {}
-  @Get() @Header('Cache-Control', 'no-store') list(@Req() r) {
+  @Get() @Header('Cache-Control', 'no-store') list(
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.service.list(r.user.sub);
   }
-  @Post() @Throttle({ default: { limit: 5, ttl: 60000 } }) create(@Req() r) {
+  @Post() @Throttle({ default: { limit: 5, ttl: 60000 } }) create(
+    @Req() r: AuthenticatedRequest,
+  ) {
     return this.service.create(r.user.sub);
   }
-  @Post(':id/revoke') revoke(@Req() r, @Param('id') id: string) {
+  @Post(':id/revoke') revoke(
+    @Req() r: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
     return this.service.revoke(r.user.sub, id);
   }
 }

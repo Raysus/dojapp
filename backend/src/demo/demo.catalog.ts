@@ -1,39 +1,39 @@
 /** Example school behind "Ver demo". Every person and number here is fictional. */
-export const DEMO_DOMAIN = 'demo.dojirapp.cl'
-export const DEMO_DOJO_SLUG = 'demo-kaizen'
-export const DEMO_DOJO_NAME = 'Dojo Kaizen'
-export const DEMO_STYLE = 'Kyokushin'
+export const DEMO_DOMAIN = 'demo.dojirapp.cl';
+export const DEMO_DOJO_SLUG = 'demo-kaizen';
+export const DEMO_DOJO_NAME = 'Dojo Kaizen';
+export const DEMO_STYLE = 'Kyokushin';
 
-export const DEMO_ROLES = ['profesor', 'alumno', 'apoderado'] as const
-export type DemoRole = (typeof DEMO_ROLES)[number]
+export const DEMO_ROLES = ['profesor', 'alumno', 'apoderado'] as const;
+export type DemoRole = (typeof DEMO_ROLES)[number];
 
 export const DEMO_READ_ONLY_MESSAGE =
-  'Esta es una escuela de ejemplo: puedes mirar todo, pero aquí no se guardan cambios.'
+  'Esta es una escuela de ejemplo: puedes mirar todo, pero aquí no se guardan cambios.';
 
 export function isDemoEmail(email: string | null | undefined): boolean {
-  return !!email && email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`)
+  return !!email && email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`);
 }
 
-export const demoEmail = (handle: string) => `${handle}@${DEMO_DOMAIN}`
+export const demoEmail = (handle: string) => `${handle}@${DEMO_DOMAIN}`;
 
 export type DemoPerson = {
-  handle: string
-  name: string
-  birthYear: number
+  handle: string;
+  name: string;
+  birthYear: number;
   /** Index in the style's grade ladder (0 = white belt). */
-  grade: number
+  grade: number;
   /** Months training at the school. */
-  months: number
-  kids: boolean
+  months: number;
+  kids: boolean;
   /** How often they show up, 0–1. */
-  attendance: number
-  plan: 'general' | 'dos-veces' | 'ninos'
-  agreement?: 'hermanos' | 'convenio'
-  instructor?: boolean
-}
+  attendance: number;
+  plan: 'general' | 'dos-veces' | 'ninos';
+  agreement?: 'hermanos' | 'convenio';
+  instructor?: boolean;
+};
 
-export const DEMO_PROFESSOR = { handle: 'profesor', name: 'Andrea Muñoz' }
-export const DEMO_GUARDIAN = { handle: 'apoderado', name: 'Paula Soto' }
+export const DEMO_PROFESSOR = { handle: 'profesor', name: 'Andrea Muñoz' };
+export const DEMO_GUARDIAN = { handle: 'apoderado', name: 'Paula Soto' };
 
 /** The first one is the "alumno" login; the two Soto kids belong to the guardian login. */
 export const DEMO_STUDENTS: DemoPerson[] = [
@@ -160,9 +160,9 @@ export const DEMO_STUDENTS: DemoPerson[] = [
     attendance: 0.3,
     plan: 'dos-veces',
   },
-]
+];
 
-export const DEMO_GUARDIAN_KIDS = ['martin.soto', 'isidora.soto']
+export const DEMO_GUARDIAN_KIDS = ['martin.soto', 'isidora.soto'];
 
 /** weekday: 1 = lunes … 7 = domingo. */
 export const DEMO_SLOTS = [
@@ -206,7 +206,7 @@ export const DEMO_SLOTS = [
     name: 'Todos',
     kids: null,
   },
-]
+];
 
 export const DEMO_FEE_PLANS = [
   {
@@ -230,7 +230,7 @@ export const DEMO_FEE_PLANS = [
     amountCents: 25_000,
     isDefault: false,
   },
-] as const
+] as const;
 
 export const DEMO_FEE_AGREEMENTS = [
   {
@@ -247,4 +247,4 @@ export const DEMO_FEE_AGREEMENTS = [
     mode: 'AMOUNT_OFF',
     value: 5_000,
   },
-] as const
+] as const;

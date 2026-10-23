@@ -1,3 +1,4 @@
+import { clockText } from '../../platform/tournament';
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/axios";
 import { familyError } from "../../services/family-operations.service";
@@ -5,12 +6,6 @@ import type {
   TournamentMatch,
   RefereeState,
 } from "../../services/tournaments.service";
-export const clockText = (ms: number) => {
-  const s = Math.ceil(Math.max(0, ms) / 1000);
-  return `${Math.floor(s / 60)
-    .toString()
-    .padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
-};
 const initial: RefereeState = {
   durationSeconds: 120,
   remainingMs: 120000,

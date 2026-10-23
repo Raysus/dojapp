@@ -11,9 +11,17 @@ import { BillingModule } from '../billing/billing.module';
 import { GradeRulesModule } from '../grade-rules/grade-rules.module';
 
 @Module({
-    imports: [PrismaModule, AuthModule, AuthorizationModule, ExamCallsModule, GradeProgressionModule, BillingModule, GradeRulesModule],
-    controllers: [StudentsController, DojoStudentsController],
-    providers: [StudentsService],
-    exports: [StudentsService],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    AuthorizationModule,
+    ExamCallsModule,
+    GradeProgressionModule,
+    BillingModule,
+    GradeRulesModule,
+  ],
+  controllers: [StudentsController, DojoStudentsController],
+  providers: [StudentsService],
+  exports: [StudentsService],
 })
-export class StudentsModule { }
+export class StudentsModule {}

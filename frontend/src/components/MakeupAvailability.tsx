@@ -1,17 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useAsyncResource } from '../hooks/useAsyncResource';
+import { useCallback, useState } from 'react'
 import { api } from '../api/axios'
 import { apiErrorMessage } from '../utils/apiError'
 type Availability = { checkedAt: string; items: Array<{ id: string; name: string; startTime: string; endTime: string | null; available: number | null; waiting: number; alreadyAssigned: boolean }> }
 export default function MakeupAvailability({ dojoId, studentId, date, online, onSelect }: { dojoId: string; studentId?: string; date: string; online: boolean; onSelect: (id: string, label: string) => void }) {
-  const [data, setData] = useState<Availability | null>(null)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    let live = true; setData(null); setError('')
-    if (date && online) api.get<Availability>(`/dojos/${dojoId}/class-requests/availability`, { params: { date, studentId } })
-      .then(r => { if (live) setData(r.data) }).catch(e => { if (live) setError(apiErrorMessage(e) ?? 'No se pudieron consultar los cupos.') })
-    return () => { live = false }
-  }, [dojoId, studentId, date, online, retry])
+  const [retry, setRetry] = useState(0);
+  const load = useCallback(async () => (await api.get<Availability>(`/dojos/${dojoId}/class-requests/availability`, { params: { date, studentId } })).data, [dojoId, studentId, date]);
+  const { data, error: loadError } = useAsyncResource(load, !!date && online, retry);
+  const error = loadError ? apiErrorMessage(loadError) ?? 'No se pudieron consultar los cupos.' : '';
   if (!date) return null
   return <div className="stack" aria-label="Cupos de recuperación">
     <strong>Cupos para la fecha elegida</strong>

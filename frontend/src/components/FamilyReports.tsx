@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useAsyncResource } from '../hooks/useAsyncResource';
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { getMyDojos } from "../services/dojos.service";
 import {
@@ -241,25 +242,10 @@ export default function FamilyReports({
   dojoId: string;
   studentId: string;
 }) {
-  const [reports, setReports] = useState<FamilyReport[] | null>(null),
-    [error, setError] = useState(""),
-    [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setReports(null);
-    setError("");
-    api
-      .get<FamilyReport[]>(`/family-operations/reports/${dojoId}/${studentId}`)
-      .then((r) => {
-        if (live) setReports(r.data);
-      })
-      .catch((e) => {
-        if (live) setError(familyError(e));
-      });
-    return () => {
-      live = false;
-    };
-  }, [dojoId, studentId, retry]);
+  const [retry, setRetry] = useState(0);
+  const load = useCallback(async () => (await api.get<FamilyReport[]>(`/family-operations/reports/${dojoId}/${studentId}`)).data, [dojoId, studentId]);
+  const { data: reports, error: loadError } = useAsyncResource(load, true, retry);
+  const error = loadError ? familyError(loadError) : '';
   return (
     <section className="card stack">
       <h3>Informes del profesor</h3>

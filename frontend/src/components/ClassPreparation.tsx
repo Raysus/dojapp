@@ -1,6 +1,7 @@
+import { useAsyncResource } from '../hooks/useAsyncResource';
 import { readCalendar, effectiveClass, CALENDAR_CHANGED, type CalendarChange } from '../services/schoolOperations.service';
 import { BLOCK_LABEL } from "../platform/lessonPlan";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 import { getClassPlan, type ClassPlan } from "../services/lessonPlans.service";
@@ -64,61 +65,32 @@ export default function ClassPreparation({
     const timer = setInterval(() => setTick((v) => v + 1), 60000);
     return () => clearInterval(timer);
   }, []);
-  const [calendar, setCalendar] = useState<CalendarChange[] | null>(null), [calendarError, setCalendarError] = useState('');
+  const loadCalendar = useCallback(() => readCalendar(dojoId), [dojoId]);
+  const { data: calendar, error: loadCalendarError } = useAsyncResource(loadCalendar, true, tick);
+  const calendarError = loadCalendarError ? 'No se pudieron comprobar los cambios del calendario.' : '';
   useEffect(() => {
-    let live = true; setCalendarError('');
-    readCalendar(dojoId).then(rows => { if (live) setCalendar(rows) }).catch(() => { if (live) { setCalendar(null); setCalendarError('No se pudieron comprobar los cambios del calendario.'); } });
     const refresh = () => setTick(n => n + 1);
     window.addEventListener(CALENDAR_CHANGED, refresh);
-    return () => { live = false; window.removeEventListener(CALENDAR_CHANGED, refresh); };
-  }, [dojoId, tick]);
-  const next = useMemo(() => calendar ? nextSession(slots, calendar) : null, [slots, tick, calendar]);
-  const [roster, setRoster] = useState<Roster[] | null>(null),
-    [plan, setPlan] = useState<ClassPlan | null>(null),
-    [closure, setClosure] = useState<ClosureView | null>(null),
-    [errors, setErrors] = useState<string[]>([]),
-    [retry, setRetry] = useState(0);
-  const date = next?.date,
-    slotId = next?.slot.id;
-  useEffect(() => {
-    let live = true;
-    setRoster(null);
-    setPlan(null);
-    setClosure(null);
-    setErrors([]);
-    if (!date || !slotId) return;
-    void Promise.allSettled([
-      api.get<Roster[]>(`/dojos/${dojoId}/attendance`, {
-        params: { date, slotId },
-      }),
-      getClassPlan(dojoId, date, slotId),
-      getClassClosure(dojoId, date, slotId),
-    ]).then(([r, p, c]) => {
-      if (!live) return;
-      if (r.status === "fulfilled")
-        setRoster(
-          r.value.data.map((x) => ({
-            userId: x.userId,
-            name: x.name,
-            justified: x.justified,
-            makeup: x.makeup,
-            participation: x.participation,
-          })),
-        );
-      if (p.status === "fulfilled") setPlan(p.value);
-      if (c.status === "fulfilled") setClosure(c.value);
-      setErrors(
-        [
-          r.status === "rejected" ? "lista" : null,
-          p.status === "rejected" ? "plan" : null,
-          c.status === "rejected" ? "cierre anterior" : null,
-        ].filter((v): v is string => !!v),
-      );
-    });
-    return () => {
-      live = false;
+    return () => window.removeEventListener(CALENDAR_CHANGED, refresh);
+  }, []);
+  const next = useMemo(() => calendar ? nextSession(slots, calendar) : null, [slots, calendar]);
+  const date = next?.date, slotId = next?.slot.id;
+  const [retry, setRetry] = useState(0);
+  const loadPreparation = useCallback(async (): Promise<{ roster: Roster[] | null; plan: ClassPlan | null; closure: ClosureView | null; errors: string[] }> => {
+    const [rosterResult, planResult, closureResult] = await Promise.allSettled([
+      api.get<Roster[]>(`/dojos/${dojoId}/attendance`, { params: { date, slotId } }),
+      getClassPlan(dojoId, date!, slotId!),
+      getClassClosure(dojoId, date!, slotId!),
+    ]);
+    return {
+      roster: rosterResult.status === 'fulfilled' ? rosterResult.value.data : null,
+      plan: planResult.status === 'fulfilled' ? planResult.value : null,
+      closure: closureResult.status === 'fulfilled' ? closureResult.value : null,
+      errors: [rosterResult.status === 'rejected' ? 'lista' : null, planResult.status === 'rejected' ? 'plan' : null, closureResult.status === 'rejected' ? 'cierre anterior' : null].filter((value): value is string => value !== null),
     };
-  }, [dojoId, date, slotId, retry]);
+  }, [dojoId, date, slotId]);
+  const { data: preparation } = useAsyncResource(loadPreparation, !!date && !!slotId, retry);
+  const roster = preparation?.roster ?? null, plan = preparation?.plan ?? null, closure = preparation?.closure ?? null, errors = preparation?.errors ?? [];
   const expected = roster?.filter((r) => !r.justified) ?? [],
     grades = new Map(students.map((s) => [s.id, s.grade]));
   const gradeIds = new Set(

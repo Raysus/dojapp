@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -26,7 +27,7 @@ export class TournamentDeskController {
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
     @Param('matchId') matchId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() dto: DeskActionDto,
   ) {
     return this.desk.action(dojoId, id, matchId, req.user.sub, dto);
@@ -37,7 +38,7 @@ export class TournamentDeskController {
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
     @Param('matchId') matchId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.desk.history(dojoId, id, matchId, req.user.sub);
   }
@@ -46,7 +47,7 @@ export class TournamentDeskController {
   screen(
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() dto: ScreenLinkDto,
   ) {
     return this.desk.screenLink(dojoId, id, req.user.sub, dto.enabled);

@@ -14,16 +14,15 @@ import {
 import { ActionRow } from "./AppUi";
 import { IconClipboard, IconRefresh, IconSignature, IconWallet } from "./icons";
 
-export default function ProfessorTaskInbox({
-  dojoId,
-  professor,
-  compact = false,
-}: {
-  dojoId: string;
-  professor: boolean;
-  compact?: boolean;
-}) {
+type InboxProps = { dojoId: string; professor: boolean; compact?: boolean };
+export default function ProfessorTaskInbox(props: InboxProps) {
   const { user } = useAuth();
+  const [revision, setRevision] = useState(0);
+  return <TaskInboxContent key={`${user?.sub}:${props.dojoId}:${props.professor}:${revision}`} {...props} onRetry={() => setRevision(v => v + 1)} />;
+}
+function TaskInboxContent({ dojoId, professor, compact = false, onRetry }: InboxProps & { onRetry: () => void }) {
+  const { user } = useAuth();
+  const actorId = user?.sub;
   const [counts, setCounts] = useState({
     enrollments: 0,
     consents: 0,
@@ -32,14 +31,13 @@ export default function ProfessorTaskInbox({
   });
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
-  const [revision, setRevision] = useState(0);
   const base = `/dojos/${dojoId}`;
   const loadLocal = useCallback(async () => {
-    if (!user) return 0;
+    if (!actorId) return 0;
     const [closures, exams, keys] = await Promise.all([
-      listClosureDrafts(user.sub),
-      listExamDrafts(user.sub, dojoId),
-      operationKeys(`attendance_sync:${user.sub}:${dojoId}:`),
+      listClosureDrafts(actorId),
+      listExamDrafts(actorId, dojoId),
+      operationKeys(`attendance_sync:${actorId}:${dojoId}:`),
     ]);
     const states = await Promise.all(
       keys.map((k) => readOperation<AttendanceSyncState>(k)),
@@ -50,12 +48,9 @@ export default function ProfessorTaskInbox({
       states.filter((s) => s?.dojoId === dojoId && s.state !== "received")
         .length
     );
-  }, [user?.sub, dojoId]);
+  }, [actorId, dojoId]);
   useEffect(() => {
     let alive = true;
-    setLoading(true);
-    setCounts({ enrollments: 0, consents: 0, payments: 0, local: 0 });
-    setErrors([]);
     void Promise.allSettled([
       professor
         ? listEnrollments(dojoId).then(
@@ -111,7 +106,7 @@ export default function ProfessorTaskInbox({
       for (const name of [OPERATIONS_CHANGED, "storage", "focus"])
         window.removeEventListener(name, update);
     };
-  }, [dojoId, professor, loadLocal, revision]);
+  }, [dojoId, professor, loadLocal]);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div
@@ -127,7 +122,7 @@ export default function ProfessorTaskInbox({
           className="button small ghost"
           type="button"
           disabled={loading}
-          onClick={() => setRevision((v) => v + 1)}
+          onClick={onRetry}
         >
           Actualizar pendientes
         </button>

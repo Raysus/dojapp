@@ -1,26 +1,26 @@
-import { ClassException, Prisma } from '@prisma/client'
+import { ClassException, Prisma } from '@prisma/client';
 export async function calendarChanges(
   prisma: Prisma.TransactionClient,
   dojoIds: string[],
   from: string,
   until: string,
 ) {
-  if (!dojoIds.length) return []
+  if (!dojoIds.length) return [];
   return prisma.classException.findMany({
     where: {
       dojoId: { in: dojoIds },
       active: true,
       date: { gte: new Date(from), lte: new Date(until) },
     },
-  })
+  });
 }
 export function sessionOverride<
   T extends {
-    id: string
-    dojoId: string
-    startTime: string
-    endTime?: string | null
-    name: string
+    id: string;
+    dojoId: string;
+    startTime: string;
+    endTime?: string | null;
+    name: string;
   },
 >(
   slot: T,
@@ -30,16 +30,16 @@ export function sessionOverride<
   const rows = changes.filter(
     (c) =>
       c.dojoId === slot.dojoId && c.date.toISOString().slice(0, 10) === date,
-  )
+  );
   if (
     rows.some(
       (c) => c.status === 'CANCELLED' && (!c.slotId || c.slotId === slot.id),
     )
   )
-    return null
+    return null;
   const change = rows.find(
     (c) => c.slotId === slot.id && c.status === 'CHANGED',
-  )
+  );
   return change
     ? {
         ...slot,
@@ -52,18 +52,18 @@ export function sessionOverride<
           .filter(Boolean)
           .join(' · '),
       }
-    : slot
+    : slot;
 }
 
-import { nowInChile } from '../schedule/schedule.util'
+import { nowInChile } from '../schedule/schedule.util';
 export function nextCalendarClass<
   T extends {
-    id: string
-    dojoId: string
-    weekday: number
-    startTime: string
-    endTime?: string | null
-    name: string
+    id: string;
+    dojoId: string;
+    weekday: number;
+    startTime: string;
+    endTime?: string | null;
+    name: string;
   },
 >(
   slots: T[],
@@ -71,10 +71,10 @@ export function nextCalendarClass<
   now = new Date(),
   eligible: (slot: T, date: string) => boolean = () => true,
 ) {
-  const today = nowInChile(now)
+  const today = nowInChile(now);
   for (let offset = 0; offset < 31; offset++) {
     const day = new Date(new Date(today.date).getTime() + offset * 86400000),
-      date = day.toISOString().slice(0, 10)
+      date = day.toISOString().slice(0, 10);
     const slot = slots
       .filter((s) => s.weekday === (day.getUTCDay() || 7) && eligible(s, date))
       .map((s) => sessionOverride(s, date, changes))
@@ -82,8 +82,8 @@ export function nextCalendarClass<
         (s): s is NonNullable<typeof s> =>
           !!s && (offset > 0 || s.startTime > today.time),
       )
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0]
-    if (slot) return { slot, date }
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+    if (slot) return { slot, date };
   }
-  return null
+  return null;
 }

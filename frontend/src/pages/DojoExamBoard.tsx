@@ -317,7 +317,7 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
               await writeOperation(examBoardKey(actorId, dojoId), {
                 dojoId,
                 savedAt,
-                pending: latest.map(({ email: _email, ...r }) => ({
+                pending: latest.map((r) => ({
                   ...r,
                   email: "",
                 })),

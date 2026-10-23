@@ -12,6 +12,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: dojirapp-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
@@ -48,7 +51,12 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx prisma generate
-      - run: npm test -- --runInBand
+      - name: Check backend types
+        run: npm run typecheck
+      - name: Lint backend (no warnings)
+        run: npm run lint:ci
+      - name: Test API with coverage thresholds
+        run: npm run test:cov -- --runInBand
       - name: Verify real PostgreSQL class operations
         run: npx tsx scripts/qa-class-operations.ts
       - name: Verify family payment and report operations
@@ -61,6 +69,14 @@ jobs:
         run: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx tsx scripts/qa-continuity-operations.ts
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: always()
+        with:
+          name: api-coverage
+          path: backend/coverage/
+          retention-days: 7
+          if-no-files-found: ignore
 
   test-frontend:
     name: Test web
@@ -76,7 +92,96 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - name: Lint frontend (no warnings)
+        run: npm run lint:ci
+      - name: Build frontend and check types
+        run: npm run build
+      - name: Test web with coverage thresholds
+        run: npm run test:cov -- --maxWorkers=2
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test browser journeys
+        run: npm run test:e2e
+      - name: Upload browser failure diagnostics
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-diagnostics
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: always()
+        with:
+          name: web-coverage
+          path: frontend/coverage/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify secret scanner detects a synthetic credential
+        run: python3 scripts/scan-secrets.py --self-test
+      - name: Scan source for secrets
+        run: python3 scripts/scan-secrets.py
+      - name: Audit API dependencies
+        run: npm --prefix backend audit --audit-level=high
+      - name: Audit web dependencies
+        run: npm --prefix frontend audit --audit-level=high
+
+  browser-real:
+    name: Browser with real API and PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      BROWSER_DATABASE_URL: postgresql://quality:quality-local-only@127.0.0.1:5432/dojirapp_browser_qa
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: quality
+          POSTGRES_PASSWORD: quality-local-only
+          POSTGRES_DB: dojirapp_browser_qa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U quality -d dojirapp_browser_qa"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm --prefix backend ci
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend exec -- playwright install --with-deps chromium
+      - name: Verify disposable database safety checks
+        run: node --test backend/test/browser-server-safety.test.cjs
+      - name: Test real browser journeys
+        run: npm --prefix frontend run test:e2e:real
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: failure()
+        with:
+          name: real-browser-test-diagnostics
+          path: |
+            frontend/playwright-report-real/
+            frontend/test-results-real/
+          retention-days: 7
+          if-no-files-found: ignore
 
   mobile-android:
     name: Build Android app
@@ -158,11 +263,13 @@ jobs:
 
   deploy:
     name: Deploy Dojirapp
-    needs: [test-backend, test-frontend, mobile-android]
+    needs: [test-backend, test-frontend, mobile-android, security, browser-real]
     if: |
       always() && !cancelled() &&
       needs.test-backend.result == 'success' &&
       needs.test-frontend.result == 'success' &&
+      needs.security.result == 'success' &&
+      needs.browser-real.result == 'success' &&
       (needs.mobile-android.result == 'success' || needs.mobile-android.result == 'skipped') &&
       (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest

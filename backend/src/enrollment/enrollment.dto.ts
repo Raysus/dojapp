@@ -67,7 +67,11 @@ export class StudentAccessDto {
 }
 
 export class EnrollmentStageDto {
-  @IsIn(['NEW', 'DOCUMENTS', 'TRIAL', 'READY']) stage!: 'NEW' | 'DOCUMENTS' | 'TRIAL' | 'READY';
+  @IsIn(['NEW', 'DOCUMENTS', 'TRIAL', 'READY']) stage!:
+    | 'NEW'
+    | 'DOCUMENTS'
+    | 'TRIAL'
+    | 'READY';
   @IsOptional() @IsISO8601({ strict: true }) @MaxLength(10) trialDate?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }

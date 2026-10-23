@@ -16,45 +16,49 @@ import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness';
 import { summarizeAttendance } from '../common/attendance-stats';
 
 /** A student who came to this class within this window is shown as a regular of the class. */
-const REGULAR_WINDOW_DAYS = 60
+const REGULAR_WINDOW_DAYS = 60;
 
 type AttendanceMetric = {
-  userId: string
-  userName: string
-  dojoId: string
-  dojoName: string
-  totalClasses: number
-  attendedClasses: number
-  attendancePercentage: number
-  lastPresentAt: string | null
-  daysSincePresent: number | null
-  inactive: boolean
-}
+  userId: string;
+  userName: string;
+  dojoId: string;
+  dojoName: string;
+  totalClasses: number;
+  attendedClasses: number;
+  attendancePercentage: number;
+  lastPresentAt: string | null;
+  daysSincePresent: number | null;
+  inactive: boolean;
+};
 
 type AttendanceItem = {
-  userId: string
-  present: boolean
-  late?: boolean
-  note?: string | null
-  date?: Date
-  slotId?: string | null
-  expectedVersion?: number | null
-}
+  userId: string;
+  present: boolean;
+  late?: boolean;
+  note?: string | null;
+  date?: Date;
+  slotId?: string | null;
+  expectedVersion?: number | null;
+};
 
 @Injectable()
 export class AttendanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
-  ) { }
+  ) {}
 
   async markAttendance({
     dojoId,
     takenById,
     ...item
   }: AttendanceItem & { dojoId: string; takenById: string }) {
-    const [saved] = await this.markAttendanceBatch({ dojoId, takenById, items: [item] })
-    return saved
+    const [saved] = await this.markAttendanceBatch({
+      dojoId,
+      takenById,
+      items: [item],
+    });
+    return saved;
   }
 
   async markAttendanceBatch({
@@ -62,49 +66,95 @@ export class AttendanceService {
     takenById,
     items,
   }: {
-    dojoId: string
-    takenById: string
-    items: AttendanceItem[]
+    dojoId: string;
+    takenById: string;
+    items: AttendanceItem[];
   }) {
     // 🔐 defensa en profundidad (aunque el controller ya tenga guards)
-    await this.authz.assertInstructorInDojo(takenById, dojoId)
+    await this.authz.assertInstructorInDojo(takenById, dojoId);
 
     for (const item of items) {
-      await this.authz.assertStudentInDojo(item.userId, dojoId)
-      if (item.expectedVersion !== undefined && item.expectedVersion !== null &&
-        (!Number.isSafeInteger(item.expectedVersion) || item.expectedVersion < 0)) {
-        throw new BadRequestException('Versión de asistencia inválida')
+      await this.authz.assertStudentInDojo(item.userId, dojoId);
+      if (
+        item.expectedVersion !== undefined &&
+        item.expectedVersion !== null &&
+        (!Number.isSafeInteger(item.expectedVersion) ||
+          item.expectedVersion < 0)
+      ) {
+        throw new BadRequestException('Versión de asistencia inválida');
       }
     }
     await this.assertSlotsInDojo(
       dojoId,
       items.map((item) => item.slotId ?? ''),
+    );
+    const cancelled = await this.prisma.classException.findMany({
+      where: {
+        dojoId,
+        active: true,
+        status: 'CANCELLED',
+        date: {
+          in: [
+            ...new Set(
+              items.map(
+                (item) =>
+                  item.date?.toISOString().slice(0, 10) ?? nowInChile().date,
+              ),
+            ),
+          ].map((d) => new Date(d)),
+        },
+      },
+    });
+    if (
+      items.some((item) =>
+        cancelled.some(
+          (c) =>
+            c.date.toISOString().slice(0, 10) ===
+              (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) &&
+            (!c.slotId || c.slotId === item.slotId),
+        ),
+      )
     )
-    const cancelled = await this.prisma.classException.findMany({ where: { dojoId, active: true, status: 'CANCELLED', date: { in: [...new Set(items.map(item => item.date?.toISOString().slice(0, 10) ?? nowInChile().date))].map(d => new Date(d)) } } })
-    if (items.some(item => cancelled.some(c => c.date.toISOString().slice(0, 10) === (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) && (!c.slotId || c.slotId === item.slotId)))) throw new ConflictException('La sesión fue suspendida. Actualiza el calendario antes de enviar esta asistencia')
-    const scheduled = items.filter(item => item.slotId)
+      throw new ConflictException(
+        'La sesión fue suspendida. Actualiza el calendario antes de enviar esta asistencia',
+      );
+    const scheduled = items.filter((item) => item.slotId);
     if (scheduled.length) {
       const slots = await this.prisma.classSlot.findMany({
-        where: { dojoId, id: { in: [...new Set(scheduled.map(item => item.slotId!))] } },
+        where: {
+          dojoId,
+          id: { in: [...new Set(scheduled.map((item) => item.slotId!))] },
+        },
         select: { id: true, studentIds: true, rosterConfigured: true },
-      })
-      const byId = new Map(slots.map(slot => [slot.id, slot]))
+      });
+      const byId = new Map(slots.map((slot) => [slot.id, slot]));
       for (const item of scheduled) {
-        const slot = byId.get(item.slotId!)
+        const slot = byId.get(item.slotId!);
         if (slot?.rosterConfigured && !slot.studentIds.includes(item.userId)) {
-          const makeup = await this.prisma.absenceNotice.count({ where: {
-            dojoId, studentId: item.userId, makeupSlotId: item.slotId!, makeupDate: startOfDay(item.date ?? new Date()), makeupStatus: 'CONFIRMED',
-          } })
-          if (!makeup) throw new BadRequestException('El alumno no está asignado a este horario ni tiene una recuperación confirmada')
+          const makeup = await this.prisma.absenceNotice.count({
+            where: {
+              dojoId,
+              studentId: item.userId,
+              makeupSlotId: item.slotId!,
+              makeupDate: startOfDay(item.date ?? new Date()),
+              makeupStatus: 'CONFIRMED',
+            },
+          });
+          if (!makeup)
+            throw new BadRequestException(
+              'El alumno no está asignado a este horario ni tiene una recuperación confirmada',
+            );
         }
       }
     }
 
-    if (items.some(item => item.expectedVersion !== undefined)) {
-      const conflict = () => new ConflictException({
-        code: 'ATTENDANCE_CONFLICT',
-        message: 'Otro dispositivo cambió la asistencia. Revisa ambos registros antes de sincronizar.',
-      })
+    if (items.some((item) => item.expectedVersion !== undefined)) {
+      const conflict = () =>
+        new ConflictException({
+          code: 'ATTENDANCE_CONFLICT',
+          message:
+            'Otro dispositivo cambió la asistencia. Revisa ambos registros antes de sincronizar.',
+        });
       try {
         return await this.prisma.$transaction(async (tx) => {
           await assertParticipation(
@@ -117,40 +167,66 @@ export class AttendanceService {
           const saved: Awaited<ReturnType<typeof tx.attendance.findUnique>>[] =
             [];
           for (const item of items) {
-            const key = { dojoId, userId: item.userId, date: startOfDay(item.date ?? new Date()), slotId: item.slotId ?? '' }
-            const where = { dojoId_userId_date_slotId: key }
-            const current = await tx.attendance.findUnique({ where })
-            const data = { present: Boolean(item.present || item.late), late: Boolean(item.late), takenById,
-              ...(item.note !== undefined ? { note: item.note } : {}) }
-            const identical = (row: typeof current) => row && row.present === data.present && row.late === data.late &&
-              (item.note === undefined || row.note === item.note)
+            const key = {
+              dojoId,
+              userId: item.userId,
+              date: startOfDay(item.date ?? new Date()),
+              slotId: item.slotId ?? '',
+            };
+            const where = { dojoId_userId_date_slotId: key };
+            const current = await tx.attendance.findUnique({ where });
+            const data = {
+              present: Boolean(item.present || item.late),
+              late: Boolean(item.late),
+              takenById,
+              ...(item.note !== undefined ? { note: item.note } : {}),
+            };
+            const identical = (row: typeof current) =>
+              row &&
+              row.present === data.present &&
+              row.late === data.late &&
+              (item.note === undefined || row.note === item.note);
 
-            if (item.expectedVersion !== undefined && (current?.version ?? null) !== item.expectedVersion) {
-              if (identical(current)) { saved.push(current); continue }
-              throw conflict()
+            if (
+              item.expectedVersion !== undefined &&
+              (current?.version ?? null) !== item.expectedVersion
+            ) {
+              if (identical(current)) {
+                saved.push(current);
+                continue;
+              }
+              throw conflict();
             }
             if (!current) {
-              saved.push(await tx.attendance.create({ data: { ...key, ...data, version: 1 } }))
-              continue
+              saved.push(
+                await tx.attendance.create({
+                  data: { ...key, ...data, version: 1 },
+                }),
+              );
+              continue;
             }
             const result = await tx.attendance.updateMany({
-              where: { ...key, version: current.version }, data: { ...data, version: { increment: 1 } },
-            })
+              where: { ...key, version: current.version },
+              data: { ...data, version: { increment: 1 } },
+            });
             if (result.count !== 1) {
-              const newer = await tx.attendance.findUnique({ where })
-              if (identical(newer)) { saved.push(newer); continue }
-              throw conflict()
+              const newer = await tx.attendance.findUnique({ where });
+              if (identical(newer)) {
+                saved.push(newer);
+                continue;
+              }
+              throw conflict();
             }
-            const updated = await tx.attendance.findUnique({ where })
-            await this.auditCorrection(tx, current, updated, takenById)
-            saved.push(updated)
+            const updated = await tx.attendance.findUnique({ where });
+            await this.auditCorrection(tx, current, updated, takenById);
+            saved.push(updated);
           }
-          return saved
-        })
+          return saved;
+        });
       } catch (err) {
         // Concurrent creation of the same previously absent record must roll back the entire batch.
-        if ((err as { code?: string }).code === 'P2002') throw conflict()
-        throw err
+        if ((err as { code?: string }).code === 'P2002') throw conflict();
+        throw err;
       }
     }
 
@@ -164,12 +240,19 @@ export class AttendanceService {
       );
       const saved = [] as Awaited<ReturnType<typeof tx.attendance.upsert>>[];
       for (const item of items) {
-        const day = startOfDay(item.date ?? new Date())
-        const slotId = item.slotId ?? ''
-        const isLate = Boolean(item.late)
-        const isPresent = item.present || isLate
-        const where = { dojoId_userId_date_slotId: { dojoId, userId: item.userId, date: day, slotId } }
-        const previous = await tx.attendance.findUnique({ where })
+        const day = startOfDay(item.date ?? new Date());
+        const slotId = item.slotId ?? '';
+        const isLate = Boolean(item.late);
+        const isPresent = item.present || isLate;
+        const where = {
+          dojoId_userId_date_slotId: {
+            dojoId,
+            userId: item.userId,
+            date: day,
+            slotId,
+          },
+        };
+        const previous = await tx.attendance.findUnique({ where });
         const updated = await tx.attendance.upsert({
           where: {
             dojoId_userId_date_slotId: {
@@ -197,27 +280,56 @@ export class AttendanceService {
             date: day,
             slotId,
           },
-        })
-        await this.auditCorrection(tx, previous, updated, takenById)
-        saved.push(updated)
+        });
+        await this.auditCorrection(tx, previous, updated, takenById);
+        saved.push(updated);
       }
-      return saved
-    })
+      return saved;
+    });
   }
 
   private async auditCorrection(
     tx: Prisma.TransactionClient,
     previous: { present: boolean; late: boolean; note?: string | null } | null,
-    next: { id: string; dojoId: string; userId: string; date: Date; present: boolean; late: boolean; note?: string | null } | null,
+    next: {
+      id: string;
+      dojoId: string;
+      userId: string;
+      date: Date;
+      present: boolean;
+      late: boolean;
+      note?: string | null;
+    } | null,
     actorId: string,
   ) {
-    if (!previous || !next || (previous.present === next.present && previous.late === next.late && previous.note === next.note)) return
-    const student = await tx.user.findUnique({ where: { id: next.userId }, select: { name: true } })
-    const label = (row: { present: boolean; late: boolean }) => row.late ? 'Tarde' : row.present ? 'Presente' : 'Ausente'
-    await tx.auditEvent.create({ data: {
-      dojoId: next.dojoId, actorId, entity: 'ATTENDANCE', entityId: next.id, action: 'ATTENDANCE_CORRECTED',
-      summary: `${next.date.toISOString().slice(0, 10)} · ${student?.name ?? 'Alumno'}: ${label(previous)} → ${label(next)}${previous.note !== next.note ? ' · Observación actualizada' : ''}`.slice(0, 400),
-    } })
+    if (
+      !previous ||
+      !next ||
+      (previous.present === next.present &&
+        previous.late === next.late &&
+        previous.note === next.note)
+    )
+      return;
+    const student = await tx.user.findUnique({
+      where: { id: next.userId },
+      select: { name: true },
+    });
+    const label = (row: { present: boolean; late: boolean }) =>
+      row.late ? 'Tarde' : row.present ? 'Presente' : 'Ausente';
+    await tx.auditEvent.create({
+      data: {
+        dojoId: next.dojoId,
+        actorId,
+        entity: 'ATTENDANCE',
+        entityId: next.id,
+        action: 'ATTENDANCE_CORRECTED',
+        summary:
+          `${next.date.toISOString().slice(0, 10)} · ${student?.name ?? 'Alumno'}: ${label(previous)} → ${label(next)}${previous.note !== next.note ? ' · Observación actualizada' : ''}`.slice(
+            0,
+            400,
+          ),
+      },
+    });
   }
 
   async getAttendanceForDate(
@@ -226,16 +338,31 @@ export class AttendanceService {
     date?: string,
     slotId = '',
   ) {
-    await this.authz.assertInstructorInDojo(requestedById, dojoId)
-    await this.assertSlotsInDojo(dojoId, [slotId])
+    await this.authz.assertInstructorInDojo(requestedById, dojoId);
+    await this.assertSlotsInDojo(dojoId, [slotId]);
 
-    const day = startOfDay(date ? new Date(date) : new Date())
+    const day = startOfDay(date ? new Date(date) : new Date());
 
-    const [memberships, records, profiles, regulars, configuredRoster, absences, makeups] = await Promise.all([
+    const [
+      memberships,
+      records,
+      profiles,
+      regulars,
+      configuredRoster,
+      absences,
+      makeups,
+    ] = await Promise.all([
       this.prisma.dojoMembership.findMany({
         where: { dojoId, role: DojoRole.STUDENT },
         include: {
-          user: { select: { id: true, name: true, emergencyName: true, emergencyPhone: true } },
+          user: {
+            select: {
+              id: true,
+              name: true,
+              emergencyName: true,
+              emergencyPhone: true,
+            },
+          },
         },
         orderBy: { user: { name: 'asc' } },
       }),
@@ -245,33 +372,68 @@ export class AttendanceService {
           slotId,
           date: { gte: startOfDay(day), lte: endOfDay(day) },
         },
-        select: { userId: true, present: true, late: true, note: true, version: true },
+        select: {
+          userId: true,
+          present: true,
+          late: true,
+          note: true,
+          version: true,
+        },
       }),
       this.prisma.studentProfile.findMany({
         where: { dojoId },
-        select: { userId: true, medicalNotes: true, emergencyName: true, emergencyPhone: true },
+        select: {
+          userId: true,
+          medicalNotes: true,
+          emergencyName: true,
+          emergencyPhone: true,
+        },
       }),
       slotId
         ? this.prisma.attendance.groupBy({
-          by: ['userId'],
-          where: {
-            dojoId,
-            slotId,
-            present: true,
-            date: { gte: subDays(day, REGULAR_WINDOW_DAYS), lt: startOfDay(day) },
-          },
-        })
+            by: ['userId'],
+            where: {
+              dojoId,
+              slotId,
+              present: true,
+              date: {
+                gte: subDays(day, REGULAR_WINDOW_DAYS),
+                lt: startOfDay(day),
+              },
+            },
+          })
         : Promise.resolve([] as Array<{ userId: string }>),
       slotId
-        ? this.prisma.classSlot.findFirst({ where: { id: slotId, dojoId }, select: { studentIds: true, rosterConfigured: true } })
+        ? this.prisma.classSlot.findFirst({
+            where: { id: slotId, dojoId },
+            select: { studentIds: true, rosterConfigured: true },
+          })
         : Promise.resolve(null),
-      this.prisma.absenceNotice.findMany({ where: { dojoId, date: day, slotId: slotId ? { in: ['', slotId] } : '', status: 'JUSTIFIED' }, select: { studentId: true } }),
-      slotId ? this.prisma.absenceNotice.findMany({ where: { dojoId, makeupDate: day, makeupSlotId: slotId, makeupStatus: 'CONFIRMED' }, select: { studentId: true } }) : Promise.resolve([]),
-    ])
+      this.prisma.absenceNotice.findMany({
+        where: {
+          dojoId,
+          date: day,
+          slotId: slotId ? { in: ['', slotId] } : '',
+          status: 'JUSTIFIED',
+        },
+        select: { studentId: true },
+      }),
+      slotId
+        ? this.prisma.absenceNotice.findMany({
+            where: {
+              dojoId,
+              makeupDate: day,
+              makeupSlotId: slotId,
+              makeupStatus: 'CONFIRMED',
+            },
+            select: { studentId: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
-    const byUserId = new Map(records.map(r => [r.userId, r]))
-    const profileByUser = new Map(profiles.map(p => [p.userId, p]))
-    const regularIds = new Set(regulars.map(r => r.userId))
+    const byUserId = new Map(records.map((r) => [r.userId, r]));
+    const profileByUser = new Map(profiles.map((p) => [p.userId, p]));
+    const regularIds = new Set(regulars.map((r) => r.userId));
 
     const rosterIds = configuredRoster?.rosterConfigured
       ? new Set(configuredRoster.studentIds)
@@ -313,7 +475,7 @@ export class AttendanceService {
   }
 
   async getAttendanceMetrics(dojoId: string, requestedById: string) {
-    await this.authz.assertInstructorInDojo(requestedById, dojoId)
+    await this.authz.assertInstructorInDojo(requestedById, dojoId);
 
     const [dojo, memberships, sessions, presentRows] = await Promise.all([
       this.prisma.dojo.findUnique({
@@ -335,14 +497,14 @@ export class AttendanceService {
         where: { dojoId, present: true },
         select: { userId: true, date: true, slotId: true },
       }),
-    ])
+    ]);
 
-    const stats = summarizeAttendance(sessions, presentRows)
-    const totalClasses = stats.totalSessions
+    const stats = summarizeAttendance(sessions, presentRows);
+    const totalClasses = stats.totalSessions;
 
-    const metrics: AttendanceMetric[] = memberships.map(m => {
-      const own = stats.forUser(m.userId)
-      const inactiveDays = daysSince(own.lastPresentAt)
+    const metrics: AttendanceMetric[] = memberships.map((m) => {
+      const own = stats.forUser(m.userId);
+      const inactiveDays = daysSince(own.lastPresentAt);
 
       return {
         userId: m.userId,
@@ -352,15 +514,23 @@ export class AttendanceService {
         totalClasses: own.total,
         attendedClasses: own.attended,
         attendancePercentage: own.percentage,
-        lastPresentAt: own.lastPresentAt ? own.lastPresentAt.toISOString() : null,
+        lastPresentAt: own.lastPresentAt
+          ? own.lastPresentAt.toISOString()
+          : null,
         daysSincePresent: inactiveDays,
-        inactive: inactiveDays === null ? totalClasses > 0 : inactiveDays >= INACTIVE_AFTER_DAYS,
-      }
-    })
+        inactive:
+          inactiveDays === null
+            ? totalClasses > 0
+            : inactiveDays >= INACTIVE_AFTER_DAYS,
+      };
+    });
 
     const avgAttendancePercentage = metrics.length
-      ? Math.round(metrics.reduce((acc, x) => acc + x.attendancePercentage, 0) / metrics.length)
-      : 0
+      ? Math.round(
+          metrics.reduce((acc, x) => acc + x.attendancePercentage, 0) /
+            metrics.length,
+        )
+      : 0;
 
     return {
       dojoId,
@@ -368,14 +538,14 @@ export class AttendanceService {
       totalClasses,
       students: metrics,
       avgAttendancePercentage,
-    }
+    };
   }
 
   /** Attendance per class of the weekly schedule over the last weeks, for the stats page. */
   async getAttendanceByClass(dojoId: string, requestedById: string, weeks = 8) {
-    await this.authz.assertInstructorInDojo(requestedById, dojoId)
+    await this.authz.assertInstructorInDojo(requestedById, dojoId);
 
-    const since = startOfDay(subDays(new Date(), weeks * 7))
+    const since = startOfDay(subDays(new Date(), weeks * 7));
     const [slots, sessions, present] = await Promise.all([
       this.prisma.classSlot.findMany({
         where: { dojoId },
@@ -390,34 +560,45 @@ export class AttendanceService {
         where: { dojoId, date: { gte: since }, present: true },
         _count: { _all: true },
       }),
-    ])
+    ]);
 
     const presentBySession = new Map(
-      present.map(p => [`${p.date.toISOString()}|${p.slotId}`, p._count._all]),
-    )
-    const sessionsBySlot = new Map<string, Array<{ date: string; present: number }>>()
+      present.map((p) => [
+        `${p.date.toISOString()}|${p.slotId}`,
+        p._count._all,
+      ]),
+    );
+    const sessionsBySlot = new Map<
+      string,
+      Array<{ date: string; present: number }>
+    >();
     for (const s of sessions) {
-      const list = sessionsBySlot.get(s.slotId) ?? []
+      const list = sessionsBySlot.get(s.slotId) ?? [];
       list.push({
         date: s.date.toISOString(),
-        present: presentBySession.get(`${s.date.toISOString()}|${s.slotId}`) ?? 0,
-      })
-      sessionsBySlot.set(s.slotId, list)
+        present:
+          presentBySession.get(`${s.date.toISOString()}|${s.slotId}`) ?? 0,
+      });
+      sessionsBySlot.set(s.slotId, list);
     }
 
     const summarize = (slotId: string) => {
-      const list = (sessionsBySlot.get(slotId) ?? []).sort((a, b) => a.date.localeCompare(b.date))
-      const total = list.reduce((acc, s) => acc + s.present, 0)
+      const list = (sessionsBySlot.get(slotId) ?? []).sort((a, b) =>
+        a.date.localeCompare(b.date),
+      );
+      const total = list.reduce((acc, s) => acc + s.present, 0);
       return {
         sessions: list.length,
-        avgPresent: list.length ? Math.round((total / list.length) * 10) / 10 : 0,
+        avgPresent: list.length
+          ? Math.round((total / list.length) * 10) / 10
+          : 0,
         recent: list.slice(-8),
-      }
-    }
+      };
+    };
 
     const classes = slots
-      .filter(slot => !slot.archivedAt || sessionsBySlot.has(slot.id))
-      .map(slot => ({
+      .filter((slot) => !slot.archivedAt || sessionsBySlot.has(slot.id))
+      .map((slot) => ({
         slotId: slot.id,
         name: slot.name,
         weekday: slot.weekday,
@@ -425,7 +606,7 @@ export class AttendanceService {
         endTime: slot.endTime,
         archived: Boolean(slot.archivedAt),
         ...summarize(slot.id),
-      }))
+      }));
     if (sessionsBySlot.has('')) {
       classes.push({
         slotId: '',
@@ -435,18 +616,20 @@ export class AttendanceService {
         endTime: null,
         archived: false,
         ...summarize(''),
-      })
+      });
     }
 
-    return { weeks, classes }
+    return { weeks, classes };
   }
 
   private async assertSlotsInDojo(dojoId: string, slotIds: string[]) {
-    const ids = [...new Set(slotIds.filter(Boolean))]
-    if (!ids.length) return
-    const found = await this.prisma.classSlot.count({ where: { dojoId, id: { in: ids } } })
+    const ids = [...new Set(slotIds.filter(Boolean))];
+    if (!ids.length) return;
+    const found = await this.prisma.classSlot.count({
+      where: { dojoId, id: { in: ids } },
+    });
     if (found !== ids.length) {
-      throw new BadRequestException('La clase no pertenece a esta escuela')
+      throw new BadRequestException('La clase no pertenece a esta escuela');
     }
   }
 }

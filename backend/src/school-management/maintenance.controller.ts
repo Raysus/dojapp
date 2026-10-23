@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Body,
   Controller,
@@ -33,7 +34,7 @@ export class MaintenanceController {
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   board(
     @Param('dojoId') dojoId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Query() query: MaintenanceListDto,
   ) {
     return this.maintenance.board(dojoId, req.user.sub, query);
@@ -45,7 +46,7 @@ export class MaintenanceController {
   history(
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Query() query: MaintenanceHistoryDto,
   ) {
     return this.maintenance.history(dojoId, req.user.sub, id, query.cursor);
@@ -56,7 +57,7 @@ export class MaintenanceController {
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   create(
     @Param('dojoId') dojoId: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: MaintenanceCreateDto,
   ) {
     return this.maintenance.create(dojoId, req.user.sub, body);
@@ -68,7 +69,7 @@ export class MaintenanceController {
   update(
     @Param('dojoId') dojoId: string,
     @Param('id') id: string,
-    @Req() req,
+    @Req() req: AuthenticatedRequest,
     @Body() body: MaintenanceUpdateDto,
   ) {
     return this.maintenance.update(dojoId, req.user.sub, id, body);
