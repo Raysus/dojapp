@@ -5,6 +5,7 @@
   --ink: #070806;
   --gi: #f3efe6;
   --gold: #b8893a;
+  --gold-text: #80601f;
   --gold-bright: #e0b45a;
   --strike: #c4452d;
   --tatami: #2f5d38;
@@ -51,6 +52,7 @@
   --field: #101210;
 
   --gold: #e0b45a;
+  --gold-text: #e0b45a;
   --accent: var(--gold);
   --accent-soft: rgba(224, 180, 90, 0.14);
 

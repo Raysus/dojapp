@@ -162,6 +162,12 @@ ul {
   box-shadow: none;
 }
 
+/* Keep the soft variant readable when hover remains active after a tap. */
+.button.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
+}
+
 .link {
   color: var(--primary);
   text-decoration: none;

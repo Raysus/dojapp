@@ -140,6 +140,7 @@
 
 .publicShell .muted,
 .publicShell .pageSubtitle,
+.publicShell .fieldLabel,
 .publicShell p {
   color: #c5ccc8;
 }
@@ -148,9 +149,10 @@
   color: #f4f1ea;
 }
 
-.publicShell .input {
+.publicShell .input,
+.publicShell .select {
   background: #121412;
-  border-color: #2a2c2a;
+  border-color: #626962;
   color: #f4f1ea;
 }
 
@@ -316,6 +318,11 @@
   border: 0;
 }
 
+.publicShell .button:hover:not(:disabled) {
+  background: #e4ded2;
+  color: #15120c;
+}
+
 .publicShell .button.secondary {
   background: transparent;
   color: #f4f1ea;
@@ -325,7 +332,12 @@
 
 .publicShell .button.secondary:hover:not(:disabled) {
   background: rgba(244, 241, 234, 0.08);
+  color: #f4f1ea;
   border-color: rgba(244, 241, 234, 0.45);
+}
+
+.publicShell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--gold-bright);
 }
 
 .publicShell .privacyDoc ul,
@@ -359,7 +371,7 @@
 
 .publicFoot small {
   font-size: inherit;
-  color: #6b645a;
+  color: #9a9388;
 }
 
 .publicFoot nav {

@@ -163,6 +163,10 @@ a.button {
   background: rgba(243, 239, 230, 0.16);
 }
 
+.button.onInk:focus-visible {
+  outline-color: var(--gold-bright);
+}
+
 .button.block {
   width: 100%;
 }
@@ -226,7 +230,7 @@ a.button {
 .sectionTitle a {
   font-size: 13px;
   font-weight: 600;
-  color: var(--gold);
+  color: var(--gold-text);
   text-decoration: none;
 }
 
@@ -896,7 +900,7 @@ button.emptyHint:hover {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--gold);
+  color: var(--gold-text);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -917,7 +921,7 @@ button.emptyHint:hover {
 }
 
 .demoConsent a {
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .demoBanner {
