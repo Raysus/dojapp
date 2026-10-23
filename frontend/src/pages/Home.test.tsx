@@ -36,7 +36,7 @@ describe('Home', () => {
 
     expect(await screen.findByRole('heading', { name: /menos planillas/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /menos tiempo organizando/i })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: /elige qué quieres conocer/i })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /elige el perfil de ejemplo/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear mi escuela' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Cómo funciona' }).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByText('Seguir trabajando cuando no hay señal'))
