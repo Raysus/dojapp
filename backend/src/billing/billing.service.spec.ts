@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DojoRole, SubscriptionStatus } from '@prisma/client';
+import { DojoRole, SubscriptionStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillingService } from './billing.service';
 
@@ -101,6 +101,57 @@ describe('BillingService', () => {
       service.assertCanAddStudentSeat('dojo-1', 'user-2'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each([0, 10])(
+    'checks seat capacity and creates the first subscription through the caller transaction (used=%i)',
+    async (used) => {
+      const tx = {
+        billingPlan: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'plan-dojo' }),
+        },
+        dojoSubscription: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({
+              status: SubscriptionStatus.ACTIVE,
+              plan: {
+                id: 'plan-dojo',
+                slug: 'dojo',
+                name: 'Hajime',
+                priceCents: 0,
+                currency: 'CLP',
+                requiresQuote: false,
+                maxActiveStudents: 10,
+              },
+            }),
+          create: jest.fn().mockResolvedValue({ id: 'sub' }),
+        },
+        dojoMembership: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          count: jest.fn().mockResolvedValue(used),
+        },
+      };
+      const attempt = service.assertCanAddStudentSeat(
+        'dojo-1',
+        'child',
+        tx as unknown as Prisma.TransactionClient,
+      );
+      if (used === 10)
+        await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      else await expect(attempt).resolves.toBeUndefined();
+      expect(tx.dojoSubscription.create).toHaveBeenCalledWith({
+        data: {
+          dojoId: 'dojo-1',
+          planId: 'plan-dojo',
+          status: SubscriptionStatus.ACTIVE,
+        },
+      });
+      expect(prisma.dojoSubscription.findUnique).not.toHaveBeenCalled();
+      expect(prisma.dojoMembership.count).not.toHaveBeenCalled();
+      expect(prisma.billingPlan.findUnique).not.toHaveBeenCalled();
+    },
+  );
 
   it('reports exam readiness only for capable plans', async () => {
     prisma.dojoSubscription.findUnique

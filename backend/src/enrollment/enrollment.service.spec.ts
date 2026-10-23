@@ -504,6 +504,11 @@ describe('EnrollmentService', () => {
       await expect(
         service.review('dojo', 'request', 'teacher', approve),
       ).resolves.toEqual({ ok: true, studentId: 'child', invitation: null });
+      expect(billing.assertCanAddStudentSeat).toHaveBeenCalledWith(
+        'dojo',
+        'child',
+        prisma,
+      );
       expect(prisma.user.create).toHaveBeenCalledWith(
         matching.objectContaining({
           data: matching.objectContaining({

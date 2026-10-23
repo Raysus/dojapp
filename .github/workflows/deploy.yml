@@ -70,6 +70,7 @@ jobs:
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: api-coverage
@@ -103,6 +104,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload browser failure diagnostics
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: browser-test-diagnostics
@@ -113,6 +115,7 @@ jobs:
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: web-coverage
@@ -151,7 +154,7 @@ jobs:
           POSTGRES_DB: dojirapp_browser_qa
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U quality"
+          --health-cmd "pg_isready -U quality -d dojirapp_browser_qa"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
@@ -170,6 +173,7 @@ jobs:
       - name: Test real browser journeys
         run: npm --prefix frontend run test:e2e:real
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: failure()
         with:
           name: real-browser-test-diagnostics

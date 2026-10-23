@@ -217,7 +217,12 @@ test('public enrollment, local email verification and professor approval create 
     await card.getByRole('button', { name: 'Guardar etapa', exact: true }).click();
     await expect(card.getByText('Etapa guardada.', { exact: true })).toBeVisible();
     await card.getByLabel(/^Grado de ingreso/).selectOption(fixture().gradeId);
+    const approval = teacherPage.waitForResponse(response =>
+      response.request().method() === 'PATCH' && /\/enrollments\/[^/]+$/.test(new URL(response.url()).pathname),
+    );
     await card.getByRole('button', { name: 'Aprobar matrícula', exact: true }).click();
+    const approved = await approval;
+    expect(approved.ok(), `Enrollment approval response: ${await approved.text()}`).toBe(true);
     await expect(card.getByRole('link', { name: 'Abrir ficha del alumno', exact: true })).toBeVisible();
     const token = await accessToken(request, fixture().teacher);
     const headers = { Authorization: `Bearer ${token}` };

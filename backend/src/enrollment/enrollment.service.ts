@@ -670,7 +670,7 @@ export class EnrollmentService {
           throw new ConflictException(
             'El alumno ya pertenece a la escuela. Actualiza su ficha existente.',
           );
-        await this.billing.assertCanAddStudentSeat(dojoId, student.id);
+        await this.billing.assertCanAddStudentSeat(dojoId, student.id, tx);
         await tx.dojoMembership.create({
           data: { userId: student.id, dojoId, role: 'STUDENT' },
         });

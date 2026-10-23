@@ -41,6 +41,11 @@ borradores de asistencia y sincronización. Los valores están en
 Las nuevas regresiones verifican autorizaciones y documentos de inscripción,
 verificación de correo, rechazo de accesos ajenos, reintentos de aprobación,
 pagos familiares, confirmaciones duplicadas, devoluciones y conciliación.
+La integración `test/operations-qa.cjs` comprueba la primera matrícula y el alta
+manual de un menor sin suscripción previa, la aprobación repetida en paralelo
+y el rollback de perfiles cuando no quedan cupos. Las comprobaciones del plan
+usan la misma transacción que mantiene el bloqueo de la escuela, evitando
+esperas contra sus propias claves foráneas.
 Inscripciones exige al menos 80% de líneas y el servicio principal de pagos 57%;
 el mínimo global de líneas, excluidos los grupos propios de Jest, es 33%.
 
@@ -80,8 +85,13 @@ endpoints de Dojirapp; estas pruebas no certifican un pago externo real. La reca
 Vite manteniendo `navigator.onLine` en falso; no verifica la caché del service
 worker ni las funciones nativas en dispositivos físicos.
 
-Los fallos conservan capturas y trazas durante siete días en los artefactos
+Cuando la cuota de almacenamiento de GitHub lo permite, los fallos conservan
+capturas y trazas durante siete días en los artefactos
 `browser-test-diagnostics` o `real-browser-test-diagnostics` de GitHub Actions.
+La exportación de diagnósticos y cobertura es opcional: un fallo de cuota queda
+como aviso y no sustituye ni desactiva las comprobaciones obligatorias de tipos,
+lint, compilación, pruebas, cobertura y seguridad. Los artefactos de la APK
+conservan su carácter obligatorio cuando se solicita esa compilación.
 Los casos de red se ejecutan en serie para evitar interferencia de la emulación
 de conexión entre contextos Chromium. La suite real guarda sus trazas en
 `test-results-real/`, separada de `test-results/` de la suite con API simulada;

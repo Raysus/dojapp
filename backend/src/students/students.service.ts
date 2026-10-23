@@ -1072,7 +1072,7 @@ export class StudentsService {
         (await tx.user.findUnique({ where: { email: childEmail } }))
       )
         throw new ConflictException('El correo del alumno ya tiene una cuenta');
-      await this.billing.assertCanAddStudentSeat(dojoId);
+      await this.billing.assertCanAddStudentSeat(dojoId, undefined, tx);
       let parent = await tx.user.findUnique({ where: { email } });
       const newParent = !parent;
       if (

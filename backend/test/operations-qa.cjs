@@ -303,6 +303,196 @@ async function main() {
   console.log(
     'OK informes: borrador privado, publicación, versiones, retiro y vínculos familiares',
   );
+  // A fresh school has no subscription yet. Approval must create it on the
+  // same transaction connection that holds the school lock, without waiting
+  // on its own foreign-key lock through the global Prisma connection.
+  const {
+    EnrollmentService,
+  } = require('../dist/src/enrollment/enrollment.service');
+  const { BILLING_PLANS } = require('../dist/src/billing/plans.catalog');
+  const {
+    CONSENT_KINDS,
+    CONSENT_VERSIONS,
+    consentText,
+  } = require('../dist/src/consents/consents.catalog');
+  for (const plan of BILLING_PLANS)
+    await db.billingPlan.upsert({
+      where: { id: plan.id },
+      create: plan,
+      update: {},
+    });
+  const freshSchool = await db.dojo.create({
+    data: { name: 'QA first enrollment', styleId: style.id },
+  });
+  await db.dojoMembership.create({
+    data: { dojoId: freshSchool.id, userId: teacher.id, role: 'PROFESSOR' },
+  });
+  assert.equal(
+    await db.dojoSubscription.count({ where: { dojoId: freshSchool.id } }),
+    0,
+  );
+  const enrollment = await db.enrollmentRequest.create({
+    data: {
+      dojoId: freshSchool.id,
+      studentName: 'QA first enrollee',
+      studentRut: '11111111-1',
+      birthDate: new Date('2016-01-01'),
+      accessMode: 'MANAGED',
+      contactName: guardian.name,
+      contactEmail: guardian.email,
+      contactPhone: '912345678',
+      relation: 'Madre',
+      forChild: true,
+      emergencyName: 'QA emergency',
+      emergencyPhone: '987654321',
+      decisions: CONSENT_KINDS.map((kind) => ({
+        kind,
+        granted: kind !== 'IMAGE_USE',
+        version: CONSENT_VERSIONS[kind],
+        textSnapshot: consentText(kind),
+      })),
+      status: 'PENDING_REVIEW',
+      reviewStage: 'READY',
+      verifiedAt: new Date(),
+    },
+  });
+  const admissions = app.get(EnrollmentService);
+  const approvedEnrollment = await admissions.review(
+    freshSchool.id,
+    enrollment.id,
+    teacher.id,
+    { status: 'APPROVED', gradeId: grade.id },
+  );
+  assert.ok(approvedEnrollment.studentId);
+  const repeats = await Promise.all(
+    [1, 2, 3].map(() =>
+      admissions.review(freshSchool.id, enrollment.id, teacher.id, {
+        status: 'APPROVED',
+        gradeId: grade.id,
+      }),
+    ),
+  );
+  assert.ok(
+    repeats.every(
+      (result) =>
+        result.studentId === approvedEnrollment.studentId &&
+        result.invitation === null,
+    ),
+  );
+  assert.equal(
+    await db.dojoMembership.count({
+      where: { dojoId: freshSchool.id, role: 'STUDENT' },
+    }),
+    1,
+  );
+  assert.equal(
+    await db.dojoSubscription.count({ where: { dojoId: freshSchool.id } }),
+    1,
+  );
+  assert.equal(
+    await db.consentRecord.count({
+      where: { dojoId: freshSchool.id, userId: approvedEnrollment.studentId },
+    }),
+    3,
+  );
+  assert.equal(
+    await db.auditEvent.count({
+      where: { entityId: enrollment.id, action: 'ENROLLMENT_APPROVED' },
+    }),
+    1,
+  );
+  console.log(
+    'OK primera matrícula sin suscripción previa: transacción sin autobloqueo y reintentos concurrentes idempotentes',
+  );
+  const manualSchool = await db.dojo.create({
+    data: { name: 'QA first managed profile', styleId: style.id },
+  });
+  await db.dojoMembership.create({
+    data: { dojoId: manualSchool.id, userId: teacher.id, role: 'PROFESSOR' },
+  });
+  const { StudentsService } = require('../dist/src/students/students.service');
+  const managed = await app
+    .get(StudentsService)
+    .addStudentToDojo(manualSchool.id, teacher.id, {
+      name: 'QA managed profile',
+      rut: '18194675-K',
+      birthDate: '2016-01-01',
+      accessMode: 'MANAGED',
+      gradeId: grade.id,
+      guardian: {
+        name: guardian.name,
+        email: guardian.email,
+        relation: 'Madre',
+        password: 'LocalOnly-Operations-6165',
+      },
+    });
+  assert.equal(
+    await db.dojoSubscription.count({ where: { dojoId: manualSchool.id } }),
+    1,
+  );
+  assert.equal(
+    await db.dojoMembership.count({
+      where: { dojoId: manualSchool.id, userId: managed.id, role: 'STUDENT' },
+    }),
+    1,
+  );
+
+  const fullSchool = await db.dojo.create({
+    data: { name: 'QA school without seats', styleId: style.id },
+  });
+  await db.dojoMembership.create({
+    data: { dojoId: fullSchool.id, userId: teacher.id, role: 'PROFESSOR' },
+  });
+  const fullPlan = await db.billingPlan.create({
+    data: {
+      slug: `qa-full-${suffix}`,
+      name: 'QA full plan',
+      maxActiveStudents: 1,
+      priceCents: 0,
+      sortOrder: 99,
+      features: [],
+    },
+  });
+  await db.dojoSubscription.create({
+    data: { dojoId: fullSchool.id, planId: fullPlan.id },
+  });
+  await db.dojoMembership.create({
+    data: { dojoId: fullSchool.id, userId: kids[0].id, role: 'STUDENT' },
+  });
+  const blockedRequest = await db.enrollmentRequest.create({
+    data: {
+      ...enrollment,
+      id: randomUUID(),
+      dojoId: fullSchool.id,
+      studentRut: '7000008-3',
+    },
+  });
+  await assert.rejects(
+    admissions.review(fullSchool.id, blockedRequest.id, teacher.id, {
+      status: 'APPROVED',
+      gradeId: grade.id,
+    }),
+    /admite hasta 1/,
+  );
+  assert.equal(await db.user.count({ where: { rut: '7000008-3' } }), 0);
+  assert.equal(
+    await db.dojoMembership.count({
+      where: { dojoId: fullSchool.id, role: 'STUDENT' },
+    }),
+    1,
+  );
+  assert.equal(
+    (
+      await db.enrollmentRequest.findUniqueOrThrow({
+        where: { id: blockedRequest.id },
+      })
+    ).status,
+    'PENDING_REVIEW',
+  );
+  console.log(
+    'OK alta manual sin suscripción y rollback completo de una matrícula sin cupos',
+  );
+
   await app.listen(3307, '127.0.0.1');
   const response = await fetch('http://127.0.0.1:3307/auth/login', {
     method: 'POST',
@@ -315,8 +505,12 @@ async function main() {
   assert.equal(response.status, 200);
   const auth = await response.json();
   assert.ok(auth.access_token);
-  const checked = await fetch(`http://127.0.0.1:3307/dojos/${dojo.id}/payments/reconciliation`, { headers: { authorization: `Bearer ${auth.access_token}` } });
-  assert.equal(checked.status, 200); assert.ok((await checked.json()).some(c => c.id === late.id));
+  const checked = await fetch(
+    `http://127.0.0.1:3307/dojos/${dojo.id}/payments/reconciliation`,
+    { headers: { authorization: `Bearer ${auth.access_token}` } },
+  );
+  assert.equal(checked.status, 200);
+  assert.ok((await checked.json()).some((c) => c.id === late.id));
   const denied = await fetch(
     `http://127.0.0.1:3307/dojos/${dojo.id}/payments/reconciliation`,
   );
