@@ -225,8 +225,12 @@ test('a guardian uploads a private document, the school reviews it, and unrelate
     await review.getByRole('combobox', { name: 'Alumno', exact: true }).selectOption(f.studentId);
     await review.getByText(/^Archivos y revisiones/).click();
     await review.getByLabel('Observación', { exact: true }).fill('Certificado revisado en QA');
+    const reviewResponse = review.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/review'));
     await review.getByRole('button', { name: 'Guardar revisión', exact: true }).click();
-    await expect(review.getByText('Guardado correctamente.', { exact: true })).toBeVisible();
+    expect((await reviewResponse).ok()).toBe(true);
+    // Reopen from the persisted state; the board refresh replaces the review panel.
+    await review.reload();
+    await review.getByRole('combobox', { name: 'Alumno', exact: true }).selectOption(f.studentId);
     await review.getByText(/^Archivos y revisiones/).click();
     await expect(review.getByText('certificado-qa.png · Aceptado', { exact: true })).toBeVisible();
   } finally { await staff.close(); }
