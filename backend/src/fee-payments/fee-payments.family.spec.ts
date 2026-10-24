@@ -75,6 +75,7 @@ describe('Family fee payments and reconciliation', () => {
     feeMandate: { count: jest.fn() },
     user: { findUnique: jest.fn() },
     feeCheckout: {
+      fields: { groupId: 'groupId-field-reference' },
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
@@ -439,6 +440,53 @@ describe('Family fee payments and reconciliation', () => {
   });
 
   describe('reconciliation', () => {
+    it('lists only independent attempts and family roots, scoped to the school', async () => {
+      prisma.feeCheckout.findMany.mockResolvedValue([
+        { ...checkout(), entry: { title: 'First charge' } },
+        { ...checkout({ id: 'child' }), entry: { title: 'Child allocation' } },
+        {
+          ...checkout({
+            id: 'single',
+            groupId: null,
+            groupTotalCents: null,
+            preferenceId: null,
+            provider: FeePaymentProvider.TUU,
+          }),
+          entry: { title: 'Separate charge' },
+        },
+      ]);
+      const result = await service.reconciliationList('dojo');
+      expect(result.map((row) => row.id)).toEqual(['root', 'single']);
+      expect(result[0]).toMatchObject({
+        title: 'Pago conjunto de la familia',
+        amountCents: 30000,
+        canCloseLink: true,
+        provider: 'Mercado Pago',
+      });
+      expect(result[1]).toMatchObject({
+        title: 'Separate charge',
+        amountCents: 10000,
+        canCloseLink: false,
+        provider: 'Pago en línea',
+      });
+      expect(prisma.feeCheckout.findMany).toHaveBeenCalledWith(
+        matching.objectContaining({
+          where: matching.objectContaining({
+            dojoId: 'dojo',
+            testMode: false,
+            reconciledAt: null,
+          }),
+          take: 100,
+        }),
+      );
+    });
+    it('reports an unknown checkout without contacting the provider', async () => {
+      prisma.feeCheckout.findFirst.mockResolvedValue(null);
+      await expect(
+        service.reconcile('dojo', 'missing', 'teacher'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mp.findPayments).not.toHaveBeenCalled();
+    });
     it('scopes lookups to the school and refuses child allocations', async () => {
       prisma.feeCheckout.findFirst.mockResolvedValue(checkout({ id: 'child' }));
       await expect(
@@ -448,6 +496,30 @@ describe('Family fee payments and reconciliation', () => {
         where: { id: 'child', dojoId: 'dojo', testMode: false },
       });
       expect(mp.findPayments).not.toHaveBeenCalled();
+    });
+    it('applies all matching approvals and reversals instead of trusting a later rejected retry', async () => {
+      const apply = jest.spyOn(service, 'applyPayment').mockResolvedValue(null);
+      const approved = payment(),
+        refunded = payment({ id: 'refund', status: 'refunded' });
+      mp.findPayments.mockResolvedValue([
+        payment({ id: 'rejected', status: 'rejected' }),
+        approved,
+        refunded,
+        payment({ external_reference: 'another-school' }),
+      ]);
+      await service.reconcile('dojo', 'root', 'teacher');
+      expect(apply).toHaveBeenCalledTimes(2);
+      expect(apply).toHaveBeenNthCalledWith(
+        1,
+        matching.objectContaining({ id: 'root' }),
+        approved,
+      );
+      expect(apply).toHaveBeenNthCalledWith(
+        2,
+        matching.objectContaining({ id: 'root' }),
+        refunded,
+      );
+      expect(prisma.feeCheckout.updateMany).not.toHaveBeenCalled();
     });
     it('keeps Tuu attempts protected for provider review', async () => {
       prisma.feeCheckout.findFirst.mockResolvedValue(

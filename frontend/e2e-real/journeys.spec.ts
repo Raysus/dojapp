@@ -1,61 +1,8 @@
 import { readFileSync } from 'node:fs';
-import {
-  expect,
-  test,
-  type Page,
-  type APIRequestContext,
-} from '@playwright/test';
-type Fixture = {
-  teacher: string;
-  student: string;
-  outsider: string;
-  studentId: string;
-  schools: string[];
-  password: string;
-  slugs: string[];
-  gradeId: string;
-  dueId: string;
-};
-const fixture = (): Fixture =>
-  JSON.parse(readFileSync('.tmp/browser-fixture.json', 'utf8')) as Fixture;
-const api = 'http://127.0.0.1:3309';
-async function login(page: Page, email = fixture().teacher) {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Entendido', exact: true }).click();
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByLabel('Contraseña', { exact: true }).fill(fixture().password);
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(/\/(professor|student)$/);
-}
-const apiTokens = new Map<string, string>();
-async function accessToken(request: APIRequestContext, email: string) {
-  const cached = apiTokens.get(email);
-  if (cached) return cached;
-  const response = await request.post(`${api}/auth/login`, {
-    data: { email, password: fixture().password },
-  });
-  expect(response.ok()).toBe(true);
-  const token = ((await response.json()) as { access_token: string }).access_token;
-  apiTokens.set(email, token);
-  return token;
-}
-async function serverAttendance(
-  request: APIRequestContext,
-  school: string,
-  date: string,
-  token: string,
-) {
-  const response = await request.get(`${api}/dojos/${school}/attendance`, {
-    params: { date },
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(response.ok()).toBe(true);
-  return (await response.json()) as Array<{
-    userId: string;
-    present: boolean;
-    version: number;
-  }>;
-}
+import { expect, test } from '@playwright/test';
+import { api, fixture, login, accessToken, serverAttendance, restrictToLocalNetwork } from './helpers';
+test.beforeEach(async ({ context }) => restrictToLocalNetwork(context));
+
 test('login and attendance persist in PostgreSQL across a fresh browser session', async ({
   page,
   request,
@@ -80,7 +27,7 @@ test('login and attendance persist in PostgreSQL across a fresh browser session'
   const clean = await browser.newContext({ timezoneId: 'America/Santiago' });
   try {
     const fresh = await clean.newPage();
-    await login(fresh);
+    await login(fresh, fixture().teacher, true);
     await fresh.goto(`/dojos/${school}/attendance`);
     await expect(
       fresh.getByRole('button', { name: /Alumno QA\s*Presente/ }),
@@ -89,59 +36,41 @@ test('login and attendance persist in PostgreSQL across a fresh browser session'
     await clean.close();
   }
 });
-test('an offline draft survives reload and reaches the real API on reconnect', async ({
-  page,
-  context,
-  request,
+test('a prepared shell and draft survive a real offline reload and closing the page', async ({
+  page, context, request,
 }) => {
   const school = fixture().schools[1];
   await login(page);
   await page.goto(`/dojos/${school}/attendance`);
-  await expect(
-    page.getByRole('button', { name: /Alumno QA\s*Ausente/ }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Preparar jornada sin conexión', exact: true }).click();
+  await expect(page.getByText(/Disponible sin conexión/)).toBeVisible();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  // The prior authenticated navigation can finish while the first worker activates.
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const date = await page.getByLabel('Fecha', { exact: true }).inputValue();
   await context.setOffline(true);
   await page.getByRole('button', { name: /Alumno QA\s*Ausente/ }).click();
-  await page
-    .getByRole('button', { name: 'Guardar borrador offline', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Guardar borrador offline', exact: true }).click();
   await expect(page.getByText('Asistencias pendientes (1)')).toBeVisible();
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      get: () => false,
-    }),
-  );
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      get: () => false,
-    }),
-  );
-  await context.setOffline(false);
   await page.reload();
-  await expect(
-    page.getByRole('button', { name: /Alumno QA\s*Presente/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Alumno QA\s*Presente/ })).toBeVisible();
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto(`/dojos/${school}/attendance?tatami=0`);
+  await expect(reopened.getByRole('button', { name: /Alumno QA\s*Presente/ })).toBeVisible();
   const token = await accessToken(request, fixture().teacher);
-  expect(
-    (await serverAttendance(request, school, date, token))[0].present,
-  ).toBe(false);
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      get: () => true,
-    });
-    window.dispatchEvent(new Event('online'));
+  expect((await serverAttendance(request, school, date, token))[0].present).toBe(false);
+  const keys = await reopened.evaluate(async () => {
+    const names = (await caches.keys()).filter(name => name.startsWith('dojirapp-static-'));
+    const requests = await Promise.all(names.map(async name => (await caches.open(name)).keys()));
+    return requests.flat().map(request => request.url);
   });
-  await expect(page.getByText('Asistencias pendientes (1)')).toHaveCount(0);
-  await expect
-    .poll(
-      async () =>
-        (await serverAttendance(request, school, date, token))[0].present,
-    )
-    .toBe(true);
+  expect(keys.some(url => url.endsWith(`/dojos/${school}/attendance`))).toBe(true);
+  expect(keys.some(url => url.includes(':3309') || url.includes('/api/') || url.includes('token='))).toBe(false);
+  await context.setOffline(false);
+  await expect(reopened.getByText('Asistencias pendientes (1)')).toHaveCount(0);
+  await expect.poll(async () => (await serverAttendance(request, school, date, token))[0].present).toBe(true);
 });
 test('the API rejects anonymous users, students and unrelated professors', async ({
   request,
@@ -260,4 +189,94 @@ test('a student starts checkout and the simulated provider confirmation persists
   await expect(page.getByRole('heading', { name: '¡Pago recibido!', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Volver a pagos', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pagar con Mercado Pago', exact: true })).toHaveCount(0);
+});
+
+test('a guardian uploads a private document, the school reviews it, and unrelated users cannot download it', async ({ page, request, browser }) => {
+  const f = fixture(), school = f.schools[0];
+  await login(page, f.guardian);
+  await page.goto(`/familia?hijo=${f.studentId}&dojo=${school}&ver=documentos`);
+  await page.getByRole('combobox', { name: 'Documento que deseas renovar', exact: true }).selectOption(f.requirementId);
+  const content = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+  await page.getByLabel('Archivo PDF, JPG o PNG', { exact: false }).setInputFiles({ name: 'certificado-qa.png', mimeType: 'image/png', buffer: content });
+  await page.getByLabel('Fecha de vencimiento', { exact: false }).fill('2099-12-31');
+  await page.getByRole('button', { name: 'Adjuntar para revisión', exact: true }).click();
+  await expect(page.getByText('Guardado correctamente.', { exact: true })).toBeVisible();
+  await page.getByText(/^Archivos y revisiones/).click();
+  await expect(page.getByText('certificado-qa.png · Pendiente de revisión', { exact: true })).toBeVisible();
+  const guardianToken = await accessToken(request, f.guardian);
+  const base = `${api}/student-operations/${school}/${f.studentId}/documents`;
+  const listed = await request.get(base, { headers: { Authorization: `Bearer ${guardianToken}` } });
+  const { files } = await listed.json() as { files: Array<{ id: string; name: string; bytes?: unknown }> };
+  expect(files).toHaveLength(1);
+  expect(files[0]).not.toHaveProperty('bytes');
+  const url = `${base}/${files[0].id}/download`;
+  expect((await request.get(url)).status()).toBe(401);
+  const outsider = await accessToken(request, f.outsider);
+  expect((await request.get(url, { headers: { Authorization: `Bearer ${outsider}` } })).status()).toBe(403);
+  const download = await request.get(url, { headers: { Authorization: `Bearer ${guardianToken}` } });
+  expect(download.ok()).toBe(true);
+  expect(download.headers()['cache-control']).toContain('no-store');
+  expect(await download.body()).toEqual(content);
+  const staff = await browser.newContext();
+  try {
+    const review = await staff.newPage();
+    await login(review);
+    await review.goto(`/dojos/${school}/gestion/documentos`);
+    await review.getByRole('combobox', { name: 'Alumno', exact: true }).selectOption(f.studentId);
+    await review.getByText(/^Archivos y revisiones/).click();
+    await review.getByLabel('Observación', { exact: true }).fill('Certificado revisado en QA');
+    const reviewResponse = review.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/review'));
+    await review.getByRole('button', { name: 'Guardar revisión', exact: true }).click();
+    expect((await reviewResponse).ok()).toBe(true);
+    // Reopen from the persisted state; the board refresh replaces the review panel.
+    await review.reload();
+    await review.getByRole('combobox', { name: 'Alumno', exact: true }).selectOption(f.studentId);
+    await review.getByText(/^Archivos y revisiones/).click();
+    await expect(review.getByText('certificado-qa.png · Aceptado', { exact: true })).toBeVisible();
+  } finally { await staff.close(); }
+  await page.reload();
+  await page.getByText(/^Archivos y revisiones/).click();
+  await expect(page.getByText('certificado-qa.png · Aceptado', { exact: true })).toBeVisible();
+  await expect(page.getByText('Observación de la escuela: Certificado revisado en QA', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Autorizaciones', exact: true }).click();
+  await page.getByRole('button', { name: 'Autorizaciones de Alumno', exact: true }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Participación en el dojo' })).toBeVisible();
+});
+
+test('exam notes survive offline reload and only an explicit online confirmation promotes the student', async ({ page, context, request }) => {
+  const f = fixture(), school = f.schools[0];
+  await login(page);
+  await page.goto(`/dojos/${school}/exams`);
+  await page.getByRole('button', { name: 'Preparar lista y pautas', exact: true }).click();
+  await expect(page.getByText('Lista y pautas descargadas. Los borradores existentes se conservaron.', { exact: true })).toBeVisible();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.getByRole('button', { name: 'Pauta', exact: true }).click();
+  await page.getByLabel('Kihon', { exact: true }).fill('6');
+  await page.getByLabel('Kata', { exact: true }).fill('6');
+  await page.getByLabel('Kumite', { exact: true }).fill('6');
+  await page.getByLabel('Actitud', { exact: true }).fill('6');
+  await page.getByLabel('Comentario para el alumno', { exact: true }).fill('Buen trabajo QA');
+  await expect(page.getByText('Borrador guardado en este dispositivo.', { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText('Alumno QA', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pauta', exact: true }).click();
+  await expect(page.getByLabel('Kata', { exact: true })).toHaveValue('6');
+  await expect(page.getByLabel('Comentario para el alumno', { exact: true })).toHaveValue('Buen trabajo QA');
+  await page.getByRole('button', { name: 'Guardar: Aprobó', exact: true }).click();
+  await expect(page.getByText(/Resultado guardado como borrador/)).toBeVisible();
+  const token = await accessToken(request, f.teacher), headers = { Authorization: `Bearer ${token}` };
+  const board = () => request.get(`${api}/dojos/${school}/exam-board`, { headers });
+  expect((await (await board()).json() as { pending: Array<{ id: string }> }).pending.some(row => row.id === f.examId)).toBe(true);
+  await context.setOffline(false);
+  await expect(page.getByRole('button', { name: 'Aprobó', exact: true })).toBeEnabled();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Aprobó', exact: true }).click();
+  await expect(page.getByText('Resultado recibido por la escuela.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver diploma', exact: true })).toBeVisible();
+  expect((await (await board()).json() as { pending: Array<{ id: string }> }).pending.some(row => row.id === f.examId)).toBe(false);
+  await page.reload();
+  await expect(page.getByText('Nadie convocado', { exact: true })).toBeVisible();
 });

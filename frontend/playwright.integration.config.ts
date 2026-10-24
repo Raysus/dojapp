@@ -23,9 +23,12 @@ export default defineConfig({
     timezoneId: 'America/Santiago',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    serviceWorkers: 'block',
+    serviceWorkers: 'allow',
   },
-  projects: [{ name: 'chromium-real', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium-real', testMatch: 'journeys.spec.ts', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone-web', testMatch: 'phone.spec.ts', use: { ...devices['Pixel 7'] } },
+  ],
   webServer: [
     {
       command:
@@ -37,10 +40,11 @@ export default defineConfig({
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 4174 --strictPort',
+      command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort',
       url: 'http://127.0.0.1:4174',
+      timeout: 120_000,
       reuseExistingServer: false,
-      env: { VITE_API_URL: 'http://127.0.0.1:3309' },
+      env: { VITE_API_URL: 'http://127.0.0.1:3309', VITE_API_URL_PRODUCTION: 'http://127.0.0.1:3309' },
     },
   ],
 });

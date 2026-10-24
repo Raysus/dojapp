@@ -9,10 +9,16 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     coverage: {
       thresholds: {
-        statements: 28,
-        branches: 25,
-        functions: 24,
-        lines: 29,
+        statements: 30,
+        branches: 27,
+        functions: 25,
+        lines: 30,
+        'src/components/{StudentDocuments,ChildConsents}.tsx': {
+          statements: 80,
+          branches: 75,
+          functions: 80,
+          lines: 85,
+        },
         'src/guards/*.tsx': {
           statements: 100,
           branches: 100,

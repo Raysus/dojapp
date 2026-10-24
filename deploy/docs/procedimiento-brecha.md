@@ -14,7 +14,7 @@ Registrar: fecha/hora UTC, sistema afectado, indicios, si hay exfiltración sosp
 
 ## 2. Contención (primeras horas)
 
-1. Rotar secretos comprometidos (`JWT_SECRET`, tokens, claves SSH, Basic auth mantenedor).
+1. Rotar secretos comprometidos (`JWT_SECRET`, tokens, claves SSH).
 2. Revocar sesiones: `POST /users/me/logout-others` masivo vía admin o reinicio con nuevo JWT_SECRET.
 3. Aislar contenedor/servicio si hace falta; no borrar logs.
 4. Conservar evidencia (logs Caddy/API/Postgres) sin difundir datos personales.

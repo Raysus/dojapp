@@ -1,4 +1,4 @@
-import { MANTENEDOR } from './config.js'
+import { MANTENEDOR } from './config.js?v=8'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -16,7 +16,7 @@ function formatWhen(date) {
 }
 
 function formatNewsDate(value) {
-  if (!value) return ''
+  if (!value || Number.isNaN(new Date(value).getTime())) return ''
   return new Intl.DateTimeFormat('es-CL', {
     day: 'numeric',
     month: 'short',
@@ -26,8 +26,8 @@ function formatNewsDate(value) {
 async function probe(url) {
   const started = performance.now()
   try {
-    // Same-origin under mantenedor basic_auth — browser resends Basic credentials.
-    const response = await fetch(`${window.location.origin}${url}`, { credentials: 'include' })
+    const response = await fetch(`${window.location.origin}${url}`, { signal: AbortSignal.timeout(15000) })
+    if (response.status === 401) window.location.replace('/')
     return {
       ok: response.ok,
       ms: Math.round(performance.now() - started),
@@ -105,13 +105,23 @@ async function refreshCard(site, card) {
   )
   if (!site.news) return
   const result = await probe(site.news)
-  setNews(card, result.ok && Array.isArray(result.data) ? result.data : [])
+  if (!result.ok) {
+    card.querySelector('[data-news]').replaceChildren(el('p', 'news-label', 'Últimas noticias'), el('p', 'muted', 'No se pudieron consultar las noticias. Intenta actualizar.'))
+    return
+  }
+  setNews(card, Array.isArray(result.data) ? result.data : [])
 }
 
 export function mountSites(grid, stamp) {
   grid.replaceChildren()
   MANTENEDOR.sites.forEach((site) => grid.append(renderCard(site)))
-  async function refresh() {
+  let pending
+  function refresh() {
+    if (pending) return pending
+    pending = update().finally(() => { pending = null })
+    return pending
+  }
+  async function update() {
     stamp.textContent = 'Consultando…'
     await Promise.all(
       MANTENEDOR.sites.map((site) => refreshCard(site, grid.querySelector(`[data-id="${site.id}"]`))),

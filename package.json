@@ -10,8 +10,12 @@
     "backend:seed": "npm --prefix backend run deploy:seed",
     "lint": "npm --prefix backend run lint:ci && npm --prefix frontend run lint:ci",
     "test": "npm --prefix backend run test:cov -- --runInBand && npm --prefix frontend run test:cov -- --maxWorkers=2",
-    "check": "npm --prefix backend run typecheck && npm run lint && npm test && npm --prefix backend run build && npm --prefix frontend run build",
+    "check": "npm --prefix backend run typecheck && npm run lint && npm test && npm --prefix backend run build && npm --prefix frontend run build && npm run test:maintainer",
     "test:browser:real": "./scripts/test-browser-real.sh",
-    "security": "python3 scripts/scan-secrets.py --self-test && python3 scripts/scan-secrets.py && npm --prefix backend audit --audit-level=high && npm --prefix frontend audit --audit-level=high"
+    "security": "python3 scripts/scan-secrets.py --self-test && python3 scripts/scan-secrets.py && npm --prefix backend audit --audit-level=high && npm --prefix frontend audit --audit-level=high",
+    "test:maintainer": "node --test deploy/mantenedor-gateway/*.test.mjs deploy/sso/panel-sso.test.mjs && python3 deploy/sso/test_install_panel_sso.py"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

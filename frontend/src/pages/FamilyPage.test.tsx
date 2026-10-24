@@ -142,3 +142,24 @@ describe('FamilyPage', () => {
     expect(await screen.findByText('Aún no hay alumnos vinculados')).toBeInTheDocument();
   });
 });
+
+it('allows retry after a family load fails', async () => {
+  vi.mocked(guardians.getMyChildren).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce([child]);
+  renderPage('/familia?ver=firmas');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar');
+  await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByRole('button', { name: 'Autorizaciones de Ana' })).toBeVisible();
+});
+
+it('keeps a failed consent answer available for retry without claiming it was saved', async () => {
+  vi.mocked(guardians.getMyChildren).mockResolvedValue([child]);
+  vi.mocked(guardians.signChildConsents).mockRejectedValueOnce(new Error('network'));
+  renderPage('/familia?ver=firmas');
+  const yes = await screen.findAllByRole('radio', { name: /Acepto/ });
+  await userEvent.click(yes[0]);
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar como apoderado/a' }));
+  expect(await screen.findByText('No se pudieron guardar las respuestas.')).toBeVisible();
+  expect(yes[0]).toBeChecked();
+  expect(screen.getByRole('button', { name: 'Guardar como apoderado/a' })).toBeEnabled();
+  expect(screen.queryByText(/Respuestas guardadas a tu nombre/)).not.toBeInTheDocument();
+});

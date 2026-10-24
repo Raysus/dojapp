@@ -1,0 +1,114 @@
+# Historial del mantenedor y ensayo de escrituras
+
+## Alcance
+
+El historial registra las escrituras enviadas desde el mantenedor a administración
+y privacidad de Dojirapp, además de inicios de sesión y accesos SSO. No reconstruye
+operaciones anteriores a su instalación ni registra ediciones efectuadas dentro de
+los paneles externos de OIKKA e Isshin o mediante llamadas directas a la API.
+
+Cada entrada contiene fecha, identidad del administrador, acción, clase de recurso,
+identificador UUID cuando corresponde, estado y código HTTP. No guarda cuerpos de
+solicitud, contraseñas, JWT, cookies, códigos MFA, direcciones IP ni parámetros de URL.
+Las lecturas del historial exigen una sesión ADMIN vigente; se filtran por recurso
+y resultado y se recorren por cursor en bloques de 50.
+
+Las escrituras registran una entrada antes de contactar la API. Si el almacenamiento
+no está disponible, la operación se rechaza sin enviarla. Si se interrumpe una operación,
+el registro permanece sin confirmar; no implica que los cambios no hayan ocurrido.
+Antes de repetirla, se debe comprobar el recurso. Las entradas pendientes se marcan
+sin confirmar al reiniciar el proceso.
+
+## Persistencia
+
+SQLite usa WAL y sincronización FULL en `/data/audit/admin-audit.sqlite`, dentro del
+volumen Docker `mantenedor_audit`. El directorio se crea con modo 700 y el archivo con
+modo 600, bajo el usuario no privilegiado del contenedor. El volumen permanece al
+recrear el servicio y no se sirve como recurso HTTP. No ejecutar `down -v` sobre el
+entorno productivo: eliminaría volúmenes persistentes.
+
+## Pruebas
+
+Pruebas unitarias y de interfaz, desde la raíz del repositorio:
+
+```
+node --test deploy/mantenedor-gateway/*.test.mjs deploy/sso/panel-sso.test.mjs
+```
+
+Las pruebas de interfaz usan `jsdom` instalado entre las dependencias del frontend.
+
+El ensayo real se ejecuta en el VPS con imágenes ya construidas y el cliente
+`test-writes.mjs` dentro de `/opt/dozai/mantenedor-gateway/`:
+
+```
+python3 scripts/test-mantenedor-isolated.py /opt/dozai
+```
+
+`QA_GATEWAY_IMAGE` permite elegir una imagen candidata sin activar producción.
+El ejecutor fija las imágenes por digest al comenzar. Crea una red Docker interna,
+un PostgreSQL nuevo, una API sin credenciales de servicios externos y un gateway
+independiente. No publica puertos ni conecta volúmenes, redes, datos o secretos de
+producción. El cliente también verifica explícitamente su destino de ensayo.
+
+El ensayo verifica creación y edición de usuarios, estilos, grados, organizaciones
+y sedes; asignación y retiro de alumnos; cambio de plan; resolución de privacidad;
+eliminación de datos de prueba; validaciones; permisos; exclusión de credenciales
+del historial; y persistencia del registro después de reiniciar el gateway.
+
+Al terminar, incluso ante un fallo, elimina únicamente sus contenedores, volumen
+anónimo de PostgreSQL, volumen de auditoría y red con el prefijo `mantenedor-qa-`.
+
+## Centro de operación · versión 8
+
+La navegación incorpora resumen, atención, monitor, errores, respaldos, fichas de
+cuentas y sedes, calidad, finanzas, seguridad, contenidos, infraestructura, versión e
+informes. Las operaciones anteriores conservan sus rutas y validaciones.
+
+- `operations.mjs` guarda muestras durante 30 días y registros de atención con
+  cronología en `OPERATIONS_DB=/data/audit/operations.sqlite`, dentro del volumen
+  persistente existente. Confirmar una caída exige tres fallos seguidos; muestras
+  con más de tres minutos de antigüedad se muestran como desconocidas. La
+  disponibilidad y el tiempo medio corresponden a las muestras de 24 horas.
+- Los sondeos corren en el gateway aunque no haya un navegador abierto. Las
+  comprobaciones públicas salen del mismo VPS: una pérdida completa del servidor
+  necesita un monitor independiente. Este módulo muestra pendientes; no envía
+  nuevas notificaciones externas ni configura proveedores de aviso.
+- Los registros de atención tienen tipo, prioridad, responsable, vencimiento,
+  referencia y evidencia de cierre. No tienen eliminación desde la interfaz.
+  El historial de cambios de esos registros se conserva dentro de la ficha.
+- Las notas sobre errores y privacidad se guardan separadas de los datos del
+  recurso. Son para seguimiento administrativo y nunca deben contener secretos,
+  información médica o copias de documentos personales.
+- El backend agrega `/admin/registry/users`, paginación y búsqueda en PostgreSQL,
+  `/admin/registry/users/:id` y `/admin/registry/summary`. Los conteos y búsquedas
+  excluyen las identidades demo reservadas. El catálogo antiguo sigue disponible
+  para compatibilidad. Los perfiles existentes siguen exigiendo ADMIN; esta versión
+  no concede permisos nuevos a profesores, alumnos o personal de soporte.
+- Seguridad muestra sesiones de este gateway, con identificadores públicos
+  independientes de la cookie. Revocarlas invalida su acceso SSO. Las sesiones
+  independientes de Dojirapp no se inventarían dentro de este inventario. No se
+  fuerza MFA sin configurar recuperación; su estado es visible en cada ficha.
+- Se proxifica únicamente GET `/errors` y POST `/errors/:uuid/resolve`, con sesión
+  ADMIN, control de origen y auditoría de resolución. No se abre `/errors/client`.
+- Los CSV contienen las filas del filtro/página indicado, evitan fórmulas y requieren
+  registrar la exportación antes de generar la descarga local. No se exportan
+  contraseñas, cookies, tokens ni archivos de respaldo.
+
+### Evidencia del servidor
+
+Instalar `deploy/server/mantenedor-status.py` en
+`/usr/local/sbin/mantenedor-status.py`, propiedad de root, y ejecutarlo cada cinco
+minutos desde `/etc/cron.d/mantenedor-status`. Solo lee estado: programación
+existente, metadatos y checksum de copias cifradas, resultados estructurados del
+journal, versión, contenedores, disco y memoria. No modifica respaldos ni accede a
+la frase de cifrado, al token externo o a las variables de entorno.
+
+Escribe atómicamente `/opt/dozai/operations-status/status.json`, que el gateway
+monta solo lectura en `/run/operations`. No se publica como archivo estático;
+GET `/api/admin/operations/telemetry` exige ADMIN vigente. Una recopilación con más
+de quince minutos se identifica como antigua. Un checksum no prueba restauración:
+la evidencia de restauración viene del proceso de ensayo ya instalado.
+
+Los portales externos conservan sus paneles editoriales con SSO. Un CMS común con
+versionado, permisos por función, entrega de correos y despliegues desde el panel
+requiere integrar esos productores; la interfaz no los declara implementados.

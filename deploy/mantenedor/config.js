@@ -1,6 +1,4 @@
 export const MANTENEDOR = {
-  /** Public Dojirapp API origin (CORS allowlisted). Not same-origin — keeps Basic auth off the JWT API. */
-  apiOrigin: 'https://dojirapp.cl',
   sites: [
     {
       id: 'dojirapp',
@@ -8,8 +6,8 @@ export const MANTENEDOR = {
       kicker: 'Producto',
       blurb: 'Lista, asistencia, examen, material y caja.',
       site: 'https://dojirapp.cl',
-      panel: 'https://dojirapp.cl/login',
-      panelLabel: 'Entrar a la app',
+      panel: '/app?tab=usuarios',
+      panelLabel: 'Administrar Dojirapp',
       probes: [
         { label: 'App', url: '/probe/dojirapp/health' },
         { label: 'Base', url: '/probe/dojirapp/health/db' },
@@ -21,7 +19,7 @@ export const MANTENEDOR = {
       kicker: 'Asociación',
       blurb: 'Sitio de la organización. Noticias desde el panel.',
       site: 'https://oikkaisshinryuchile.com',
-      panel: 'https://oikkaisshinryuchile.com/admin',
+      panel: '/sso/oikka',
       panelLabel: 'Panel de noticias',
       probes: [{ label: 'Sitio', url: '/probe/oikka/api/health' }],
       news: '/probe/oikka/api/news',
@@ -32,7 +30,7 @@ export const MANTENEDOR = {
       kicker: 'Dojo · Temuco',
       blurb: 'Sitio de la escuela. Noticias desde el panel.',
       site: 'https://isshinryutemuco.cl',
-      panel: 'https://isshinryutemuco.cl/admin',
+      panel: '/sso/isshin',
       panelLabel: 'Panel de noticias',
       probes: [{ label: 'Sitio', url: '/probe/isshin/api/health' }],
       news: '/probe/isshin/api/news',
