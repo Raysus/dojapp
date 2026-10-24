@@ -1,80 +1,63 @@
-import { MANTENEDOR } from './config.js'
+let viewSignal
+export function setViewSignal(signal) { viewSignal = signal }
+let session = null
 
-const TOKEN_KEY = 'mantenedor.access'
-const REFRESH_KEY = 'mantenedor.refresh'
-const API_BASE = `${MANTENEDOR.apiOrigin.replace(/\/$/, '')}/api`
-
-export function getToken() {
-  return sessionStorage.getItem(TOKEN_KEY)
-}
-
-export function setTokens(tokens) {
-  sessionStorage.setItem(TOKEN_KEY, tokens.access_token)
-  if (tokens.refresh_token) sessionStorage.setItem(REFRESH_KEY, tokens.refresh_token)
-}
-
-export function clearTokens() {
-  sessionStorage.removeItem(TOKEN_KEY)
-  sessionStorage.removeItem(REFRESH_KEY)
-}
-
-export function readSession() {
-  const token = getToken()
-  if (!token) return null
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    if (payload.exp && payload.exp * 1000 < Date.now()) {
-      clearTokens()
-      return null
-    }
-    return payload
-  } catch {
-    clearTokens()
-    return null
-  }
-}
-
-async function parseError(response) {
-  try {
-    const data = await response.json()
-    if (Array.isArray(data.message)) return data.message.join(' ')
-    return data.message || data.error || 'Error de servidor'
-  } catch {
-    return 'Error de servidor'
-  }
-}
+export function readSession() { return session }
+export function clearTokens() { session = null }
 
 export async function api(path, init = {}) {
   const headers = { ...(init.headers || {}) }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (init.body && !(init.body instanceof FormData) && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json'
-  }
-
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers })
+  if (init.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
+  const signal = !path.startsWith('/session') && (!init.method || init.method === 'GET') ? viewSignal : undefined
+  const response = await fetch(path.startsWith('/session') ? path : `/api${path}`, { ...init, headers, credentials: 'same-origin', signal: init.signal || signal })
   if (response.status === 204) return null
-  if (!response.ok) throw new Error(await parseError(response))
-  const text = await response.text()
-  return text ? JSON.parse(text) : null
+  const data = await response.json().catch(error => { if (signal?.aborted) throw error; return {} })
+  signal?.throwIfAborted()
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/session')) {
+      session = null
+      window.location.replace('/')
+    }
+    throw new Error(Array.isArray(data.message) ? data.message.join(' ') : data.error || data.message || 'No se pudo completar la solicitud')
+  }
+  return data
 }
 
+export async function loadSession() {
+  try { session = await api('/session'); return session } catch { session = null; return null }
+}
 export function login(email, password) {
-  return api('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  }).then((tokens) => {
-    setTokens(tokens)
-    const session = readSession()
-    if (session?.role !== 'ADMIN') {
-      clearTokens()
-      throw new Error('Esta consola es solo para admin de Dojirapp')
-    }
-    return session
-  })
+  return api('/session/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+export function loginMfa(mfa_token, code) {
+  return api('/session/mfa', { method: 'POST', body: JSON.stringify({ mfa_token, code }) })
+}
+export async function logout() {
+  try { await api('/session/logout', { method: 'POST', body: '{}' }) }
+  finally { session = null; window.location.replace('/') }
 }
 
 export const ops = {
+  registryUsers: (params = {}) => api('/admin/registry/users?' + new URLSearchParams(params)),
+  registryUser: id => api('/admin/registry/users/' + encodeURIComponent(id)),
+  registrySummary: () => api('/admin/registry/summary'),
+  monitor: () => api('/admin/operations/monitor'),
+  operationSummary: () => api('/admin/operations/summary'),
+  telemetry: () => api('/admin/operations/telemetry'),
+  tickets: (params = {}) => api('/admin/operations/tickets?' + new URLSearchParams(params)),
+  ticket: id => api('/admin/operations/tickets/' + encodeURIComponent(id)),
+  createTicket: body => api('/admin/operations/tickets', { method: 'POST', body: JSON.stringify(body) }),
+  updateTicket: (id, body) => api('/admin/operations/tickets/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(body) }),
+  annotations: () => api('/admin/operations/annotations'),
+  annotate: (resource, body) => api('/admin/operations/annotations/' + resource, { method: 'PATCH', body: JSON.stringify(body) }),
+  sessions: () => api('/admin/operations/sessions'),
+  revokeSession: id => api('/admin/operations/sessions/' + encodeURIComponent(id) + '/revoke', { method: 'POST', body: '{}' }),
+  recordExport: (kind, rows) => api('/admin/operations/exports', { method: 'POST', body: JSON.stringify({ kind, rows }) }),
+  errors: (all = false) => api('/errors' + (all ? '?all=1' : '')),
+  resolveError: id => api('/errors/' + encodeURIComponent(id) + '/resolve', { method: 'POST', body: '{}' }),
+  finance: month => api('/admin/payment-commissions?month=' + encodeURIComponent(month)),
+  refreshPayment: id => api('/admin/payment-commissions/' + encodeURIComponent(id) + '/refresh', { method: 'POST', body: '{}' }),
+  history: (params = {}) => api('/admin/history?' + new URLSearchParams(params)),
   meta: () => api('/admin/meta'),
   stats: () => api('/admin/stats'),
   users: () => api('/admin/users'),

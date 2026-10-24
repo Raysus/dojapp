@@ -1,0 +1,233 @@
+const ROLE = { ADMIN: 'Administrador', PROFESSOR: 'Sensei', INSTRUCTOR: 'Instructor', STUDENT: 'Alumno', GUARDIAN: 'Apoderado' }
+const STATE = { OPEN: 'Abierta', IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', UP: 'Disponible', DOWN: 'Caída confirmada', DEGRADED: 'Fallo reciente', UNKNOWN: 'Sin datos recientes', SUCCESS: 'Correcto', FAILED: 'Falló' }
+const KIND = { INCIDENT: 'Incidencia', SUPPORT: 'Soporte', PRIVACY: 'Privacidad', TASK: 'Tarea' }
+const PRIORITY = { HIGH: 'Alta', NORMAL: 'Normal', LOW: 'Baja' }
+const date = value => value ? new Date(value).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'medium', timeStyle: 'short' }) : 'Sin registro'
+const money = value => value == null ? 'Sin confirmar' : new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value)
+const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n }
+const button = (text, action, cls = 'btn ghost') => { const b = node('button', cls, text); b.type = 'button'; b.addEventListener('click', action); return b }
+const field = (label, control) => { const n = node('label'); n.append(label, control); return n }
+const input = (type, name, value = '') => { const n = node(type === 'textarea' ? 'textarea' : 'input'); if (type !== 'textarea') n.type = type; n.name = name; n.value = value; return n }
+const select = (name, values, value = '') => { const n = node('select'); n.name = name; for (const [key, text] of values) { const o = node('option', '', text); o.value = key; n.append(o) } n.value = value; return n }
+const status = state => node('span', `status-tag state-${state}`, STATE[state] || state)
+const panel = (title, description) => { const n = node('section', 'panel'); n.append(node('h3', '', title)); if (description) n.append(node('p', 'muted', description)); return n }
+const empty = text => node('p', 'empty-state', text)
+const table = (headers, rows) => {
+  const wrap = node('div', 'table-wrap'), t = node('table', 'responsive-table'), head = node('thead'), hr = node('tr'), body = node('tbody')
+  headers.forEach(h => hr.append(node('th', '', h))); head.append(hr)
+  for (const row of rows) { const tr = node('tr'); row.forEach((value, i) => { const td = node('td'); td.dataset.label = headers[i]; td.append(value instanceof Node ? value : node('span', '', value ?? '—')); tr.append(td) }); body.append(tr) }
+  t.append(head, body); wrap.append(t); return wrap
+}
+const details = pairs => { const dl = node('dl', 'record-fields'); for (const [key, value] of pairs) { dl.append(node('dt', '', key), node('dd', '', value ?? '—')) } return dl }
+
+export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cache, readSession, isCurrent, getNavigation }) {
+  let dialog, dialogVersion = 0
+  const safe = action => () => void run(action)
+  const onError = error => { if (error?.name !== 'AbortError') flash(error.message || 'No se pudo completar la operación', 'error') }
+  const reload = render => button('Actualizar', safe(render))
+  function close() { dialogVersion++; if (dialog?.open) dialog.close ? dialog.close() : dialog.removeAttribute('open') }
+  async function drawer(title, render) {
+    close()
+    if (!dialog) { dialog = node('dialog', 'record-drawer'); dialog.setAttribute('aria-labelledby', 'drawer-title'); document.body.append(dialog) }
+    const version = ++dialogVersion, header = node('header', 'drawer-header'), titleNode = node('h2', '', title); titleNode.id = 'drawer-title'
+    header.append(titleNode, button('Cerrar', close)); const content = node('div', 'drawer-body'); content.append(node('p', 'loading-state', 'Cargando ficha…')); dialog.replaceChildren(header, content)
+    dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '')
+    try { const result = await render(); if (version === dialogVersion && result) content.replaceChildren(result) }
+    catch (error) { if (version === dialogVersion && error.name !== 'AbortError') content.replaceChildren(empty(error.message)) }
+  }
+  async function csv(kind, headers, rows) {
+    if (!rows.length) throw Error('No hay registros para exportar con estos filtros.')
+    await ops.recordExport(kind, rows.length)
+    const escape = v => { let s = String(v ?? ''); if (/^[\s\u0000-\u001f]*[=+@\-]/.test(s)) s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
+    const data = '\ufeff' + [headers, ...rows].map(r => r.map(escape).join(';')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })), a = node('a'); a.href = url; a.download = `mantenedor-${kind}-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+    flash('Exportación registrada y descargada')
+  }
+  const exportButton = (kind, headers, rows) => button('Exportar CSV', safe(() => csv(kind, headers, typeof rows === 'function' ? rows() : rows)))
+  function overviewLink(title, number, text, tab) {
+    const b = button('', () => navigate(tab), 'summary-stat'); b.append(node('span', 'muted', title), node('strong', '', number), node('small', 'muted', text)); return b
+  }
+  async function overview() {
+    const navigation = getNavigation()
+    const results = await Promise.allSettled([ops.registrySummary(), ops.operationSummary(), ops.telemetry(), ops.history({})])
+    if (!isCurrent('inicio') || navigation !== getNavigation()) return
+    const [summary, operation, telemetry, history] = results.map(r => r.status === 'fulfilled' ? r.value : null)
+    const top = node('div', 'view-toolbar'); top.append(node('p', 'muted', `Hora de Chile · ${date(new Date())}`), reload(overview))
+    const stats = node('section', 'summary-grid'); stats.setAttribute('aria-label', 'Resumen operativo')
+    stats.append(overviewLink('Cuentas operativas', summary?.users ?? 'No disponible', 'Excluye identidades de demostración', 'usuarios'), overviewLink('Sedes registradas', summary?.dojos ?? 'No disponible', 'Incluye el entorno demo identificado', 'sedes'), overviewLink('Errores por atender', summary?.unresolvedErrors ?? 'No disponible', 'App y API', 'errores'), overviewLink('Solicitudes abiertas', operation?.tickets?.open ?? 'No disponible', 'Incidencias, soporte y tareas', 'atencion'))
+    const columns = node('div', 'dashboard-columns'), attention = panel('Requiere atención', 'Pendientes detectados a partir de los registros disponibles.'), list = node('div', 'attention-list')
+    const pending = []
+    if (summary?.privacy) pending.push(['Privacidad', `${summary.privacy} solicitudes de privacidad abiertas`, 'privacidad'])
+    if (summary?.unresolvedErrors) pending.push(['Errores', `${summary.unresolvedErrors} errores sin resolver`, 'errores'])
+    if (summary?.unassigned) pending.push(['Calidad', `${summary.unassigned} ${summary.unassigned === 1 ? 'cuenta sin una sede asignada' : 'cuentas sin una sede asignada'}`, 'calidad'])
+    if (summary?.adminsWithoutMfa) pending.push(['Seguridad', `${summary.adminsWithoutMfa} ${summary.adminsWithoutMfa === 1 ? 'administrador sin MFA activado' : 'administradores sin MFA activado'}`, 'seguridad'])
+    if (operation?.tickets?.overdue) pending.push(['Plazos', `${operation.tickets.overdue} registros de atención vencidos`, 'atencion'])
+    for (const s of operation?.monitor?.services || []) if (['DOWN', 'DEGRADED'].includes(s.state)) pending.push(['Disponibilidad', s.name + ': ' + STATE[s.state], 'monitoreo'])
+    const lastBackup = telemetry?.backup?.events?.at(-1), backupFile = telemetry?.backup?.files?.[0]
+    if (telemetry?.available && (!backupFile || Date.now() - Date.parse(backupFile.at) > 36 * 3600000 || lastBackup?.status === 'FAILED')) pending.push(['Respaldos', 'Revisar vigencia o resultado del respaldo', 'respaldos'])
+    if (telemetry?.stale) pending.push(['Instrumentación', 'No hay información reciente del servidor', 'integraciones'])
+    for (const [kind, message, tab] of pending) { const b = button('', () => navigate(tab), 'attention-item'); b.append(node('small', 'kicker', kind), node('strong', '', message), node('span', 'muted', 'Revisar →')); list.append(b) }
+    if (!pending.length) list.append(empty(results.some(r => r.status === 'rejected') ? 'No se pudo obtener todo el resumen. Actualiza para reintentar.' : 'No se detectaron pendientes con la información disponible.'))
+    attention.append(list)
+    const services = panel('Servicios', 'Comprobaciones automáticas cada minuto.'); for (const s of operation?.monitor?.services || []) { const row = node('div', 'service-line'); row.append(node('span', '', s.name), status(s.state)); services.append(row) }
+    if (!operation) services.append(empty('No se pudo consultar el monitor.'))
+    services.append(button('Ver monitoreo', () => navigate('monitoreo'))); columns.append(attention, services)
+    const activity = panel('Actividad reciente', 'La cobertura del historial corresponde al mantenedor y sus accesos SSO.'); const entries = history?.items?.slice(0, 5) || []
+    for (const item of entries) { const row = node('div', 'activity-row'); row.append(node('strong', '', `${item.action} · ${item.resource}`), node('small', 'muted', `${date(item.createdAt)} · ${item.actorName || item.actorEmail || 'Administrador'}`), status(item.outcome)); activity.append(row) }
+    if (!entries.length) activity.append(empty('No hay actividad reciente disponible.'))
+    activity.append(button('Ver historial', () => navigate('historial')))
+    view.replaceChildren(top, stats, columns, activity)
+  }
+  async function monitor() {
+    const data = await ops.monitor(), toolbar = node('div', 'view-toolbar'); toolbar.append(node('p', 'muted', `Última consulta: ${date(data.generatedAt)} · ${data.services.length} comprobaciones`), reload(monitor))
+    const grid = node('div', 'monitor-grid')
+    for (const s of data.services) {
+      const p = panel(s.name), heading = node('div', 'view-toolbar'); heading.append(status(s.state), node('small', 'muted', s.scope)); p.append(heading)
+      p.append(details([['Última muestra', s.last ? date(s.last.at) : 'Aún no se ha registrado'], ['Disponibilidad observada · 24 h', s.uptime == null ? 'Sin muestras' : s.uptime + '%'], ['Tiempo medio · 24 h', s.meanMs == null ? 'Sin muestras' : s.meanMs + ' ms'], ['Muestras · 24 h', s.samples]]))
+      if (s.recent.length) { const timeline = node('div', 'check-timeline'); timeline.setAttribute('aria-label', 'Últimas ' + s.recent.length + ' comprobaciones, de más antigua a más reciente'); for (const r of s.recent) { const bar = node('span', r.ok ? 'check-up' : 'check-down'); bar.title = `${date(r.at)} · ${r.ok ? 'Correcta' : 'Falló'} · ${r.ms} ms`; timeline.append(bar) } p.append(node('p', 'muted small', 'Últimas comprobaciones · izquierda: más antigua'), timeline) }
+      p.append(button('Registrar incidencia', () => ticketForm({ kind: 'INCIDENT', title: `Revisar ${s.name}`, reference: s.id }))); grid.append(p)
+    }
+    view.replaceChildren(toolbar, node('p', 'notice', 'Una caída se confirma tras tres fallos consecutivos. Sin muestras recientes se muestra «Sin datos». Los sondeos públicos parten de este VPS; no sustituyen un monitor externo independiente. El historial comienza al activar esta versión y se conserva 30 días.'), grid)
+  }
+  function annotationForm(resource, values = {}) {
+    const form = node('form', 'form'), owner = input('text', 'owner', values.owner || ''), note = input('textarea', 'note', values.note || ''); owner.maxLength = 100; note.maxLength = 2000
+    form.append(field('Responsable', owner), field('Nota de seguimiento', note)); const save = node('button', 'btn', 'Guardar seguimiento'); save.type = 'submit'; form.append(save, node('p', 'muted small', 'No incluyas contraseñas, tokens ni información médica en las notas.'))
+    form.addEventListener('submit', e => { e.preventDefault(); void run(async () => { await ops.annotate(resource, { owner: owner.value, note: note.value }); flash('Seguimiento guardado'); close() }) }); return form
+  }
+  async function errors() {
+    const wrapper = panel('Errores de la app y la API'), tools = node('div', 'view-toolbar'), all = input('checkbox', 'all'), search = input('search', 'search'); search.placeholder = 'Buscar mensaje, ruta o versión'; search.setAttribute('aria-label', 'Buscar errores'); tools.append(field('Incluir resueltos', all), search, reload(load)); const results = node('div'); wrapper.append(tools, results); view.replaceChildren(wrapper)
+    let rows = [], annotations = [], generation = 0
+    const render = () => {
+      const q = search.value.toLowerCase(), filtered = rows.filter(r => `${r.message} ${r.path} ${r.release}`.toLowerCase().includes(q))
+      results.replaceChildren(filtered.length ? table(['Error', 'Apariciones', 'Última vez', 'Estado', 'Responsable', 'Acciones'], filtered.map(r => {
+        const title = node('div'); title.append(node('strong', '', r.message), node('div', 'muted small', `${r.source} · ${r.path || 'Sin ruta'} · ${r.release || 'Sin versión'}`))
+        return [title, r.count, date(r.lastSeenAt), status(r.resolvedAt ? 'RESOLVED' : 'OPEN'), annotations.find(a => a.resource === 'error:' + r.id)?.owner || 'Sin asignar', button('Ver detalle', () => drawer('Detalle de error', async () => {
+          const body = node('div', 'stack'); body.append(details([['Mensaje', r.message], ['Primera aparición', date(r.firstSeenAt)], ['Última aparición', date(r.lastSeenAt)], ['Frecuencia', r.count], ['Versión', r.release], ['Ruta', r.path]]))
+          if (r.stack) { const stack = node('details'), summary = node('summary', '', 'Ver detalle técnico saneado'); stack.append(summary, node('pre', 'error-stack', r.stack)); body.append(stack) }
+          body.append(annotationForm('error:' + r.id, annotations.find(a => a.resource === 'error:' + r.id)))
+          if (!r.resolvedAt) body.append(button('Marcar resuelto', safe(async () => { if (!window.confirm('¿Marcar este error como resuelto? Si vuelve a ocurrir se reabrirá.')) return; await ops.resolveError(r.id); close(); await load(); flash('Error marcado como resuelto') })))
+          return body
+        }))]
+      })) : empty('No hay errores para estos filtros.'))
+    }
+    async function load() { const current = ++generation; const data = await Promise.all([ops.errors(all.checked), ops.annotations()]); if (current !== generation || !wrapper.isConnected) return; [rows, annotations] = data; render() }
+    search.addEventListener('input', render); all.addEventListener('change', () => void load().catch(onError)); await load()
+  }
+  function ticketForm(prefill = {}) {
+    return drawer('Nuevo registro de atención', async () => {
+      const form = node('form', 'form'), title = input('text', 'title', prefill.title || ''), description = input('textarea', 'description'), owner = input('text', 'owner'), dueAt = input('datetime-local', 'dueAt'), reference = input('text', 'reference', prefill.reference || ''), kind = select('kind', Object.entries(KIND), prefill.kind || 'TASK'), priority = select('priority', Object.entries(PRIORITY), 'NORMAL')
+      title.required = true; title.maxLength = 160; description.maxLength = 4000; owner.maxLength = 100; reference.maxLength = 160
+      form.append(field('Título', title), field('Tipo', kind), field('Prioridad', priority), field('Responsable', owner), field('Vencimiento · hora de este dispositivo', dueAt), field('Referencia · ID de sede, solicitud o servicio', reference), field('Descripción', description), node('p', 'muted small', 'Usa referencias en lugar de copiar información personal. No incluyas secretos ni información médica.'))
+      const submit = node('button', 'btn', 'Crear registro'); submit.type = 'submit'; form.append(submit)
+      form.addEventListener('submit', e => { e.preventDefault(); void run(async () => { await ops.createTicket({ title: title.value, kind: kind.value, priority: priority.value, owner: owner.value, reference: reference.value, description: description.value, dueAt: dueAt.value ? new Date(dueAt.value).toISOString() : null }); close(); navigate('atencion'); flash('Registro creado') }) }); return form
+    })
+  }
+  async function ticketDetail(id, refresh) {
+    return drawer('Registro de atención', async () => {
+      const item = await ops.ticket(id), body = node('div', 'stack'), form = node('form', 'form'), owner = input('text', 'owner', item.owner), state = select('status', Object.entries(STATE).filter(([key]) => ['OPEN', 'IN_PROGRESS', 'RESOLVED'].includes(key)), item.status), priority = select('priority', Object.entries(PRIORITY), item.priority), dueAt = input('datetime-local', 'dueAt'), note = input('textarea', 'note')
+      owner.maxLength = 100; note.maxLength = 2000
+      if (item.dueAt) { const d = new Date(item.dueAt); dueAt.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
+      body.append(node('h3', '', item.title), node('p', '', item.description), details([['Tipo', KIND[item.kind]], ['Referencia', item.reference], ['Creado por', item.createdBy], ['Fecha · Chile', date(item.createdAt)]]))
+      form.append(field('Estado', state), field('Prioridad', priority), field('Responsable', owner), field('Vencimiento · hora de este dispositivo', dueAt), field('Nota / evidencia de resolución', note)); const submit = node('button', 'btn', 'Guardar cambios'); submit.type = 'submit'; form.append(submit)
+      form.addEventListener('submit', e => { e.preventDefault(); void run(async () => { await ops.updateTicket(id, { status: state.value, priority: priority.value, owner: owner.value, dueAt: dueAt.value ? new Date(dueAt.value).toISOString() : null, note: note.value }); close(); await refresh(); flash('Registro actualizado') }) }); body.append(form, node('h3', '', 'Cronología'))
+      for (const event of item.events) { const row = node('div', 'activity-row'); row.append(node('strong', '', event.action), node('small', 'muted', `${date(event.at)} · ${event.actor}`)); if (event.note) row.append(node('p', '', event.note)); body.append(row) } return body
+    })
+  }
+  async function tickets() {
+    const p = panel('Bandeja de atención', 'Incidencias, soporte, privacidad y tareas con responsable y evidencia de cierre.'), tools = node('div', 'history-filters'), search = input('search', 'q'), state = select('status', [['', 'Todos los estados'], ...['OPEN', 'IN_PROGRESS', 'RESOLVED'].map(k => [k, STATE[k]])]), kind = select('kind', [['', 'Todos los tipos'], ...Object.entries(KIND)]), results = node('div'), pager = node('div', 'pager')
+    search.placeholder = 'Título, responsable o referencia'; tools.append(field('Buscar', search), field('Estado', state), field('Tipo', kind), button('Nuevo registro', () => ticketForm(), 'btn')); p.append(tools, results, pager); view.replaceChildren(p)
+    let page = 1, data, generation = 0, debounce
+    async function load() {
+      const current = ++generation, rows = await ops.tickets({ page, q: search.value, status: state.value, kind: kind.value }); if (current !== generation || !p.isConnected) return; data = rows
+      results.replaceChildren(rows.items.length ? table(['Registro', 'Prioridad', 'Responsable', 'Vencimiento', 'Estado', 'Acciones'], rows.items.map(r => {
+        const title = node('div'); title.append(node('strong', '', r.title), node('small', 'muted', KIND[r.kind])); const due = node('span', r.dueAt && Date.parse(r.dueAt) < Date.now() && r.status !== 'RESOLVED' ? 'overdue' : '', date(r.dueAt))
+        return [title, PRIORITY[r.priority], r.owner || 'Sin asignar', due, status(r.status), button('Abrir', () => void ticketDetail(r.id, load))]
+      })) : empty('No hay registros para estos filtros.'))
+      const prev = button('Anterior', () => { page--; void load().catch(onError) }), next = button('Siguiente', () => { page++; void load().catch(onError) }); prev.disabled = page <= 1; next.disabled = page * rows.pageSize >= rows.total; pager.replaceChildren(prev, node('span', 'muted', `${rows.total} registros · Página ${page}`), next)
+    }
+    tools.append(button('Exportar página', safe(() => csv('tickets', ['Título', 'Tipo', 'Estado', 'Prioridad', 'Responsable', 'Vencimiento', 'Referencia'], (data?.items || []).map(r => [r.title, KIND[r.kind], STATE[r.status], PRIORITY[r.priority], r.owner, r.dueAt, r.reference])))))
+    for (const control of [state, kind]) control.addEventListener('change', () => { page = 1; void load().catch(onError) })
+    search.addEventListener('input', () => { page = 1; generation++; clearTimeout(debounce); debounce = setTimeout(() => void load().catch(onError), 300) }); await load()
+  }
+  async function backups() {
+    const data = await ops.telemetry(), top = node('div', 'view-toolbar'); top.append(node('p', 'muted', `Recopilación: ${date(data.generatedAt)}`), reload(backups))
+    if (!data.available) { view.replaceChildren(top, empty('No se pudo consultar la instrumentación de respaldos. No se da por válido ningún respaldo sin evidencia.')); return }
+    const p = panel('Respaldo de base de datos', data.backup.scope), files = data.backup.files, latest = files[0], events = data.backup.events, last = events.at(-1), stale = !latest || Date.now() - Date.parse(latest.at) > 36 * 3600000
+    p.append(status(data.stale ? 'UNKNOWN' : last?.status === 'FAILED' || stale ? 'FAILED' : last?.status === 'SUCCESS' ? 'SUCCESS' : 'UNKNOWN'), details([['Programación detectada', data.backup.scheduled ? 'Sí' : 'No detectada'], ['Último archivo', latest?.name], ['Fecha del archivo', date(latest?.at)], ['Tamaño', latest ? (latest.bytes / 1048576).toFixed(2) + ' MiB' : 'Sin evidencia'], ['SHA-256 del último archivo', latest?.sha256], ['Último resultado del proceso', last ? `${STATE[last.status]} · ${date(last.at)}` : 'Sin evidencia en el registro']]))
+    p.append(node('p', 'notice', 'El checksum identifica la copia local; no demuestra por sí solo su restauración ni la integridad de la copia externa. El resultado del proceso registra su subida externa. No se ofrecen descargas de respaldos desde este panel.'))
+    const restore = panel('Restauración de prueba', 'Las pruebas programadas restauran en un contenedor aislado y no escriben la base productiva.'), lastRestore = data.restore.events.at(-1), restoreOld = !lastRestore || Date.now() - Date.parse(lastRestore.at) > 35 * 86400000
+    restore.append(status(data.stale || !lastRestore ? 'UNKNOWN' : restoreOld ? 'DEGRADED' : lastRestore.status), details([['Programación detectada', data.restore.scheduled ? 'Sí' : 'No detectada'], ['Última comprobación', date(lastRestore?.at)], ['Resultado', lastRestore ? STATE[lastRestore.status] : 'Sin evidencia']]), button('Registrar revisión', () => ticketForm({ kind: 'TASK', title: 'Revisar recuperación y respaldos', reference: 'backup-dojirapp' })))
+    const columns = node('div', 'dashboard-columns'); columns.append(p, restore); const history = panel('Copias locales recientes'); history.append(files.length ? table(['Archivo cifrado', 'Fecha', 'Tamaño'], files.map(f => [f.name, date(f.at), (f.bytes / 1048576).toFixed(2) + ' MiB'])) : empty('No se encontraron copias locales en el directorio configurado.')); view.replaceChildren(top, columns, history)
+  }
+  async function finance() {
+    const p = panel('Comisiones de pagos', 'Consulta pagos reales de cuotas procesados por Mercado Pago. Las suscripciones de la plataforma se administran en Planes.'), tools = node('div', 'view-toolbar'), month = input('month', 'month'), results = node('div')
+    const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).format(new Date()); month.value = now
+    const exportBtn = button('Exportar período', safe(async () => { if (!data) return; await csv('finance', ['Sede', 'Concepto', 'Fecha', 'Estado', 'Bruto CLP', 'Comisión esperada CLP', 'Comisión cobrada CLP', 'Devuelta CLP'], data.items.map(i => [i.school, i.title, i.createdAt, i.status, i.gross, i.expected, i.charged, i.returned])) }))
+    tools.append(field('Período · Chile', month), reload(load), exportBtn, button('Ver planes', () => navigate('planes'))); p.append(tools, results); view.replaceChildren(p); let data, generation = 0
+    async function load() {
+      const current = ++generation, report = await ops.finance(month.value); if (current !== generation || !p.isConnected) return; data = report
+      const stats = node('div', 'summary-grid'); for (const [title, value] of [['Esperada', money(report.summary.expected)], ['Cobrada confirmada', money(report.summary.charged)], ['Devuelta confirmada', money(report.summary.returned)], ['Pagos sin confirmar', report.summary.unconfirmed]]) { const stat = node('div', 'summary-stat'); stat.append(node('span', 'muted', title), node('strong', '', value)); stats.append(stat) }
+      results.replaceChildren(stats, report.items.length ? table(['Sede / pago', 'Estado', 'Bruto', 'Comisión esperada', 'Comisión cobrada', 'Última consulta', 'Acciones'], report.items.map(i => [i.school + ' · ' + i.title, String(i.status), money(i.gross), money(i.expected), money(i.charged), date(i.observedAt), button('Consultar proveedor', safe(async () => { await ops.refreshPayment(i.id); await load(); flash('Estado consultado al proveedor') }))])) : empty('No hay pagos reales de cuotas para este período.'))
+    }
+    month.addEventListener('change', () => void load().catch(onError)); await load()
+  }
+  async function security() {
+    const [data, summary] = await Promise.all([ops.sessions(), ops.registrySummary()]), p = panel('Sesiones activas', data.scope), tools = node('div', 'view-toolbar'); tools.append(node('p', 'muted', `${data.items.length} sesiones`), reload(security)); p.append(tools)
+    p.append(table(['Cuenta', 'Inicio', 'Última actividad', 'Expira', 'Acciones'], data.items.map(s => [s.user.name || s.user.email, date(s.createdAt), date(s.lastAt), date(s.expiresAt), button(s.current ? 'Cerrar mi sesión' : 'Revocar sesión', safe(async () => { if (!window.confirm(s.current ? '¿Cerrar tu sesión actual?' : '¿Revocar esta sesión y su acceso SSO?')) return; const r = await ops.revokeSession(s.id); if (r.current) { window.location.replace('/'); return } await security(); flash('Sesión revocada') }))])))
+    const policy = panel('Acceso y protección', 'El acceso a este centro continúa restringido a administradores de Dojirapp.'); policy.append(details([['Administradores sin MFA', summary.adminsWithoutMfa], ['Sesión', 'Cookie segura y HttpOnly; 15 minutos de inactividad y máximo de 2 horas'], ['Credenciales', 'Los tokens permanecen en el servidor'], ['Cambios', 'Origen verificado y auditoría antes de cada escritura'], ['Delegación', 'Los perfiles de alumno/sensei no conceden acceso a este mantenedor']]), node('p', 'notice', 'La activación de MFA se realiza desde la seguridad de la cuenta en Dojirapp. No se modifica automáticamente tu contraseña ni se fuerza MFA sin configurar recuperación. Las sesiones del gateway se invalidan al reiniciarlo.'))
+    view.replaceChildren(p, policy)
+  }
+  async function quality() {
+    const [data, dojos] = await Promise.all([ops.registrySummary(), ops.dojos()]), p = panel('Diagnóstico de registros', 'Las observaciones requieren revisión; no producen fusiones ni eliminaciones automáticas.')
+    const rows = [['Cuentas sin sede · excluye administradores', data.unassigned, button('Revisar cuentas', () => navigate('usuarios'))], ['Administradores sin MFA', data.adminsWithoutMfa, button('Revisar seguridad', () => navigate('seguridad'))], ['Sedes sin sensei registrado · excluye demo', data.schools.filter(d => !d.systemDemo && d.withoutProfessor).length, button('Revisar sedes', () => navigate('sedes'))]]
+    p.append(table(['Comprobación', 'Cantidad', 'Acciones'], rows))
+    const normal = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''), groups = new Map()
+    for (const d of dojos) { const key = normal(d.name); groups.set(key, [...(groups.get(key) || []), d]) }
+    const duplicates = [...groups.values()].filter(g => g.length > 1), dupPanel = panel('Posibles nombres duplicados de sedes')
+    dupPanel.append(duplicates.length ? table(['Nombre normalizado', 'Sedes para revisar'], duplicates.map(g => [g[0].name, g.map(x => x.name).join(' · ')])) : empty('No se encontraron nombres de sede exactamente equivalentes al normalizar espacios, signos y tildes.'))
+    const demo = panel('Datos de demostración y cobertura', 'Las identidades demo reservadas se excluyen de la búsqueda operativa y del conteo de cuentas de este resumen.'); demo.append(details([['Sedes del sistema demo', data.schools.filter(d => d.systemDemo).map(d => d.name).join(', ') || 'Ninguna'], ['Cuentas sin sede', 'Son una observación de relación, no una autorización para eliminarlas'], ['Archivos históricos', 'No se reconstruyen registros anteriores a su instrumentación']]))
+    view.replaceChildren(p, dupPanel, demo)
+  }
+  async function integrations() {
+    const [data, operation] = await Promise.all([ops.telemetry(), ops.operationSummary()]), p = panel('Instrumentación e infraestructura'), tools = node('div', 'view-toolbar'); tools.append(node('p', 'muted', `Recopilación: ${date(data.generatedAt)}`), reload(integrations)); p.append(tools)
+    if (data.available) {
+      const infra = data.infrastructure, disk = Math.round(infra.diskUsedBytes / infra.diskTotalBytes * 100), memory = infra.memoryTotalBytes ? Math.round((1 - infra.memoryAvailableBytes / infra.memoryTotalBytes) * 100) : null
+      p.append(status(data.stale ? 'UNKNOWN' : 'SUCCESS'), details([['Disco del servidor', disk + '% utilizado'], ['Memoria del servidor', memory == null ? 'No disponible' : memory + '% utilizada']]), table(['Servicio', 'Proceso', 'Healthcheck'], infra.containers.map(c => [c.service, c.state, c.health || 'No definido'])) )
+    } else p.append(empty('No se pudo obtener el estado del servidor.'))
+    const scope = panel('Cobertura de integraciones', 'Solo se muestran resultados con una fuente verificable.'); scope.append(table(['Componente', 'Cobertura', 'Acciones'], [['Base / API / sitios', 'Sondeos automáticos e historial de 30 días', button('Ver monitor', () => navigate('monitoreo'))], ['Pagos', 'Consulta al proveedor y comisiones registradas', button('Ver finanzas', () => navigate('finanzas'))], ['Respaldos', 'Copia cifrada, registro de subida externa y prueba de restauración', button('Ver evidencia', () => navigate('respaldos'))], ['Correos y otros procesos', 'Sin bandeja unificada de entregas; registrar seguimiento operativo', button('Registrar tarea', () => ticketForm({ kind: 'TASK', title: 'Revisar integración' }))]]))
+    p.append(node('p', 'muted', `${operation.tickets.open} registros operativos abiertos.`)); view.replaceChildren(p, scope)
+  }
+  async function releases() {
+    const data = await ops.telemetry(), p = panel('Versión observada', 'Metadatos de lectura del servicio desplegado.'); p.append(details([['API de Dojirapp', data.release?.api || 'Sin versión informada'], ['Recopilación', date(data.generatedAt)], ['Vigencia de la instrumentación', data.stale ? 'Revisar: no reciente' : 'Reciente']])); const tasks = panel('Mantenimiento y cambios', 'Registra una intervención con responsable, fecha y evidencia.'); tasks.append(button('Registrar mantenimiento', () => ticketForm({ kind: 'TASK', title: 'Mantenimiento de servicio', reference: 'release:' + (data.release?.api || 'sin-version') }), 'btn'), button('Consultar cronología', () => navigate('atencion')), node('p', 'notice', 'El panel no ejecuta despliegues, reinicios ni restauraciones productivas. Las tareas registran su seguimiento y no sustituyen las herramientas de despliegue.')); view.replaceChildren(p, tasks)
+  }
+  async function reports() {
+    const p = panel('Informes y exportaciones', 'Las descargas usan los filtros y las columnas visibles. Cada exportación queda registrada en el historial.'), rows = [['Cuentas', 'Exportar la página filtrada de cuentas operativas', 'usuarios'], ['Sedes', 'Sedes, estilo, organización y cantidad de integrantes', 'sedes'], ['Comisiones', 'Pagos reales del período seleccionado', 'finanzas'], ['Atención', 'Página filtrada de incidencias, soporte y tareas', 'atencion'], ['Disponibilidad', 'Resultados de los servicios de las últimas 24 horas', 'monitoreo']]
+    p.append(table(['Informe', 'Alcance', 'Abrir'], rows.map(([name, desc, tab]) => [name, desc, button('Abrir módulo', () => navigate(tab))])))
+    p.append(button('Exportar disponibilidad', safe(async () => { const data = await ops.monitor(); await csv('monitor', ['Servicio', 'Estado', 'Muestras 24h', 'Disponibilidad observada % 24h', 'Tiempo medio ms 24h', 'Última muestra'], data.services.map(s => [s.name, STATE[s.state], s.samples, s.uptime, s.meanMs, s.last ? new Date(s.last.at).toISOString() : ''])) }))); view.replaceChildren(p)
+  }
+  async function contents() {
+    await loadBase(); const base = cache(), p = panel('Contenidos de Dojirapp', 'Material de las sedes; los portales de noticias de OIKKA e Isshin conservan sus paneles con acceso SSO.'), records = await ops.contents(), search = input('search', 'q'), results = node('div'); search.placeholder = 'Buscar título, tipo o sede'; search.setAttribute('aria-label', 'Buscar contenidos'); p.append(search, results)
+    const render = () => { const q = search.value.toLowerCase(), filtered = records.filter(r => `${r.title} ${r.type} ${r.dojo?.name}`.toLowerCase().includes(q)); results.replaceChildren(filtered.length ? table(['Título', 'Tipo', 'Sede / alcance', 'Visibilidad'], filtered.map(r => [r.title, r.type, r.dojo?.name || 'Catálogo compartido', r.staffOnly ? 'Equipo' : 'Según grado y permisos'])) : empty('No hay contenidos para esta búsqueda.')) }; search.addEventListener('input', render); render()
+    const create = panel('Agregar material'), form = node('form', 'form'), dojo = select('dojoId', [['', 'Selecciona una sede'], ...base.dojos.map(d => [d.id, d.name])]), type = select('type', [['TEXT', 'Texto'], ['LINK', 'Enlace'], ['VIDEO', 'Video'], ['PDF', 'PDF']], 'TEXT'), title = input('text', 'title'), url = input('url', 'url'), body = input('textarea', 'body'), staff = input('checkbox', 'staffOnly'); title.required = dojo.required = true
+    form.append(field('Sede', dojo), field('Tipo', type), field('Título', title), field('URL · PDF, enlace o video', url), field('Texto', body), field('Solo equipo docente', staff)); const submit = node('button', 'btn', 'Crear material'); submit.type = 'submit'; form.append(submit)
+    form.addEventListener('submit', e => { e.preventDefault(); void run(async () => { if (!dojo.value) throw Error('Selecciona una sede'); if (type.value !== 'TEXT' && !url.value) throw Error('Ingresa una URL válida'); if (url.value && !/^https?:\/\//i.test(url.value)) throw Error('Usa una URL HTTP o HTTPS'); await ops.createContent(dojo.value, { type: type.value, title: title.value.trim(), body: body.value || undefined, url: url.value || undefined, staffOnly: staff.checked }); await contents(); flash('Material creado') }) }); create.append(form); view.replaceChildren(p, create)
+  }
+  async function userRecord(user) {
+    return drawer('Ficha de cuenta', async () => {
+      const r = await ops.registryUser(user.id), body = node('div', 'stack'); body.append(node('h3', '', r.name), details([['Correo', r.email], ['Perfil', ROLE[r.role] || r.role], ['Identificador', r.id], ['Creación', date(r.createdAt)], ['MFA', r.mfaEnabled ? 'Activado' : 'No activado'], ['Asistencias registradas', r._count?.attendances ?? 0], ['Materiales creados', r._count?.contentsCreated ?? 0]]))
+      body.append(node('h3', '', 'Sedes y grados'), r.dojoMemberships.length ? table(['Sede', 'Rol', 'Grado'], r.dojoMemberships.map(m => [m.dojo?.name, ROLE[m.role] || m.role, r.studentGrades.find(g => g.dojoId === m.dojoId)?.grade?.name || 'No aplica / sin grado'])) : empty('Esta cuenta no tiene sedes asignadas.'))
+      body.append(button('Registrar seguimiento', () => ticketForm({ kind: 'SUPPORT', title: 'Seguimiento de cuenta', reference: r.id }))); return body
+    })
+  }
+  async function dojoRecord(r) {
+    return drawer('Ficha de sede', async () => {
+      const body = node('div', 'stack'); body.append(node('h3', '', r.name), details([['Identificador', r.id], ['Slug', r.slug], ['Estilo', r.style?.name], ['Organización', r.organization?.name], ['Plan', r.subscription?.plan?.name], ['Integrantes', r._count?.memberships ?? 0], ['Entorno demo del sistema', r.slug === 'demo-kaizen' ? 'Sí' : 'No']]), button('Registrar seguimiento', () => ticketForm({ kind: 'SUPPORT', title: 'Seguimiento de sede', reference: r.id }))); return body
+    })
+  }
+  async function privacyRecord(r) {
+    return drawer('Seguimiento de privacidad', async () => {
+      const annotations = await ops.annotations(), body = node('div', 'stack'); body.append(details([['Solicitante', r.name], ['Referencia', r.id], ['Tipo', r.kind], ['Estado', r.status], ['Creación', date(r.createdAt)], ['Detalle', r.detail]]), annotationForm('privacy:' + r.id, annotations.find(a => a.resource === 'privacy:' + r.id)), button('Crear tarea con plazo', () => ticketForm({ kind: 'PRIVACY', title: 'Atender solicitud de privacidad', reference: r.id }))); return body
+    })
+  }
+  return { overview, monitor, errors, tickets, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
+}

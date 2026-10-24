@@ -46,6 +46,9 @@
 		format filter {
 			request>uri query {
 				replace token REDACTED
+				replace password REDACTED
+				replace email REDACTED
+				replace code REDACTED
 			}
 			request>headers>Referer delete
 		}
@@ -94,28 +97,20 @@ TXT 200
 	reverse_proxy dojirapp-web:80
 }
 
-# Ops console: every path (UI + probes) requires maintainer basic auth.
-# Admin API is NOT proxied here — the SPA calls Dojirapp's /api origin (avoids Basic vs Bearer clash).
+# One login for the maintainer console. The gateway authenticates every data request.
 (mantenedor_site) {
 	import security_headers
-	header X-Robots-Tag "noindex, nofollow"
-	basic_auth {
-		{$MAINTAINER_USER} {$MAINTAINER_PASSWORD_HASH}
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Cache-Control "no-store"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self' https://oikkaisshinryuchile.com https://isshinryutemuco.cl; frame-ancestors 'none'; object-src 'none'"
 	}
-	handle_path /probe/dojirapp/* {
-		reverse_proxy dojirapp-api:3000 {
-			header_up X-Health-Token {$HEALTH_PROBE_TOKEN}
-		}
-	}
-	handle_path /probe/oikka/* {
-		reverse_proxy oikka-web:3002
-	}
-	handle_path /probe/isshin/* {
-		reverse_proxy isshin:3001
-	}
-	handle {
-		root * /srv/mantenedor
-		file_server
+	@internal path /internal/* /healthz
+	respond @internal 404
+	reverse_proxy mantenedor-gateway:3010 {
+		import real_ip
+		header_up -Authorization
 	}
 }
 

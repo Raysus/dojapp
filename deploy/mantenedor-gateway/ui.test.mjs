@@ -1,0 +1,194 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { readFile } from 'node:fs/promises'
+const require = createRequire(new URL('../../frontend/package.json', import.meta.url))
+const { JSDOM } = require('jsdom')
+const tick = () => new Promise(resolve => setImmediate(resolve))
+
+async function setup(t, overrides = {}) {
+  const html = await readFile(new URL('../mantenedor/index.html', import.meta.url), 'utf8')
+  const dom = new JSDOM(html, { url: 'https://mantenedor.dojirapp.cl/app', runScripts: 'outside-only', pretendToBeVisual: true })
+  t.after(() => dom.window.close())
+  const w = dom.window
+  w.HTMLElement.prototype.scrollIntoView = () => {}
+  if (w.HTMLDialogElement) { w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }; w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') } }
+  w.confirm = () => true
+  w.setInterval = () => 0
+  const users = [{ id: 'admin', name: 'Admin Test', email: 'admin@test.cl', role: 'ADMIN' }, { id: 'guardian', name: 'Apoderado Test', email: 'guardian@test.cl', role: 'GUARDIAN' }]
+  const ops = {
+    registryUsers: async ({ page = 1, pageSize = 10, q = '', role } = {}) => { const values = await ops.users(); const rows = values.filter(u => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.role === role)); return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, pageSize } },
+    registryUser: async id => ({ ...(await ops.users()).find(u => u.id === id), dojoMemberships: [], studentGrades: [], mfaEnabled: false, _count: {} }),
+    registrySummary: async () => ({ users: 2, dojos: 1, unassigned: 1, adminsWithoutMfa: 1, unresolvedErrors: 0, privacy: 0, schools: [] }),
+    monitor: async () => ({ services: [], generatedAt: new Date().toISOString() }),
+    operationSummary: async () => ({ tickets: { open: 0, overdue: 0 }, monitor: { services: [] } }),
+    telemetry: async () => ({ available: false, stale: true }),
+    tickets: async () => ({ items: [], total: 0, page: 1, pageSize: 30 }),
+    sessions: async () => ({ items: [], scope: 'Sesiones del mantenedor' }),
+    annotations: async () => [], errors: async () => [],
+    finance: async () => ({ items: [], summary: { expected: 0, charged: 0, returned: 0, unconfirmed: 0 } }),
+    contents: async () => [],
+    history: async () => ({ items: [], next: null }),
+    users: async () => users,
+    dojos: async () => [{ id: 'dojo', name: 'Sede Test', styleId: 'style' }],
+    styles: async () => [{ id: 'style', name: 'Estilo Test' }],
+    organizations: async () => [], meta: async () => ({ appProfiles: [], dojoProfiles: [] }),
+    grades: async () => [{ id: 'grade', name: 'Inicial', order: 1 }],
+    plans: async () => [], billingDojos: async () => [], inquiries: async () => [], privacyRequests: async () => [],
+    ...overrides,
+  }
+  w.__ops = ops
+  let source = await readFile(new URL('../mantenedor/ops.js', import.meta.url), 'utf8')
+  source = source.replace(/^import .*\n/gm, '')
+  const bootstrap = `const ops = window.__ops; const readSession = () => ({email:'admin@test.cl',name:'Admin Test',role:'ADMIN'}); const loadSession=async()=>readSession();const clearTokens=()=>{}; const logout=async()=>{}; const setViewSignal=()=>{};const mountSites=()=>async()=>{};`
+  const workspace = (await readFile(new URL('../mantenedor/workspace.js', import.meta.url), 'utf8')).replace('export function createWorkspace', 'function createWorkspace')
+  await w.eval(`(async()=>{ ${bootstrap}\nconst createWorkspace=(()=>{${workspace};return createWorkspace})();\n${source}\n})()`)
+  const clickTab = async label => {
+    [...w.document.querySelectorAll('#nav button')].find(button => button.textContent === label).click()
+    await tick(); await tick()
+  }
+  return { w, ops, clickTab, doc: w.document }
+}
+
+test('all operations center sections render and navigation preserves the URL', async t => {
+  const f = await setup(t)
+  for (const label of ['Inicio', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
+    await f.clickTab(label)
+    assert.equal(f.doc.querySelector('#section-title').textContent, label)
+    assert.ok(f.doc.querySelector('#view').children.length > 0)
+    assert.equal(f.doc.querySelector('.error-state'), null, label)
+    assert.ok(f.w.location.search.includes('tab='))
+  }
+})
+
+test('search empty state, Guardian role and usable initial grade', async t => {
+  const f = await setup(t); await f.clickTab('Usuarios')
+  const forms = f.doc.querySelectorAll('#view form')
+  assert.ok([...forms[0].elements.role.options].some(option => option.value === 'GUARDIAN'))
+  assert.equal(forms[0].elements.password.required, true)
+  assert.equal(forms[1].querySelector('button').disabled, true)
+  forms[1].elements.userId.value = 'guardian'
+  forms[1].elements.userId.dispatchEvent(new f.w.Event('change'))
+  forms[1].elements.dojoId.value = 'dojo'
+  forms[1].elements.dojoId.dispatchEvent(new f.w.Event('change'))
+  await tick(); await tick()
+  assert.equal(forms[1].elements.gradeId.value, 'grade')
+  assert.equal(forms[1].querySelector('button').disabled, false)
+  const search = f.doc.querySelector('.search')
+  search.value = 'does-not-exist'; search.dispatchEvent(new f.w.Event('input'))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.ok(f.doc.querySelector('.empty-state'))
+  assert.match(f.doc.querySelector('#account-results').textContent, /0 cuentas/)
+})
+
+test('failed section requests display retry instead of blank UI', async t => {
+  const f = await setup(t, { users: async () => { throw Error('Conexión temporalmente no disponible') } })
+  await f.clickTab('Usuarios')
+  assert.match(f.doc.querySelector('.error-state').textContent, /Volver a intentar/)
+  assert.match(f.doc.querySelector('.error-state').textContent, /Conexión/)
+})
+
+test('duplicate submits create only one request and buttons recover', async t => {
+  let calls = 0, finish
+  const f = await setup(t, { createUser: () => { calls++; return new Promise(resolve => { finish = resolve }) } })
+  await f.clickTab('Usuarios')
+  const form = f.doc.querySelector('#view form')
+  form.elements.name.value = 'Test'; form.elements.email.value = 'test@example.cl'; form.elements.password.value = 'temporary-test-only'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  assert.equal(calls, 1)
+  assert.equal(f.doc.querySelector('#nav button').disabled, true)
+  finish(); await tick(); await tick()
+  assert.equal(f.doc.querySelector('#nav button').disabled, false)
+})
+
+test('self deletion is blocked without sending delete request', async t => {
+  let deletes = 0
+  const f = await setup(t, { deleteUser: async () => { deletes++ } }); await f.clickTab('Usuarios')
+  const row = f.doc.querySelector('tbody tr')
+  ;[...row.querySelectorAll('button')].find(button => button.textContent === 'Borrar').click()
+  await tick()
+  assert.equal(deletes, 0)
+  assert.match(f.doc.querySelector('#flash').textContent, /propia cuenta/)
+})
+
+test('existing schools and organizations can be edited through update endpoints', async t => {
+  const updates = []
+  const f = await setup(t, {
+    organizations: async () => [{ id: 'org', name: 'Org Test', slug: 'org-test' }],
+    updateDojo: async (id, body) => { updates.push({ type: 'dojo', id, body }) },
+    updateOrganization: async (id, body) => { updates.push({ type: 'org', id, body }) },
+  })
+  await f.clickTab('Sedes')
+  let panels = f.doc.querySelectorAll('#view .split > .panel')
+  panels[0].querySelector('tbody button').click()
+  let form = panels[0].querySelector('form')
+  assert.equal(form.elements.id.value, 'dojo')
+  form.elements.name.value = 'Sede actualizada'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  await tick(); await tick()
+  assert.equal(updates[0].type, 'dojo')
+  assert.equal(updates[0].body.name, 'Sede actualizada')
+  panels = f.doc.querySelectorAll('#view .split > .panel')
+  panels[1].querySelector('tbody button').click()
+  form = panels[1].querySelector('form')
+  assert.equal(form.elements.id.value, 'org')
+  form.elements.name.value = 'Org actualizada'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  await tick(); await tick()
+  assert.equal(updates[1].type, 'org')
+})
+
+test('style and grade edits preserve IDs and call update instead of create', async t => {
+  const updates = []
+  const f = await setup(t, { updateStyle: async (id, body) => updates.push({ type: 'style', id, body }), updateGrade: async (id, body) => updates.push({ type: 'grade', id, body }) })
+  await f.clickTab('Estilos y grados')
+  ;[...f.doc.querySelectorAll('.chips button')].find(b => b.textContent === 'Editar').click()
+  let form = f.doc.querySelector('#view form')
+  assert.equal(form.elements.id.value, 'style')
+  form.elements.name.value = 'Estilo actualizado'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  await tick(); await tick()
+  const gradePanel = f.doc.querySelectorAll('#view .split > .panel')[1]
+  ;[...gradePanel.querySelectorAll('tbody button')].find(b => b.textContent === 'Editar').click()
+  form = gradePanel.querySelector('form')
+  assert.equal(form.elements.id.value, 'grade')
+  form.elements.order.value = '2'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true }))
+  await tick(); await tick()
+  assert.equal(updates[0].id, 'style')
+  assert.equal(updates[1].id, 'grade')
+  assert.equal(updates[1].body.order, 2)
+})
+
+test('pagination shows remaining accounts and searching resets the page', async t => {
+  const users = Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: `Persona ${i}`, email: `persona${i}@test.cl`, role: 'STUDENT' }))
+  const f = await setup(t, { users: async () => users }); await f.clickTab('Usuarios')
+  assert.equal(f.doc.querySelectorAll('.table-wrap tbody tr').length, 10)
+  const next = [...f.doc.querySelectorAll('.pager button')].find(b => b.textContent === 'Siguiente')
+  next.click()
+  await tick(); await tick()
+  assert.equal(f.doc.querySelectorAll('.table-wrap tbody tr').length, 2)
+  const search = f.doc.querySelector('.search'); search.value = 'persona0@test.cl'; search.dispatchEvent(new f.w.Event('input'))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.equal(f.doc.querySelectorAll('.table-wrap tbody tr').length, 1)
+  assert.equal(f.doc.querySelector('.pager').hidden, true)
+})
+
+test('history filters and cursor append work and actor content is rendered as text', async t => {
+  const calls = []
+  const event = { id: 2, createdAt: '2026-10-22T12:00:00Z', actorName: '<img src=x>', actorEmail: 'qa@test.cl', action: 'Crear', resource: 'Usuarios', outcome: 'SUCCESS' }
+  const f = await setup(t, { history: async params => { calls.push(params); return { items: [{ ...event, id: params.before ? 1 : 2 }], next: params.before ? null : 2 } } })
+  await f.clickTab('Historial')
+  assert.equal(f.doc.querySelectorAll('#view tbody tr').length, 1)
+  assert.equal(f.doc.querySelector('#view img'), null)
+  ;[...f.doc.querySelectorAll('#view button')].find(b => b.textContent === 'Cargar anteriores').click()
+  await tick(); await tick()
+  assert.equal(f.doc.querySelectorAll('#view tbody tr').length, 2)
+  assert.ok(calls.some(params => params.before === 2))
+  const filter = f.doc.querySelector('[name="resource"]')
+  filter.value = 'Usuarios'; filter.dispatchEvent(new f.w.Event('change'))
+  await tick(); await tick()
+  assert.equal(calls.at(-1).resource, 'Usuarios')
+  assert.equal(f.doc.querySelectorAll('#view tbody tr').length, 1)
+})

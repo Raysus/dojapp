@@ -1,18 +1,33 @@
-import { clearTokens, login, ops, readSession } from './api.js'
-import { mountSites } from './sites.js'
+import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=8'
+import { mountSites } from './sites.js?v=8'
+import { createWorkspace } from './workspace.js?v=8'
 
 const TABS = [
-  { id: 'sitios', label: 'Sitios' },
-  { id: 'usuarios', label: 'Usuarios' },
-  { id: 'perfiles', label: 'Perfiles' },
-  { id: 'sedes', label: 'Sedes' },
-  { id: 'estilos', label: 'Estilos y grados' },
-  { id: 'planes', label: 'Planes' },
-  { id: 'privacidad', label: 'Privacidad' },
+  { id: 'inicio', label: 'Inicio', group: 'Operación' },
+  { id: 'atencion', label: 'Atención', group: 'Operación' },
+  { id: 'monitoreo', label: 'Monitoreo', group: 'Operación' },
+  { id: 'errores', label: 'Errores', group: 'Operación' },
+  { id: 'respaldos', label: 'Respaldos', group: 'Operación' },
+  { id: 'usuarios', label: 'Usuarios', group: 'Registros' },
+  { id: 'sedes', label: 'Sedes', group: 'Registros' },
+  { id: 'estilos', label: 'Estilos y grados', group: 'Registros' },
+  { id: 'calidad', label: 'Calidad de datos', group: 'Registros' },
+  { id: 'privacidad', label: 'Privacidad', group: 'Registros' },
+  { id: 'planes', label: 'Planes', group: 'Finanzas y sitios' },
+  { id: 'finanzas', label: 'Pagos y comisiones', group: 'Finanzas y sitios' },
+  { id: 'sitios', label: 'Sitios', group: 'Finanzas y sitios' },
+  { id: 'contenidos', label: 'Contenidos', group: 'Finanzas y sitios' },
+  { id: 'seguridad', label: 'Seguridad', group: 'Control' },
+  { id: 'perfiles', label: 'Perfiles', group: 'Control' },
+  { id: 'historial', label: 'Historial', group: 'Control' },
+  { id: 'integraciones', label: 'Integraciones', group: 'Control' },
+  { id: 'versiones', label: 'Versiones', group: 'Control' },
+  { id: 'informes', label: 'Informes', group: 'Control' },
 ]
 
 const ROLE_LABEL = {
-  ADMIN: 'Admin',
+  ADMIN: 'Administrador',
+  GUARDIAN: 'Apoderado',
   PROFESSOR: 'Sensei',
   STUDENT: 'Alumno',
   INSTRUCTOR: 'Instructor',
@@ -23,15 +38,24 @@ const flashEl = document.querySelector('#flash')
 const nav = document.querySelector('#nav')
 const sessionEl = document.querySelector('#session')
 const logoutBtn = document.querySelector('#logout')
-const loginBox = document.querySelector('#login')
 
-let tab = 'sitios'
+const initialTab = new URLSearchParams(window.location.search).get('tab')
+let tab = TABS.some(item => item.id === initialTab) ? initialTab : 'inicio'
 let cache = {
   users: [],
   dojos: [],
   styles: [],
   orgs: [],
   meta: null,
+}
+const workspace = createWorkspace({ view, ops, readSession, flash, run, loadBase, cache: () => cache, navigate, isCurrent: id => tab === id, getNavigation: () => navigationRequest })
+function navigate(next) {
+  if (!TABS.some(item => item.id === next)) return
+  tab = next
+  history.pushState({}, '', `/app?tab=${tab}`)
+  document.body.classList.remove('menu-open')
+  document.querySelector('#menu-toggle')?.setAttribute('aria-expanded', 'false')
+  void show()
 }
 
 function el(tag, className, text) {
@@ -45,10 +69,6 @@ function flash(message, kind = 'ok') {
   flashEl.hidden = !message
   flashEl.className = `flash ${kind}`
   flashEl.textContent = message || ''
-}
-
-function needsAdmin(id) {
-  return id !== 'sitios'
 }
 
 function field(labelText, input) {
@@ -83,31 +103,65 @@ function formData(form) {
   return Object.fromEntries(new FormData(form).entries())
 }
 
+let saving = false
 async function run(action) {
+  if (saving) return
+  saving = true
   flash('')
+  const buttons = [...document.querySelectorAll('#view button, #nav button')].map(button => [button, button.disabled])
+  buttons.forEach(([button]) => { button.disabled = true })
+  view.setAttribute('aria-busy', 'true')
   try {
     await action()
   } catch (err) {
-    flash(err instanceof Error ? err.message : 'No se pudo guardar', 'error')
+    if (err?.name !== 'AbortError') flash(err instanceof Error ? err.message : 'No se pudo guardar', 'error')
+  } finally {
+    saving = false
+    buttons.forEach(([button, disabled]) => { if (button.isConnected) button.disabled = disabled })
+    view.removeAttribute('aria-busy')
+  }
+}
+
+function addEditor(form, createLabel) {
+  const id = input('hidden', 'id')
+  form.prepend(id)
+  const submit = form.querySelector('button[type="submit"]')
+  const cancel = el('button', 'btn ghost', 'Cancelar edición')
+  cancel.type = 'button'
+  cancel.hidden = true
+  const reset = () => { form.reset(); id.value = ''; submit.textContent = createLabel; cancel.hidden = true }
+  cancel.addEventListener('click', reset)
+  form.append(cancel)
+  return {
+    reset,
+    fill(record) {
+      for (const control of form.elements) {
+        if (control.name && control.name in record) control.value = record[control.name] ?? ''
+      }
+      id.value = record.id
+      submit.textContent = 'Guardar cambios'
+      cancel.hidden = false
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      form.querySelector('input:not([type="hidden"])')?.focus({ preventScroll: true })
+    },
   }
 }
 
 function renderLogin() {
-  loginBox.hidden = false
   view.replaceChildren()
+  window.location.replace('/')
 }
 
 function renderNav() {
   const session = readSession()
   nav.replaceChildren()
-  TABS.forEach((item) => {
+  let group
+  if (session?.role === 'ADMIN') TABS.forEach((item) => {
+    if (group !== item.group) { nav.append(el('p', 'nav-group', item.group)); group = item.group }
     const btn = el('button', '', item.label)
     btn.type = 'button'
     if (item.id === tab) btn.setAttribute('aria-current', 'page')
-    btn.addEventListener('click', () => {
-      tab = item.id
-      void show()
-    })
+    btn.addEventListener('click', () => navigate(item.id))
     nav.append(btn)
   })
   if (session) {
@@ -120,7 +174,6 @@ function renderNav() {
 }
 
 async function viewSitios() {
-  loginBox.hidden = true
   const stamp = el('p', 'muted', 'Cargando…')
   stamp.id = 'stamp'
   const refresh = el('button', 'btn', 'Actualizar')
@@ -130,7 +183,10 @@ async function viewSitios() {
   const grid = el('section', 'grid')
   view.replaceChildren(tools, grid)
   const reload = mountSites(grid, stamp)
-  refresh.addEventListener('click', () => void reload())
+  refresh.addEventListener('click', async () => {
+    refresh.disabled = true
+    try { await reload() } finally { refresh.disabled = false }
+  })
 }
 
 async function loadBase() {
@@ -147,27 +203,53 @@ async function loadBase() {
 async function viewUsers() {
   await loadBase()
   const query = input('search', 'q')
+  query.setAttribute('aria-label', 'Buscar cuentas por nombre, correo o perfil')
   query.className = 'search'
   query.placeholder = 'Buscar por nombre o correo'
+  query.value = new URLSearchParams(location.search).get('q') || ''
+  const roleFilter = select('filterRole', [{ value: '', label: 'Todos los perfiles' }, ...Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))])
   const tableWrap = el('div', 'table-wrap')
   const form = buildUserForm()
   const assign = buildAssignForm()
   const left = el('div', 'panel')
-  left.append(el('h2', '', 'Cuentas'), query, tableWrap)
+  const resultCount = el('p', 'muted')
+  resultCount.id = 'account-results'
+  resultCount.setAttribute('aria-live', 'polite')
+  query.setAttribute('aria-describedby', 'account-results')
+  left.append(el('h2', '', 'Cuentas'), query, field('Perfil', roleFilter), resultCount, tableWrap)
   const right = el('div', 'stack')
   right.style.display = 'grid'
   right.style.gap = '1rem'
   right.append(form.panel, assign.panel)
-  const split = el('div', 'split')
+  const split = el('div', 'split accounts-layout')
+  right.classList.add('account-forms')
   split.append(left, right)
   view.replaceChildren(split)
 
+  let page = 1
+  const pageSize = 10
+  let items = [], total = 0, requestNumber = 0, searchTimer
+  const pager = el('div', 'pager')
+  const previous = el('button', 'btn ghost', 'Anterior')
+  const next = el('button', 'btn ghost', 'Siguiente')
+  previous.type = next.type = 'button'
+  const pageLabel = el('span', 'muted')
+  pager.append(previous, pageLabel, next)
+  left.append(pager)
   const renderTable = () => {
-    const q = query.value.trim().toLowerCase()
-    const rows = cache.users.filter(
-      (u) => !q || `${u.name} ${u.email} ${u.role}`.toLowerCase().includes(q),
-    )
+    const rows = items
+    const pages = Math.max(1, Math.ceil(total / pageSize))
+    previous.disabled = page <= 1
+    next.disabled = page >= pages
+    pager.hidden = total <= pageSize
+    pageLabel.textContent = `Página ${page} de ${pages}`
+    resultCount.textContent = `${total} cuentas encontradas · ${rows.length} en esta página`
+    if (!rows.length) {
+      tableWrap.replaceChildren(el('p', 'empty-state', 'No hay cuentas que coincidan con tu búsqueda.'))
+      return
+    }
     const table = document.createElement('table')
+    table.className = 'accounts-table'
     const head = document.createElement('thead')
     head.innerHTML = '<tr><th>Persona</th><th>Perfil</th><th>Sedes</th><th></th></tr>'
     const body = document.createElement('tbody')
@@ -182,7 +264,8 @@ async function viewUsers() {
         const chip = el('span', 'chip', `${m.dojo?.name || 'Sede'} · ${ROLE_LABEL[m.role] || m.role}`)
         const remove = el('button', 'btn ghost', '×')
         remove.type = 'button'
-        remove.title = 'Sacar de la sede'
+        remove.title = 'Quitar de la sede'
+        remove.setAttribute('aria-label', `Quitar a ${user.name} de ${m.dojo?.name || 'la sede'}`)
         remove.addEventListener('click', () =>
           run(async () => {
             if (!window.confirm(`¿Sacar a ${user.name} de ${m.dojo?.name}?`)) return
@@ -204,14 +287,17 @@ async function viewUsers() {
       del.type = 'button'
       del.addEventListener('click', () =>
         run(async () => {
-          if (!window.confirm(`¿Eliminar a ${user.name}?`)) return
+          if (user.email === readSession()?.email) throw new Error('No puedes eliminar tu propia cuenta desde esta sesión.')
+          if (!window.confirm(`¿Eliminar a ${user.name}? Esta acción no se puede deshacer.`)) return
           await ops.deleteUser(user.id)
           flash('Usuario eliminado')
           await viewUsers()
         }),
       )
       actions.append(el('div', 'row-actions'))
-      actions.firstChild.append(edit, del)
+      const record = el('button', 'btn ghost', 'Ver ficha'); record.type = 'button'; record.addEventListener('click', () => void workspace.userRecord(user))
+      actions.firstChild.append(record, edit, del)
+      ;[[person, 'Persona'], [role, 'Perfil'], [sedes, 'Sedes'], [actions, 'Acciones']].forEach(([cell, label]) => { cell.dataset.label = label })
       tr.append(person, role, sedes, actions)
       body.append(tr)
     })
@@ -219,25 +305,41 @@ async function viewUsers() {
     tableWrap.replaceChildren(table)
   }
 
-  query.addEventListener('input', renderTable)
-  renderTable()
+  async function load() {
+    const request = ++requestNumber
+    tableWrap.setAttribute('aria-busy', 'true'); previous.disabled = next.disabled = true
+    try {
+      const data = await ops.registryUsers({ q: query.value.trim(), ...(roleFilter.value ? { role: roleFilter.value } : {}), page, pageSize })
+      if (request !== requestNumber || !left.isConnected) return
+      items = data.items; total = data.total; renderTable()
+    } finally { if (request === requestNumber) tableWrap.removeAttribute('aria-busy') }
+  }
+  const reload = () => void load().catch(error => { if (error.name !== 'AbortError') { flash(error.message, 'error'); tableWrap.replaceChildren(el('p', 'empty-state', 'No se pudo consultar la página. Cambia el filtro para reintentar.')) } })
+  query.addEventListener('input', () => { page = 1; requestNumber++; clearTimeout(searchTimer); searchTimer = setTimeout(reload, 250) })
+  roleFilter.addEventListener('change', () => { page = 1; reload() })
+  previous.addEventListener('click', () => { page--; reload() })
+  next.addEventListener('click', () => { page++; reload() })
+  left.append(workspace.exportButton('users', ['Nombre', 'Correo', 'Perfil', 'Sedes'], () => items.map(u => [u.name, u.email, ROLE_LABEL[u.role] || u.role, (u.dojoMemberships || []).map(m => m.dojo?.name).join(' · ')])))
+  await load()
 }
 
 function buildUserForm() {
   const panel = el('div', 'panel')
-  const title = el('h2', '', 'Alta / edición')
+  const title = el('h2', '', 'Crear cuenta')
   const form = el('form', 'form')
   const id = input('hidden', 'id')
   const name = input('text', 'name', '', true)
   const email = input('email', 'email', '', true)
-  const password = input('password', 'password')
+  const password = input('password', 'password', '', true)
+  password.minLength = 6
   password.autocomplete = 'new-password'
   const role = select(
     'role',
     [
       { value: 'STUDENT', label: 'Alumno' },
       { value: 'PROFESSOR', label: 'Sensei' },
-      { value: 'ADMIN', label: 'Admin' },
+      { value: 'ADMIN', label: 'Administrador' },
+      { value: 'GUARDIAN', label: 'Apoderado' },
     ],
     'STUDENT',
   )
@@ -262,20 +364,26 @@ function buildUserForm() {
     name.value = user.name
     email.value = user.email
     password.value = ''
+    password.required = false
     role.value = user.role
-    title.textContent = 'Editar cuenta'
+    title.textContent = `Editar a ${user.name}`
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    name.focus({ preventScroll: true })
   }
   const reset = () => {
     form.reset()
     id.value = ''
-    title.textContent = 'Alta / edición'
+    password.required = true
+    title.textContent = 'Crear cuenta'
   }
   cancel.addEventListener('click', reset)
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const data = formData(form)
     void run(async () => {
-      const body = { name: data.name, email: data.email, role: data.role }
+      const body = { name: data.name.trim(), email: data.email.trim().toLowerCase(), role: data.role }
+      const current = cache.users.find(user => user.id === data.id)
+      if (current?.email === readSession()?.email && data.role !== 'ADMIN') throw new Error('No puedes quitarte el acceso de administrador desde esta sesión.')
       if (data.password) body.password = data.password
       if (data.id) {
         await ops.updateUser(data.id, body)
@@ -298,12 +406,27 @@ function buildAssignForm() {
   const form = el('form', 'form')
   const userId = select(
     'userId',
-    cache.users.map((u) => ({ value: u.id, label: `${u.name} · ${u.email}` })),
+    [{ value: '', label: 'Selecciona una cuenta' }, ...cache.users.map((u) => ({ value: u.id, label: `${u.name} · ${u.email}` }))],
   )
+  const userSearch = input('search', 'assignmentSearch'); userSearch.placeholder = 'Buscar en todas las cuentas'; userSearch.maxLength = 120
+  let userSearchTimer, userSearchRequest = 0
+  userSearch.addEventListener('input', () => {
+    clearTimeout(userSearchTimer); const request = ++userSearchRequest
+    userSearchTimer = setTimeout(async () => {
+      try {
+        const data = await ops.registryUsers({ q: userSearch.value.trim(), page: 1, pageSize: 50 })
+        if (request !== userSearchRequest || !form.isConnected) return
+        userId.replaceChildren(); const placeholder = el('option', '', data.total > 50 ? 'Refina tu búsqueda · primeras 50 cuentas' : 'Selecciona una cuenta'); placeholder.value = ''; placeholder.disabled = true; userId.append(placeholder)
+        data.items.forEach(u => { const option = el('option', '', `${u.name} · ${u.email}`); option.value = u.id; userId.append(option) }); userId.value = ''; updateAssignment()
+      } catch (error) { if (error.name !== 'AbortError') flash(error.message, 'error') }
+    }, 250)
+  })
   const dojoId = select(
     'dojoId',
-    cache.dojos.map((d) => ({ value: d.id, label: `${d.name} · ${d.style?.name || ''}` })),
+    [{ value: '', label: 'Selecciona una sede' }, ...cache.dojos.map((d) => ({ value: d.id, label: `${d.name} · ${d.style?.name || ''}` }))],
   )
+  userId.required = dojoId.required = true
+  userId.options[0].disabled = dojoId.options[0].disabled = true
   const dojoRole = select(
     'dojoRole',
     [
@@ -316,6 +439,7 @@ function buildAssignForm() {
   const gradeId = select('gradeId', [{ value: '', label: 'Grado inicial del estilo' }])
   const submit = el('button', 'btn', 'Asignar')
   form.append(
+    field('Buscar cuenta', userSearch),
     field('Usuario', userId),
     field('Sede', dojoId),
     field('Perfil en el dojo', dojoRole),
@@ -324,24 +448,40 @@ function buildAssignForm() {
   )
   panel.append(form)
 
+  let gradeRequest = 0
+  function updateAssignment() {
+    gradeId.closest('label').hidden = dojoRole.value !== 'STUDENT'
+    gradeId.required = dojoRole.value === 'STUDENT'
+    submit.disabled = !userId.value || !dojoId.value || (dojoRole.value === 'STUDENT' && !gradeId.value)
+  }
+  dojoRole.addEventListener('change', updateAssignment)
+  userId.addEventListener('change', updateAssignment)
   async function fillGrades() {
+    const request = ++gradeRequest
     const dojo = cache.dojos.find((d) => d.id === dojoId.value)
     gradeId.replaceChildren()
     const empty = document.createElement('option')
     empty.value = ''
     empty.textContent = 'Grado inicial del estilo'
     gradeId.append(empty)
-    if (!dojo?.styleId) return
+    submit.disabled = true
+    gradeId.disabled = true
+    if (!dojo?.styleId) { updateAssignment(); return }
     const grades = await ops.grades(dojo.styleId)
+    if (request !== gradeRequest) return
+    gradeId.replaceChildren()
+    gradeId.disabled = false
     grades.forEach((g) => {
       const o = document.createElement('option')
       o.value = g.id
       o.textContent = `${g.order}. ${g.name}`
       gradeId.append(o)
     })
+    if (!grades.length) { empty.textContent = 'Esta sede no tiene grados configurados'; gradeId.append(empty) }
+    updateAssignment()
   }
-  dojoId.addEventListener('change', () => void fillGrades())
-  void fillGrades()
+  dojoId.addEventListener('change', () => void fillGrades().catch(error => { if (error.name !== 'AbortError') flash(error.message, 'error') }))
+  void fillGrades().catch(error => { if (error.name !== 'AbortError') flash(error.message, 'error') })
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const data = formData(form)
@@ -360,7 +500,9 @@ async function viewProfiles() {
   const meta = cache.meta || (await ops.meta())
   cache.meta = meta
   const app = el('div', 'profile-grid')
-  meta.appProfiles.forEach((p) => {
+  const appProfiles = [...meta.appProfiles]
+  if (!appProfiles.some(profile => profile.id === 'GUARDIAN')) appProfiles.push({ id: 'GUARDIAN', name: 'Apoderado', blurb: 'Consulta las fichas, asistencia, pagos y actividades de sus hijos vinculados.' })
+  appProfiles.forEach((p) => {
     const card = el('article', 'panel')
     card.append(el('p', 'kicker', 'Perfil de la app'), el('h2', '', p.name), el('p', 'blurb', p.blurb))
     app.append(card)
@@ -394,16 +536,21 @@ async function viewSedes() {
     el('button', 'btn', 'Crear organización'),
   )
   orgForm.lastChild.type = 'submit'
+  const orgEditor = addEditor(orgForm, 'Crear organización')
   const orgList = el('div', 'table-wrap')
   const orgTable = document.createElement('table')
   const oh = document.createElement('thead')
-  oh.innerHTML = '<tr><th>Organización</th><th>Sedes</th></tr>'
+  oh.innerHTML = '<tr><th>Organización</th><th>Sedes</th><th>Acciones</th></tr>'
   const ob = document.createElement('tbody')
   cache.orgs.forEach((org) => {
     const tr = document.createElement('tr')
     const name = el('td')
     name.append(el('strong', '', org.name), el('div', 'muted', org.slug))
-    tr.append(name, el('td', '', String(org._count?.dojos ?? 0)))
+    const edit = el('button', 'btn ghost', 'Editar')
+    edit.type = 'button'
+    edit.addEventListener('click', () => orgEditor.fill(org))
+    const actions = el('td'); actions.append(edit)
+    tr.append(name, el('td', '', String(org._count?.dojos ?? 0)), actions)
     ob.append(tr)
   })
   orgTable.append(oh, ob)
@@ -412,12 +559,10 @@ async function viewSedes() {
     event.preventDefault()
     const data = formData(orgForm)
     void run(async () => {
-      await ops.createOrganization({
-        name: data.name,
-        slug: data.slug || undefined,
-        fullName: data.fullName || undefined,
-      })
-      flash('Organización creada')
+      const body = { name: data.name.trim(), slug: data.slug || undefined, fullName: data.fullName || undefined }
+      if (data.id) await ops.updateOrganization(data.id, body)
+      else await ops.createOrganization(body)
+      flash(data.id ? 'Organización actualizada' : 'Organización creada')
       await viewSedes()
     })
   })
@@ -425,6 +570,7 @@ async function viewSedes() {
 
   const dojoPanel = el('div', 'panel')
   dojoPanel.append(el('h2', '', 'Sedes'))
+  if (cache.dojos.length >= 200) dojoPanel.append(el('p', 'notice', 'Este catálogo muestra las primeras 200 sedes. El resumen operativo cuenta todas las sedes registradas.'))
   const dojoForm = el('form', 'form')
   dojoForm.append(
     field('Nombre', input('text', 'name', '', true)),
@@ -445,10 +591,11 @@ async function viewSedes() {
     el('button', 'btn', 'Crear sede'),
   )
   dojoForm.lastChild.type = 'submit'
+  const dojoEditor = addEditor(dojoForm, 'Crear sede')
   const list = el('div', 'table-wrap')
   const table = document.createElement('table')
   const th = document.createElement('thead')
-  th.innerHTML = '<tr><th>Sede</th><th>Estilo</th><th>Org</th><th>Plan</th><th>Lista</th></tr>'
+  th.innerHTML = '<tr><th>Sede</th><th>Estilo</th><th>Org</th><th>Plan</th><th>Integrantes</th><th>Acciones</th></tr>'
   const tb = document.createElement('tbody')
   cache.dojos.forEach((d) => {
     const tr = document.createElement('tr')
@@ -459,6 +606,11 @@ async function viewSedes() {
       el('td', '', d.subscription?.plan?.name || '—'),
       el('td', '', String(d._count?.memberships ?? 0)),
     )
+    const edit = el('button', 'btn ghost', 'Editar')
+    edit.type = 'button'
+    edit.addEventListener('click', () => dojoEditor.fill({ ...d, organizationId: d.organizationId || d.organization?.id || '' }))
+    const record = el('button', 'btn ghost', 'Ver ficha'); record.type = 'button'; record.addEventListener('click', () => void workspace.dojoRecord(d))
+    const actions = el('td'); actions.append(edit, record); tr.append(actions)
     tb.append(tr)
   })
   table.append(th, tb)
@@ -467,15 +619,27 @@ async function viewSedes() {
     event.preventDefault()
     const data = formData(dojoForm)
     void run(async () => {
-      const created = await ops.createDojo({ name: data.name, styleId: data.styleId })
-      if (data.organizationId) {
-        await ops.updateDojo(created.id, { organizationId: data.organizationId })
+      if (!data.styleId) throw new Error('Crea un estilo antes de crear una sede.')
+      const body = { name: data.name.trim(), styleId: data.styleId, organizationId: data.organizationId || null }
+      if (data.id) {
+        await ops.updateDojo(data.id, body)
+        flash('Sede actualizada')
+      } else {
+        const created = await ops.createDojo({ name: body.name, styleId: body.styleId })
+        if (data.organizationId) {
+          try { await ops.updateDojo(created.id, { organizationId: data.organizationId }) }
+          catch {
+            await viewSedes()
+            flash('La sede se creó, pero no se pudo asociar la organización. Usa Editar para completar la asociación.', 'error')
+            return
+          }
+        }
+        flash('Sede creada')
       }
-      flash('Sede creada')
       await viewSedes()
     })
   })
-  dojoPanel.append(dojoForm, list)
+  dojoPanel.append(dojoForm, list, workspace.exportButton('dojos', ['Sede', 'Estilo', 'Organización', 'Integrantes'], cache.dojos.map(d => [d.name, d.style?.name, d.organization?.name, d._count?.memberships ?? 0])))
 
   const split = el('div', 'split')
   split.append(dojoPanel, orgPanel)
@@ -493,6 +657,7 @@ async function viewEstilos() {
     el('button', 'btn', 'Crear estilo'),
   )
   styleForm.lastChild.type = 'submit'
+  const styleEditor = addEditor(styleForm, 'Crear estilo')
   const styleId = select(
     'currentStyle',
     cache.styles.map((s) => ({ value: s.id, label: `${s.name} · ${s._count?.grades ?? 0} grados` })),
@@ -502,23 +667,29 @@ async function viewEstilos() {
     const chip = el('span', 'chip', `${s.name} (${s._count?.dojos ?? 0} sedes)`)
     const del = el('button', 'btn ghost', '×')
     del.type = 'button'
+    del.setAttribute('aria-label', `Eliminar el estilo ${s.name}`)
     del.addEventListener('click', () =>
       run(async () => {
-        if (!window.confirm(`¿Borrar estilo ${s.name}?`)) return
+        if (!window.confirm(`¿Eliminar el estilo ${s.name}? Esta acción no se puede deshacer.`)) return
         await ops.deleteStyle(s.id)
         flash('Estilo eliminado')
         await viewEstilos()
       }),
     )
-    chip.append(' ', del)
+    const edit = el('button', 'btn ghost', 'Editar')
+    edit.type = 'button'
+    edit.addEventListener('click', () => styleEditor.fill(s))
+    chip.append(' ', edit, del)
     styleList.append(chip)
   })
   styleForm.addEventListener('submit', (event) => {
     event.preventDefault()
     const data = formData(styleForm)
     void run(async () => {
-      await ops.createStyle({ name: data.name, description: data.description || undefined })
-      flash('Estilo creado')
+      const body = { name: data.name.trim(), description: data.description || '' }
+      if (data.id) await ops.updateStyle(data.id, body)
+      else await ops.createStyle(body)
+      flash(data.id ? 'Estilo actualizado' : 'Estilo creado')
       await viewEstilos()
     })
   })
@@ -533,15 +704,21 @@ async function viewEstilos() {
     el('button', 'btn', 'Agregar grado'),
   )
   gradeForm.lastChild.type = 'submit'
+  const gradeEditor = addEditor(gradeForm, 'Agregar grado')
+  gradeForm.elements.order.min = '1'
+  gradeForm.elements.order.step = '1'
   const gradeTableWrap = el('div', 'table-wrap')
   gradePanel.append(gradeForm, gradeTableWrap)
 
+  let gradesRequest = 0
   async function renderGrades() {
+    const request = ++gradesRequest
     if (!styleId.value) {
       gradeTableWrap.replaceChildren(el('p', 'muted', 'Crea un estilo primero.'))
       return
     }
     const grades = await ops.grades(styleId.value)
+    if (request !== gradesRequest) return
     const table = document.createElement('table')
     const th = document.createElement('thead')
     th.innerHTML = '<tr><th>Orden</th><th>Grado</th><th></th></tr>'
@@ -559,7 +736,10 @@ async function viewEstilos() {
         }),
       )
       const actions = el('td')
-      actions.append(del)
+      const edit = el('button', 'btn ghost', 'Editar')
+      edit.type = 'button'
+      edit.addEventListener('click', () => gradeEditor.fill(g))
+      actions.append(edit, del)
       tr.append(el('td', '', String(g.order)), el('td', '', g.name), actions)
       tb.append(tr)
     })
@@ -571,17 +751,19 @@ async function viewEstilos() {
     event.preventDefault()
     const data = formData(gradeForm)
     void run(async () => {
-      await ops.createGrade({
-        styleId: styleId.value,
-        name: data.name,
-        order: Number(data.order),
-      })
-      flash('Grado creado')
-      gradeForm.reset()
+      if (!styleId.value) throw new Error('Selecciona o crea un estilo primero.')
+      const body = { name: data.name.trim(), order: Number(data.order) }
+      if (data.id) await ops.updateGrade(data.id, body)
+      else await ops.createGrade({ ...body, styleId: styleId.value })
+      flash(data.id ? 'Grado actualizado' : 'Grado creado')
+      gradeEditor.reset()
       await renderGrades()
     })
   })
-  styleId.addEventListener('change', () => void renderGrades())
+  styleId.addEventListener('change', () => {
+    gradeEditor.reset()
+    void renderGrades().catch(error => { if (error.name !== 'AbortError') flash(error.message, 'error') })
+  })
   await renderGrades()
 
   const split = el('div', 'split')
@@ -592,7 +774,7 @@ async function viewEstilos() {
 async function viewPlanes() {
   const [plans, dojos, inquiries] = await Promise.all([ops.plans(), ops.billingDojos(), ops.inquiries()])
   const planPanel = el('div', 'panel')
-  planPanel.append(el('h2', '', 'Planes'), el('p', 'muted', 'Todas las funciones van en todos los planes. Cambia el cupo de la sede.'))
+  planPanel.append(el('h2', '', 'Planes'), el('p', 'muted', 'Cupos y tarifas vigentes por sede. Revisa las condiciones del plan antes de asignarlo.'))
   const ptable = document.createElement('table')
   ptable.innerHTML = '<thead><tr><th>Plan</th><th>Cupo</th><th>Precio</th></tr></thead>'
   const pb = document.createElement('tbody')
@@ -622,12 +804,23 @@ async function viewPlanes() {
       plans.map((p) => ({ value: p.id, label: p.name })),
       d.subscription?.plan?.id || '',
     )
-    sel.addEventListener('change', () =>
-      run(async () => {
-        await ops.assignPlan(d.id, sel.value)
-        flash(`Plan de ${d.name} actualizado`)
-      }),
-    )
+    const placeholder = el('option', '', 'Seleccionar plan')
+    placeholder.value = ''
+    placeholder.disabled = true
+    sel.prepend(placeholder)
+    let savedPlan = d.subscription?.plan?.id || ''
+    sel.value = savedPlan
+    sel.setAttribute('aria-label', `Plan de ${d.name}`)
+    sel.addEventListener('change', () => {
+      const nextPlan = sel.value
+      if (!window.confirm(`¿Asignar ${plans.find(plan => plan.id === nextPlan)?.name} a ${d.name}?`)) { sel.value = savedPlan; return }
+      void run(async () => {
+        sel.disabled = true
+        try { await ops.assignPlan(d.id, nextPlan); savedPlan = nextPlan; flash(`Plan de ${d.name} actualizado`) }
+        catch (error) { sel.value = savedPlan; throw error }
+        finally { sel.disabled = false }
+      })
+    })
     tr.append(
       el('td', '', d.name),
       el('td', '', String(d._count?.memberships ?? 0)),
@@ -692,10 +885,12 @@ async function viewPrivacidad() {
     )
     const actions = el('td')
     if (r.status === 'OPEN') {
+      const tracking = el('button', 'btn ghost', 'Seguimiento'); tracking.type = 'button'; tracking.addEventListener('click', () => void workspace.privacyRecord(r)); actions.append(tracking)
       const btn = el('button', 'btn ghost', 'Marcar resuelta')
       btn.type = 'button'
       btn.addEventListener('click', () =>
         run(async () => {
+          if (!window.confirm(`¿Marcar como resuelta la solicitud de ${r.name}?`)) return
           await ops.resolvePrivacy(r.id)
           flash('Solicitud marcada como resuelta')
           await viewPrivacidad()
@@ -708,43 +903,158 @@ async function viewPrivacidad() {
     tb.append(tr)
   })
   table.append(tb)
-  panel.append(table)
+  const wrap = el('div', 'table-wrap')
+  wrap.append(table)
+  panel.append(wrap)
   view.replaceChildren(panel)
 }
 
-async function show() {
-  flash('')
-  renderNav()
-  const session = readSession()
-  if (needsAdmin(tab) && !session) {
-    renderLogin()
-    return
+async function viewHistory() {
+  const panel = el('section', 'panel')
+  const filters = el('div', 'history-filters')
+  const resource = select('resource', [{ value: '', label: 'Todos los recursos' }, ...['Usuarios', 'Sedes', 'Organizaciones', 'Estilos', 'Grados', 'Planes', 'Contenido', 'Privacidad', 'Acceso', 'Errores', 'Atención', 'Seguridad', 'Informes', 'Finanzas'].map(value => ({ value, label: value }))])
+  const outcome = select('outcome', [{ value: '', label: 'Todos los resultados' }, { value: 'SUCCESS', label: 'Completadas' }, { value: 'FAILED', label: 'Fallidas' }, { value: 'UNKNOWN', label: 'Sin confirmar' }, { value: 'PENDING', label: 'En curso' }])
+  const refresh = el('button', 'btn ghost', 'Actualizar')
+  refresh.type = 'button'
+  filters.append(field('Recurso', resource), field('Resultado', outcome), refresh)
+  const results = el('div', 'table-wrap')
+  results.setAttribute('aria-live', 'polite')
+  const more = el('button', 'btn ghost', 'Cargar anteriores')
+  more.type = 'button'; more.hidden = true
+  const count = el('p', 'muted')
+  panel.append(filters, el('p', 'muted', 'Si una operación figura «Sin confirmar», revisa el recurso antes de repetirla.'), count, results, more)
+  view.replaceChildren(panel)
+  let items = [], next, requestNumber = 0
+  const render = () => {
+    count.textContent = `${items.length} ${items.length === 1 ? 'operación mostrada' : 'operaciones mostradas'} · Hora de Chile`
+    more.hidden = !next
+    if (!items.length) { results.replaceChildren(el('p', 'empty-state', 'No hay operaciones para estos filtros.')); return }
+    const table = el('table')
+    table.innerHTML = '<thead><tr><th>Fecha</th><th>Administrador</th><th>Acción</th><th>Recurso</th><th>Resultado</th></tr></thead>'
+    const body = el('tbody')
+    const outcomes = { SUCCESS: 'Completada', FAILED: 'Fallida', PENDING: 'En curso', UNKNOWN: 'Sin confirmar' }
+    for (const item of items) {
+      const row = el('tr')
+      const when = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' }).format(new Date(item.createdAt))
+      const actor = el('td')
+      actor.append(el('strong', '', item.actorName || 'Administrador'), el('div', 'muted', item.actorEmail || ''))
+      const entity = el('td', '', item.resource)
+      if (item.entityId) entity.append(el('div', 'muted audit-id', item.entityId))
+      const status = el('td')
+      status.append(el('span', `pill ${item.outcome === 'SUCCESS' ? 'up' : item.outcome === 'FAILED' ? 'down' : 'wait'}`, outcomes[item.outcome] || item.outcome))
+      row.append(el('td', '', when), actor, el('td', '', item.action), entity, status)
+      body.append(row)
+    }
+    table.append(body); results.replaceChildren(table)
   }
-  loginBox.hidden = true
-  if (tab === 'sitios') return viewSitios()
-  if (tab === 'usuarios') return viewUsers()
-  if (tab === 'perfiles') return viewProfiles()
-  if (tab === 'sedes') return viewSedes()
-  if (tab === 'estilos') return viewEstilos()
-  if (tab === 'planes') return viewPlanes()
-  if (tab === 'privacidad') return viewPrivacidad()
+  async function load(append = false) {
+    const request = ++requestNumber
+    refresh.disabled = more.disabled = true
+    try {
+      const params = { ...(resource.value ? { resource: resource.value } : {}), ...(outcome.value ? { outcome: outcome.value } : {}), ...(append && next ? { before: next } : {}) }
+      const data = await ops.history(params)
+      if (request !== requestNumber) return
+      items = append ? [...items, ...data.items] : data.items
+      next = data.next; render()
+    } catch (error) {
+      if (request !== requestNumber) return
+      if (error.name !== 'AbortError') {
+        if (!items.length) results.replaceChildren(el('p', 'empty-state', 'No se pudo cargar el historial. Usa Actualizar para reintentar.'))
+        flash(error.message, 'error')
+      }
+    } finally { if (request === requestNumber) refresh.disabled = more.disabled = false }
+  }
+  resource.addEventListener('change', () => void load())
+  outcome.addEventListener('change', () => void load())
+  refresh.addEventListener('click', () => void load())
+  more.addEventListener('click', () => void load(true))
+  await load()
 }
 
-document.querySelector('#login-form').addEventListener('submit', (event) => {
-  event.preventDefault()
-  const data = formData(event.currentTarget)
-  void run(async () => {
-    await login(data.email, data.password)
-    flash('Sesión admin lista')
-    tab = 'usuarios'
-    await show()
-  })
-})
-
-logoutBtn.addEventListener('click', () => {
-  clearTokens()
-  tab = 'sitios'
+let navigationRequest
+const sectionDescriptions = {
+  inicio: 'Pendientes, registros y estado de los servicios en un mismo lugar.',
+  atencion: 'Incidencias y solicitudes con responsables, plazos y evidencia de cierre.',
+  monitoreo: 'Disponibilidad observada, latencia y comprobaciones históricas.',
+  errores: 'Investiga errores, asigna seguimiento y comprueba recurrencias.',
+  respaldos: 'Evidencia de copias cifradas y restauraciones de prueba.',
+  finanzas: 'Consulta comisiones y estados de pagos reales de cuotas.',
+  seguridad: 'Sesiones del mantenedor y controles de acceso.',
+  calidad: 'Observaciones sobre relaciones y datos de demostración.',
+  integraciones: 'Infraestructura e instrumentación de servicios conectados.',
+  versiones: 'Versión desplegada y seguimiento de mantenimiento.',
+  informes: 'Descargas con filtros, alcance explícito y trazabilidad.',
+  contenidos: 'Consulta y crea materiales de las sedes de Dojirapp.',
+  sitios: 'Estado de los servicios y acceso directo a cada panel.',
+  usuarios: 'Administra cuentas y asigna personas a sus sedes.',
+  perfiles: 'Consulta los permisos de cada perfil de la aplicación y del dojo.',
+  sedes: 'Organiza las escuelas, sus estilos y organizaciones.',
+  estilos: 'Configura los estilos de karate y su progresión de grados.',
+  planes: 'Consulta capacidades y administra el plan de cada sede.',
+  privacidad: 'Revisa y atiende las solicitudes de privacidad.',
+  historial: 'Operaciones realizadas desde el mantenedor. El registro comienza con esta actualización.',
+}
+async function show() {
+  workspace.close()
+  navigationRequest?.abort()
+  navigationRequest = new AbortController()
+  const currentRequest = navigationRequest
+  setViewSignal(currentRequest.signal)
+  flash('')
+  renderNav()
+  if (readSession()?.role !== 'ADMIN') { renderLogin(); return }
+  document.title = `${TABS.find(item => item.id === tab)?.label} · Mantenedor`
+  document.querySelector('#section-title').textContent = TABS.find(item => item.id === tab)?.label || ''
+  document.querySelector('#section-description').textContent = sectionDescriptions[tab]
+  view.setAttribute('aria-busy', 'true')
+  view.replaceChildren(el('p', 'loading-state', 'Cargando información…'))
+  try {
+    const render = { inicio: workspace.overview, atencion: workspace.tickets, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
+    await render()
+  } catch (error) {
+    if (currentRequest.signal.aborted) return
+    const panel = el('section', 'panel error-state')
+    const retry = el('button', 'btn', 'Volver a intentar')
+    retry.type = 'button'
+    retry.addEventListener('click', () => void show())
+    panel.append(el('h2', '', 'No pudimos cargar esta sección'), el('p', 'muted', error.message || 'Comprueba tu conexión e intenta nuevamente.'), retry)
+    view.replaceChildren(panel)
+  } finally {
+    if (!currentRequest.signal.aborted) view.removeAttribute('aria-busy')
+  }
+}
+window.addEventListener('popstate', () => {
+  const next = new URLSearchParams(location.search).get('tab')
+  tab = TABS.some(item => item.id === next) ? next : 'inicio'
   void show()
 })
 
-void show()
+logoutBtn.addEventListener('click', () => {
+  void logout()
+  cache = { users: [], dojos: [], styles: [], orgs: [], meta: null }
+  view.replaceChildren()
+})
+
+const menuToggle = document.querySelector('#menu-toggle')
+menuToggle?.addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); menuToggle.setAttribute('aria-expanded', String(open)) })
+document.querySelector('#menu-backdrop')?.addEventListener('click', () => { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') })
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') } })
+document.querySelector('#global-search')?.addEventListener('submit', event => { event.preventDefault(); const q = event.target.elements.q.value.trim(); tab = 'usuarios'; history.pushState({}, '', '/app?tab=usuarios&q=' + encodeURIComponent(q)); void show() })
+
+await loadSession()
+if (readSession()) void show()
+else window.location.replace('/')
+
+let lastActivity = Date.now()
+for (const type of ['pointerdown', 'keydown']) {
+  document.addEventListener(type, () => { lastActivity = Date.now() }, { passive: true })
+}
+setInterval(() => {
+  if (!readSession() || Date.now() - lastActivity > 15 * 60 * 1000) {
+    if (readSession()) void logout()
+    clearTokens()
+    view.replaceChildren()
+    renderNav()
+    renderLogin()
+  }
+}, 10000)

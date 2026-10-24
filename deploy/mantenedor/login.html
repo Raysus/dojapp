@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Iniciar sesión · Mantenedor</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css?v=8">
+  <script type="module" src="/login.js?v=8"></script>
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-intro" aria-labelledby="welcome">
+      <img class="login-logo" src="/mark.svg" alt="" width="56" height="56">
+      <div><p class="kicker">Mantenedor</p><h1 id="welcome">Un acceso.<br>Todo en su lugar.</h1><p>Inicia sesión para entrar a tu espacio de administración.</p></div>
+      <p class="login-foot">ACCESO PRIVADO · SOLO PERSONAL AUTORIZADO</p>
+    </section>
+    <section class="login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Bienvenido de nuevo</h2>
+      <p class="muted">Usa tu cuenta administradora de Dojirapp.</p>
+      <form id="entry-form" class="form" method="post" action="/session/login">
+        <label>Correo electrónico<input name="email" type="email" autocomplete="username" required maxlength="254" placeholder="tu@correo.cl"></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+        <label id="entry-mfa" hidden>Código de verificación<input name="code" type="text" autocomplete="one-time-code" maxlength="20" placeholder="Código de tu aplicación"></label>
+        <p id="entry-error" class="flash error" role="alert" hidden></p>
+        <button id="entry-submit" class="btn" type="submit" disabled>Iniciar sesión <span aria-hidden="true">→</span></button>
+      </form>
+      <button id="entry-back" class="btn ghost" type="button" hidden>Usar otra cuenta</button>
+      <a class="login-back" href="https://dojirapp.cl/recuperar">¿Olvidaste tu contraseña?</a>
+      <noscript><p>Activa JavaScript para iniciar sesión de forma segura.</p></noscript>
+    </section>
+  </main>
+</body>
+</html>

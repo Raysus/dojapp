@@ -31,15 +31,47 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     environment:
-      MAINTAINER_USER: ${MAINTAINER_USER:-mantenedor}
-      MAINTAINER_PASSWORD_HASH: ${MAINTAINER_PASSWORD_HASH}
       HEALTH_PROBE_TOKEN: ${HEALTH_PROBE_TOKEN:-}
     depends_on:
-      - dojirapp-api
-      - dojirapp-web
-      - oikka-web
-      - isshin
+      dojirapp-api:
+        condition: service_started
+      dojirapp-web:
+        condition: service_started
+      oikka-web:
+        condition: service_started
+      isshin:
+        condition: service_started
+      mantenedor-gateway:
+        condition: service_healthy
     mem_limit: 64m
+
+  mantenedor-gateway:
+    build:
+      context: ./mantenedor-gateway
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      SSO_INTERNAL_SECRET_FILE: /run/secrets/mantenedor-sso
+      HEALTH_PROBE_TOKEN: ${HEALTH_PROBE_TOKEN:?Set HEALTH_PROBE_TOKEN}
+      TELEMETRY_FILE: /run/operations/status.json
+    volumes:
+      - ./mantenedor:/srv/mantenedor:ro
+      - mantenedor_audit:/data
+      - ./secrets/mantenedor-sso:/run/secrets/mantenedor-sso:ro
+      - ./operations-status:/run/operations:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/healthz', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    expose: ["3010"]
+    depends_on:
+      - dojirapp-api
 
   postgres:
     image: postgres:16-alpine
@@ -114,6 +146,7 @@ services:
       context: ./oikka-chile
     restart: unless-stopped
     environment:
+      SSO_INTERNAL_SECRET_FILE: /run/secrets/mantenedor-sso
       NODE_ENV: production
       PORT: "3002"
       CORS_ORIGIN: ${OIKKA_PUBLIC_URL}
@@ -123,6 +156,7 @@ services:
       ADMIN_PASSWORD: ${OIKKA_ADMIN_PASSWORD}
       REDIS_URL: redis://default:${REDIS_PASSWORD}@redis:6379
     volumes:
+      - ./secrets/mantenedor-sso:/run/secrets/mantenedor-sso:ro
       - oikka_data:/app/data
       - oikka_uploads:/app/uploads
     mem_limit: 256m
@@ -137,6 +171,7 @@ services:
       context: ./isshinryutemuco
     restart: unless-stopped
     environment:
+      SSO_INTERNAL_SECRET_FILE: /run/secrets/mantenedor-sso
       NODE_ENV: production
       PORT: "3001"
       CORS_ORIGIN: ${ISSHIN_PUBLIC_URL}
@@ -146,6 +181,7 @@ services:
       ADMIN_PASSWORD: ${ISSHIN_ADMIN_PASSWORD}
       REDIS_URL: redis://default:${REDIS_PASSWORD}@redis:6379
     volumes:
+      - ./secrets/mantenedor-sso:/run/secrets/mantenedor-sso:ro
       - isshin_data:/app/data
       - isshin_uploads:/app/uploads
     mem_limit: 256m
@@ -156,6 +192,7 @@ services:
       - "3001"
 
 volumes:
+  mantenedor_audit:
   redis_data:
   pg_data:
   caddy_data:

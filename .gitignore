@@ -2,3 +2,9 @@ marketing/
 
 backend/RELEASE
 frontend/RELEASE
+
+# Shared internal SSO credential (server only)
+deploy/secrets/
+
+# Dependency and tooling caches at any workspace level
+node_modules/
