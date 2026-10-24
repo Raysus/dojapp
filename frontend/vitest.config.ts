@@ -9,10 +9,16 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     coverage: {
       thresholds: {
-        statements: 30,
-        branches: 27,
-        functions: 25,
-        lines: 30,
+        statements: 32,
+        branches: 29,
+        functions: 27,
+        lines: 33,
+        'src/{platform/nativePush.ts,components/NativePushBridge.tsx,components/PasswordChangeGate.tsx,pages/ResetPasswordPage.tsx}': {
+          statements: 95,
+          branches: 85,
+          functions: 95,
+          lines: 95,
+        },
         'src/components/{StudentDocuments,ChildConsents}.tsx': {
           statements: 80,
           branches: 75,

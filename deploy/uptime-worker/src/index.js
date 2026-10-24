@@ -1,8 +1,8 @@
 const TARGETS = [
-  { name: 'Dojirapp (web)', url: 'https://dojirapp.cl/', expect: '<html' },
-  { name: 'Dojirapp (API)', url: 'https://dojirapp.cl/api/health', expect: '"ok"' },
-  { name: 'Isshin Ryu Temuco', url: 'https://isshinryutemuco.cl/api/news', expect: '[' },
-  { name: 'OIKKA Chile', url: 'https://oikkaisshinryuchile.com/api/news', expect: '[' },
+  { name: 'Dojirapp (web)', url: 'https://dojirapp.cl/', kind: 'html' },
+  { name: 'Dojirapp (API)', url: 'https://dojirapp.cl/api/health', kind: 'health' },
+  { name: 'Isshin Ryu Temuco', url: 'https://isshinryutemuco.cl/api/news', kind: 'news' },
+  { name: 'OIKKA Chile', url: 'https://oikkaisshinryuchile.com/api/news', kind: 'news' },
 ]
 
 // Cron runs from whichever Cloudflare colo is idle (often far from Chile), so a single slow
@@ -13,47 +13,57 @@ const FAILS_TO_ALERT = 2
 const REMINDER_MS = 60 * 60 * 1000
 const STATE_KEY = 'state'
 
-async function probe(target) {
+export async function probe(target, request = fetch) {
   try {
-    const res = await fetch(target.url, {
+    const res = await request(target.url, {
       headers: { 'User-Agent': 'dojirapp-uptime/1.0' },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: 'manual',
     })
     const body = await res.text()
     if (res.status !== 200) return `HTTP ${res.status}`
-    if (!body.includes(target.expect)) return 'respuesta inesperada'
+    if (target.kind === 'html') {
+      if (!/<html(?:\s|>)/i.test(body) || !/id=["']root["']/.test(body)) return 'respuesta inesperada'
+    } else {
+      let value
+      try { value = JSON.parse(body) } catch { return 'respuesta inesperada' }
+      if (target.kind === 'health' ? value?.status !== 'ok' : !Array.isArray(value)) return 'respuesta inesperada'
+    }
     return null
   } catch (err) {
-    return err?.name === 'TimeoutError' ? `sin respuesta en ${TIMEOUT_MS / 1000} s` : String(err?.message ?? err)
+    // Provider/network exceptions can contain credentials or response fragments.
+    return err?.name === 'TimeoutError' ? `sin respuesta en ${TIMEOUT_MS / 1000} s` : 'error de conexión'
   }
 }
 
-async function check(target) {
-  const first = await probe(target)
+async function check(target, request, pause) {
+  const first = await probe(target, request)
   if (!first) return null
-  await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
-  return probe(target)
+  await pause(RETRY_DELAY_MS)
+  return probe(target, request)
 }
 
-async function sendMail(env, subject, text) {
-  const res = await fetch('https://api.resend.com/emails', {
+async function sendMail(env, subject, text, request) {
+  const res = await request('https://api.resend.com/emails', {
     method: 'POST',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM, to: [env.ALERT_TO], subject, text }),
   })
-  if (!res.ok) console.error('Resend', res.status, await res.text())
+  if (!res.ok) throw new Error(`No se pudo entregar la alerta: HTTP ${res.status}`)
 }
 
 function fmt(iso) {
   return new Date(iso).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
 }
 
-async function run(env) {
-  const now = new Date().toISOString()
+export async function run(env, { clock = Date.now, request = fetch, pause = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  const now = new Date(clock()).toISOString()
   const prev = (await env.STATE.get(STATE_KEY, 'json')) ?? { down: {}, lastAlert: null }
   const prevFails = prev.fails ?? {}
-  const results = await Promise.all(TARGETS.map(async (t) => ({ t, error: await check(t) })))
+  const results = await Promise.all(TARGETS.map(async (t) => ({ t, error: await check(t, request, pause) })))
 
   const down = {}
   const fails = {}
@@ -83,44 +93,50 @@ async function run(env) {
     const subject = reminderDue
       ? `Sigue caído: ${stillDown.join(', ')}`
       : `Caído: ${newlyDown.join(', ')}`
-    await sendMail(env, subject, `Sitios sin responder:\n\n${lines.join('\n')}\n\nRevisión cada 5 minutos desde Cloudflare.`)
+    await sendMail(env, subject, `Sitios sin responder:\n\n${lines.join('\n')}\n\nRevisión cada 5 minutos desde Cloudflare.`, request)
     lastAlert = now
   }
   if (recovered.length) {
     const rest = stillDown.length ? `\n\nAún caídos: ${stillDown.join(', ')}` : ''
-    await sendMail(env, `Restablecido: ${recovered.join(', ')}`, `Volvieron a responder: ${recovered.join(', ')} (${fmt(now)}).${rest}`)
+    await sendMail(env, `Restablecido: ${recovered.join(', ')}`, `Volvieron a responder: ${recovered.join(', ')} (${fmt(now)}).${rest}`, request)
   }
 
-  const changed =
-    JSON.stringify(Object.keys(prev.down).sort()) !== JSON.stringify(stillDown.sort()) ||
-    JSON.stringify(prevFails) !== JSON.stringify(fails) ||
-    lastAlert !== prev.lastAlert
-  if (changed) await env.STATE.put(STATE_KEY, JSON.stringify({ down, fails, lastAlert }))
+  // 288 writes/day. This heartbeat also proves that the independent cron is running.
+  // Commit alert state only after delivery succeeds, so a failed delivery is retried.
+  await env.STATE.put(STATE_KEY, JSON.stringify({ down, fails, lastAlert, lastRunAt: now }))
 }
 
 const BACKUP_MAX_AGE_MS = 30 * 60 * 60 * 1000
 const BACKUP_ALERT_KEY = 'backupAlert'
 
 /** Hourly: the server uploads one backup a day; warn once a day while none is recent. */
-async function checkBackups(env) {
-  if (!env.BACKUPS || new Date().getUTCMinutes() >= 5) return
-  const page = await env.BACKUPS.list({ prefix: 'dojirapp-' })
-  const newest = page.keys
-    .map((k) => k.metadata?.uploadedAt)
-    .filter(Boolean)
-    .sort()
-    .pop()
-  if (newest && Date.now() - Date.parse(newest) < BACKUP_MAX_AGE_MS) return
+export async function checkBackups(env, { clock = Date.now, request = fetch } = {}) {
+  const now = clock()
+  if (!env.BACKUPS || new Date(now).getUTCMinutes() >= 5) return
+  let cursor, newest = null
+  const seen = new Set()
+  do {
+    const page = await env.BACKUPS.list({ prefix: 'dojirapp-', ...(cursor ? { cursor } : {}) })
+    for (const key of page.keys) {
+      const at = Date.parse(key.metadata?.uploadedAt)
+      if (Number.isFinite(at) && at <= now + 5 * 60 * 1000 && (newest === null || at > newest)) newest = at
+    }
+    if (page.list_complete !== false) break
+    if (!page.cursor || seen.has(page.cursor)) throw new Error('Paginación de respaldos inválida')
+    cursor = page.cursor
+    seen.add(cursor)
+  } while (cursor)
+  if (newest !== null && now - newest < BACKUP_MAX_AGE_MS) return
 
   const lastAlert = await env.STATE.get(BACKUP_ALERT_KEY)
-  if (lastAlert && Date.now() - Date.parse(lastAlert) < 24 * 60 * 60 * 1000) return
+  if (lastAlert && now - Date.parse(lastAlert) < 24 * 60 * 60 * 1000) return
   const since = newest ? `El último llegó el ${fmt(newest)}.` : 'No hay ninguno guardado.'
   await sendMail(
     env,
     'Respaldo de Dojirapp atrasado',
-    `No llegó el respaldo diario de la base de datos a la copia externa. ${since}\n\nRevisa el servidor: journalctl -t dojirapp-db-backup`,
+    `No llegó el respaldo diario de la base de datos a la copia externa. ${since}\n\nRevisa el servidor: journalctl -t dojirapp-db-backup`, request,
   )
-  await env.STATE.put(BACKUP_ALERT_KEY, new Date().toISOString())
+  await env.STATE.put(BACKUP_ALERT_KEY, new Date(now).toISOString())
 }
 
 export default {

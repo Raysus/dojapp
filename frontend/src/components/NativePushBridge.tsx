@@ -7,6 +7,7 @@ export default function NativePushBridge() {
 
   useEffect(() => {
     if (!isNativeApp()) return
+    let mounted = true
     let remove: (() => void) | undefined
     void import('@capacitor/push-notifications')
       .then(async ({ PushNotifications }) => {
@@ -14,15 +15,16 @@ export default function NativePushBridge() {
           'pushNotificationActionPerformed',
           event => {
             const url = event.notification?.data?.url
-            if (typeof url === 'string' && url.startsWith('/')) navigate(url)
+            if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return
+            const target = new URL(url, window.location.origin)
+            if (target.origin === window.location.origin) navigate(target.pathname + target.search + target.hash)
           },
         )
-        remove = () => {
-          void handle.remove()
-        }
+        if (!mounted) { void handle.remove().catch(() => undefined); return }
+        remove = () => { void handle.remove().catch(() => undefined) }
       })
       .catch(() => undefined)
-    return () => remove?.()
+    return () => { mounted = false; remove?.() }
   }, [navigate])
 
   return null
