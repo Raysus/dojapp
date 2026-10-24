@@ -11,7 +11,7 @@
 
 @media (max-width: 768px) {
   .appShell--web .appMain {
-    padding-bottom: calc(24px + var(--mobile-tab-height, 64px) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(24px + var(--mobile-tab-height, 64px) + var(--app-safe-bottom));
   }
 
   .appShell--web .userBadge {
@@ -2014,7 +2014,7 @@ button.pill {
 }
 
 .mobileShell .consentSaveBar {
-  bottom: calc(var(--mobile-tab-height) + env(safe-area-inset-bottom, 0px) + 10px);
+  bottom: calc(var(--mobile-tab-height) + var(--app-safe-bottom) + 10px);
 }
 
 @media (min-width: 769px) and (max-width: 960px) {

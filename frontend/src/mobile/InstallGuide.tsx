@@ -94,9 +94,9 @@ export function InstallGuidePanel({
     <section className="installGuide">
       <header className="installGuide-hero">
         <p className="installGuide-kicker">En el teléfono</p>
-        <h2 id="install-guide-title">La escuela, en el bolsillo</h2>
+        <h2 id="install-guide-title">Dojirapp en tu teléfono</h2>
         <p>
-          {APP_NAME} queda con su ícono. Lista, asistencia y material, con el mismo correo.
+          Instala {APP_NAME} para acceder a tus clases, asistencia y material con tu cuenta habitual.
         </p>
       </header>
 
@@ -142,8 +142,8 @@ export function InstallGuidePanel({
       </ol>
 
       <p className="installGuide-note">
-        Cuando publiquemos un cambio, la app lo toma sola. Si hay que reinstalar el archivo de
-        Android, te avisamos al abrirla. En Cuenta activas los avisos de clase, examen y mensualidad.
+        Las mejoras de las pantallas se cargan automáticamente. Si necesitas instalar una nueva versión para
+        Android, recibirás un aviso al abrir la app. Activa las notificaciones de clases, exámenes y mensualidades en Cuenta.
       </p>
 
       <div className="installGuide-actions">

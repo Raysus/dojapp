@@ -115,12 +115,12 @@ export function DemoButton({ className = 'button secondary', label = 'Ver demo' 
         ? createPortal(
             <Sheet title="Escuela de ejemplo" onClose={close}>
               <p className="demoIntro">
-                Una escuela inventada para recorrer. Los cambios no se guardan.
+                Explora una escuela con datos de ejemplo. Los cambios no se guardan.
               </p>
               <form onSubmit={e => void enter(e)}>
                 {editing ? (
                   <div className="demoVisitor">
-                    <p className="demoVisitor-lead">Antes de entrar, cuéntanos quién eres.</p>
+                    <p className="demoVisitor-lead">Completa tus datos para acceder al ejemplo.</p>
                     <label className="fieldLabel">
                       Nombre
                       <input

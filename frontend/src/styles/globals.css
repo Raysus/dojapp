@@ -192,6 +192,18 @@ ul {
   font: inherit;
 }
 
+:where(input[type='date'], input[type='month'], input[type='time'], input[type='datetime-local']) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
 .input:focus,
 .select:focus {
   outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);

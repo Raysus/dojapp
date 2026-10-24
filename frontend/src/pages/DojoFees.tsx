@@ -194,7 +194,7 @@ export default function DojoFees() {
       const res = await generateDues(dojoId, data.period)
       setNotice(
         res.created
-          ? `Listo: ${res.created} mensualidad${res.created === 1 ? '' : 'es'} de ${data.periodLabel} en la Caja.`
+          ? `Se ${res.created === 1 ? 'registró' : 'registraron'} ${res.created} mensualidad${res.created === 1 ? '' : 'es'} de ${data.periodLabel} en la Caja.`
           : `Todos los alumnos ya tienen su mensualidad de ${data.periodLabel}.`,
       )
     })
@@ -398,7 +398,7 @@ export default function DojoFees() {
               onChange={e => toggleAuto(e.target.checked)}
               disabled={saving}
             />
-            <span>Anotar sola la mensualidad de cada alumno en la Caja el día 1</span>
+            <span>Registrar automáticamente las mensualidades en la Caja el día 1 de cada mes</span>
           </label>
           {data.settings.autoDues && data.settings.duesFrom && !autoStarted ? (
             <p className="muted">Empieza en {monthLabel(data.settings.duesFrom)}.</p>

@@ -43,7 +43,7 @@ export function getSchoolTools(dojoId: string, canManage: boolean): SchoolTool[]
     { key: 'asistencia', group: 'ensenanza', label: 'Asistencia', description: 'Pasar lista y consultar las clases.', to: `${base}/attendance`, aliases: 'lista presentes ausentes registro' },
     { key: 'tatami', group: 'ensenanza', label: 'Modo tatami', description: 'Pasar lista en pantalla grande.', to: `${base}/attendance?tatami=1`, aliases: 'asistencia pantalla entrenamiento' },
     { key: 'horario', group: 'ensenanza', label: 'Horario y grupos', description: 'Organizar las clases de la semana.', to: `${base}/horario`, aliases: 'calendario dias horas sesiones' },
-    { key: 'planes', group: 'ensenanza', label: 'Planes de clase', description: 'Preparar lo que vas a enseñar.', to: `${base}/planes-de-clase`, aliases: 'planificacion ejercicios entrenamiento' },
+    { key: 'planes', group: 'ensenanza', label: 'Planes de clase', description: 'Preparar objetivos, ejercicios y tiempos.', to: `${base}/planes-de-clase`, aliases: 'planificacion ejercicios entrenamiento' },
     { key: 'ciclos', group: 'ensenanza', label: 'Ciclos de entrenamiento', description: 'Planificar varias semanas.', to: `${base}/gestion/ciclos`, aliases: 'planificacion temporada plantillas' },
     { key: 'grados', group: 'ensenanza', label: 'Grados y requisitos', description: 'Definir los requisitos de cada grado.', to: `${base}/grados`, aliases: 'cinturones cintas kyu dan programa' },
     { key: 'examenes', group: 'ensenanza', label: 'Exámenes y evaluación', description: 'Convocar, evaluar y registrar resultados.', to: `${base}/exams`, aliases: 'examen teoria teorica alternativas cuestionarios preguntas diploma ascenso' },

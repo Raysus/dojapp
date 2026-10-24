@@ -13,13 +13,13 @@ import '../styles/landing.css'
 const BENEFITS = [
   { icon: <IconCheck />, title: 'Organiza tus clases', text: 'Prepara tus entrenamientos por semanas, pasa asistencia y acompaña el avance de tus alumnos.' },
   { icon: <IconUser />, title: 'Mantén informadas a las familias', text: 'Una cuenta para consultar la agenda, el material, los avances y los avisos de cada hijo.' },
-  { icon: <IconDojo />, title: 'Ten claros los pagos', text: 'Consulta los saldos familiares y compara el presupuesto de tu escuela con sus ingresos y gastos.' },
+  { icon: <IconDojo />, title: 'Gestiona los pagos', text: 'Consulta los saldos familiares y compara el presupuesto de tu escuela con sus ingresos y gastos.' },
 ]
 const QUESTIONS = [
   { q: '¿Puedo empezar gratis?', a: 'Sí. Puedes crear tu escuela con el plan Hajime. Revisa en los planes el cupo de alumnos y elige otro cuando lo necesites.' },
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
-  { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Pide a la escuela su enlace o QR. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },
+  { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Solicita a la escuela su enlace o código QR de inscripción. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },
   { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede distribuir una transferencia entre hermanos, registrar abonos y aplicar descuentos. Los apoderados responsables pueden seleccionar cobros de sus hijos y pagarlos juntos. Al pagar en línea, Mercado Pago descuenta su propia comisión y Dojirapp el 1% del pago. Por ejemplo, de $30.000, la comisión de Dojirapp es $300; además se descuenta la de Mercado Pago, que depende de las condiciones de la cuenta. El profesor puede revisar el monto bruto, las comisiones y el neto informado en Mensualidades. Los valores sin detalle del proveedor se muestran sin confirmar. Los pagos por internet requieren conexión.' },
   { id: 'datos', q: '¿Qué autorizaciones se piden?', a: 'Hay dos obligatorias: aceptar las condiciones para participar en la escuela y conocer los riesgos de lesiones de la práctica. Sin ambas, el alumno no puede participar. El permiso para fotografías y uso de imagen es opcional y puede cambiarse en cualquier momento.' },
 ]
@@ -33,7 +33,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
   {
     slug: 'dojo',
     name: 'Hajime',
-    description: 'Para probar Dojirapp con un grupo chico, sin costo.',
+    description: 'Para comenzar con un grupo pequeño, sin costo.',
     maxActiveStudents: 10,
     priceCents: 0,
     currency: 'CLP',
@@ -55,7 +55,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
   {
     slug: 'honbu',
     name: 'Honbu',
-    description: 'Para escuelas grandes. Suma quién está listo para rendir examen.',
+    description: 'Para escuelas grandes, con seguimiento de alumnos preparados para rendir examen.',
     maxActiveStudents: 100,
     priceCents: 41_900,
     currency: 'CLP',
@@ -109,7 +109,7 @@ export default function LandingPage() {
               <p className="kicker">{APP_TAGLINE}</p>
               <h1>Menos planillas.<span>Más tatami.</span></h1>
               <p className="landingLead">Organiza tu escuela de artes marciales en un solo lugar.</p>
-              <p className="landingHero-description">Clases, inscripciones, familias y pagos. Elige un perfil en el ejemplo y descubre dónde encontrar cada cosa.</p>
+              <p className="landingHero-description">Clases, inscripciones, familias y pagos. Selecciona un perfil en el ejemplo y conoce sus herramientas.</p>
               <div className="landingActions">
                 <Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela</Link>
                 <DemoButton label="Conocer la app" />
@@ -141,13 +141,13 @@ export default function LandingPage() {
 
         <section className="landingSection" aria-labelledby="tools-title">
           <div className="landingInner landingReading">
-            <h2 id="tools-title">Más ayuda para el día a día</h2>
-            <p className="landingIntro">Abre el tema que te interese.</p>
+            <h2 id="tools-title">Herramientas para la gestión de tu escuela</h2>
+            <p className="landingIntro">Selecciona un tema para consultar sus funciones.</p>
             <div className="landingDetails">
               <details id="inscripciones" name="landing-tools">
                 <summary>Recibir inscripciones y reservar clases de prueba</summary>
                 <div className="landingDetail-body">
-                  <p>Comparte el enlace o QR de tu escuela. La familia completa los datos y las autorizaciones y confirma su correo. Desde ese enlace puede adjuntar los documentos que le pidas y consultar su revisión.</p>
+                  <p>Comparte el enlace o código QR de tu escuela. La familia completa los datos y las autorizaciones y confirma su correo. Desde ese enlace puede adjuntar los documentos solicitados y consultar su revisión.</p>
                   <p>Define qué documentos son obligatorios y cuáles necesitan fecha de vencimiento. La matrícula se confirma cuando estén aceptados y vigentes. Después, puedes seguir sus vencimientos y recibir renovaciones privadas desde la cuenta del apoderado.</p>
                   <p>Habilita los grupos adecuados para una clase de prueba. Las familias podrán reservar, cambiar o cancelar un horario disponible, respetando los cupos. El profesor revisa la solicitud antes de matricular.</p>
                   <Link className="landingTextLink" to="/autorizaciones">Conocer las autorizaciones</Link>
@@ -165,7 +165,7 @@ export default function LandingPage() {
                 <div className="landingDetail-body">
                   <p>Define qué evaluar en cada grado y registra las notas del examen. Si tu escuela lo necesita, agrega una evaluación de alternativas con corrección automática. Los menores pueden rendir desde la cuenta de su apoderado o de forma supervisada en el dojo.</p>
                   <p>Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
-                  <p>Si un alumno se aleja, organiza el contacto con su familia, asigna un responsable y acuerda una próxima revisión. Los criterios se guardan al convocar al alumno. La evaluación de alternativas necesita conexión. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
+                  <p>Realiza seguimiento de alumnos con ausencias, organiza el contacto con sus familias y asigna responsables y fechas de revisión. Los criterios se guardan al convocar al alumno. La evaluación de alternativas necesita conexión. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
                 </div>
               </details>
               <details id="familias" name="landing-tools">
@@ -194,7 +194,7 @@ export default function LandingPage() {
               <details id="sin-conexion" name="landing-tools">
                 <summary>Seguir trabajando cuando no hay señal</summary>
                 <div className="landingDetail-body">
-                  <p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar examen, descarga también los alumnos convocados y lo que se evaluará.</p>
+                  <p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar examen, descarga también la lista de alumnos convocados y los criterios de evaluación.</p>
                   <p>Sin señal puedes pasar asistencia y guardar el resumen de la clase y las notas de un examen. Al volver a conectarte, revisa y envía tus registros. Los cierres de clase y los resultados de examen se confirman uno por uno.</p>
                   <p className="landingSmall">Las inscripciones, las reservas de prueba, la renovación de documentos, los cambios de grupo, el seguimiento de alumnos, la gestión de ciclos, el inventario y los presupuestos requieren conexión, al igual que los pagos, los cambios de grado y los diplomas.</p>
                 </div>
@@ -228,7 +228,7 @@ export default function LandingPage() {
           <div className="landingInner landingReading">
             <h2 id="questions-title">¿Tienes dudas?</h2>
             <div className="landingDetails">{QUESTIONS.map(item => <details key={item.q} id={item.id} name="landing-faq"><summary>{item.q}</summary><div className="landingDetail-body"><p>{item.a}</p>{item.id === 'datos' ? <Link className="landingTextLink" to="/autorizaciones">Leer las autorizaciones completas</Link> : null}</div></details>)}</div>
-            <p className="landingSmall landingHelp">¿Necesitas ayuda con otra cosa? <Link to="/soporte">Contáctanos</Link>.</p>
+            <p className="landingSmall landingHelp">¿Necesitas más información? <Link to="/soporte">Contáctanos</Link>.</p>
           </div>
         </section>
 

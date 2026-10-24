@@ -8,11 +8,12 @@ import {
   getPaymentAccount,
   type PaymentAccount,
 } from '../services/fees.service'
+import '../styles/payment-settings.css'
 
 const RETURN_NOTICES: Record<string, { tone: 'success' | 'error'; text: string }> = {
-  conectado: { tone: 'success', text: 'Listo: Mercado Pago quedó conectado. Las familias ya pueden pagar en línea.' },
-  cancelado: { tone: 'error', text: 'No se conectó Mercado Pago. Puedes intentarlo cuando quieras.' },
-  error: { tone: 'error', text: 'No pudimos conectar Mercado Pago. Intenta de nuevo en unos minutos.' },
+  conectado: { tone: 'success', text: 'Cuenta de Mercado Pago conectada. Las familias ya pueden pagar en línea.' },
+  cancelado: { tone: 'error', text: 'La conexión con Mercado Pago fue cancelada. Puedes iniciarla nuevamente.' },
+  error: { tone: 'error', text: 'No se pudo conectar Mercado Pago. Intenta nuevamente en unos minutos.' },
 }
 
 function formatPercent(value: number) {
@@ -46,7 +47,7 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       const { url } = await connectPaymentAccount(dojoId)
       window.location.assign(url)
     } catch (e) {
-      const text = apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No pudimos abrir Mercado Pago.'
+      const text = apiErrorMessage(e) ?? getNetworkErrorMessage(e) ?? 'No se pudo abrir Mercado Pago.'
       setError(text)
       setBusy(false)
     }
@@ -69,20 +70,18 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
   const percent = formatPercent(state.feePercent)
 
   return (
-    <section className="card stack">
-      <h3>Mercado Pago · conexión sencilla</h3>
+    <section className="card stack paymentSettings">
+      <header className="paymentSettingsHeader">
+        <h3>Pagos en línea con Mercado Pago</h3>
+        <p>Recibe pagos de mensualidades, inscripciones y exámenes en la cuenta vinculada de tu escuela.</p>
+      </header>
       {returned ? <div className={`alert ${returned.tone}`}>{returned.text}</div> : null}
       {error ? <div className="alert error">{error}</div> : null}
-      <p className="muted">En Mensualidades, «Lo que recibe tu escuela» separa el monto bruto, las comisiones y el neto. Los importes se muestran sin confirmar hasta contar con el detalle de Mercado Pago. Si el proveedor no permite incluir la comisión de Dojirapp en el cobro automático, no se activa por una vía sin comisión; la familia puede pagar manualmente en línea.</p>
       {state.account ? (
         <>
           <p>
-            Conectada a Mercado Pago{state.account.nickname ? ` (${state.account.nickname})` : ''}. Los alumnos y
-            apoderados responsables pueden pagar sus cobros pendientes; el dinero llega a tu cuenta y el pago
-            queda registrado en la Caja cuando Mercado Pago lo confirma.
-          </p>
-          <p className="muted">
-            Mercado Pago descuenta su comisión y el {percent}% de Dojirapp de cada pago.
+            Cuenta vinculada{state.account.nickname ? `: ${state.account.nickname}` : ''}. Los alumnos adultos y
+            apoderados responsables pueden pagar sus cobros pendientes. El pago se registra en la Caja cuando Mercado Pago lo confirma.
           </p>
           <button className="button secondary small" type="button" onClick={disconnect} disabled={busy}>
             Desconectar
@@ -91,18 +90,16 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       ) : (
         <>
           <p>
-            Conecta tú mismo la cuenta que recibirá los pagos de la escuela. Las familias podrán pagar
-            mensualidades, inscripciones y exámenes desde Dojirapp. El dinero llega directo a tu cuenta.
+            Vincula la cuenta de Mercado Pago que recibirá los pagos de la escuela.
           </p>
-          <ol>
+          <ol className="paymentSetupSteps">
             <li>Pulsa «Conectar Mercado Pago».</li>
             <li>Inicia sesión en Mercado Pago con la cuenta de la escuela o de su titular.</li>
-            <li>Autoriza la conexión y vuelve a Dojirapp. No necesitas copiar claves.</li>
+            <li>Autoriza la conexión y regresa a Dojirapp.</li>
           </ol>
-          <p className="muted">
-            De cada pago, Mercado Pago descuenta su comisión y Dojirapp el {percent}%. Si prefieres seguir cobrando
-            por transferencia, no tienes que hacer nada. Para conectar, tu cuenta necesita la{' '}
-            <Link className="link" to="/account">
+          <p className="paymentReportNotice">
+            La conexión requiere activar la{' '}
+            <Link className="link" to="/account?seccion=seguridad">
               verificación en dos pasos
             </Link>
             .
@@ -112,6 +109,14 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
           </button>
         </>
       )}
+      <p className="muted">Mercado Pago descuenta su comisión y Dojirapp el {percent}% de cada pago. Puedes mantener los cobros por transferencia sin vincular una cuenta.</p>
+      <details className="paymentHelp">
+        <summary>Comisiones y confirmación de pagos</summary>
+        <div className="stack">
+          <p>El «Resumen de pagos y comisiones» muestra el monto bruto, las comisiones y el monto neto informado por Mercado Pago. Los montos pendientes de confirmación se identifican en el resumen.</p>
+          <p>El cobro automático solo se activa cuando permite incluir la comisión de Dojirapp. En caso contrario, las familias pueden pagar manualmente en línea.</p>
+        </div>
+      </details>
     </section>
   )
 }

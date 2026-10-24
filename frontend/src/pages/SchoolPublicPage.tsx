@@ -255,7 +255,7 @@ export default function SchoolPublicPage() {
             <h3>Clase de prueba</h3>
             {sent ? (
               <div className="alert success">
-                Listo. {school.name} recibió tu solicitud y te va a escribir para coordinar.
+                Solicitud enviada a {school.name}. La escuela se pondrá en contacto contigo para coordinar la clase.
               </div>
             ) : (
               <form className="stack" onSubmit={onSubmit}>

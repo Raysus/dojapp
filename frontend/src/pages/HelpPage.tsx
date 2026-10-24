@@ -33,7 +33,7 @@ function HelpIndex() {
       ))}
 
       <div className="card">
-        <h3>¿No encuentras lo que buscas?</h3>
+        <h3>¿Necesitas más ayuda?</h3>
         <p className="muted" style={{ marginTop: 6 }}>
           Escríbenos a <a href={`mailto:${SUPPORT.email}`}>{SUPPORT.email}</a>. En{' '}
           <Link to="/soporte">Soporte</Link> están los horarios y plazos de respuesta.

@@ -10,7 +10,7 @@ import {
   type PrismaClient,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import { startOfDay, subDays, subMonths } from 'date-fns';
 import {
   CONSENT_KINDS,
@@ -28,7 +28,7 @@ import {
 import { PROCESSOR_AGREEMENT_VERSION } from '../users/users.controller';
 import { nowInChile } from '../schedule/schedule.util';
 import { seedDemoLearning } from './demo.learning.seed';
-import { seedDemoOperations } from './demo.operations.seed';
+import { sampleDocument, seedDemoOperations } from './demo.operations.seed';
 import { seedDemoAdmissions } from './demo.admissions.seed';
 import { demoDayOffset, type DemoSeedDb } from './demo.seed-types';
 import {
@@ -206,6 +206,43 @@ async function rebuildDemoSchool(
     data: {
       processorAgreementAcceptedAt: now,
       processorAgreementVersion: PROCESSOR_AGREEMENT_VERSION,
+    },
+  });
+  const credentialBytes = sampleDocument('instructor-credential');
+  const credentialData = {
+    grade: '3.er dan · Ejemplo',
+    discipline: 'Karate Shotokan',
+    awardingBody: 'Entidad ficticia de la demostración',
+    status: 'PENDING' as const,
+    version: randomUUID(),
+    documentName: 'grado-docente-ejemplo-sin-validez.pdf',
+    documentMime: 'application/pdf',
+    documentSize: credentialBytes.byteLength,
+    documentBytes: credentialBytes,
+    documentUploadedAt: now,
+    reviewNote: null,
+    reviewedAt: null,
+    reviewedById: null,
+  };
+  await prisma.instructorCredential.upsert({
+    where: { userId: professor.id },
+    create: { userId: professor.id, ...credentialData },
+    update: credentialData,
+  });
+  await prisma.instructorCredentialEvent.deleteMany({
+    where: { userId: professor.id },
+  });
+  await prisma.instructorCredentialEvent.create({
+    data: {
+      userId: professor.id,
+      actorId: professor.id,
+      action: 'DEMO_EXAMPLE',
+      detail: {
+        example: true,
+        status: 'PENDING',
+        note: 'Datos y respaldo ficticios sin validez oficial.',
+      },
+      createdAt: now,
     },
   });
   const guardian = await upsertUser(

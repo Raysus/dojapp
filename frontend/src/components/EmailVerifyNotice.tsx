@@ -43,7 +43,7 @@ export default function EmailVerifyNotice() {
         enlace a <strong>{email}</strong>.
       </p>
       {state === 'sent' ? (
-        <p>Listo, revisa tu correo (y la carpeta de spam).</p>
+        <p>Enlace enviado. Revisa tu correo y la carpeta de spam.</p>
       ) : (
         <button className="button small" type="button" onClick={() => void resend()} disabled={state === 'sending'}>
           {state === 'sending' ? 'Enviando…' : 'Reenviar enlace'}

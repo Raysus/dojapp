@@ -440,7 +440,7 @@ export default function DojoConsents() {
       {selectedId ? (
         <Sheet title={history?.student.name ?? 'Alumno'} onClose={closeStudent}>
           <p className="muted" style={{ marginTop: 0 }}>
-            Registra lo que entregó el alumno o su tutor/a, por ejemplo un formulario en papel.
+            Registra las autorizaciones entregadas por el alumno o su tutor/a, por ejemplo mediante un formulario en papel.
           </p>
 
           {!history && !editorError ? <LoadingCard message="Cargando alumno…" /> : null}

@@ -32,10 +32,10 @@
   width: 100%;
   margin: 0 auto;
   padding:
-    calc(16px + env(safe-area-inset-top, 0px))
-    max(16px, env(safe-area-inset-right, 0px))
+    calc(16px + var(--app-safe-top))
+    max(16px, var(--app-safe-right))
     16px
-    max(16px, env(safe-area-inset-left, 0px));
+    max(16px, var(--app-safe-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -80,8 +80,8 @@
   }
 
   .publicMain {
-    padding: 8px max(14px, env(safe-area-inset-right, 0px))
-      calc(40px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    padding: 8px max(14px, var(--app-safe-right))
+      calc(40px + var(--app-safe-bottom)) max(14px, var(--app-safe-left));
   }
 
   .publicHero {
@@ -93,7 +93,7 @@
   flex: 1;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 8px 20px calc(48px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 20px calc(48px + var(--app-safe-bottom));
   width: 100%;
 }
 
@@ -365,7 +365,7 @@
 .publicFoot {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 8px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 20px calc(28px + var(--app-safe-bottom));
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -418,7 +418,7 @@
   z-index: 80;
   left: 12px;
   right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(12px + var(--app-safe-bottom));
   max-width: 520px;
   margin: 0 auto;
   display: flex;

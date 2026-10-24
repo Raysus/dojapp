@@ -102,7 +102,7 @@ export default function ExamRubricForm({
         Notas de 1,0 a 7,0.{" "}
         {rubric
           ? `Pauta: ${rubric.title}. Nota de aprobación ${formatScore(rubric.passingScore)}. Completa todos los criterios.`
-          : "Deja en blanco lo que no evaluaste."}
+          : "Deja en blanco los criterios no evaluados."}
       </p>
     </div>
   );

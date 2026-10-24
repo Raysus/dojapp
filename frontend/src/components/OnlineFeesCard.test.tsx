@@ -50,7 +50,7 @@ describe('OnlineFeesCard', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText(/Dojirapp el 1%/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'verificación en dos pasos' })).toHaveAttribute('href', '/account')
+    expect(screen.getByRole('link', { name: 'verificación en dos pasos' })).toHaveAttribute('href', '/account?seccion=seguridad')
     await userEvent.click(screen.getByRole('button', { name: 'Conectar Mercado Pago' }))
     expect(fees.connectPaymentAccount).toHaveBeenCalledWith('d1')
   })
@@ -66,8 +66,8 @@ describe('OnlineFeesCard', () => {
         <OnlineFeesCard dojoId="d1" />
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/Mercado Pago quedó conectado/)).toBeInTheDocument()
-    expect(screen.getByText(/Conectada a Mercado Pago \(SENSEIJUAN\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cuenta de Mercado Pago conectada/)).toBeInTheDocument()
+    expect(screen.getByText(/Cuenta vinculada: SENSEIJUAN/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Desconectar' })).toBeInTheDocument()
   })
 })
@@ -87,6 +87,6 @@ describe('MyFeeCard', () => {
   it('has no pay button when the school collects directly', () => {
     render(<MyFeeCard fee={{ ...myFee, onlinePayment: false }} title="Tu mensualidad" />)
     expect(screen.queryByRole('button', { name: 'Pagar' })).not.toBeInTheDocument()
-    expect(screen.getByText(/El pago se hace directo a la escuela/)).toBeInTheDocument()
+    expect(screen.getByText(/El pago se realiza directamente a la escuela/)).toBeInTheDocument()
   })
 })

@@ -119,7 +119,7 @@ describe('SignupPage', () => {
     renderPage('/crear-escuela')
 
     await fillForm()
-    expect(screen.getByText(/No pide tarjeta/)).toBeInTheDocument()
+    expect(screen.getByText(/No requiere tarjeta/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Crear escuela' }))
 
     expect(await screen.findByText('Estás en /professor/dojos/d1')).toBeInTheDocument()

@@ -54,7 +54,7 @@ describe('DojoTeamPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Agregar al equipo' }))
 
     expect(team.addInstructor).toHaveBeenCalledWith('d1', { name: 'Diego', email: 'diego@dojo.cl' })
-    expect(await screen.findByText('Listo. Le enviamos un correo para crear su contraseña.')).toBeInTheDocument()
+    expect(await screen.findByText('Instructor agregado. Se envió un correo para crear su contraseña.')).toBeInTheDocument()
   })
 
   it('lets the sensei remove instructors but not themselves', async () => {

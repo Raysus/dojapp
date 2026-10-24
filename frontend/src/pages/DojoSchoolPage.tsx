@@ -153,7 +153,7 @@ export default function DojoSchoolPage() {
     <>
       <PageHeader
         title="Página pública"
-        subtitle="Una página con el horario y el contacto de la escuela, para compartir en redes. Quien la visita puede pedir una clase de prueba."
+        subtitle="Publica el horario y los datos de contacto de la escuela y recibe solicitudes de clase de prueba."
         back={schoolBack(dojoId)}
       />
       <Link className="button secondary" to={`/dojos/${dojoId}/inscripciones`}>
@@ -214,18 +214,18 @@ export default function DojoSchoolPage() {
         </section>
       ) : (
         <p className="muted">
-          Al publicar la página le damos a tu escuela su dirección corta, a partir del nombre.
+          Al publicar la página se crea un enlace a partir del nombre de tu escuela.
         </p>
       )}
 
       <form className="card stack" onSubmit={onSave}>
-        <h3>Lo que se ve</h3>
+        <h3>Información pública</h3>
         <p className="muted">
-          El nombre, el estilo y el horario salen de la escuela. Los precios no se muestran. Deja en blanco lo
-          que no quieras publicar.
+          El nombre, el estilo y el horario se obtienen de la configuración de la escuela. Los precios no se muestran.
+          Completa solo los datos que quieras publicar.
         </p>
         <label className="fieldLabel">
-          Quiénes son
+          Presentación de la escuela
           <textarea
             className="input"
             rows={4}
@@ -393,8 +393,8 @@ export default function DojoSchoolPage() {
           </ul>
         ) : (
           <p className="muted">
-            Todavía no llegan. Cuando alguien pida una clase de prueba te avisamos por correo y aparece aquí.
-            Se borran solas a los 6 meses.
+            Aún no hay solicitudes de clase de prueba. Las nuevas solicitudes se muestran en esta sección y se notifican por correo.
+            Se eliminan automáticamente después de 6 meses.
           </p>
         )}
       </section>

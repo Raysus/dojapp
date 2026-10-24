@@ -33,7 +33,7 @@ describe('SetupChecklist', () => {
     expect(await screen.findByText('Pon en marcha tu escuela')).toBeInTheDocument();
     expect(await screen.findByText('1 de 7 pasos completados')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver todos los pasos' }));
-    expect(screen.getByRole('link', { name: /Arma el horario/ })).toHaveTextContent('Listo');
+    expect(screen.getByRole('link', { name: /Configura el horario/ })).toHaveTextContent('Listo');
     expect(screen.getByRole('link', { name: /Agrega a tu primer alumno/ })).toHaveAttribute(
       'href',
       '/professor/dojos/d1/alumnos',

@@ -665,7 +665,7 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
               <p className="muted" style={{ marginTop: 10 }}>
                 ¿Tienes varias clases?{' '}
                 <Link className="link" to={`/dojos/${dojoId}/horario`}>
-                  Arma el horario semanal
+                  Configura el horario semanal
                 </Link>
               </p>
             ) : null}

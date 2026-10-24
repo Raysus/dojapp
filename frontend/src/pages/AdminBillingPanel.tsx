@@ -179,11 +179,11 @@ export default function AdminBillingPanel() {
       <div className="card">
         <h2>Visitas a la demo</h2>
         <p className="muted" style={{ marginTop: 6 }}>
-          Solo escribe a quien marcó que acepta correos. Se borran solas tras 12 meses sin volver.
+          Contacta solo a quienes autorizaron recibir correos. Los registros se eliminan automáticamente tras 12 meses sin nuevas visitas.
         </p>
         {demoLeads.length === 0 ? (
           <p className="muted" style={{ marginTop: 12 }}>
-            Nadie ha entrado a la demo todavía.
+            Aún no hay visitas registradas a la escuela de ejemplo.
           </p>
         ) : (
           <div className="tableWrap" style={{ marginTop: 14 }}>

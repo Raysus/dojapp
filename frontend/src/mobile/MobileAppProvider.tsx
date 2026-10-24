@@ -19,7 +19,7 @@ import '../styles/install.css'
 const DISMISS_KEY = 'dojirapp.phoneInstall.dismissed'
 const LATER_KEY = 'dojirapp.shellUpdate.later'
 const WEB_RELOADED_KEY = 'dojirapp.webUpdate.reloaded'
-const UP_TO_DATE = 'Tienes la última versión. Las pantallas nuevas llegan solas al abrir la app.'
+const UP_TO_DATE = 'La aplicación está actualizada. Las mejoras de las pantallas se cargan automáticamente al abrirla.'
 
 function isStandalone() {
   const nav = navigator as Navigator & { standalone?: boolean }
@@ -56,7 +56,7 @@ async function webBundleChanged(): Promise<boolean> {
 function takeReloadedMessage(): string | null {
   if (sessionStorage.getItem(WEB_RELOADED_KEY) !== '1') return null
   sessionStorage.removeItem(WEB_RELOADED_KEY)
-  return 'Listo, ya tienes las pantallas más nuevas.'
+  return 'Aplicación actualizada a la versión más reciente.'
 }
 
 export default function MobileAppProvider({ children }: { children: React.ReactNode }) {

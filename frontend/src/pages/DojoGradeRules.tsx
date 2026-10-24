@@ -97,7 +97,7 @@ export default function DojoGradeRules() {
     <div className="stack">
       <PageHeader
         title="Grados"
-        subtitle="Requisitos para rendir cada grado: tiempo, clases y edad mínima para poder rendir cada grado, y cuántas tiras tiene. Deja en blanco lo que no exiges."
+        subtitle="Define el tiempo de permanencia, las clases, la edad mínima y las tiras requeridas para rendir cada grado. Deja en blanco los requisitos que no correspondan."
         back={schoolBack(dojoId)}
       />
 

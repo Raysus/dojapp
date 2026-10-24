@@ -92,7 +92,7 @@ function SetupChecklistContent({ dojoId, onRetry }: { dojoId: string; onRetry: (
       done: setup.schedule,
       to: `${base}/horario`,
       icon: <IconCalendar />,
-      title: "Arma el horario de clases",
+      title: "Configura el horario de clases",
       detail: "Días, horas y a quién va dirigida cada clase.",
     },
     {
@@ -100,8 +100,8 @@ function SetupChecklistContent({ dojoId, onRetry }: { dojoId: string; onRetry: (
       done: setup.fees,
       to: `${base}/mensualidades`,
       icon: <IconWallet />,
-      title: "Pon cuánto cuesta la mensualidad",
-      detail: "La general y, si tienes, convenios o descuentos.",
+      title: "Define el valor de la mensualidad",
+      detail: "Configura la mensualidad general y los convenios o descuentos que correspondan.",
     },
     {
       key: "students",

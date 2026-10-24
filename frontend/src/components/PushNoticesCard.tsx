@@ -210,8 +210,8 @@ export default function PushNoticesCard({ role }: { role: string }) {
       {isNativeApp() && state.fcm === false ? (
         <p>
           {getPlatform() === 'ios'
-            ? 'El iPhone quedó listo, pero los avisos de la app firmada salen cuando esté la cuenta de Apple. Desde el ícono de Safari sí llegan.'
-            : 'El teléfono quedó registrado. Los avisos de esta app salen cuando esté la cuenta de Firebase. Desde Chrome, en la pantalla de inicio, sí llegan.'}
+            ? 'Las notificaciones de la app para iPhone aún no están disponibles. Puedes recibirlas desde la versión instalada con Safari.'
+            : 'Dispositivo registrado. Las notificaciones de esta versión de la app aún no están disponibles. Puedes recibirlas desde la versión instalada con Chrome.'}
         </p>
       ) : null}
       <button

@@ -55,10 +55,10 @@ export default function DojoTeamPage() {
         ok: res.invitation !== 'failed',
         text:
           res.invitation === 'sent'
-            ? 'Listo. Le enviamos un correo para crear su contraseña.'
+            ? 'Instructor agregado. Se envió un correo para crear su contraseña.'
             : res.invitation === 'failed'
-            ? 'Quedó en el equipo, pero el correo no salió. Reenvía la invitación en un rato.'
-            : 'Listo. Ya tenía cuenta: entra con ella y verá la escuela en su panel.',
+            ? 'Instructor agregado, pero no se pudo enviar el correo. Reenvía la invitación más tarde.'
+            : 'Instructor agregado. Puede acceder a la escuela desde su cuenta existente.',
       })
       await load()
     } catch (err) {

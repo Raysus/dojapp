@@ -111,7 +111,7 @@ describe('DojoPlanPage', () => {
     vi.mocked(billing.getDojoBilling).mockResolvedValue({ ...freeUsage, used: 0 })
     renderPage('/dojos/d1/plan?elegir=honbu')
 
-    expect(await screen.findByText(/Para activar el plan Honbu, paga con Mercado Pago/)).toBeInTheDocument()
+    expect(await screen.findByText(/Para activar el plan Honbu, completa el pago con Mercado Pago/)).toBeInTheDocument()
     expect(screen.getByLabelText('Correo de tu cuenta de Mercado Pago')).toHaveValue('sensei@dojo.cl')
     expect(screen.getByText(/Se cobran\s+\$34\.900 hoy/)).toBeInTheDocument()
   })

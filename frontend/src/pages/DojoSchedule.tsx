@@ -190,7 +190,7 @@ function ScheduleEditor({ dojoId }: { dojoId?: string }) {
     <div className="stack">
       <PageHeader
         title="Horario"
-        subtitle="Las clases fijas de la semana. Al pasar lista se abre sola la clase que está por empezar y cada alumno se mide con las clases a las que va."
+        subtitle="Organiza las clases habituales y sus alumnos. Al registrar asistencia se selecciona automáticamente la próxima clase. Los porcentajes se calculan según las clases asignadas a cada alumno."
         back={schoolBack(dojoId)}
       />
 

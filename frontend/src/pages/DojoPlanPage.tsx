@@ -81,7 +81,7 @@ export default function DojoPlanPage() {
   useEffect(() => {
     if (!returning || !dojoId || !usage) return
     if (confirmed) {
-      setNotice(`Listo. Tu escuela ya está en el plan ${usage.planName}.`)
+      setNotice(`Plan activado. Tu escuela tiene el plan ${usage.planName}.`)
       setParams({}, { replace: true })
       return
     }
@@ -135,7 +135,7 @@ export default function DojoPlanPage() {
     setError(null)
     try {
       setUsage(await cancelPlanSubscription(dojoId))
-      setNotice('Listo, ya no se cobrará el próximo mes.')
+      setNotice('Renovación cancelada. No se realizará el cobro del próximo mes.')
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo cancelar el pago.')
     } finally {
@@ -146,7 +146,7 @@ export default function DojoPlanPage() {
   const header = (
     <PageHeader
       title="Plan de la escuela"
-      subtitle="Elige el plan según cuántos alumnos tienes. Se paga con Mercado Pago y se renueva solo cada mes."
+      subtitle="Elige el plan según la cantidad de alumnos de tu escuela. El pago se realiza con Mercado Pago y se renueva automáticamente cada mes."
       back={schoolBack(dojoId)}
     />
   )
@@ -190,7 +190,7 @@ export default function DojoPlanPage() {
       {returning && !confirmed ? <div className="alert">Confirmando el pago con Mercado Pago…</div> : null}
       {pickedPlan && !paidOnline && usage.onlinePayments ? (
         <div className="alert success">
-          Tu escuela ya está creada. Para activar el plan {pickedPlan.name}, paga con Mercado Pago aquí abajo.
+          Tu escuela está creada. Para activar el plan {pickedPlan.name}, completa el pago con Mercado Pago.
           {free ? ` Mientras tanto queda en el plan ${free.name}, y puedes pagar cuando quieras.` : ''}
         </div>
       ) : null}

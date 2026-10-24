@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/axios'
 import { formatClp } from '../brand'
 import { apiErrorMessage } from '../utils/apiError'
+import '../styles/payment-settings.css'
 
 type Item = {
   id: string; school: string; title: string | null; createdAt: string; status: string;
@@ -25,52 +26,72 @@ export default function PaymentFinanceReport({ dojoId }: { dojoId?: string }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [limit, setLimit] = useState(10)
+  const [loading, setLoading] = useState(false)
   const request = useRef(0)
   const base = dojoId ? `/dojos/${dojoId}/payments/finance` : '/admin/payment-commissions'
   const load = useCallback(async () => {
     const generation = ++request.current
-    setData(null); setError(null)
+    setData(null); setError(null); setLoading(true)
     try { const res = await api.get<Report>(base, { params: { month } }); if (generation === request.current) setData(res.data) }
-    catch (e) { if (generation === request.current) setError(apiErrorMessage(e) ?? 'No pudimos cargar el desglose de pagos.') }
+    catch (e) { if (generation === request.current) setError(apiErrorMessage(e) ?? 'No se pudo cargar el resumen de pagos.') }
+    finally { if (generation === request.current) setLoading(false) }
   }, [base, month])
   useEffect(() => { setLimit(10); void load(); return () => { request.current = request.current + 1 } }, [load])
   const refresh = async (id: string) => {
     setBusy(id); setError(null)
     try { await api.post(`${base}/${id}/refresh`); await load() }
-    catch (e) { setError(apiErrorMessage(e) ?? 'No pudimos consultar el detalle en Mercado Pago.') }
+    catch (e) { setError(apiErrorMessage(e) ?? 'No se pudo consultar el detalle en Mercado Pago.') }
     finally { setBusy(null) }
   }
-  return <section className="card stack" aria-label="Desglose de pagos en línea">
-    <h3>{dojoId ? 'Lo que recibe tu escuela' : 'Comisiones de Dojirapp'}</h3>
-    <p>Operaciones creadas en el mes seleccionado, según la hora de Chile. La comisión solicitada es una estimación hasta que Mercado Pago informa el descuento. Un pago aprobado no confirma por sí solo la comisión ni un depósito bancario.</p>
-    <label>Mes de creación de los pagos <input type="month" value={month} onChange={e => setMonth(e.target.value)} disabled={!!busy} /></label>
-    <button type="button" className="button secondary small" onClick={() => void load()} disabled={!!busy}>Actualizar resumen</button>
+  return <section className="card stack paymentFinanceReport" aria-label="Desglose de pagos en línea">
+    <header className="paymentSettingsHeader">
+      <h3>{dojoId ? 'Resumen de pagos y comisiones' : 'Comisiones de Dojirapp'}</h3>
+      <p>Consulta las operaciones creadas en el mes seleccionado y las comisiones informadas por Mercado Pago.</p>
+    </header>
+    <div className="paymentReportFilter">
+      <label className="fieldLabel">Mes de las operaciones
+        <input className="input" type="month" value={month} onChange={e => setMonth(e.target.value)} disabled={!!busy || loading} aria-label="Mes de las operaciones" />
+      </label>
+      <button type="button" className="button secondary" onClick={() => void load()} disabled={!!busy || loading}>{loading ? 'Actualizando…' : 'Actualizar resumen'}</button>
+    </div>
     {error && <p className="alert error" role="alert">{error}</p>}
     {!data && !error && <p role="status">Cargando desglose…</p>}
     {data && <>
-      <div className="stack"><p><strong>Comisión solicitada en todos los intentos:</strong> {formatClp(data.summary.expected)}</p>
-        <p><strong>Comisión informada por Mercado Pago:</strong> {formatClp(data.summary.charged)}</p>
-        <p><strong>Comisión devuelta informada:</strong> {formatClp(data.summary.returned)}</p>
-        <p className="muted">{data.summary.unconfirmed} operaciones sin comisión confirmada. {data.summary.refundUnknown} devoluciones sin detalle de restitución de la comisión. Los totales informados solo suman datos disponibles y excluyen simulaciones.</p></div>
-      {!data.count && <p>No hay operaciones de Mercado Pago creadas en este mes.</p>}
-      {data.items.slice(0, limit).map(item => <details key={item.id}>
-        <summary>{item.title || 'Pago en línea'} · {amount(item.gross)} · {statusLabel(item.status)}{item.simulated ? ' · Simulación' : ''}</summary>
-        <div className="stack">
+      <dl className="paymentSummaryGrid">
+        <div><dt>Comisión de Dojirapp solicitada</dt><dd>{formatClp(data.summary.expected)}</dd><dd className="paymentSummaryDescription">Estimación de todos los intentos de pago.</dd></div>
+        <div><dt>Comisión de Dojirapp confirmada</dt><dd>{formatClp(data.summary.charged)}</dd><dd className="paymentSummaryDescription">Monto informado por Mercado Pago.</dd></div>
+        <div><dt>Comisión de Dojirapp devuelta</dt><dd>{formatClp(data.summary.returned)}</dd><dd className="paymentSummaryDescription">Devoluciones de comisión confirmadas.</dd></div>
+      </dl>
+      {(data.summary.unconfirmed > 0 || data.summary.refundUnknown > 0) && <p className="paymentReportNotice" role="status">
+        {data.summary.unconfirmed > 0 ? `${data.summary.unconfirmed} operaciones con comisión pendiente de confirmar. ` : ''}
+        {data.summary.refundUnknown > 0 ? `${data.summary.refundUnknown} devoluciones de pago con comisión pendiente de confirmar.` : ''}
+      </p>}
+      {!data.count && <p className="paymentReportEmpty">No se registran operaciones de Mercado Pago en este mes.</p>}
+      {data.items.slice(0, limit).map(item => <details className="paymentOperation" key={item.id}>
+        <summary><span>{item.title || 'Pago en línea'}<small>{statusLabel(item.status)}{item.simulated ? ' · Simulación' : ''}</small></span><strong>{amount(item.gross)}</strong></summary>
+        <div className="stack paymentOperationBody">
           {!dojoId && <p>Escuela: {item.school}</p>}
           <p>Creado: {new Date(item.createdAt).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>
-          <dl><dt>Monto bruto</dt><dd>{amount(item.gross)}</dd>
-            <dt>Comisión de Dojirapp solicitada (estimación)</dt><dd>{amount(item.expected)}</dd>
-            <dt>Comisión de Dojirapp informada por Mercado Pago</dt><dd>{amount(item.charged)}</dd>
-            <dt>Comisión de Mercado Pago informada</dt><dd>{amount(item.mercadoPagoFee)}</dd>
-            <dt>Neto de la escuela informado por Mercado Pago</dt><dd>{amount(item.schoolNet)}</dd>
-            <dt>Monto del pago devuelto</dt><dd>{amount(item.refunded)}</dd>
-            <dt>Comisión de Dojirapp devuelta</dt><dd>{amount(item.returned)}</dd></dl>
-          <p className="muted">El neto corresponde al dato del proveedor; no asegura que ya esté disponible o transferido al banco. Las operaciones antiguas no tienen desglose hasta consultarlo. Una devolución del pago no permite asumir cuánto de la comisión se restituyó.</p>
+          <dl className="paymentOperationBreakdown"><div><dt>Monto bruto</dt><dd>{amount(item.gross)}</dd></div>
+            <div><dt>Comisión de Dojirapp solicitada (estimación)</dt><dd>{amount(item.expected)}</dd></div>
+            <div><dt>Comisión de Dojirapp confirmada</dt><dd>{amount(item.charged)}</dd></div>
+            <div><dt>Comisión de Mercado Pago</dt><dd>{amount(item.mercadoPagoFee)}</dd></div>
+            <div><dt>Monto neto de la escuela</dt><dd>{amount(item.schoolNet)}</dd></div>
+            <div><dt>Monto del pago devuelto</dt><dd>{amount(item.refunded)}</dd></div>
+            <div><dt>Comisión de Dojirapp devuelta</dt><dd>{amount(item.returned)}</dd></div></dl>
           {item.observedAt && <p className="muted">Última actualización: {new Date(item.observedAt).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
           {item.paymentId && <button type="button" className="button secondary small" disabled={!!busy} onClick={() => void refresh(item.id)}>{busy === item.id ? 'Consultando…' : 'Consultar detalle en Mercado Pago'}</button>}
         </div>
       </details>)}
       {limit < data.count && <button type="button" className="button secondary small" onClick={() => setLimit(n => n + 10)}>Ver más operaciones</button>}
     </>}
+    <details className="paymentHelp">
+      <summary>Cómo interpretar el resumen</summary>
+      <div className="stack">
+        <p>El mes se calcula según la hora de Chile. La comisión solicitada incluye todos los intentos de pago; es una estimación hasta que Mercado Pago confirma el descuento.</p>
+        <p>Los montos confirmados incluyen únicamente los datos disponibles del proveedor y excluyen simulaciones. Las operaciones antiguas pueden requerir una consulta de detalle.</p>
+        <p>El monto neto informado no confirma que el dinero esté disponible o transferido al banco. Una devolución del pago tampoco confirma, por sí sola, la devolución de sus comisiones.</p>
+      </div>
+    </details>
   </section>
 }

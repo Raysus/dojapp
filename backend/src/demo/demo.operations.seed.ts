@@ -12,9 +12,13 @@ const nextSlot = (today: Date, day: number) =>
   shift(today, (day - weekday(today) + 7) % 7);
 
 /** Small, valid PDF with only synthetic sample text; never a real certificate or authorization. */
-function sampleDocument(): Uint8Array<ArrayBuffer> {
+export function sampleDocument(
+  kind: 'general' | 'instructor-credential' = 'general',
+): Uint8Array<ArrayBuffer> {
   const content =
-    'BT /F1 18 Tf 48 780 Td (DOJIRAPP - EJEMPLO) Tj 0 -32 Td /F1 11 Tf (Documento ficticio para recorrer la demostracion.) Tj 0 -20 Td (No acredita identidad, salud ni autorizaciones legales.) Tj ET\n';
+    kind === 'instructor-credential'
+      ? 'BT /F1 18 Tf 48 780 Td (EJEMPLO SIN VALIDEZ - DOJIRAPP) Tj 0 -32 Td /F1 11 Tf (Grado docente ficticio: Shotokan, 3.er dan.) Tj 0 -20 Td (Emisor: entidad ficticia de la demostracion.) Tj 0 -20 Td (No certifica grados, identidad ni habilitacion para ensenar.) Tj 0 -20 Td (Archivo de ejemplo pendiente de revision; sin validez oficial.) Tj ET\n'
+      : 'BT /F1 18 Tf 48 780 Td (DOJIRAPP - EJEMPLO) Tj 0 -32 Td /F1 11 Tf (Documento ficticio para recorrer la demostracion.) Tj 0 -20 Td (No acredita identidad, salud ni autorizaciones legales.) Tj ET\n';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

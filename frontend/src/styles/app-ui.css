@@ -644,14 +644,18 @@ a.heroStat:hover {
 /* Compact list of students for the professor. */
 .rosterSearch {
   position: sticky;
-  top: calc(var(--mobile-top-height) + env(safe-area-inset-top, 0px));
+  top: calc(var(--app-notice-height, 0px) + var(--mobile-top-height) + var(--app-safe-top));
   z-index: 5;
   padding: 8px 0;
   background: var(--bg);
 }
 
 .appShell .rosterSearch {
-  top: var(--header-height);
+  top: calc(var(--app-notice-height, 0px) + var(--header-height));
+}
+
+:root[data-app-notices='true'] .mobileShell .rosterSearch {
+  top: calc(var(--app-notice-height, 0px) + var(--mobile-top-height));
 }
 
 .rosterFilters {
@@ -751,7 +755,7 @@ a.heroStat:hover {
   overscroll-behavior: contain;
   max-height: 88dvh;
   overflow-y: auto;
-  padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 20px 18px calc(20px + var(--app-safe-bottom));
   border-radius: 22px 22px 0 0;
   background: var(--card);
   color: var(--text);
@@ -931,7 +935,7 @@ button.emptyHint:hover {
   justify-content: space-between;
   gap: 6px 16px;
   padding: 8px 16px;
-  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-top: calc(8px + var(--app-safe-top));
   background: var(--gold-bright);
   color: #070806;
   font-size: 13px;

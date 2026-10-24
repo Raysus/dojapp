@@ -440,6 +440,22 @@ export class UsersService {
         emergencyPhone: true,
         rut: true,
         avatar: { select: { updatedAt: true } },
+        instructorCredential: {
+          select: {
+            grade: true,
+            discipline: true,
+            awardingBody: true,
+            status: true,
+            documentName: true,
+            documentMime: true,
+            documentSize: true,
+            documentUploadedAt: true,
+            reviewNote: true,
+            reviewedAt: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
         dojoMemberships: {
           select: {
             role: true,
@@ -633,6 +649,7 @@ export class UsersService {
       },
       memberships: user.dojoMemberships,
       grades: user.studentGrades,
+      instructorCredential: user.instructorCredential,
       attendance: user.attendances,
       absenceNotices: user.absenceNotices,
       completedContent: user.studentContents,

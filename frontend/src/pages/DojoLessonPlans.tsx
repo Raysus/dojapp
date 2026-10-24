@@ -77,7 +77,7 @@ export default function DojoLessonPlans() {
     <div className="stack">
       <PageHeader
         title="Planes de clase"
-        subtitle="Arma la clase por bloques con sus minutos y reutilízala. En la asistencia eliges el plan del día y lo ves en el tatami, incluso sin señal."
+        subtitle="Organiza la clase en bloques con tiempos definidos y reutiliza tus planes. Selecciona el plan del día al registrar la asistencia y consúltalo en el tatami, incluso sin conexión."
         back={schoolBack(dojoId)}
       />
 

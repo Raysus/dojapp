@@ -40,7 +40,7 @@ describe('GuardiansCard', () => {
       relation: 'Madre',
       password: undefined,
     });
-    expect(await screen.findByText(/Le enviamos un correo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Se envió un correo/)).toBeInTheDocument();
     expect(screen.getByText('Carla Pérez')).toBeInTheDocument();
     expect(screen.getByText(/aún no entra/)).toBeInTheDocument();
   });

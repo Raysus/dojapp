@@ -106,3 +106,83 @@ export const saveMyAvatar = async (dataUrl: string) =>
 export const removeMyAvatar = async () => {
   await api.delete('/users/me/avatar');
 };
+
+export type InstructorCredentialStatus = 'DECLARED' | 'PENDING' | 'VERIFIED' | 'REUPLOAD';
+
+export type InstructorCredential = {
+  grade: string;
+  discipline: string | null;
+  awardingBody: string | null;
+  status: InstructorCredentialStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  version: string;
+  document: {
+    name: string;
+    mime: string;
+    size: number;
+    uploadedAt: string;
+  } | null;
+};
+
+export type MyInstructorCredentials = {
+  credential: InstructorCredential | null;
+  canManage: boolean;
+};
+
+export type AdminInstructorCredential = InstructorCredential & {
+  user: { id: string; name: string; email: string };
+};
+
+const instructorCredentialsPath = '/users/me/instructor-credentials';
+
+export const getMyInstructorCredentials = async (): Promise<MyInstructorCredentials> =>
+  (await api.get<MyInstructorCredentials>(instructorCredentialsPath)).data;
+
+export const updateMyInstructorCredentials = async (body: {
+  grade: string;
+  discipline: string;
+  awardingBody: string;
+  expectedVersion: string | null;
+}): Promise<MyInstructorCredentials> =>
+  (await api.patch<MyInstructorCredentials>(instructorCredentialsPath, body)).data;
+
+export const uploadMyInstructorDocument = async (
+  file: File,
+  expectedVersion: string,
+): Promise<MyInstructorCredentials> => {
+  const body = new FormData();
+  body.set('file', file);
+  body.set('expectedVersion', expectedVersion);
+  return (await api.put<MyInstructorCredentials>(`${instructorCredentialsPath}/document`, body)).data;
+};
+
+export const removeMyInstructorDocument = async (
+  expectedVersion: string,
+): Promise<MyInstructorCredentials> =>
+  (await api.delete<MyInstructorCredentials>(`${instructorCredentialsPath}/document`, {
+    data: { expectedVersion },
+  })).data;
+
+export const getMyInstructorDocument = async (): Promise<Blob> =>
+  (await api.get<Blob>(`${instructorCredentialsPath}/document`, { responseType: 'blob' })).data;
+
+export const listInstructorCredentials = async (params: {
+  status?: InstructorCredentialStatus;
+  page?: number;
+}): Promise<{ items: AdminInstructorCredential[]; total: number; page: number; pageSize: number }> =>
+  (await api.get('/admin/instructor-credentials', { params: { ...params, pageSize: 25 } })).data;
+
+export const getInstructorDocumentForReview = async (userId: string): Promise<Blob> =>
+  (await api.get<Blob>(`/admin/instructor-credentials/${encodeURIComponent(userId)}/document`, {
+    responseType: 'blob',
+  })).data;
+
+export const reviewInstructorCredentials = async (userId: string, body: {
+  expectedVersion: string;
+  status: 'VERIFIED' | 'REUPLOAD';
+  note: string;
+}): Promise<{ user: AdminInstructorCredential['user']; credential: InstructorCredential }> =>
+  (await api.post(`/admin/instructor-credentials/${encodeURIComponent(userId)}/review`, body)).data;

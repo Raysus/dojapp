@@ -176,7 +176,7 @@ export default function SignupPage() {
                 ? `Al crear la escuela te llevamos a Mercado Pago para pagar ${formatClp(
                     plan.priceCents,
                   )} al mes. Puedes dejar de pagar cuando quieras.`
-                : 'No pide tarjeta. Si tu escuela crece, cambias de plan desde la app.'}
+                : 'No requiere tarjeta. Puedes cambiar de plan desde la app cuando tu escuela lo necesite.'}
             </p>
           ) : null}
 

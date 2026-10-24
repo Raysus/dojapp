@@ -59,10 +59,10 @@ export default function GuardiansCard({
         ok: res.invitation !== 'failed',
         text:
           res.invitation === 'sent'
-            ? 'Listo. Le enviamos un correo para crear su contraseña.'
+            ? 'Apoderado vinculado. Se envió un correo para crear su contraseña.'
             : res.invitation === 'failed'
-              ? 'Quedó vinculado, pero el correo no salió. Reenvía el enlace en un rato.'
-              : 'Quedó vinculado. Puede entrar con su cuenta y verá la sección «Mi familia».',
+              ? 'Apoderado vinculado, pero no se pudo enviar el correo. Reenvía el enlace más tarde.'
+              : 'Apoderado vinculado. Puede acceder a «Mi familia» desde su cuenta existente.',
       });
     } catch (err) {
       setNotice({

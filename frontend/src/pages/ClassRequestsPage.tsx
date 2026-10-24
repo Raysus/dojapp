@@ -60,7 +60,7 @@ export default function ClassRequestsPage() {
     finally { setBusy(false); }
   };
   return <div className="stack">
-    <PageHeader title="Avisos y recuperaciones" subtitle="Guarda avisos sin conexión y revisa lo que recibió tu escuela." />
+    <PageHeader title="Avisos y recuperaciones" subtitle="Guarda avisos sin conexión y consulta los registros recibidos por tu escuela." />
     <section className="card stack"><h3>Preparar avisos sin conexión</h3>
       <p className="muted">Descarga las escuelas, horarios y avisos de tu cuenta. Los nuevos avisos se enviarán al volver la conexión con esta misma cuenta abierta.</p>
       {savedAt ? <p>Datos guardados: {new Date(savedAt).toLocaleString('es-CL')}. Prepara la pantalla para poder reabrirla sin señal.</p> : null}

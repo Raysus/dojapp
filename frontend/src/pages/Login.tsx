@@ -216,7 +216,7 @@ export default function Login() {
 
             <div className="login-installHint">
               ¿Todavía no tienes cuenta?{' '}
-              <DemoButton className="login-demoLink" label="Mira una escuela de ejemplo" />
+              <DemoButton className="login-demoLink" label="Explorar una escuela de ejemplo" />
             </div>
 
             <div className="footer">

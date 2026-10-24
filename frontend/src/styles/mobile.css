@@ -17,14 +17,14 @@
   width: 100%;
   margin: 0 auto;
   padding: 16px;
-  padding-bottom: calc(24px + var(--mobile-tab-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(24px + var(--mobile-tab-height) + var(--app-safe-bottom));
 }
 
 .mobileTopBar {
   position: sticky;
   top: 0;
   z-index: 25;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--app-safe-top);
   background: var(--ink);
   color: var(--gi);
   border-bottom: 1px solid rgba(224, 180, 90, 0.22);
@@ -124,7 +124,7 @@
   align-items: stretch;
   justify-content: center;
   min-height: var(--mobile-tab-height);
-  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  padding: 4px 6px var(--app-safe-bottom);
   background: var(--ink);
   border-top: 1px solid rgba(224, 180, 90, 0.22);
   box-shadow: 0 -8px 24px rgba(7, 8, 6, 0.18);
@@ -259,7 +259,7 @@
 }
 
 .mobileShell .networkBanner {
-  top: calc(var(--mobile-top-height) + env(safe-area-inset-top, 0px));
+  top: calc(var(--mobile-top-height) + var(--app-safe-top));
 }
 
 .alert {
@@ -503,11 +503,11 @@ body.tatami-open .appUpdateBar {
 
 body.tatami-open .mobileMain,
 body.tatami-open .appMain {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(16px + var(--app-safe-bottom));
 }
 
 body.tatami-open .mobileMain {
-  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-top: calc(16px + var(--app-safe-top));
 }
 
 @media (min-width: 768px) {
@@ -520,7 +520,7 @@ body.tatami-open .mobileMain {
 @media (max-width: 768px) {
   .appMain {
     padding: 16px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(16px + var(--app-safe-bottom));
   }
 
   .appHeader-inner {

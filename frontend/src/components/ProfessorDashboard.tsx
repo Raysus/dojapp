@@ -395,7 +395,7 @@ export default function ProfessorDashboard() {
         created.invitation === 'sent'
           ? `Alumno agregado. Le enviamos un correo a ${created.email} para que cree su contraseña.`
           : created.invitation === 'failed'
-          ? 'Alumno agregado, pero el correo de invitación no salió. Reenvíalo desde su ficha.'
+          ? 'Alumno agregado, pero no se pudo enviar la invitación. Reenvíala desde su ficha.'
           : studentForm.password
           ? 'Alumno agregado. Al entrar por primera vez deberá cambiar la contraseña temporal.'
           : 'Alumno agregado.',
@@ -556,7 +556,7 @@ export default function ProfessorDashboard() {
           <EmptyState
             icon={<IconDojo />}
             title="No tienes escuelas asignadas"
-            description="Si eres el sensei, crea tu escuela aquí mismo. Si das clases en otra, pide a su sensei que te agregue como instructor."
+            description="Crea tu escuela o solicita al responsable de una escuela existente que te incorpore como instructor."
             action={
               <Link className="button" to="/crear-escuela">
                 Crear mi escuela
@@ -891,8 +891,8 @@ export default function ProfessorDashboard() {
         {contents.length} publicados
       </SectionTitle>
       <p className="muted" style={{ marginTop: -8, fontSize: 13 }}>
-        Lo que publicas aquí lo ve solo esta escuela. Por grado lo ve quien ya tiene ese grado o
-        uno superior. Lo marcado “Solo profesores” no lo ven los alumnos.
+        El material publicado es exclusivo de esta escuela. Los contenidos por grado están disponibles para alumnos de ese grado o
+        uno superior. El material marcado como “Solo profesores” está reservado al equipo docente.
       </p>
       {loadingDojoData ? (
         <LoadingCard message="Cargando contenidos…" />

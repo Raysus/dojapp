@@ -202,7 +202,7 @@ export default function DojoFollowUps() {
         <>
           <div className="stat-grid">
             <StatCard
-              label="Principiantes para escribir"
+              label="Principiantes por contactar"
               value={beginnersAtRisk}
               hint={plural(board.beginners.length, 'principiante', 'principiantes')}
               accent={beginnersAtRisk ? 'warning' : 'success'}
@@ -210,7 +210,7 @@ export default function DojoFollowUps() {
             <StatCard
               label="Inactivos sin contactar"
               value={inactivePending}
-              hint="Más de 14 días sin venir"
+              hint="Más de 14 días sin asistencia"
               accent={inactivePending ? 'warning' : 'success'}
             />
             <StatCard label="Contactados esta semana" value={contactedWeek} accent="success" />
@@ -220,9 +220,9 @@ export default function DojoFollowUps() {
             <div className="alert warning">
               Aún no hay asistencia registrada.{' '}
               <Link className="link" to={`/dojos/${dojoId}/attendance`}>
-                Pasa lista
+                Registra la asistencia
               </Link>{' '}
-              un par de semanas y aquí verás quién se está alejando.
+              durante las próximas semanas para identificar ausencias y organizar el seguimiento de los alumnos.
             </div>
           ) : null}
 
@@ -267,8 +267,8 @@ export default function DojoFollowUps() {
             ) : (
               <EmptyState
                 icon={<IconUser />}
-                title="Nadie se está alejando"
-                description="Todos tus alumnos con más de 90 días vinieron en las últimas dos semanas."
+                title="Sin alumnos inactivos"
+                description="Todos los alumnos inscritos hace más de 90 días tienen asistencia registrada en las últimas dos semanas."
               />
             )}
           </div>

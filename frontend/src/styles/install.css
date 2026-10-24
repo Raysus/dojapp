@@ -5,7 +5,7 @@
   display: grid;
   place-items: end center;
   padding: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(16px + var(--app-safe-bottom));
   background: rgba(7, 8, 6, 0.62);
 }
 
@@ -148,7 +148,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-top: calc(10px + var(--app-safe-top));
   background: var(--ink);
   color: var(--gi);
 }

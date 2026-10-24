@@ -72,7 +72,7 @@ export default function ResetPasswordPage() {
         state: {
           email: res.email,
           notice: isInvite
-            ? 'Listo, tu cuenta está activa. Entra con tu correo y la contraseña que elegiste.'
+            ? 'Cuenta activada. Inicia sesión con tu correo y la contraseña que elegiste.'
             : 'Contraseña actualizada. Entra con la nueva.',
         },
       });

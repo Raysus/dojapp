@@ -56,7 +56,7 @@ export default function DojoTournaments() {
     <div className="stack">
       <PageHeader
         title="Torneos"
-        subtitle="Inscribe a tus alumnos, arma categorías y llaves, y deja las medallas en su historial."
+        subtitle="Inscribe a tus alumnos, organiza categorías y llaves, y registra los resultados en su historial."
         back={schoolBack(dojoId)}
       />
 

@@ -248,7 +248,7 @@ function TuuConfiguration({ dojoId }: { dojoId: string }) {
       <div>
         <h3>Tuu Pago Online</h3>
         <p>
-          Conecta tú mismo la cuenta de tu escuela con este asistente. El dinero
+          Conecta la cuenta de tu escuela mediante este asistente. El dinero
           llega a la cuenta Tuu que configures.
         </p>
       </div>

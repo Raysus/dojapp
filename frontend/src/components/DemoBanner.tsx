@@ -36,20 +36,20 @@ export default function DemoBanner() {
       <span>
         {blocked ? (
           <>
-            <strong>Esto no se guardó:</strong> en la escuela de ejemplo solo se puede mirar.
+            <strong>Cambio no guardado.</strong> La escuela de ejemplo es de solo lectura.
           </>
         ) : (
           <>
-            <strong>Escuela de ejemplo.</strong> Mira todo lo que quieras: aquí no se guardan cambios.
+            <strong>Escuela de ejemplo.</strong> Explora las funciones sin guardar cambios.
           </>
         )}
       </span>
       <span className="demoBanner-actions">
         <button type="button" onClick={() => void leave('/planes')}>
-          Quiero mi escuela
+          Crear mi escuela
         </button>
         <button type="button" onClick={() => void leave('/')}>
-          Salir de la demo
+          Salir del ejemplo
         </button>
       </span>
     </div>

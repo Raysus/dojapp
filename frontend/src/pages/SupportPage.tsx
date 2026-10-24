@@ -12,7 +12,7 @@ export default function SupportPage() {
     <PublicShell current="soporte">
       <section className="publicHero">
         <p className="kicker">Soporte</p>
-        <h1>Cómo te ayudamos</h1>
+        <h1>Atención y soporte</h1>
         <p>
           Cuándo respondemos, en cuánto tiempo y qué hacer si algo no funciona. Actualizado:{' '}
           {SUPPORT.updatedAt}.
@@ -37,15 +37,15 @@ export default function SupportPage() {
           <li>En qué pantalla estabas y, si puedes, una captura.</li>
           <li>Si usas la app en el teléfono o en el computador.</li>
         </ul>
-        <p>Nunca te vamos a pedir tu contraseña. No la envíes por correo.</p>
+        <p>El equipo de soporte nunca solicitará tu contraseña. No la envíes por correo.</p>
 
         <h3>3. Horario</h3>
-        <p>{SUPPORT.hours}. Los plazos de abajo se cuentan solo dentro de ese horario.</p>
+        <p>{SUPPORT.hours}. Los plazos de respuesta se cuentan solo dentro de ese horario.</p>
 
         <h3>4. Tiempo de primera respuesta</h3>
         <p>
-          Es lo que tardamos en responderte con una persona, no con un mensaje automático. Desde ahí te vamos
-          contando cómo avanza hasta que quede resuelto.
+          Estos plazos corresponden a la primera respuesta del equipo de soporte. Después de esa respuesta,
+          te informaremos sobre el avance de la solicitud hasta su resolución.
         </p>
         <table className="dataTable">
           <thead>
@@ -100,7 +100,7 @@ export default function SupportPage() {
         <h3>8. Alumnos y apoderados</h3>
         <p>
           Los datos de cada alumno los maneja su escuela. Para cambiar un grado, una mensualidad o una
-          asistencia, habla con tu sensei. Si no puedes entrar a tu cuenta, usa «¿Olvidaste tu contraseña?» en
+          asistencia, contacta a tu profesor. Si no puedes entrar a tu cuenta, usa «¿Olvidaste tu contraseña?» en
           la pantalla de entrada o escríbenos.
         </p>
 

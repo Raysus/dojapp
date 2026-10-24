@@ -95,7 +95,7 @@ function SyncCenter({ actorId, staff }: { actorId: string; staff: boolean }) {
   };
   const schoolName = (id: string) => schools.find(school => school.id === id)?.name ?? 'Escuela';
   return <div className="stack">
-    <PageHeader title="Centro de sincronización" subtitle="Revisa lo guardado en este dispositivo y lo que recibió tu escuela." />
+    <PageHeader title="Centro de sincronización" subtitle="Consulta los registros guardados en este dispositivo y los recibidos por tu escuela." />
     <section className="card stack"><h3>{online ? 'Con conexión' : 'Sin conexión'}</h3><p>Asistencias: {attendance.length} listas pendientes · Avisos: {notices.length} pendientes · Cierres: {closures.length} borradores · Exámenes: {exams.length} borradores</p>
       <p className="muted">Los borradores locales aún no confirman recepción. Se conservan hasta recibir respuesta del servidor. Los cierres y las evaluaciones requieren tu confirmación desde su pantalla.</p>
       <button className="button" type="button" disabled={!online || busy || !ready} onClick={() => void synchronize()}>{busy ? 'Sincronizando…' : 'Sincronizar asistencias y avisos'}</button>

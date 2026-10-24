@@ -145,7 +145,7 @@ export default function StudentBudoCard({ dojoId, studentId, studentName, onTran
           <form className="transferForm" onSubmit={e => void onTransfer(e)}>
             <h4 style={{ marginTop: 14 }}>Trasladar a otra escuela{targets?.organization ? ` de ${targets.organization}` : ''}</h4>
             <p className="muted" style={{ margin: '4px 0 8px' }}>
-              Se lleva su grado, su historial, su libreta y los datos de salud y emergencia. Tus notas privadas se quedan aquí.
+              El traslado incluye el grado, el historial, la libreta y los datos de salud y emergencia del alumno. Las notas privadas permanecen en esta escuela.
             </p>
             <div className="formGrid">
               <label className="fieldLabel">

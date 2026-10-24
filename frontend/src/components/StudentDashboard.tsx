@@ -345,7 +345,7 @@ function HomeSection({ data }: { data: DashboardData }) {
       {next || nextEvent ? (
         <section className="stack" style={{ gap: 10 }}>
           <SectionTitle action={<Link to={SECTION_PATH.clases}>Ver horario</Link>}>
-            Lo que viene
+            Próximas actividades
           </SectionTitle>
           <div className="actionList">
             {next ? (

@@ -109,7 +109,7 @@ export default function EnrollmentAttachments({
       {open ? (
         <>
           <p>
-            Adjunta solo lo que te haya solicitado la escuela: PDF, JPG o PNG,
+            Adjunta solo los documentos solicitados por la escuela: PDF, JPG o PNG,
             hasta 3 MB por archivo y cinco documentos activos (hasta 15 archivos
             contando reemplazos). Los archivos son privados y se descargan para
             revisarlos.

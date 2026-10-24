@@ -110,7 +110,7 @@ export default function DojoEnrollments() {
       setNotice(
         status === "APPROVED"
           ? result.invitation === "failed"
-            ? "Matrícula creada. No salió la invitación: reenvíala desde la ficha del alumno o del apoderado."
+            ? "Matrícula creada, pero no se pudo enviar la invitación. Reenvíala desde la ficha del alumno o del apoderado."
             : "Matrícula aprobada. Se notificó al responsable."
           : "Solicitud rechazada. Se notificó al responsable.",
       );

@@ -14,6 +14,7 @@ import NativePushBridge from './NativePushBridge';
 import ClassRequestsSyncNotice from './ClassRequestsSyncNotice';
 import SyncCenterShortcut from './SyncCenterShortcut';
 import PendingAttendanceNotice from './PendingAttendanceNotice';
+import AppNoticeStack from './AppNoticeStack';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useCompactViewport } from '../hooks/useCompactViewport';
 import { useAuth } from '../auth/AuthContext';
@@ -55,11 +56,13 @@ export default function Layout() {
       <PasswordChangeGate>
         <ProcessorAgreementGate>
           <MobileAppProvider>
-            <AppUpdateBar />
             <NativePushBridge />
-            <DemoBanner />
-            <PendingAttendanceNotice />
-            <ClassRequestsSyncNotice />
+            <AppNoticeStack>
+              <AppUpdateBar />
+              <DemoBanner />
+              <PendingAttendanceNotice />
+              <ClassRequestsSyncNotice />
+            </AppNoticeStack>
             {shell}
           </MobileAppProvider>
         </ProcessorAgreementGate>

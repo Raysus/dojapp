@@ -33,7 +33,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
 
   const stop = async () => {
     if (!studentId) return;
-    if (!window.confirm('¿Cancelar el cobro automático? Las próximas mensualidades no se cobrarán solas.')) return;
+    if (!window.confirm('¿Cancelar el cobro automático? Las próximas mensualidades deberán pagarse manualmente.')) return;
     setBusy(true);
     setError(null);
     try {
@@ -125,8 +125,8 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
       ) : null}
       <p className="muted" style={{ fontSize: 13 }}>
         {fee.onlinePayment
-          ? 'Puedes pagar aquí con los proveedores habilitados o directo a la escuela. Conserva la referencia del pago. Si algo no cuadra, habla con tu profesor.'
-          : 'El pago se hace directo a la escuela. Si algo no cuadra, habla con tu profesor.'}
+          ? 'Puedes pagar mediante los proveedores habilitados o directamente a la escuela. Conserva la referencia del pago y consulta con tu profesor si detectas diferencias.'
+          : 'El pago se realiza directamente a la escuela. Consulta con tu profesor si detectas diferencias en el cobro.'}
       </p>
     </div>
   );

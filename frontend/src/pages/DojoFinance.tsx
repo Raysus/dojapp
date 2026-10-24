@@ -159,11 +159,11 @@ export default function DojoFinance() {
   const kpis = summary?.kpis
   const canOrg = Boolean(summary?.organization)
   const subtitle = useMemo(() => {
-    if (!summary) return 'Lo que entra y sale de la escuela.'
+    if (!summary) return 'Ingresos, gastos y movimientos de la escuela.'
     if (scope === 'organization' && summary.organization) {
-      return `${summary.organization.name} · todas las sedes que enseñas.`
+      return `${summary.organization.name} · sedes donde formas parte del equipo docente.`
     }
-    return 'Lo que entra y sale de la escuela.'
+    return 'Ingresos, gastos y movimientos de la escuela.'
   }, [scope, summary])
 
   const openForm = (kind: LedgerKind) => {

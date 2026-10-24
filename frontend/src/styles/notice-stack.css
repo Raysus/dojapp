@@ -1,0 +1,35 @@
+.appNoticeStack {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+
+.appNoticeStack > :is(.demoBanner, .networkBanner, .appUpdateBar) {
+  position: static;
+  padding-top: 10px;
+}
+
+.appNoticeStack > :first-child {
+  padding-top: calc(10px + var(--app-safe-top));
+}
+
+:root .mobileTopBar,
+:root .appHeader {
+  top: var(--app-notice-height, 0px);
+}
+
+:root[data-app-notices='true'] .mobileTopBar {
+  padding-top: 0;
+}
+
+:root .mobileShell .networkBanner {
+  top: calc(var(--app-notice-height, 0px) + var(--mobile-top-height) + var(--app-safe-top));
+}
+
+:root[data-app-notices='true'] .mobileShell .networkBanner {
+  top: calc(var(--app-notice-height, 0px) + var(--mobile-top-height));
+}
+
+:root[data-app-notices='true'] {
+  scroll-padding-top: calc(var(--app-notice-height, 0px) + var(--header-height) + 16px);
+}

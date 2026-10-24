@@ -29,6 +29,7 @@ import { useMobileApp } from '../mobile/mobileAppContext';
 import PushNoticesCard from '../components/PushNoticesCard';
 import BiometricLockCard from '../components/BiometricLockCard';
 import TwoFactorCard from '../components/TwoFactorCard';
+import InstructorCredentialsCard from '../components/InstructorCredentialsCard';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
 const roleLabels: Record<string, string> = {
   ADMIN: 'Administrador',
@@ -139,6 +140,10 @@ export default function AccountPage() {
   };
 
   const emailChanging = !!profile && email.trim().toLowerCase() !== profile.email.toLowerCase();
+  const teachingProfile = profile?.role === 'PROFESSOR' ||
+    !!profile?.dojos.some(dojo => dojo.role === 'PROFESSOR' || dojo.role === 'INSTRUCTOR');
+  const showEmergencyContact = !teachingProfile &&
+    (profile?.role === 'STUDENT' || profile?.role === 'GUARDIAN');
 
   const onSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
@@ -180,8 +185,10 @@ export default function AccountPage() {
         phone: personal.phone.trim(),
         birthDate: personal.birthDate,
         commune: personal.commune.trim(),
-        emergencyName: personal.emergencyName.trim(),
-        emergencyPhone: personal.emergencyPhone.trim(),
+        ...(showEmergencyContact ? {
+          emergencyName: personal.emergencyName.trim(),
+          emergencyPhone: personal.emergencyPhone.trim(),
+        } : {}),
       });
       login(result);
       if (result.user.profile) setPersonal(personalForm(result.user.profile));
@@ -224,7 +231,7 @@ export default function AccountPage() {
     try {
       await removeMyAvatar();
       setMyAvatarCache(user.sub, null);
-      setSuccess('Quitaste tu foto.');
+      setSuccess('Foto de perfil eliminada.');
     } catch (err) {
       setError(apiErrorMessage(err, 'No se pudo quitar la foto.'));
     } finally {
@@ -266,7 +273,7 @@ export default function AccountPage() {
     try {
       const tokens = await logoutOtherSessions();
       login(tokens);
-      setSuccess('Se cerraron las demás sesiones. Esta sigue activa.');
+      setSuccess('Sesiones cerradas en los demás dispositivos. La sesión actual permanece activa.');
     } catch (err) {
       setError(apiErrorMessage(err, 'No se pudieron cerrar las otras sesiones.'));
     } finally {
@@ -291,7 +298,7 @@ export default function AccountPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setSuccess('Descargaste una copia de tus datos (JSON).');
+      setSuccess('Copia de los datos descargada en formato JSON.');
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'No se pudo exportar tus datos.'));
     } finally {
@@ -384,13 +391,12 @@ export default function AccountPage() {
       {section === 'telefono' ? (
         <>
           <section className="card stack">
-            <h2 style={{ margin: 0 }}>En el teléfono</h2>
+            <h2 style={{ margin: 0 }}>Aplicación móvil</h2>
             {isNativeApp() ? (
               <>
                 <p className="muted" style={{ marginTop: 0 }}>
-                  Estás en la app
-                  {mobile?.shellVersion ? ` ${mobile.shellVersion}` : ''}. Las pantallas se
-                  actualizan solas. Si hay que instalar un archivo nuevo, te avisamos.
+                  Versión instalada{mobile?.shellVersion ? `: ${mobile.shellVersion}` : ' de Dojirapp'}.
+                  {' '}El contenido se actualiza automáticamente. Recibirás un aviso cuando sea necesario instalar una nueva versión.
                 </p>
                 <button
                   className="button secondary"
@@ -405,8 +411,8 @@ export default function AccountPage() {
             ) : (
               <>
                 <p className="muted" style={{ marginTop: 0 }}>
-                  Déjala en el ícono del teléfono. En iPhone se agrega desde Safari. En Android
-                  puedes descargar el archivo mientras no esté en la tienda.
+                  Accede a Dojirapp desde la pantalla de inicio del teléfono. En iPhone, utiliza la opción de instalación
+                  de Safari. En Android, consulta la guía para instalar la versión disponible.
                 </p>
                 <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
                   <button
@@ -414,7 +420,7 @@ export default function AccountPage() {
                     type="button"
                     onClick={() => mobile?.openInstallGuide()}
                   >
-                    Ver instructivo
+                    Ver instrucciones
                   </button>
                   <Link className="button secondary" to="/instalar">
                     Abrir la guía
@@ -455,7 +461,7 @@ export default function AccountPage() {
       {section === 'perfil' ? (
         <>
           <section className="card stack">
-            <h2 style={{ margin: 0 }}>Perfil</h2>
+            <h2 style={{ margin: 0 }}>Datos de acceso</h2>
             <p className="muted" style={{ marginTop: 0 }}>
               Rol: <strong>{roleLabels[profile.role] ?? profile.role}</strong>
               {' · '}Miembro desde {memberSince}
@@ -501,14 +507,14 @@ export default function AccountPage() {
               </div>
               {emailChanging ? (
                 <p className="muted" style={{ marginTop: 8 }}>
-                  Te mandaremos un enlace para confirmar el correo nuevo y avisaremos al anterior. Se cerrará tu
-                  sesión en los demás dispositivos.
+                  Recibirás un enlace para confirmar el nuevo correo y una notificación en el anterior.
+                  Las sesiones de los demás dispositivos se cerrarán.
                 </p>
               ) : null}
               <p className="muted" style={{ marginTop: 8 }}>
                 {profile.role === 'STUDENT'
-                  ? 'Estos son tus datos de acceso. El grado y la escuela los asigna tu profesor.'
-                  : 'Estos son tus datos de acceso.'}
+                  ? 'El nombre y el correo identifican tu cuenta. La escuela asigna el grado y la matrícula del alumno.'
+                  : 'El nombre y el correo identifican tu cuenta.'}
               </p>
               <button
                 className="button"
@@ -521,13 +527,17 @@ export default function AccountPage() {
             </form>
           </section>
 
+          {teachingProfile ? <InstructorCredentialsCard /> : null}
+
           <section className="card stack">
             <div>
               <h2 style={{ margin: 0 }}>Datos personales</h2>
               <p className="muted" style={{ margin: '4px 0 0' }}>
-                Todo es opcional y lo puedes borrar cuando quieras. Tus profesores ven el teléfono
-                y el contacto de emergencia para ubicarte o avisar si pasa algo en clase. La fecha
-                de nacimiento sirve para la edad mínima de los grados y las categorías de torneo.
+                {teachingProfile || profile.role === 'ADMIN'
+                  ? 'Estos datos son opcionales. Puedes actualizarlos o eliminarlos desde esta sección.'
+                  : profile.role === 'GUARDIAN'
+                    ? 'Estos datos opcionales corresponden al titular de la cuenta. La escuela puede consultar el teléfono y el contacto de emergencia. Los datos de cada alumno se gestionan en su ficha.'
+                    : 'Estos datos son opcionales. La escuela consulta el teléfono y el contacto de emergencia para comunicarse contigo. La fecha de nacimiento permite determinar la edad para grados y torneos.'}
               </p>
             </div>
             {profile?.rut ? (
@@ -535,8 +545,9 @@ export default function AccountPage() {
                 <div className="muted">RUT</div>
                 <div style={{ fontWeight: 700, marginTop: 4 }}>{formatRut(profile.rut)}</div>
                 <small className="muted">
-                  Lo registra tu escuela al inscribirte. Si está mal, pídele a tu profesor que lo
-                  corrija.
+                  {teachingProfile || profile.role === 'ADMIN'
+                    ? 'RUT registrado en la cuenta. Solicita una corrección a soporte si existe un error.'
+                    : 'La escuela registra el RUT durante la inscripción. Solicita una corrección al profesor si existe un error.'}
                 </small>
               </div>
             ) : null}
@@ -577,10 +588,11 @@ export default function AccountPage() {
                   />
                 </label>
               </div>
-              <h3 className="tileGroupTitle" style={{ marginTop: 16 }}>
-                Contacto de emergencia
-              </h3>
-              <div className="formGrid">
+              {showEmergencyContact ? <>
+                <h3 className="tileGroupTitle" style={{ marginTop: 16 }}>
+                  Contacto de emergencia
+                </h3>
+                <div className="formGrid">
                 <label className="fieldLabel">
                   Nombre y relación
                   <input
@@ -588,7 +600,7 @@ export default function AccountPage() {
                     value={personal.emergencyName}
                     onChange={setPersonalField('emergencyName')}
                     maxLength={80}
-                    placeholder="Ej. Mamá · Carolina"
+                    placeholder="Ej. Carolina Muñoz · Madre"
                   />
                 </label>
                 <label className="fieldLabel">
@@ -603,11 +615,12 @@ export default function AccountPage() {
                     placeholder="+56 9 8765 4321"
                   />
                 </label>
-              </div>
-              <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
-                Si tu escuela necesita saber de tu salud para entrenar (una lesión, un inhalador),
-                tu profesor lo anota en tu ficha con tu autorización. Solo lo ven quienes enseñan.
-              </p>
+                </div>
+                {profile.role === 'STUDENT' ? <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
+                  Las restricciones de entrenamiento se registran en la ficha del alumno con la autorización correspondiente.
+                  El acceso se limita al personal docente autorizado.
+                </p> : null}
+              </> : null}
               <button
                 className="button"
                 type="submit"
@@ -625,7 +638,7 @@ export default function AccountPage() {
               <EmptyState
                 icon={<IconDojo />}
                 title="Sin escuelas"
-                description="Cuando te asignen a una escuela, aparecerá aquí."
+                description="Las escuelas asociadas a tu cuenta aparecerán en esta sección."
               />
             ) : (
               <ul className="content-list">
@@ -739,7 +752,7 @@ export default function AccountPage() {
               <div>
                 <div style={{ fontWeight: 700 }}>Otras sesiones</div>
                 <p className="muted" style={{ margin: '4px 0 0' }}>
-                  Cierra la sesión en otros dispositivos y mantiene esta.
+                  Finaliza el acceso en los demás dispositivos y mantiene activa la sesión actual.
                 </p>
               </div>
               <button
@@ -762,8 +775,8 @@ export default function AccountPage() {
           <section className="card stack">
             <h2 style={{ margin: 0 }}>Mis datos</h2>
             <p className="muted" style={{ marginTop: 0 }}>
-              Puedes descargar una copia estructurada de tu cuenta (portabilidad / acceso, Ley
-              21.719). Para rectificar, eliminar u oponerte usa el canal de derechos.
+              Descarga una copia de los datos de tu cuenta. Para solicitar una rectificación,
+              eliminación u oposición al tratamiento, utiliza el canal de ejercicio de derechos.
             </p>
             <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
               <button

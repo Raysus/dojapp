@@ -8,7 +8,7 @@ export const DEMO_ROLES = ['profesor', 'alumno', 'apoderado'] as const;
 export type DemoRole = (typeof DEMO_ROLES)[number];
 
 export const DEMO_READ_ONLY_MESSAGE =
-  'Esta es una escuela de ejemplo: puedes mirar todo, pero aquí no se guardan cambios.';
+  'Esta es una escuela de ejemplo: las funciones están disponibles para consulta y los cambios no se guardan.';
 
 export function isDemoEmail(email: string | null | undefined): boolean {
   return !!email && email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`);

@@ -11,7 +11,7 @@ const BOARDS = [
     lead: 'Notas de 3, 5 o 7 jueces. Con 5 o 7 se descartan la más alta y la más baja automáticamente.',
     points: [
       'Escribe cada nota y pasa al siguiente juez solo',
-      'Vista previa de lo que ve el público',
+      'Vista previa de la pantalla pública',
       'Historial del torneo guardado en el equipo',
     ],
   },

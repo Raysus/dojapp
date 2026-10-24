@@ -149,7 +149,7 @@ export function FamilyReportEditor({
               if (
                 !dirty ||
                 window.confirm(
-                  "¿Cambiar de mes y descartar lo que no has guardado?",
+                  "¿Cambiar de mes y descartar los cambios sin guardar?",
                 )
               )
                 setPeriod(e.target.value);

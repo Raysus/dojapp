@@ -34,7 +34,7 @@ export default function BiometricLockCard() {
       setBiometricLockEnabled(true)
       markSessionUnlocked()
       setEnabled(true)
-      setMessage('Listo. Al volver a abrir la app te pide la huella o el rostro.')
+      setMessage('Bloqueo activado. Al volver a abrir la app deberás verificar tu identidad con huella o reconocimiento facial.')
     } catch {
       setMessage('No se pudo confirmar. La sesión sigue con la contraseña.')
     }

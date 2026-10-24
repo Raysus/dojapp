@@ -29,6 +29,7 @@ import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.
 import AdminBillingPanel from './AdminBillingPanel';
 import AdminErrorsPanel from './AdminErrorsPanel';
 import AdminRepresentatives from './AdminRepresentatives';
+import AdminInstructorCredentials from '../components/AdminInstructorCredentials';
 import { apiErrorMessage } from '../utils/apiError';
 
 const ADMIN_TABS: Array<{ key: AdminSection; label: string }> = [
@@ -761,6 +762,7 @@ export default function AdminDashboard() {
 
       {tab === 'users' && (
         <section className="stack">
+          <AdminInstructorCredentials />
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2>Usuarios</h2>
@@ -1077,7 +1079,7 @@ export default function AdminDashboard() {
               <span>Solo profesores e instructores (los alumnos no lo ven)</span>
             </label>
             <p className="muted" style={{ fontSize: 13 }}>
-              Lo que publicas aquí lo ven todas las escuelas del estilo.
+              El contenido publicado está disponible para todas las escuelas de este estilo.
             </p>
 
             <button
