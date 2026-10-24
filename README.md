@@ -5,7 +5,7 @@ contenidos, evaluaciones, mensualidades, pagos y torneos.
 
 ## Desarrollo local
 
-Requisitos: Node.js 22, npm y Docker Compose. Instala las dependencias con los
+Requisitos: Node.js 24 LTS (ver `.nvmrc`), npm y Docker Compose. Ejecuta `nvm use` si usas nvm. Instala las dependencias con los
 lockfiles existentes; no los regeneres para resolver una instalación fallida.
 
 1. Copia `backend/.env.example` a `backend/.env` y configura `DATABASE_URL` para
@@ -50,7 +50,9 @@ negocio y persistencia. Cambios de esquema se agregan como migraciones; no uses
 
 ## Validación antes de un PR
 
-`npm run check` reúne tipos, lint, cobertura y compilaciones de ambos proyectos.
+`npm run check` reúne tipos, lint, cobertura, compilaciones y las pruebas del
+mantenedor y del instalador SSO. `npm run test:maintainer` permite ejecutar solo
+esas pruebas administrativas.
 `npm run test:browser:real` ejecuta el recorrido con PostgreSQL desechable y
 `npm run security` reúne el detector de secretos y las auditorías de npm.
 Los comandos individuales son:
@@ -70,7 +72,8 @@ npm --prefix frontend run test:e2e
 
 El último comando crea y elimina su propio PostgreSQL y prueba navegador,
 API real y persistencia, sin cuentas operacionales. Incluye inscripción y
-pagos con correo local y proveedor de pagos simulado; no envía mensajes ni
+pagos con correo local y proveedor de pagos simulado; documentos privados,
+exámenes y la caché real del service worker en web compilada; no envía mensajes ni
 realiza cargos externos. Los puertos 3309 y 4174
 quedan reservados durante esa prueba.
 
@@ -86,3 +89,9 @@ npm --prefix frontend audit --audit-level=high
 Consulta [la guía de calidad](docs/DEVELOPMENT_QUALITY.md) para el alcance de cada
 suite, mínimos de cobertura, actualizaciones y la limitación de protección de
 rama observada en GitHub. Las pruebas no reemplazan una revisión de código.
+
+
+El acceso administrativo y sus pruebas se describen en
+[la guía del gateway](deploy/mantenedor-gateway/README.md) y
+[la instalación SSO](deploy/sso/README.md). Su activación en los otros sitios
+requiere una entrega coordinada; el despliegue habitual solo publica API y web.

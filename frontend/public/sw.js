@@ -1,5 +1,5 @@
 /* Dojirapp 1.0.1 (2) */
-const CACHE = 'dojirapp-static-2'
+const CACHE = 'dojirapp-static-2-v3'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -16,7 +16,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(keys.filter((key) => key.startsWith('dojirapp-static-') && key !== CACHE).map((key) => caches.delete(key))),
       )
       .then(() => self.clients.claim()),
   )
@@ -31,6 +31,8 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return
   if (url.pathname.startsWith('/descargas/')) return
 
+  const shellRoute = /^\/(?:dojos\/[^/]+\/(?:attendance|exams)|avisos|sincronizacion|login|professor|student|familia)?$/.test(url.pathname)
+  const staticAsset = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')
   const freshFirst =
     request.mode === 'navigate' ||
     url.pathname === '/mobile-release.json' ||
@@ -39,10 +41,10 @@ self.addEventListener('fetch', (event) => {
   if (freshFirst) {
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic' && request.mode === 'navigate') {
-            const copy = response.clone()
-            caches.open(CACHE).then((cache) => cache.put(request, copy))
+        .then(async (response) => {
+          if (response.ok && response.type === 'basic' && request.mode === 'navigate' && shellRoute) {
+            // Shell cache keys never retain tokens or other query parameters.
+            await caches.open(CACHE).then((cache) => cache.put(url.origin + url.pathname, response.clone())).catch(() => undefined)
           }
           return response
         })
@@ -62,13 +64,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  if (!staticAsset) return
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached
-      return fetch(request).then((response) => {
+      return fetch(request).then(async (response) => {
         if (response.ok) {
-          const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put(request, copy))
+          await caches.open(CACHE).then((cache) => cache.put(request, response.clone())).catch(() => undefined)
         }
         return response
       })
@@ -95,11 +98,15 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  let target = self.location.origin + '/'
+  try {
+    const candidate = new URL(event.notification.data?.url || '/', self.location.origin)
+    if (candidate.origin === self.location.origin) target = candidate.href
+  } catch { /* Invalid notification links reopen home. */ }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
       for (const client of windows) {
-        if (!client.url.startsWith(self.location.origin)) continue
+        if (new URL(client.url).origin !== self.location.origin) continue
         await client.focus()
         if ('navigate' in client) await client.navigate(target)
         return

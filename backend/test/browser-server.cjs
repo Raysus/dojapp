@@ -35,12 +35,14 @@ async function start() {
   try {
     const teacher = await makeUser('PROFESSOR', 'Profesor QA');
     const student = await makeUser('STUDENT', 'Alumno QA');
+    const guardian = await makeUser('GUARDIAN', 'Apoderado QA');
     const outsider = await db.user.create({ data: {
       role: 'PROFESSOR', name: 'Otro profesor QA', email: `outsider-${suffix}@example.test`,
       password: hashed, birthDate: new Date('1990-01-01'), emailVerifiedAt: new Date(),
     } });
     const style = await db.style.create({ data: { name: `QA ${suffix}`, art: 'Karate' } });
     const grade = await db.grade.create({ data: { styleId: style.id, name: 'Blanco QA', order: 1 } });
+    const nextGrade = await db.grade.create({ data: { styleId: style.id, name: 'Amarillo QA', order: 2 } });
     const schools = [];
     const slugs = [];
     const { BILLING_PLANS } = require('../dist/src/billing/plans.catalog');
@@ -59,12 +61,15 @@ async function start() {
         source: 'SELF', recordedById: student.id, signerName: student.name,
       })) });
     }
+    await db.guardianLink.create({ data: { guardianId: guardian.id, studentId: student.id, dojoId: schools[0], relation: 'Madre', createdById: teacher.id, paymentResponsible: true } });
+    const requirement = await db.enrollmentRequirement.create({ data: { dojoId: schools[0], title: 'Certificado QA', forStudents: true, required: false, expiryRequired: true } });
+    const exam = await db.examCall.create({ data: { dojoId: schools[0], userId: student.id, calledById: teacher.id, targetGradeId: nextGrade.id } });
     await db.dojoPaymentAccount.create({ data: { dojoId: schools[0], externalUserId: 'qa-seller', accessToken: encryptSecret('qa-seller'), expiresAt: new Date(Date.now() + 120 * 86400000), connectedById: teacher.id } });
     const due = await db.ledgerEntry.create({ data: { dojoId: schools[0], studentId: student.id, createdById: teacher.id, kind: 'INCOME', category: 'OTHER', title: 'Cobro navegador QA', amountCents: 30000, occurredOn: new Date() } });
     const out = path.resolve(__dirname, '../../frontend/.tmp');
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
-      teacher: teacher.email, student: student.email, outsider: outsider.email,
+      teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
     }));
   } finally {

@@ -164,6 +164,12 @@
         "branches": 68,
         "functions": 75,
         "lines": 80
+      },
+      "./src/fee-payments/fee-payment-reconciliation.ts": {
+        "statements": 95,
+        "branches": 85,
+        "functions": 100,
+        "lines": 95
       }
     }
   },
@@ -171,6 +177,10 @@
     "deepmerge-ts": "^8.0.2",
     "handlebars": "^4.7.10",
     "braces": "file:vendor/braces",
-    "sprintf-js": "file:vendor/sprintf-js"
+    "sprintf-js": "file:vendor/sprintf-js",
+    "multer": "^2.5.0"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

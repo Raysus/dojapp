@@ -1,8 +1,8 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
@@ -14,13 +14,13 @@ COPY . .
 RUN npx prisma generate
 RUN npm run build && touch RELEASE
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY vendor ./vendor
 COPY prisma ./prisma/
 COPY prisma.config.ts ./

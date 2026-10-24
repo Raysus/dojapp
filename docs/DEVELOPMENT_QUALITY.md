@@ -36,7 +36,9 @@ Jest calcula el grupo global excluyendo los grupos con mínimos propios.
 
 El frontend exige mínimos globales y controles específicos para guards,
 borradores de asistencia y sincronización. Los valores están en
-`frontend/vitest.config.ts`. Los guards deben tener 100% en las cuatro métricas.
+`frontend/vitest.config.ts`. El mínimo global es 30% de líneas y declaraciones,
+27% de ramas y 25% de funciones. Documentos y autorizaciones familiares exigen
+al menos 85% de líneas y 75% de ramas. Los guards deben tener 100% en las cuatro métricas.
 
 Las nuevas regresiones verifican autorizaciones y documentos de inscripción,
 verificación de correo, rechazo de accesos ajenos, reintentos de aprobación,
@@ -81,9 +83,23 @@ También recorren el formulario público, la verificación por enlace del buzón
 local, las etapas de revisión y aprobación del profesor y sus reintentos.
 Un alumno inicia checkout desde la interfaz y la confirmación del proveedor
 simulado persiste en la base real y se conserva al recargar. No se simulan los
-endpoints de Dojirapp; estas pruebas no certifican un pago externo real. La recarga offline permite descargar el shell de
-Vite manteniendo `navigator.onLine` en falso; no verifica la caché del service
-worker ni las funciones nativas en dispositivos físicos.
+endpoints de Dojirapp; estas pruebas no certifican un pago externo real.
+
+La suite real compila producción y usa `vite preview`, con service workers
+habilitados. Prepara la jornada, corta la red con Chromium, recarga y cierra y
+reabre la página: el shell y los borradores deben seguir disponibles y llegar
+a PostgreSQL al reconectar. No falsifica `navigator.onLine` ni devuelve una API
+simulada. También comprueba carga, revisión y descarga privada de documentos
+con rechazo de usuarios ajenos; notas de examen offline y confirmación online
+antes de promover; y controles familiares en una vista Pixel 7. Esta vista no
+certifica el teclado ni las notificaciones nativas de Android.
+
+El worker solo guarda assets estáticos y rutas permitidas del shell, sin
+consultas en sus claves. Excluye API y descargas privadas. Sus pruebas cubren
+las cachés de otras aplicaciones, payloads push y enlaces de notificación
+inválidos o externos. La fuente es `frontend/scripts/service-worker.js`;
+`sync-mobile-release.mjs` genera `public/sw.js` antes de compilar y de ejecutar
+las pruebas, para comprobar siempre el worker actual.
 
 Cuando la cuota de almacenamiento de GitHub lo permite, los fallos conservan
 capturas y trazas durante siete días en los artefactos
@@ -128,6 +144,9 @@ Los formularios de alumno, material y evento del profesor viven en
 `frontend/src/components/professor/`, con estado y props tipados. El panel
 coordina sus solicitudes. La conexión de cuentas de pago y sus avisos están en
 `fee-payment-accounts.ts`, separada de los cobros y de su configuración.
+La conciliación de intentos reside en `fee-payment-reconciliation.ts`, con
+mínimo propio de 95% de líneas y 85% de ramas. El formulario familiar está en
+`ChildConsents.tsx`; la página coordina selección y navegación.
 Esta separación puede continuarse por dominio; no sustituye una revisión de
 reglas de negocio y concurrencia al modificar pagos o asistencia.
 
@@ -145,8 +164,32 @@ de fusiones en GitHub. El archivo de workflow por sí solo no impone esa regla.
 
 ## Validaciones que requieren otros entornos
 
-La caché del service worker y las funciones nativas siguen pendientes de
-comprobación con el paquete instalado en un teléfono. Tuu conserva el bloqueo
+La caché web ya se comprueba con Chromium en producción. El paquete instalado,
+el teclado virtual y las notificaciones nativas siguen pendientes de
+comprobación en un teléfono físico. Tuu conserva el bloqueo
 externo descrito en [TUU_PAYMENTS.md](TUU_PAYMENTS.md). Los cambios locales solo
 se consideran publicados cuando se fusionan y el despliegue termina; subir una
 rama o abrir un PR no confirma su publicación.
+
+
+## Runtime y mantenedor
+
+`.nvmrc`, los contratos `engines`, GitHub Actions y las imágenes de API, web y
+gateway usan Node 24 LTS. Docker incluye `backend/.npmrc` antes de `npm ci`:
+`install-links=true` es necesario para instalar las copias corregidas de
+`braces` y `sprintf-js` desde el lockfile. Una actualización debe comprobar una
+instalación limpia y construir las imágenes, además de las pruebas locales.
+
+El mantenedor tiene pruebas Node de sesión ADMIN, CSRF, MFA, revocación, SSO,
+auditoría persistente y UI. El instalador se prueba en directorios temporales.
+CI además construye API y gateway y ejecuta
+`scripts/test-mantenedor-isolated.py deploy` con red Docker interna, PostgreSQL
+y volumen de auditoría desechables; verifica escrituras y persistencia tras
+reiniciar el gateway. No monta volúmenes, secretos ni redes de producción.
+El gateway no expone JWT al navegador y bloquea escrituras si no puede registrar
+su auditoría previa.
+
+La activación de SSO y telemetría en el VPS es una entrega independiente del
+despliegue normal de API/web. Seguir `deploy/sso/README.md` y
+`deploy/mantenedor-gateway/README.md`: integrar ambos repositorios externos,
+provisionar el secreto y comprobar ingreso y revocación antes de recargar Caddy.
