@@ -73,7 +73,7 @@ function noDocument(): Partial<InstructorCredential> {
   };
 }
 
-function upload(buffer = PDF, originalname = 'certificado.pdf') {
+function upload(buffer: Buffer = PDF, originalname = 'certificado.pdf') {
   return { buffer, size: buffer.length, originalname };
 }
 
