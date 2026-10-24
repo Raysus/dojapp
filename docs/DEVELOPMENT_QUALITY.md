@@ -36,8 +36,8 @@ Jest calcula el grupo global excluyendo los grupos con mínimos propios.
 
 El frontend exige mínimos globales y controles específicos para guards,
 borradores de asistencia y sincronización. Los valores están en
-`frontend/vitest.config.ts`. El mínimo global es 30% de líneas y declaraciones,
-27% de ramas y 25% de funciones. Documentos y autorizaciones familiares exigen
+`frontend/vitest.config.ts`. El mínimo global es 33% de líneas, 32% de declaraciones,
+29% de ramas y 27% de funciones. Documentos y autorizaciones familiares exigen
 al menos 85% de líneas y 75% de ramas. Los guards deben tener 100% en las cuatro métricas.
 
 Las nuevas regresiones verifican autorizaciones y documentos de inscripción,
@@ -49,12 +49,21 @@ y el rollback de perfiles cuando no quedan cupos. Las comprobaciones del plan
 usan la misma transacción que mantiene el bloqueo de la escuela, evitando
 esperas contra sus propias claves foráneas.
 Inscripciones exige al menos 80% de líneas y el servicio principal de pagos 57%;
-el mínimo global de líneas, excluidos los grupos propios de Jest, es 33%.
+el mínimo global de líneas, excluidos los grupos propios de Jest, es 35%.
 
 Los mínimos parten de lo medido: la cobertura global todavía es limitada.
 Protegen contra retrocesos y deben elevarse cuando se agreguen pruebas; no son
 una certificación de calidad o ausencia de fallos. Los informes locales se
 guardan en `coverage/`, ignorado por Git.
+
+La validación del 24 de octubre pasó 627 pruebas de API y 311 de web. El informe
+completo midió 39,64% y 33,21% de líneas, respectivamente; el porcentaje global
+residual de Jest se calcula aparte, como se explica arriba. Las nuevas pruebas
+cubren retención de privacidad, transporte FCM, registro y limpieza de listeners
+nativos, navegación desde avisos y cambio/restablecimiento de contraseña.
+Privacidad y transporte FCM alcanzaron 100% de líneas. Esas rutas tienen mínimos
+propios de al menos 95% de líneas, además de los mínimos globales elevados.
+Las fuentes pendientes siguen incluidas en la medición.
 
 ## Navegador y PostgreSQL
 
@@ -164,9 +173,19 @@ de fusiones en GitHub. El archivo de workflow por sí solo no impone esa regla.
 
 ## Validaciones que requieren otros entornos
 
-La caché web ya se comprueba con Chromium en producción. El paquete instalado,
-el teclado virtual y las notificaciones nativas siguen pendientes de
-comprobación en un teléfono físico. Tuu conserva el bloqueo
+El 24 de octubre de 2026 se comprobó Dojirapp 1.0.1 (paquete 2, shell remoto)
+en un Samsung Galaxy S23 Ultra, Android 16, usando la escuela de ejemplo.
+El teclado nativo conserva visibles correo y contraseña y la pantalla recupera
+su altura al cerrarlo. La app mantiene sesión al volver del fondo y después de
+cerrar su proceso y abrirla en frío. Se concedió el permiso Android, se obtuvo
+registro FCM, se envió un aviso dirigido únicamente al dispositivo de prueba
+y se confirmó su recepción y apertura de Dojirapp al tocarlo. Los datos ficticios
+del visitante se eliminaron y el reposo del teléfono se restauró.
+
+Estas comprobaciones no incluyen cierre y reapertura sin conexión en el teléfono,
+entrega automática de cada tipo de aviso de negocio, ni pruebas físicas en iPhone.
+El flujo offline completo sí se comprueba con Chromium y PostgreSQL desechable.
+Tuu conserva el bloqueo
 externo descrito en [TUU_PAYMENTS.md](TUU_PAYMENTS.md). Los cambios locales solo
 se consideran publicados cuando se fusionan y el despliegue termina; subir una
 rama o abrir un PR no confirma su publicación.
@@ -193,3 +212,14 @@ La activación de SSO y telemetría en el VPS es una entrega independiente del
 despliegue normal de API/web. Seguir `deploy/sso/README.md` y
 `deploy/mantenedor-gateway/README.md`: integrar ambos repositorios externos,
 provisionar el secreto y comprobar ingreso y revocación antes de recargar Caddy.
+
+La entrega del PR #21 quedó fusionada y desplegada como `f0c4a99`. Se verificaron
+gateway Node 24 sano, telemetría actual, rutas protegidas sin sesión y el adaptador
+vigente en ambos sitios. El ensayo con imágenes reales y datos desechables pasó
+64 comprobaciones de escrituras/persistencia y 48 de ingreso, pases de un solo
+uso, asociación al sitio, cierre compartido y revocación de rol.
+
+El monitor independiente está en `deploy/uptime-worker/`, separado del sondeo del
+VPS. Su programación, comprobación del latido y manejo de alertas se describen
+en [su guía](../deploy/uptime-worker/README.md). La revisión de los nueve PR de
+dependencias está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).

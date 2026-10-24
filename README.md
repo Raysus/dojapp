@@ -90,6 +90,9 @@ Consulta [la guía de calidad](docs/DEVELOPMENT_QUALITY.md) para el alcance de c
 suite, mínimos de cobertura, actualizaciones y la limitación de protección de
 rama observada en GitHub. Las pruebas no reemplazan una revisión de código.
 
+El [monitor externo](deploy/uptime-worker/README.md) comprueba los servicios cada
+cinco minutos desde Cloudflare y avisa de incidentes y respaldos atrasados.
+Su guía explica cómo verificar el latido y el alcance de las alertas.
 
 El acceso administrativo y sus pruebas se describen en
 [la guía del gateway](deploy/mantenedor-gateway/README.md) y

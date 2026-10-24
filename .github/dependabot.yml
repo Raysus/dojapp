@@ -11,6 +11,12 @@ updates:
       timezone: America/Santiago
     open-pull-requests-limit: 3
     groups:
+      lint-tooling:
+        patterns: ['eslint*', '@eslint/*', 'typescript-eslint', 'prettier']
+        update-types: [minor, patch]
+      nest-framework:
+        patterns: ['@nestjs/common', '@nestjs/core', '@nestjs/platform-express', '@nestjs/testing', '@nestjs/cli', '@nestjs/schematics']
+        update-types: [major]
       minor-and-patch:
         patterns: ['*']
         update-types: [minor, patch]
@@ -24,3 +30,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: node
+        versions: ['>=25'] # Keep Docker consistent with .nvmrc and engines; migrate together.

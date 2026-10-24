@@ -1,4 +1,5 @@
 import { getPlatform, isNativeApp } from './native'
+import type { PluginListenerHandle } from '@capacitor/core'
 
 export async function registerNativePush(): Promise<string> {
   if (!isNativeApp()) {
@@ -12,17 +13,26 @@ export async function registerNativePush(): Promise<string> {
 
   return new Promise((resolve, reject) => {
     let settled = false
+    const listeners: PluginListenerHandle[] = []
+    const track = (handle: PluginListenerHandle) => {
+      if (settled) void handle.remove().catch(() => undefined)
+      else listeners.push(handle)
+      return !settled
+    }
     const finish = (error?: Error, token?: string) => {
       if (settled) return
       settled = true
       window.clearTimeout(timer)
+      for (const handle of listeners.splice(0)) void handle.remove().catch(() => undefined)
       if (error || !token) reject(error ?? new Error(missingAccount()))
       else resolve(token)
     }
     const timer = window.setTimeout(() => finish(new Error(missingAccount())), 8000)
-    void PushNotifications.addListener('registration', event => finish(undefined, event.value))
-    void PushNotifications.addListener('registrationError', () => finish(new Error(missingAccount())))
-    void PushNotifications.register().catch(() => finish(new Error(missingAccount())))
+    void (async () => {
+      if (!track(await PushNotifications.addListener('registration', event => finish(undefined, event.value)))) return
+      if (!track(await PushNotifications.addListener('registrationError', () => finish(new Error(missingAccount()))))) return
+      await PushNotifications.register()
+    })().catch(() => finish(new Error(missingAccount())))
   })
 }
 
