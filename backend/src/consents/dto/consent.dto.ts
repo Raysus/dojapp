@@ -13,7 +13,7 @@ import {
 import { CONSENT_KINDS, type ConsentKind } from '../consents.catalog';
 
 export class ConsentDecisionDto {
-  @IsIn(CONSENT_KINDS as unknown as string[])
+  @IsIn(CONSENT_KINDS)
   kind!: ConsentKind;
 
   @IsBoolean()

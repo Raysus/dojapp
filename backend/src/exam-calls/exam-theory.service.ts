@@ -116,7 +116,7 @@ export class ExamTheoryService {
           createdById: actorId,
           version: (latest?.version ?? 0) + 1,
           required: v.required as boolean,
-          content: content as unknown as Prisma.InputJsonValue,
+          content: content,
         },
       });
       await this.audit(

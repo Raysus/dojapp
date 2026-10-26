@@ -135,7 +135,7 @@ export class CatalogService {
         channel.presentation &&
         typeof channel.presentation === 'object' &&
         !Array.isArray(channel.presentation)
-          ? (channel.presentation as Record<string, unknown>)
+          ? channel.presentation
           : null,
     };
   }

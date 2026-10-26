@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, StockMaintenanceStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   continuityAudit,
@@ -81,7 +81,7 @@ export class MaintenanceService {
           ? { status: { in: ['OPEN', 'IN_PROGRESS'] } }
           : status === 'ALL'
             ? {}
-            : { status: status as StockMaintenanceStatus }),
+            : { status: status }),
       };
       if (
         query.cursor &&

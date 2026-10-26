@@ -47,12 +47,14 @@ import { SchoolPageModule } from './school-page/school-page.module';
 import { DemoReadOnlyGuard } from './demo/demo-read-only.guard';
 import { ErrorLogModule } from './error-log/error-log.module';
 import { AuditModule } from './audit/audit.module';
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
+import { RedisThrottleStorage } from './common/redis-throttle.storage';
 
 const redisUrl = process.env.REDIS_URL;
 if (process.env.NODE_ENV === 'production' && !redisUrl) {
   throw new Error('REDIS_URL must be configured in production');
 }
+
+const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
 
 @Module({
   imports: [
@@ -62,9 +64,7 @@ if (process.env.NODE_ENV === 'production' && !redisUrl) {
     }),
     ThrottlerModule.forRoot({
       throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
-      ...(redisUrl
-        ? { storage: new ThrottlerStorageRedisService(redisUrl) }
-        : {}),
+      ...(redisUrl ? { storage: redisStorage! } : {}),
     }),
     PrismaModule,
     MailModule,
@@ -110,6 +110,9 @@ if (process.env.NODE_ENV === 'production' && !redisUrl) {
     StudentDevelopmentModule,
   ],
   providers: [
+    ...(redisStorage
+      ? [{ provide: RedisThrottleStorage, useValue: redisStorage }]
+      : []),
     // IMPORTANT: JwtAuthGuard must run BEFORE RolesGuard so req.user exists.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
