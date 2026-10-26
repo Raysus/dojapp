@@ -635,6 +635,36 @@ export class UsersService {
     });
 
     return {
+      classConfirmations: await this.prisma.classConfirmation.findMany({
+        where: { studentId: userId },
+        orderBy: { date: 'desc' },
+        take: 500,
+        select: {
+          dojoId: true,
+          slotId: true,
+          date: true,
+          startTime: true,
+          attending: true,
+          updatedAt: true,
+        },
+      }),
+      classQrArrivals: await this.prisma.classCheckin.findMany({
+        where: { studentId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+        select: { dojoId: true, slotId: true, date: true, createdAt: true },
+      }),
+      pushDiagnostics: await this.prisma.pushDiagnostic.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+        select: {
+          createdAt: true,
+          category: true,
+          transport: true,
+          state: true,
+        },
+      }),
       exportedAt: new Date().toISOString(),
       law: 'Ley N° 21.719 — derecho de portabilidad / acceso',
       subject: {

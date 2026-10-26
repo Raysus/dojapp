@@ -1,3 +1,4 @@
+import { scanDocument } from '../common/document-malware';
 import {
   BadRequestException,
   ConflictException,
@@ -266,6 +267,8 @@ export class InstructorCredentialsService {
     file?: { buffer: Buffer; size: number; originalname: string },
   ) {
     const evidence = parseEvidence(file);
+    await this.assertTeacher(this.prisma, userId);
+    await scanDocument(Buffer.from(evidence.bytes));
     return this.prisma.$transaction(async (tx) => {
       await this.lock(tx, userId);
       await this.assertTeacher(tx, userId);
@@ -335,10 +338,13 @@ export class InstructorCredentialsService {
   }
 
   async downloadOwn(userId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertTeacher(tx, userId);
-      return this.document(tx, userId);
-    });
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.assertTeacher(tx, userId);
+        return this.document(tx, userId);
+      },
+      { timeout: 20000 },
+    );
   }
 
   private async document(tx: Prisma.TransactionClient, userId: string) {
@@ -349,6 +355,7 @@ export class InstructorCredentialsService {
     if (!row?.documentName || !row.documentMime || !row.documentBytes) {
       throw new NotFoundException('No hay un respaldo adjunto');
     }
+    await scanDocument(Buffer.from(row.documentBytes));
     return {
       name: row.documentName,
       mime: row.documentMime,
@@ -410,10 +417,13 @@ export class InstructorCredentialsService {
   }
 
   async downloadForAdmin(actorId: string, userId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertAdmin(tx, actorId);
-      return this.document(tx, userId);
-    });
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.assertAdmin(tx, actorId);
+        return this.document(tx, userId);
+      },
+      { timeout: 20000 },
+    );
   }
 
   async review(

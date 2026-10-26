@@ -14,6 +14,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { DojoRole, LedgerKind, LedgerStatus, Prisma } from '@prisma/client';
 import webpush from 'web-push';
@@ -95,6 +96,19 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.JEST_WORKER_ID) return;
+    const purgeOld = () => {
+      void this.prisma.pushDiagnostic
+        .deleteMany({
+          where: { createdAt: { lt: new Date(Date.now() - 30 * 86400000) } },
+        })
+        .catch(() =>
+          this.logger.warn('No se pudo aplicar la retención de diagnósticos'),
+        );
+    };
+    purgeOld();
+    const purge = setInterval(purgeOld, 24 * 60 * 60 * 1000);
+    purge.unref();
+    this.timers.push(purge);
     const first = setTimeout(() => void this.runDueReminders(), FIRST_TICK_MS);
     const every = setInterval(() => void this.runDueReminders(), TICK_MS);
     first.unref();
@@ -1044,8 +1058,23 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     if (!(await this.claim(dedupeKey, userId))) return true;
     let sent = 0;
     for (const device of devices) {
+      const diagnostic = await this.beginDiagnostic(
+        userId,
+        dedupeKey,
+        device.kind === 'fcm' ? 'fcm' : 'web',
+      );
       if (device.kind === 'fcm') {
         const result = await sendFcm(device.endpoint, message);
+        await this.finishDiagnostic(
+          diagnostic,
+          result === 'sent'
+            ? 'PROVIDER_ACCEPTED'
+            : result === 'drop'
+              ? 'EXPIRED_DEVICE'
+              : result === 'skip'
+                ? 'NOT_CONFIGURED'
+                : 'RETRYABLE_FAILURE',
+        );
         if (result === 'sent') sent += 1;
         if (result === 'drop') {
           try {
@@ -1058,7 +1087,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         }
         continue;
       }
-      if (await this.sendWeb(device, message)) sent += 1;
+      const result = await this.sendWeb(device, message);
+      await this.finishDiagnostic(diagnostic, result);
+      if (result === 'PROVIDER_ACCEPTED') sent += 1;
     }
     if (sent === 0) await this.release(dedupeKey);
     return sent > 0;
@@ -1095,7 +1126,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         },
         JSON.stringify(message),
       );
-      return true;
+      return 'PROVIDER_ACCEPTED' as const;
     } catch (err) {
       const status = (err as { statusCode?: number }).statusCode;
       if (status === 404 || status === 410) {
@@ -1106,11 +1137,109 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         } catch {
           // The browser already dropped it, or another tick removed the row.
         }
-      } else {
-        this.logger.warn(`Push failed: ${(err as Error).message}`);
+        return 'EXPIRED_DEVICE' as const;
       }
-      return false;
+      this.logger.warn('El proveedor rechazó temporalmente un aviso web');
+      return 'RETRYABLE_FAILURE' as const;
     }
+  }
+
+  private async beginDiagnostic(
+    userId: string,
+    key: string,
+    transport: string,
+  ) {
+    const prefix = key.split(':')[0];
+    const category = [
+      'exam',
+      'report',
+      'class',
+      'weekly',
+      'fee',
+      'due',
+      'consent',
+      'makeup',
+      'inventory',
+      'documents',
+      'announcement',
+    ].includes(prefix)
+      ? prefix
+      : 'other';
+    try {
+      const row = await this.prisma.pushDiagnostic.create({
+        data: { userId, category, transport, state: 'PENDING' },
+        select: { id: true },
+      });
+      return row.id;
+    } catch {
+      this.logger.warn('No se pudo registrar el diagnóstico del aviso');
+      return null;
+    }
+  }
+  private async finishDiagnostic(id: string | null, state: string) {
+    if (!id) return;
+    try {
+      await this.prisma.pushDiagnostic.update({
+        where: { id },
+        data: { state },
+      });
+    } catch {
+      this.logger.warn('No se pudo finalizar el diagnóstico del aviso');
+    }
+  }
+  async diagnostics(actorId: string, scope: string, cursor?: string) {
+    if (scope !== 'mine' && scope !== 'all')
+      throw new BadRequestException('Ámbito inválido');
+    if (scope === 'all') {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: actorId },
+        select: { role: true },
+      });
+      if (actor?.role !== 'ADMIN')
+        throw new ForbiddenException(
+          'Solo administración puede revisar avisos de otras cuentas',
+        );
+    }
+    const where = {
+      ...(scope === 'all' ? {} : { userId: actorId }),
+      createdAt: { gte: new Date(Date.now() - 30 * 86400000) },
+    };
+    if (
+      cursor &&
+      !(await this.prisma.pushDiagnostic.findFirst({
+        where: { ...where, id: cursor },
+        select: { id: true },
+      }))
+    )
+      throw new BadRequestException('Página no disponible');
+    const [rows, summary] = await Promise.all([
+      this.prisma.pushDiagnostic.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 51,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: {
+          id: true,
+          category: true,
+          transport: true,
+          state: true,
+          createdAt: true,
+          ...(scope === 'all' ? { userId: true } : {}),
+        },
+      }),
+      this.prisma.pushDiagnostic.groupBy({
+        by: ['state'],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+    return {
+      rows: rows.slice(0, 50),
+      nextCursor: rows.length > 50 ? rows[49].id : null,
+      summary: summary.map((s) => ({ state: s.state, count: s._count._all })),
+      meaning:
+        'Aceptado por proveedor no confirma recepción ni lectura en el teléfono.',
+    };
   }
 
   private async ensureKeys() {
