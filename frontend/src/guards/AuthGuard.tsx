@@ -1,21 +1,23 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { qrLoginReturn } from '../platform/qrLoginReturn';
 import LoadingCard from '../components/ui/LoadingCard';
 import type { JSX } from 'react';
 
 type Props = {
-    children: JSX.Element;
+  children: JSX.Element;
 };
 
 export default function AuthGuard({ children }: Props) {
-    const { user, loading } = useAuth();
+  const { user, loading } = useAuth();
+  const location = useLocation();
 
-    if (loading) return <LoadingCard />;
+  if (loading) return <LoadingCard />;
 
-    if (!user) {
-        return <Navigate to="/login" replace />;
-    }
+  if (!user) {
+    const qrReturnTo = qrLoginReturn(location.pathname + location.search + location.hash);
+    return <Navigate to="/login" state={qrReturnTo ? { qrReturnTo } : undefined} replace />;
+  }
 
-    return children;
+  return children;
 }
-

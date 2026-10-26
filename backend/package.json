@@ -110,10 +110,10 @@
     ],
     "coverageThreshold": {
       "global": {
-        "statements": 35,
-        "branches": 30,
-        "functions": 31,
-        "lines": 35
+        "statements": 36,
+        "branches": 32,
+        "functions": 32,
+        "lines": 36
       },
       "./src/authorization/guards/*.ts": {
         "statements": 100,
@@ -192,6 +192,24 @@
         "branches": 75,
         "functions": 80,
         "lines": 90
+      },
+      "./src/attendance/class-participation.service.ts": {
+        "statements": 95,
+        "branches": 90,
+        "functions": 90,
+        "lines": 95
+      },
+      "./src/exam-calls/exam-theory.service.ts": {
+        "statements": 95,
+        "branches": 90,
+        "functions": 90,
+        "lines": 95
+      },
+      "./src/family-operations/family-payments.service.ts": {
+        "statements": 95,
+        "branches": 90,
+        "functions": 90,
+        "lines": 95
       }
     }
   },

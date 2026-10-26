@@ -34,7 +34,7 @@ export default defineConfig({
       command:
         'npm --prefix ../backend run build && node ../backend/test/browser-server.cjs',
       url: 'http://127.0.0.1:3309/health',
-      timeout: 120_000,
+      timeout: 240_000,
       reuseExistingServer: false,
       env: { DATABASE_URL: database },
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },

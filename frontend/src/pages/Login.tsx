@@ -14,13 +14,15 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import LoadingCard from '../components/ui/LoadingCard';
 import PublicShell from '../components/PublicShell';
 import { DemoButton } from '../components/DemoAccess';
+import { qrLoginReturn } from '../platform/qrLoginReturn';
 import { homeForRole } from '../platform/demo';
 import '../styles/login.css';
 
 export default function Login() {
   useDocumentTitle();
   const location = useLocation();
-  const routeState = (location.state ?? {}) as { email?: string; notice?: string };
+  const routeState = (location.state ?? {}) as { email?: string; notice?: string; qrReturnTo?: unknown };
+  const returnTo = qrLoginReturn(routeState.qrReturnTo);
   const [email, setEmail] = useState(routeState.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -36,7 +38,7 @@ export default function Login() {
   }
 
   if (user) {
-    return <Navigate to={homeForRole(user.role)} replace />;
+    return <Navigate to={returnTo ?? homeForRole(user.role)} replace />;
   }
 
   const finishLogin = (tokens: AuthTokens) => {
@@ -45,7 +47,7 @@ export default function Login() {
       setError('Error al iniciar sesión');
       return;
     }
-    navigate(homeForRole(nextUser.role));
+    navigate(returnTo ?? homeForRole(nextUser.role), { replace: true });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -27,7 +27,10 @@ dos minutos; renovarlo revoca el anterior.
 
 La familia escanea con la cámara del teléfono, inicia sesión si hace falta, elige
 al alumno y escuela correctos y pulsa **Registrar llegada con QR para este alumno**.
-La llegada solo se registra con conexión. Si venció, debe pedir el código actual.
+El enlace se conserva al iniciar sesión, pasar por MFA o recargar la pantalla de
+acceso. La llegada sigue necesitando el botón explícito del alumno seleccionado;
+iniciar sesión no registra una llegada automáticamente. El plazo original del
+QR no se extiende durante el acceso. La llegada solo se registra con conexión. Si venció, debe pedir el código actual.
 El código no contiene identidad del alumno; su secreto viaja en el fragmento del
 enlace y solo se almacena su hash en la base. El fragmento se retira tras el registro.
 Los QR vencidos se purgan después de un día.

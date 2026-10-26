@@ -47,7 +47,7 @@ describe('Login', () => {
 
     await waitFor(() => {
       expect(loginMfaRequest).toHaveBeenCalledWith('tok-mfa-123', '123456');
-      expect(navigateMock).toHaveBeenCalledWith('/admin');
+      expect(navigateMock).toHaveBeenCalledWith('/admin', { replace: true });
     });
   });
 
@@ -76,7 +76,7 @@ describe('Login', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/student');
+      expect(navigateMock).toHaveBeenCalledWith('/student', { replace: true });
     });
   });
 });
