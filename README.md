@@ -3,6 +3,11 @@
 Gestión de escuelas de artes marciales: alumnos y familias, asistencia offline,
 contenidos, evaluaciones, mensualidades, pagos y torneos.
 
+La [guía completa de operación](docs/GUIA_OPERACION.md) explica cómo preparar el
+equipo, desarrollar, comprobar cambios, fusionar PR, desplegar, mantener respaldos
+y recuperar el servicio sin depender del chat. Incluye accesos que debes conservar,
+Android/iOS, monitoreo y resolución de incidentes.
+
 ## Desarrollo local
 
 Requisitos: Node.js 24 LTS (ver `.nvmrc`), npm y Docker Compose. Ejecuta `nvm use` si usas nvm. Instala las dependencias con los
