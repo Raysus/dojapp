@@ -2,6 +2,7 @@
 # Hermetic deployment checks: real flock/rsync, fake Docker and HTTP, no remote connection.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
+node --test "$repo/scripts/test-deploy-workflow.mjs"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/bin" "$work/server/.dojirapp-incoming" "$work/server/dojirapp/backend"

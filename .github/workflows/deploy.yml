@@ -308,6 +308,7 @@ jobs:
       always() && !cancelled() &&
       needs.test-backend.result == 'success' &&
       needs.test-frontend.result == 'success' &&
+      needs.test-malware.result == 'success' &&
       needs.security.result == 'success' &&
       needs.browser-real.result == 'success' &&
       (needs.mobile-android.result == 'success' || needs.mobile-android.result == 'skipped') &&
