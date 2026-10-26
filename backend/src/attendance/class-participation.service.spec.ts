@@ -34,7 +34,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
     },
     classQrSession: {
       findUnique: jest.fn(),
-      create: jest.fn(),
+      create: jest.fn<Promise<unknown>, [Prisma.ClassQrSessionCreateArgs]>(),
       updateMany: jest.fn(),
     },
     classCheckin: { upsert: jest.fn(), findMany: jest.fn() },
@@ -196,11 +196,9 @@ describe('ClassParticipationService authorization and deadlines', () => {
     expect(result.svg).toContain('<svg');
     expect(result.expiresAt.toISOString()).toBe('2026-10-26T20:47:00.000Z');
     expect(db.classQrSession.updateMany).toHaveBeenCalled();
-    const query = db.classQrSession.create.mock.calls[0][0] as {
-      data: Record<string, unknown>;
-    };
+    const query = db.classQrSession.create.mock.calls[0][0];
     expect(query.data.tokenHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(query.data.token).toBeUndefined();
+    expect(query.data).not.toHaveProperty('token');
   });
   it('QR expiry and instructor revocation are enforced before arrival registration', async () => {
     const qr = {

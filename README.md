@@ -10,7 +10,7 @@ Android/iOS, monitoreo y resolución de incidentes.
 
 ## Desarrollo local
 
-Requisitos: Node.js 24 LTS (ver `.nvmrc`), npm y Docker Compose. Ejecuta `nvm use` si usas nvm. Instala las dependencias con los
+Requisitos: Node.js 24.9 o posterior de la rama 24 LTS (ver `.nvmrc`), npm y Docker Compose. Ejecuta `nvm use` si usas nvm. Instala las dependencias con los
 lockfiles existentes; no los regeneres para resolver una instalación fallida.
 
 1. Copia `backend/.env.example` a `backend/.env` y configura `DATABASE_URL` para
@@ -103,3 +103,17 @@ El acceso administrativo y sus pruebas se describen en
 [la guía del gateway](deploy/mantenedor-gateway/README.md) y
 [la instalación SSO](deploy/sso/README.md). Su activación en los otros sitios
 requiere una entrega coordinada; el despliegue habitual solo publica API y web.
+
+
+## Confirmaciones, QR y continuidad
+
+La [guía funcional](docs/CLASS_OPERATIONS_CONTINUITY.md) explica confirmaciones
+hasta media hora antes de clase, revisión docente de llegadas QR, diagnóstico de
+avisos y borradores de teoría sin conexión. El [antivirus privado](deploy/malware-scanner/README.md)
+es obligatorio antes de activar la nueva API en producción. El despliegue comprueba
+su salud antes de reemplazar la versión activa.
+
+La [copia completa cifrada y su ensayo](deploy/server/FULL_RECOVERY.md) complementan
+el respaldo SQL diario. No se incluyen archivos de respaldo ni credenciales en Git.
+Para repetir las comprobaciones técnicas: `npm run test:redis`,
+`npm run test:malware` y `npm run test:recovery`.

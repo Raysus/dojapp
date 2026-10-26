@@ -95,6 +95,8 @@ def collect(root, tree):
     for name in ['dojirapp/backend', 'dojirapp/frontend', 'mantenedor-gateway', 'mantenedor', 'portal', 'oikka-chile', 'isshinryutemuco']:
         if not (root/name).is_dir(): raise BackupError('Falta una carpeta de aplicación necesaria para recuperar el conjunto')
         copy_stable(root/name, tree/'sources'/name)
+    if (root/'malware-scanner').is_dir():
+        copy_stable(root/'malware-scanner', cfg/'malware-scanner')
     host = tree/'host'; host.mkdir()
     cron = subprocess.run(['crontab', '-l'], capture_output=True, text=True)
     if cron.returncode not in [0,1]: raise BackupError('No se pudo leer la programación operativa')

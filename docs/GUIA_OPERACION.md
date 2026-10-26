@@ -1,9 +1,11 @@
 # Dojirapp: guía de desarrollo, despliegue y recuperación
 
-Manual para operar sin depender de este chat. Revisado el **24 de octubre de
-2026**, sobre `main` **e2ba9b5**, con los archivos del repositorio y una consulta de
-solo lectura al servidor. Los nombres, horarios y versiones describen esa fecha;
-vuelve a comprobarlos antes de una intervención futura.
+Manual para operar sin depender de este chat. Actualizado el **26 de octubre de
+2026** con las nuevas funciones y procedimientos de esta entrega. La verificación
+inicial del servidor se hizo sobre `main` **e2ba9b5**. El 26 se comprobaron una copia
+completa cifrada, su restauración aislada y el antivirus privado. Las funciones
+nuevas llegan al servicio después de fusionar su PR y completar el despliegue.
+Vuelve a comprobar versiones y salud antes de una intervención futura.
 
 Esta guía no contiene contraseñas ni sustituye tu gestor de credenciales.
 Consérvala junto con una copia del código y un respaldo cifrado fuera del VPS.
@@ -90,7 +92,7 @@ Ejecuta un bloque por vez y revisa su resultado antes de continuar.
 ## 2. Cómo funciona el sistema
 
 El **frontend** es la interfaz: React 19 y TypeScript, compilados por Vite.
-Nginx sirve sus archivos. El **backend** es la API NestJS 11: recibe peticiones,
+Nginx sirve sus archivos. El **backend** es la API NestJS 12: recibe peticiones,
 valida entradas, autentica, comprueba permisos y ejecuta reglas de negocio.
 Prisma 6 conecta esa API con **PostgreSQL 16**, donde persisten cuentas, escuelas,
 asistencia, pagos y documentos guardados en la base.
@@ -185,7 +187,7 @@ copia de la base no basta para reconstruir todos los servicios.
 
 ## 4. Preparar tu equipo
 
-Necesitas Git, Node.js **24**, npm, Docker con Compose v2, Python 3 y herramientas
+Necesitas Git, Node.js **24.9 o posterior de la rama 24**, npm, Docker con Compose v2, Python 3 y herramientas
 comunes de terminal (`curl`, `rsync`, `ssh`, `openssl`). Para automatizar GitHub,
 instala su CLI `gh`. Para el móvil se requieren además Java 21 y Android SDK 36.
 Los comandos de esta guía no requieren que Codex esté instalado.
@@ -1240,14 +1242,39 @@ los contactos y fechas públicas de `security.txt` cuando corresponda.
 Pendientes conocidos de la fecha de esta guía:
 
 - Ampliar cobertura global; los mínimos actuales son una protección inicial.
-- Migrar Nest/TypeScript y nuevas reglas de lint coordinadamente; mantener Node 24
-  hasta una decisión de migración completa.
+- La migración de esta entrega usa Nest 12, TypeScript 6 en backend y las nuevas
+  reglas de lint; mantener Node 24.9 o posterior de la rama 24.
 - Ensayar reapertura offline en teléfono y casos de notificación pendientes;
   validar iPhone físicamente y completar distribución móvil definitiva.
 - Resolver Tuu en sandbox antes de ofrecerlo a escuelas.
-- Completar/ensayar copias separadas de infraestructura, volúmenes externos y
-  auditoría; el respaldo SQL diario no certifica esas recuperaciones.
+- El respaldo completo y su ensayo aislado de PostgreSQL/SQLite/Redis ya se
+  comprobaron. Programar futuras copias según cuota y ensayar aparte el arranque
+  de un VPS sustituto y los servicios externos.
 - Revisar protección de `main` cuando el plan GitHub permita imponerla.
+
+### Funciones y comprobaciones de la entrega del 26 de octubre
+
+Consulta [la guía de confirmaciones, QR, diagnósticos y borradores](CLASS_OPERATIONS_CONTINUITY.md)
+para permisos, plazos y recorridos. La confirmación cierra **30 minutos antes** de
+cada clase en horario de Chile. Los registros QR caducan a los dos minutos y el
+profesor incorpora la llegada al borrador antes de guardar asistencia.
+
+La evaluación teórica tiene una pantalla `/evaluacion` preparada para reabrirse
+sin conexión. Los borradores quedan separados por cuenta, escuela, alumno e
+intento. Iniciar, guardar en servidor y entregar requieren conexión. Una entrega
+siempre es explícita. Cerrar sesión borra los borradores de teoría del dispositivo;
+la caducidad de la sesión los conserva para volver a autenticarse con la misma cuenta.
+
+El [procedimiento de recuperación completa](../deploy/server/FULL_RECOVERY.md)
+explica qué contiene la copia cifrada de 90 días y cómo repetir el ensayo aislado.
+La prueba del 26 recuperó 1.985 archivos, tres bases SQLite y los almacenes
+PostgreSQL/Redis. Las claves deben conservarse fuera del servidor.
+
+El [procedimiento del antivirus](../deploy/malware-scanner/README.md) es un requisito
+previo al despliegue de esta API. Si el motor falta o no está sano, el despliegue
+se detiene y la versión activa permanece en servicio. Los documentos no pasan
+sin análisis en producción. Las firmas se actualizan con Freshclam y el puerto
+3310 solo existe dentro de Docker.
 
 ## 23. Registro de intervención y referencias
 

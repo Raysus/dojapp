@@ -156,7 +156,7 @@ def page_frame(canvas, doc):
     canvas.setFont(font, 7)
     canvas.setFillColor(colors.HexColor("#536d7d"))
     canvas.drawString(48, A4[1] - 30, "DOJIRAPP  /  GUÍA DE OPERACIÓN")
-    canvas.drawRightString(A4[0] - 48, A4[1] - 30, "Referencia: 24 octubre 2026")
+    canvas.drawRightString(A4[0] - 48, A4[1] - 30, "Referencia: 26 octubre 2026")
     canvas.setStrokeColor(colors.HexColor("#dce8ee"))
     canvas.line(48, 38, A4[0] - 48, 38)
     canvas.drawString(48, 25, "Sin contraseñas · Conservar junto a tus respaldos y código")

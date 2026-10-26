@@ -1,4 +1,23 @@
 services:
+  malware-scanner:
+    image: clamav/clamav:1.5
+    profiles: [malware]
+    restart: unless-stopped
+    volumes:
+      - clamav_signatures:/var/lib/clamav
+      - ./malware-scanner/clamd.conf:/etc/clamav/clamd.conf:ro
+    expose: ["3310"]
+    mem_limit: 1792m
+    memswap_limit: 3g
+    cpus: 1.0
+    environment:
+      CLAMD_STARTUP_TIMEOUT: "180"
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "3"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -111,6 +130,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:privacidad@dojirapp.cl}
+      MALWARE_SCANNER_HOST: ${MALWARE_SCANNER_HOST:-malware-scanner}
+      MALWARE_SCANNER_PORT: "3310"
       FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-Dojirapp <no-reply@dojirapp.cl>}
@@ -192,6 +213,7 @@ services:
       - "3001"
 
 volumes:
+  clamav_signatures:
   mantenedor_audit:
   redis_data:
   pg_data:

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushService } from './push.service';
@@ -12,7 +13,10 @@ describe('Push diagnostics privacy and actual provider results', () => {
       create: jest.fn(),
       update: jest.fn(),
       findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findMany: jest.fn<
+        Promise<unknown[]>,
+        [Prisma.PushDiagnosticFindManyArgs]
+      >(),
       groupBy: jest.fn(),
     },
   };
@@ -83,15 +87,11 @@ describe('Push diagnostics privacy and actual provider results', () => {
   it('limits personal history to its owner and explains acceptance rather than receipt', async () => {
     const result = await service.diagnostics('owner', 'mine');
     expect(result.meaning).toContain('no confirma');
-    const query = db.pushDiagnostic.findMany.mock.calls[0][0] as {
-      where: { userId: string };
-      select: Record<string, boolean>;
-      take: number;
-    };
-    expect(query.where.userId).toBe('owner');
+    const query = db.pushDiagnostic.findMany.mock.calls[0][0];
+    expect(query.where).toMatchObject({ userId: 'owner' });
     expect(query.take).toBe(51);
-    expect(query.select.endpoint).toBeUndefined();
-    expect(query.select.body).toBeUndefined();
+    expect(query.select).not.toHaveProperty('endpoint');
+    expect(query.select).not.toHaveProperty('body');
   });
   it('rejects cross-account cursors before reading a page', async () => {
     db.pushDiagnostic.findFirst.mockResolvedValue(null);

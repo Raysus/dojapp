@@ -17,10 +17,12 @@ li{margin:7px 0}p,li{overflow-wrap:anywhere}footer{margin-top:40px;border-top:1p
 </style></head><body><main>
 <div class="edition">Manual operativo · lectura sin conexión</div>
 <h1 id="dojirapp-guía-de-desarrollo-despliegue-y-recuperación">Dojirapp: guía de desarrollo, despliegue y recuperación</h1>
-<p>Manual para operar sin depender de este chat. Revisado el <strong>24 de octubre de
-2026</strong>, sobre <code>main</code> <strong>e2ba9b5</strong>, con los archivos del repositorio y una consulta de
-solo lectura al servidor. Los nombres, horarios y versiones describen esa fecha;
-vuelve a comprobarlos antes de una intervención futura.</p>
+<p>Manual para operar sin depender de este chat. Actualizado el <strong>26 de octubre de
+2026</strong> con las nuevas funciones y procedimientos de esta entrega. La verificación
+inicial del servidor se hizo sobre <code>main</code> <strong>e2ba9b5</strong>. El 26 se comprobaron una copia
+completa cifrada, su restauración aislada y el antivirus privado. Las funciones
+nuevas llegan al servicio después de fusionar su PR y completar el despliegue.
+Vuelve a comprobar versiones y salud antes de una intervención futura.</p>
 <p>Esta guía no contiene contraseñas ni sustituye tu gestor de credenciales.
 Consérvala junto con una copia del código y un respaldo cifrado fuera del VPS.
 También está disponible como <a href="../../output/pdf/guia-operacion-dojirapp.pdf">PDF imprimible</a>
@@ -91,7 +93,7 @@ sustituir; no son nombres reales ni contraseñas proporcionadas por el manual.
 Ejecuta un bloque por vez y revisa su resultado antes de continuar.</p>
 <h2 id="2-cómo-funciona-el-sistema">2. Cómo funciona el sistema</h2>
 <p>El <strong>frontend</strong> es la interfaz: React 19 y TypeScript, compilados por Vite.
-Nginx sirve sus archivos. El <strong>backend</strong> es la API NestJS 11: recibe peticiones,
+Nginx sirve sus archivos. El <strong>backend</strong> es la API NestJS 12: recibe peticiones,
 valida entradas, autentica, comprueba permisos y ejecuta reglas de negocio.
 Prisma 6 conecta esa API con <strong>PostgreSQL 16</strong>, donde persisten cuentas, escuelas,
 asistencia, pagos y documentos guardados en la base.</p>
@@ -173,7 +175,7 @@ mostrar valores, en Settings → Secrets and variables → Actions o con:</p>
 los volúmenes externos ni la auditoría SQLite del mantenedor. Tener Git y una
 copia de la base no basta para reconstruir todos los servicios.</p>
 <h2 id="4-preparar-tu-equipo">4. Preparar tu equipo</h2>
-<p>Necesitas Git, Node.js <strong>24</strong>, npm, Docker con Compose v2, Python 3 y herramientas
+<p>Necesitas Git, Node.js <strong>24.9 o posterior de la rama 24</strong>, npm, Docker con Compose v2, Python 3 y herramientas
 comunes de terminal (<code>curl</code>, <code>rsync</code>, <code>ssh</code>, <code>openssl</code>). Para automatizar GitHub,
 instala su CLI <code>gh</code>. Para el móvil se requieren además Java 21 y Android SDK 36.
 Los comandos de esta guía no requieren que Codex esté instalado.</p>
@@ -986,15 +988,35 @@ los contactos y fechas públicas de <code>security.txt</code> cuando corresponda
 <p>Pendientes conocidos de la fecha de esta guía:</p>
 <ul>
 <li>Ampliar cobertura global; los mínimos actuales son una protección inicial.</li>
-<li>Migrar Nest/TypeScript y nuevas reglas de lint coordinadamente; mantener Node 24
-hasta una decisión de migración completa.</li>
+<li>La migración de esta entrega usa Nest 12, TypeScript 6 en backend y las nuevas
+reglas de lint; mantener Node 24.9 o posterior de la rama 24.</li>
 <li>Ensayar reapertura offline en teléfono y casos de notificación pendientes;
 validar iPhone físicamente y completar distribución móvil definitiva.</li>
 <li>Resolver Tuu en sandbox antes de ofrecerlo a escuelas.</li>
-<li>Completar/ensayar copias separadas de infraestructura, volúmenes externos y
-auditoría; el respaldo SQL diario no certifica esas recuperaciones.</li>
+<li>El respaldo completo y su ensayo aislado de PostgreSQL/SQLite/Redis ya se
+comprobaron. Programar futuras copias según cuota y ensayar aparte el arranque
+de un VPS sustituto y los servicios externos.</li>
 <li>Revisar protección de <code>main</code> cuando el plan GitHub permita imponerla.</li>
 </ul>
+<h3 id="funciones-y-comprobaciones-de-la-entrega-del-26-de-octubre">Funciones y comprobaciones de la entrega del 26 de octubre</h3>
+<p>Consulta <a href="../../docs/CLASS_OPERATIONS_CONTINUITY.md">la guía de confirmaciones, QR, diagnósticos y borradores</a>
+para permisos, plazos y recorridos. La confirmación cierra <strong>30 minutos antes</strong> de
+cada clase en horario de Chile. Los registros QR caducan a los dos minutos y el
+profesor incorpora la llegada al borrador antes de guardar asistencia.</p>
+<p>La evaluación teórica tiene una pantalla <code>/evaluacion</code> preparada para reabrirse
+sin conexión. Los borradores quedan separados por cuenta, escuela, alumno e
+intento. Iniciar, guardar en servidor y entregar requieren conexión. Una entrega
+siempre es explícita. Cerrar sesión borra los borradores de teoría del dispositivo;
+la caducidad de la sesión los conserva para volver a autenticarse con la misma cuenta.</p>
+<p>El <a href="../../deploy/server/FULL_RECOVERY.md">procedimiento de recuperación completa</a>
+explica qué contiene la copia cifrada de 90 días y cómo repetir el ensayo aislado.
+La prueba del 26 recuperó 1.985 archivos, tres bases SQLite y los almacenes
+PostgreSQL/Redis. Las claves deben conservarse fuera del servidor.</p>
+<p>El <a href="../../deploy/malware-scanner/README.md">procedimiento del antivirus</a> es un requisito
+previo al despliegue de esta API. Si el motor falta o no está sano, el despliegue
+se detiene y la versión activa permanece en servicio. Los documentos no pasan
+sin análisis en producción. Las firmas se actualizan con Freshclam y el puerto
+3310 solo existe dentro de Docker.</p>
 <h2 id="23-registro-de-intervención-y-referencias">23. Registro de intervención y referencias</h2>
 <p>Después de cada intervención anota: fecha/zona, motivo, responsable, commit,
 versión de DB, respaldo utilizado, comandos que cambiaron estado, resultado de

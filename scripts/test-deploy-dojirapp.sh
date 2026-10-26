@@ -12,7 +12,7 @@ cat > "$work/bin/docker" <<'STUB'
 set -e
 shift
 case "$1" in
-  ps) if [[ "$*" == *' -q '* ]]; then echo container-id; fi ;;
+  ps) if [[ "$*" == *'{{.Health}}'* ]]; then echo "${DEPLOY_TEST_SCANNER:-healthy}"; elif [[ "$*" == *' -q '* ]]; then echo container-id; fi ;;
   exec) echo "$DEPLOY_TEST_RELEASE" ;;
   build) echo "$*" >> "$DEPLOY_TEST_LOG"; /bin/sleep 0.2 ;;
   up) echo "$*" >> "$DEPLOY_TEST_LOG" ;;
@@ -58,6 +58,11 @@ if run_stage "$stage" bad bad > "$work/bad.log" 2>&1; then exit 1; fi
 echo 'OK mismatched upload rejected before activation'
 make_stage; echo changed > "$stage/backend/app.js"; api_hash=$(source_hash "$stage/backend"); web_hash=$(source_hash "$stage/frontend")
 old_marker=$(head -1 "$work/server/.dojirapp-api-deploy")
+if DEPLOY_TEST_SCANNER=unhealthy run_stage "$stage" "$api_hash" "$web_hash" > "$work/scanner.log" 2>&1; then exit 1; fi
+[[ $(grep -c '^build' "$DEPLOY_TEST_LOG") == 2 ]]
+[[ $(head -1 "$work/server/.dojirapp-api-deploy") == "$old_marker" ]]
+echo 'OK scanner unavailable rejects API activation before changing active sources'
+make_stage; echo changed > "$stage/backend/app.js"; api_hash=$(source_hash "$stage/backend"); web_hash=$(source_hash "$stage/frontend")
 if DEPLOY_TEST_DOWN=1 run_stage "$stage" "$api_hash" "$web_hash" > "$work/down.log" 2>&1; then exit 1; fi
 [[ $(head -1 "$work/server/.dojirapp-api-deploy") == "$old_marker" ]]
 echo 'OK failed readiness never marks a deployment successful'
