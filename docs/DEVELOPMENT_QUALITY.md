@@ -2,7 +2,7 @@
 
 El workflow `.github/workflows/deploy.yml` comprueba tipos, compilación, lint,
 cobertura, operaciones PostgreSQL, navegador y seguridad. El despliegue depende
-de `Test API`, `Test web`, `Security checks` y
+de `Test API`, `Test web`, `Test malware engine`, `Security checks` y
 `Browser with real API and PostgreSQL`, además del resultado móvil cuando procede.
 
 ## Lint y tipos
@@ -36,8 +36,8 @@ Jest calcula el grupo global excluyendo los grupos con mínimos propios.
 
 El frontend exige mínimos globales y controles específicos para guards,
 borradores de asistencia y sincronización. Los valores están en
-`frontend/vitest.config.ts`. El mínimo global es 33% de líneas, 32% de declaraciones,
-29% de ramas y 27% de funciones. Documentos y autorizaciones familiares exigen
+`frontend/vitest.config.ts`. El mínimo global es 37% de líneas, 36% de declaraciones,
+33% de ramas y 31% de funciones. Documentos y autorizaciones familiares exigen
 al menos 85% de líneas y 75% de ramas. Los guards deben tener 100% en las cuatro métricas.
 
 Las nuevas regresiones verifican autorizaciones y documentos de inscripción,
@@ -49,7 +49,12 @@ y el rollback de perfiles cuando no quedan cupos. Las comprobaciones del plan
 usan la misma transacción que mantiene el bloqueo de la escuela, evitando
 esperas contra sus propias claves foráneas.
 Inscripciones exige al menos 80% de líneas y el servicio principal de pagos 57%;
-el mínimo global de líneas, excluidos los grupos propios de Jest, es 35%.
+el mínimo global de líneas, excluidos los grupos propios de Jest, es 36%.
+Participación en clases, teoría y pagos familiares tienen mínimos propios de 95%
+de líneas y declaraciones, 90% de ramas y 90% de funciones. En web, configuración
+teórica y doble factor exigen 95% de líneas, declaraciones y funciones y 90% de
+ramas; el panel de respuestas exige 85% de líneas y 80% en las otras métricas.
+El validador del retorno QR y los guards mantienen 100% en las cuatro métricas.
 
 Los mínimos parten de lo medido: la cobertura global todavía es limitada.
 Protegen contra retrocesos y deben elevarse cuando se agreguen pruebas; no son
@@ -64,6 +69,22 @@ nativos, navegación desde avisos y cambio/restablecimiento de contraseña.
 Privacidad y transporte FCM alcanzaron 100% de líneas. Esas rutas tienen mínimos
 propios de al menos 95% de líneas, además de los mínimos globales elevados.
 Las fuentes pendientes siguen incluidas en la medición.
+
+La ampliación del 26 de octubre pasó 717 pruebas de API (88 suites) y 397 de
+web (86 archivos). La cobertura total de líneas pasó de 40,25% a 42,87% en API
+y de 35,07% a 38,34% en web, incluyendo las fuentes sin pruebas. Los tres
+servicios de participación, teoría y pagos familiares superaron 98% de líneas;
+login, doble factor, configuración teórica y el gestor de pagos familiares
+alcanzaron 100% de líneas. Estas cifras no implican cobertura completa de la
+aplicación: los permisos, reintentos, conflictos, límites temporales y acciones
+explícitas se verifican con casos concretos, y aún quedan otras áreas por cubrir.
+
+El retorno QR acepta únicamente `/avisos#checkin=…&dojo=…` con token e identificador
+válidos, sin parámetros adicionales ni destinos externos. Se conserva en el estado
+de navegación del login, también tras una recarga y un desafío MFA; no se agrega
+a sus consultas ni al almacenamiento persistente de borradores. La suite real
+entra sin sesión, recarga el login, autentica y verifica la llegada explícita
+contra PostgreSQL. La caducidad original del QR se mantiene.
 
 ## Navegador y PostgreSQL
 
@@ -166,7 +187,7 @@ HTTP 403: el repositorio necesita un plan compatible para habilitar esas
 funciones siendo privado. No se cambió su visibilidad ni se configuró una
 protección que GitHub rechazó.
 
-Cuando esté disponible, exigir los cuatro checks indicados al inicio y una
+Cuando esté disponible, exigir los cinco checks indicados al inicio y una
 revisión antes de fusionar, sin desactivar verificaciones para dependencias.
 Mientras tanto, CI controla el despliegue, pero no puede garantizar el bloqueo
 de fusiones en GitHub. El archivo de workflow por sí solo no impone esa regla.

@@ -36,6 +36,10 @@ describe('ClassParticipationService authorization and deadlines', () => {
       findUnique: jest.fn(),
       create: jest.fn<Promise<unknown>, [Prisma.ClassQrSessionCreateArgs]>(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn<
+        Promise<{ count: number }>,
+        [Prisma.ClassQrSessionDeleteManyArgs]
+      >(),
     },
     classCheckin: { upsert: jest.fn(), findMany: jest.fn() },
   };
@@ -48,6 +52,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
       (fn: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
         fn(db as unknown as Prisma.TransactionClient),
     );
+    db.classQrSession.deleteMany.mockResolvedValue({ count: 0 });
     db.$queryRaw.mockResolvedValue([{ id: 'member' }]);
     db.classSlot.findFirst.mockResolvedValue({ ...slot });
     db.classSlot.findMany.mockResolvedValue([{ ...slot }]);
@@ -242,5 +247,164 @@ describe('ClassParticipationService authorization and deadlines', () => {
     expect(result.received).toBe(true);
     expect(db.classCheckin.upsert).toHaveBeenCalledTimes(1);
     expect(db.classConfirmation.upsert).not.toHaveBeenCalled();
+  });
+  it('lists only the next fourteen local days and flags confirmations for a changed start time', async () => {
+    db.classConfirmation.findMany.mockResolvedValue([
+      {
+        slotId: 'slot',
+        date: new Date('2026-10-26'),
+        startTime: '17:00',
+        attending: true,
+        version: 4,
+      },
+    ]);
+    const result = await service.upcoming('dojo', 'student', 'student');
+    expect(result.sessions.map((session) => session.date)).toEqual([
+      '2026-10-26',
+      '2026-11-02',
+    ]);
+    expect(result.sessions[0]).toMatchObject({
+      open: true,
+      confirmation: { attending: true, version: 4, stale: true },
+    });
+    expect(result.sessions[0].closesAt.toISOString()).toBe(
+      '2026-10-26T20:30:00.000Z',
+    );
+  });
+  it('includes an assigned recovery only on its confirmed date', async () => {
+    db.classSlot.findMany.mockResolvedValue([{ ...slot, studentIds: [] }]);
+    db.absenceNotice.findMany.mockResolvedValue([
+      { makeupDate: new Date('2026-11-02'), makeupSlotId: 'slot' },
+    ]);
+    const result = await service.upcoming('dojo', 'student', 'student');
+    expect(result.sessions.map((session) => session.date)).toEqual([
+      '2026-11-02',
+    ]);
+  });
+  it('applies cancellations and changed schedules before presenting a deadline', async () => {
+    db.classException.findMany.mockResolvedValue([
+      {
+        dojoId: 'dojo',
+        slotId: 'slot',
+        date: new Date('2026-10-26'),
+        status: 'CHANGED',
+        startTime: '19:00',
+      },
+      {
+        dojoId: 'dojo',
+        slotId: '',
+        date: new Date('2026-11-02'),
+        status: 'CANCELLED',
+      },
+    ]);
+    const result = await service.upcoming('dojo', 'student', 'student');
+    expect(result.sessions).toHaveLength(1);
+    expect(result.sessions[0].startTime).toBe('19:00');
+    expect(result.sessions[0].closesAt.toISOString()).toBe(
+      '2026-10-26T21:30:00.000Z',
+    );
+  });
+  it('lets managed students read upcoming classes while disabling confirmation actions', async () => {
+    db.dojoMembership.findUnique.mockResolvedValue({
+      role: 'STUDENT',
+      user: { birthDate: new Date('2018-01-01'), accessMode: 'MANAGED' },
+    });
+    const result = await service.upcoming('dojo', 'student', 'student');
+    expect(result.canAct).toBe(false);
+    expect(result.sessions.every((session) => !session.open)).toBe(true);
+  });
+  it('omits malformed legacy time slots rather than inventing a deadline', async () => {
+    db.classSlot.findMany.mockResolvedValue([{ ...slot, startTime: '25:00' }]);
+    expect(
+      (await service.upcoming('dojo', 'student', 'student')).sessions,
+    ).toEqual([]);
+  });
+  it('staff review separates stale intentions from arrivals under the current schedule', async () => {
+    db.classConfirmation.findMany.mockResolvedValue([
+      {
+        studentId: 'student',
+        student: { name: 'Ana' },
+        startTime: '17:00',
+        attending: false,
+      },
+    ]);
+    db.classCheckin.findMany.mockResolvedValue([
+      {
+        studentId: 'student',
+        student: { name: 'Ana' },
+        startTime: '18:00',
+        createdAt: new Date(),
+      },
+      {
+        studentId: 'old',
+        student: { name: 'Anterior' },
+        startTime: '17:00',
+        createdAt: new Date(),
+      },
+    ]);
+    expect(await service.staffSession('dojo', 'staff', input)).toMatchObject({
+      confirmations: [
+        { studentId: 'student', name: 'Ana', attending: false, stale: true },
+      ],
+      checkins: [{ studentId: 'student', name: 'Ana' }],
+    });
+  });
+  it('rejects out-of-window QR requests, missing classes and changed QR schedules', async () => {
+    await expect(
+      service.createQr('dojo', 'staff', input),
+    ).rejects.toBeInstanceOf(ConflictException);
+    db.classSlot.findFirst.mockResolvedValueOnce(null);
+    await expect(service.confirm('dojo', 'student', input)).rejects.toThrow(
+      'no está programada',
+    );
+    db.classQrSession.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      service.checkin('student', { studentId: 'student', token: 'fixture' }),
+    ).rejects.toThrow('no está disponible');
+    db.classQrSession.findUnique.mockResolvedValue({
+      id: 'qr',
+      dojoId: 'dojo',
+      date: new Date(input.date),
+      slotId: 'slot',
+      startTime: '17:00',
+      createdById: 'staff',
+      expiresAt: new Date('2026-10-26T21:10:00Z'),
+      revokedAt: null,
+    });
+    jest.setSystemTime(new Date('2026-10-26T21:05:00Z'));
+    await expect(
+      service.checkin('student', { studentId: 'student', token: 'fixture' }),
+    ).rejects.toThrow('clase cambió');
+  });
+  it('permits a confirmed makeup arrival and rejects confirmations outside the planning horizon', async () => {
+    db.classSlot.findFirst.mockResolvedValue({ ...slot, studentIds: [] });
+    db.absenceNotice.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ makeupStatus: 'CONFIRMED' });
+    await expect(
+      service.confirm('dojo', 'student', input),
+    ).resolves.toBeDefined();
+    db.classSlot.findFirst.mockResolvedValue({ ...slot });
+    await expect(
+      service.confirm('dojo', 'student', { ...input, date: '2026-11-16' }),
+    ).rejects.toThrow('próximos 14 días');
+  });
+  it('purges QR secrets older than a day and stops its periodic cleanup on shutdown', () => {
+    const original = process.env.JEST_WORKER_ID;
+    service.onModuleInit();
+    expect(db.classQrSession.deleteMany).not.toHaveBeenCalled();
+    delete process.env.JEST_WORKER_ID;
+    try {
+      service.onModuleInit();
+      expect(db.classQrSession.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: new Date(Date.now() - 86400000) } },
+      });
+      jest.advanceTimersByTime(86400000);
+      expect(db.classQrSession.deleteMany).toHaveBeenCalledTimes(2);
+    } finally {
+      service.onModuleDestroy();
+      process.env.JEST_WORKER_ID = original;
+    }
+    expect(jest.getTimerCount()).toBe(0);
   });
 });

@@ -47,8 +47,15 @@ test('class intentions, QR rotation and teacher review use real authorization an
   expect(url.hash).toContain('checkin=');
   expect(url.search).toBe('');
   const token = new URLSearchParams(url.hash.slice(1)).get('checkin')!;
-  await login(page, f.guardian);
   await page.goto('/avisos' + url.hash);
+  await expect(page).toHaveURL(/\/login$/);
+  // Browser history must retain the fragment through a real page reload at login.
+  await page.reload();
+  await page.getByRole('button', { name: 'Entendido', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill(f.guardian);
+  await page.getByLabel('Contraseña', { exact: true }).fill(f.password);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL('/avisos' + url.hash);
   await page.getByLabel('Alumno y escuela').selectOption(`${school}:${f.studentId}`);
   await page.getByRole('button', { name: 'Registrar llegada con QR para este alumno', exact: true }).click();
   await expect(
