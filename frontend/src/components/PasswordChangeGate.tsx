@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import { useAuth } from '../auth/AuthContext'
@@ -19,11 +20,15 @@ export default function PasswordChangeGate({ children }: { children: React.React
 
   const userId = user?.sub
 
+  useSelectionReset([userId], () => {
+    setNeeded(false);
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setError('');
+  });
   useEffect(() => {
-    if (!userId) {
-      setNeeded(false)
-      return
-    }
+    if (!userId) return
     let mounted = true
     void getMyProfile()
       .then(me => mounted && setNeeded(Boolean(me.mustChangePassword)))
@@ -58,7 +63,7 @@ export default function PasswordChangeGate({ children }: { children: React.React
     }
   }
 
-  if (!needed) return <>{children}</>
+  if (!userId || !needed) return <>{children}</>
 
   return (
     <>

@@ -27,7 +27,7 @@ export default function DojoTeamPage() {
   const load = useCallback(async () => {
     if (!dojoId) return
     try {
-      setTeam(await listTeam(dojoId))
+      { const loadedValue = await listTeam(dojoId); setTeam(loadedValue); }
     } catch (err) {
       setNotice({
         ok: false,
@@ -39,7 +39,7 @@ export default function DojoTeamPage() {
   }, [dojoId])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(load)
   }, [load])
 
   const onSubmit = async (e: FormEvent) => {

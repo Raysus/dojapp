@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -47,11 +48,14 @@ function ReviewQueue() {
     });
   }, [selected]);
 
-  useEffect(() => {
-    let active = true;
+  useSelectionReset([status, page, revision], () => {
     setLoading(true);
     setError(null);
     setSelected(null);
+  });
+  useEffect(() => {
+    let active = true;
+
     void Promise.resolve().then(() => listInstructorCredentials({ status: status || undefined, page })).then(result => {
       if (!active) return;
       setItems(result.items);

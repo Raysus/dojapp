@@ -9,10 +9,10 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     coverage: {
       thresholds: {
-        statements: 32,
-        branches: 29,
-        functions: 27,
-        lines: 33,
+        statements: 33,
+        branches: 30,
+        functions: 28,
+        lines: 34,
         'src/{platform/nativePush.ts,components/NativePushBridge.tsx,components/PasswordChangeGate.tsx,pages/ResetPasswordPage.tsx}': {
           statements: 95,
           branches: 85,
@@ -25,6 +25,8 @@ export default defineConfig({
           functions: 80,
           lines: 85,
         },
+        'src/platform/theoryDraft.ts': { statements: 80, branches: 75, functions: 75, lines: 85 },
+        'src/components/{ClassParticipationCard,ClassSessionStaffCard,PushDiagnosticsCard}.tsx': { statements: 70, branches: 50, functions: 50, lines: 75 },
         'src/guards/*.tsx': {
           statements: 100,
           branches: 100,

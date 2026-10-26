@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { ENROLLMENT_STAGES } from '../platform/enrollmentStage';
 import { useEffect, useState } from 'react'
 import { api } from '../api/axios'
@@ -19,10 +20,12 @@ export default function EnrollmentStage({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('')
+  useSelectionReset([row.reviewStage, row.trialDate, row.stageNote], () => {
+    setStage(row.reviewStage ?? 'NEW');
+    setTrialDate(row.trialDate?.slice(0, 10) ?? '');
+    setNote(row.stageNote ?? '');
+  });
   useEffect(() => {
-    setStage(row.reviewStage ?? 'NEW')
-    setTrialDate(row.trialDate?.slice(0, 10) ?? '')
-    setNote(row.stageNote ?? '')
   }, [row.reviewStage, row.trialDate, row.stageNote])
   if (row.status !== 'PENDING_REVIEW') return null
   return (

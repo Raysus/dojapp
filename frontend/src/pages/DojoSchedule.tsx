@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import SchoolCalendar from '../components/SchoolCalendar';
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -47,9 +48,16 @@ function ScheduleEditor({ dojoId }: { dojoId?: string }) {
   const [rosterSearch, setRosterSearch] = useState('');
   const [studentsReady, setStudentsReady] = useState(false);
 
+  useSelectionReset([dojoId], () => {
+    setLoading(true);
+    setStudentsReady(false);
+    setStudents([]);
+    setSlots([]);
+    setRosterSlotId(null);
+  });
   useEffect(() => {
     if (!dojoId) return;
-    setLoading(true); setStudentsReady(false); setStudents([]); setSlots([]); setRosterSlotId(null);
+
     let alive = true;
     getDojoSchedule(dojoId)
       .then(rows => {

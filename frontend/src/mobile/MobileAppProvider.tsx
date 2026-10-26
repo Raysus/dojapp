@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { isDemoEmail } from '../platform/demo'
@@ -115,7 +116,7 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
 
   useEffect(() => {
     if (!isNativeApp()) return
-    void checkForUpdate()
+    void Promise.resolve().then(() => checkForUpdate())
     const onVisible = () => {
       if (document.visibilityState === 'visible') void checkForUpdate()
     }
@@ -139,11 +140,18 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
     })
   }, [])
 
-  useEffect(() => {
-    if (!user || isDemoEmail(user.email) || isNativeApp() || isStandalone() || !isPhone()) return
-    if (localStorage.getItem(DISMISS_KEY) === '1') return
-    setGuideOpen(true)
-  }, [user])
+  useSelectionReset([user?.sub], () => {
+    setGuideOpen(
+      Boolean(
+        user &&
+        !isDemoEmail(user.email) &&
+        !isNativeApp() &&
+        !isStandalone() &&
+        isPhone() &&
+        localStorage.getItem(DISMISS_KEY) !== '1',
+      ),
+    );
+  });
 
   const applyWebUpdate = useCallback(() => {
     const waiting = navigator.serviceWorker?.controller

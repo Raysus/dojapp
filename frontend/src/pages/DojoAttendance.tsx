@@ -1,3 +1,6 @@
+import { useClock } from '../hooks/useClock';
+import { useLayoutEffect } from 'react';
+import ClassSessionStaffCard from '../components/ClassSessionStaffCard';
 import SchoolCalendar from '../components/SchoolCalendar';
 import { useAuth } from '../auth/AuthContext';
 import { syncAttendanceDrafts } from '../services/attendanceSync.service';
@@ -27,7 +30,6 @@ import {
 } from '../platform/attendanceDraft';
 import { type AttendanceReview } from '../platform/attendanceConflict';
 import {
-  currentTime,
   pickDefaultSlot,
   slotTimeLabel,
   slotsForDate,
@@ -141,18 +143,28 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
   const [pinError, setPinError] = useState<string | null>(null);
   const [slots, setSlots] = useState<CachedClassSlot[]>([]);
   const [scheduleReady, setScheduleReady] = useState(false);
-  const [slotId, setSlotId] = useState('');
+  const now = useClock();
+  const [slotSelection, setSlotSelection] = useState<{ date: string; value: string } | null>(null);
+  const [requestedSelection] = useState(() => ({ date, slot: searchParams.get('slot') }));
+  if (scheduleReady && slotSelection?.date !== date) {
+    const list = slotsForDate(slots, date);
+    const requested = requestedSelection.date === date ? requestedSelection.slot : null;
+    const clock = new Date(now);
+    const time = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+    const value = requested && list.some(item => item.id === requested) ? requested : date === toISODate(clock) ? pickDefaultSlot(slots, date, time) : (list[0]?.id ?? '');
+    setSlotSelection({ date, value });
+  }
+  const slotId = slotSelection?.date === date ? slotSelection.value : '';
+  const setSlotId = (value: string) => setSlotSelection({ date, value });
   const [cacheRevision, setCacheRevision] = useState(0);
   const attendanceRevision = useRef(0);
   const syncInProgress = useRef(false);
   const [conflictReview, setConflictReview] = useState<{ draft: AttendanceDraft; review: AttendanceReview } | null>(null);
   const blockedReview = useRef(false);
   const activeSelection = useRef('');
-  activeSelection.current = `${dojoId}:${date}:${slotId}`;
+  useLayoutEffect(() => { activeSelection.current = `${dojoId}:${date}:${slotId}`; }, [dojoId, date, slotId]);
   const [pendingDrafts, setPendingDrafts] = useState<AttendanceDraft[]>([]);
   const [syncingDraftKey, setSyncingDraftKey] = useState<string | null>(null);
-  const requestedSlot = useRef(searchParams.get('slot'));
-  const slotPickedFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (!dojoId) return;
@@ -176,28 +188,12 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
     };
   }, [dojoId, online]);
 
-  useEffect(() => {
-    if (!scheduleReady || slotPickedFor.current === date) return;
-    slotPickedFor.current = date;
-    const requested = requestedSlot.current;
-    requestedSlot.current = null;
-    if (requested !== null && (requested === '' || slots.some(s => s.id === requested))) {
-      setSlotId(requested);
-      return;
-    }
-    setSlotId(
-      date === toISODate(new Date())
-        ? pickDefaultSlot(slots, date, currentTime())
-        : (slotsForDate(slots, date)[0]?.id ?? ''),
-    );
-  }, [scheduleReady, slots, date]);
-
   const currentSlot = slots.find(s => s.id === slotId) ?? null;
   const [classPlan, setClassPlanValue] = useState<ClassPlan | null>(null);
 
   const refreshPendingDrafts = useCallback(async () => {
     if (!dojoId) return;
-    setPendingDrafts(await listPendingAttendanceDrafts(dojoId));
+    { const loadedValue = await listPendingAttendanceDrafts(dojoId); setPendingDrafts(loadedValue); }
   }, [dojoId]);
 
   useEffect(() => {
@@ -367,11 +363,11 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
         if (mounted) setLoading(false);
       }
     }
-    if (dojoId && scheduleReady && slotPickedFor.current === date) void load();
+    if (dojoId && scheduleReady && slotSelection?.date === date) void load();
     return () => {
       mounted = false;
     };
-  }, [dojoId, date, online, slotId, scheduleReady, slots, cacheRevision]);
+  }, [dojoId, date, online, slotId, scheduleReady, slotSelection?.date, slots, cacheRevision]);
 
   const syncPendingDrafts = useCallback(async () => {
     if (!online || !dojoId || syncInProgress.current || blockedReview.current) return;
@@ -539,27 +535,14 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
 
   const addDigit = (digit: string) => {
     setPinError(null);
-    setPin(current => (current.length >= 4 ? current : `${current}${digit}`));
-  };
-
-  useEffect(() => {
-    if (pin.length !== 4 || !pinMode) return;
+    const next = pin.length >= 4 ? pin : `${pin}${digit}`;
+    if (next.length !== 4 || !pinMode) { setPin(next); return; }
     if (pinMode === 'setup') {
-      saveTatamiPin(pin);
-      setPinMode(null);
-      setPin('');
-      setSearchParams({ tatami: '1' });
-      return;
+      saveTatamiPin(next); setPinMode(null); setPin(''); setSearchParams({ tatami: '1' }); return;
     }
-    if (!tatamiPinMatches(pin)) {
-      setPin('');
-      setPinError('Ese código no es. Prueba otra vez.');
-      return;
-    }
-    setPinMode(null);
-    setPin('');
-    setSearchParams({}, { replace: true });
-  }, [pin, pinMode, setSearchParams]);
+    if (!tatamiPinMatches(next)) { setPin(''); setPinError('Ese código no es. Prueba otra vez.'); return; }
+    setPinMode(null); setPin(''); setSearchParams({}, { replace: true });
+  };
 
   const pinDialog = pinMode ? (
     <TatamiPinDialog
@@ -714,6 +697,10 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
         ) : null}
       </div>
 
+      {dojoId && !demoReadOnly && <ClassSessionStaffCard dojoId={dojoId} date={date} slotId={slotId} onIncorporate={id => {
+        if (!items.some(item => item.userId === id)) { setError('Este alumno no está en la lista actual. Actualiza la sesión antes de incorporarlo.'); return; }
+        mark(id, "present");
+      }} />}
       <Link className="link" to="/sincronizacion">Abrir centro de sincronización</Link>
 
       {dojoId ? (
@@ -776,12 +763,8 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
                       className="button secondary"
                       type="button"
                       onClick={() => {
-                        if (draft.date === date) setSlotId(draft.slotId ?? '');
-                        else {
-                          requestedSlot.current = draft.slotId ?? '';
-                          slotPickedFor.current = null;
-                          setDate(draft.date);
-                        }
+                        setSlotSelection({ date: draft.date, value: draft.slotId ?? '' });
+                        setDate(draft.date);
                       }}
                     >
                       Abrir lista
@@ -807,8 +790,6 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
           }}
         />
       ) : null}
-
-
 
       {loading ? (
         <LoadingCard message="Cargando alumnos…" />

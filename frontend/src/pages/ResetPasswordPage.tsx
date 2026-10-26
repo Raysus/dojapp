@@ -28,8 +28,8 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
 
   const [info, setInfo] = useState<PasswordTokenInfo | null>(null);
-  const [checking, setChecking] = useState(true);
-  const [linkError, setLinkError] = useState('');
+  const [checking, setChecking] = useState(Boolean(token));
+  const [linkError, setLinkError] = useState(token ? '' : 'Falta el enlace. Ábrelo desde el correo que te enviamos.');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
@@ -37,8 +37,6 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     if (!token) {
-      setLinkError('Falta el enlace. Ábrelo desde el correo que te enviamos.');
-      setChecking(false);
       return;
     }
     let mounted = true;

@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { Link as ManagementLink } from 'react-router-dom'
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
@@ -71,8 +72,7 @@ export default function DojoFinance() {
 
   const load = async (nextScope = scope, nextMonth = month, nextKind = kindFilter) => {
     if (!dojoId) return
-    setLoading(true)
-    setError(null)
+
     try {
       const query = {
         scope: nextScope,
@@ -97,8 +97,12 @@ export default function DojoFinance() {
     }
   }
 
+  useSelectionReset([dojoId], () => {
+    setLoading(true);
+    setError(null);
+  });
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(() => load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dojoId])
 

@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { familyError, money } from "../services/family-operations.service";
@@ -17,11 +18,14 @@ export default function PaymentReconciliation({ dojoId }: { dojoId: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
+  useSelectionReset([dojoId, retry], () => {
+    setRows(null);
+    setError('');
+    setNotice('');
+  });
   useEffect(() => {
     let live = true;
-    setRows(null);
-    setError("");
-    setNotice("");
+
     api
       .get<Attempt[]>(`/dojos/${dojoId}/payments/reconciliation`)
       .then((r) => {

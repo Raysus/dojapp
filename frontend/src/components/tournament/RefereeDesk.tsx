@@ -1,5 +1,6 @@
+import { useSelectionReset } from '../../hooks/useSelectionReset';
 import { clockText } from '../../platform/tournament';
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../api/axios";
 import { familyError } from "../../services/family-operations.service";
 import type {
@@ -73,34 +74,19 @@ export default function RefereeDesk({
       createdAt: string;
       action: Action;
     }> | null>(null);
-  const [elapsed, setElapsed] = useState(0),
+  const [remaining, setRemaining] = useState(state.remainingMs),
     [pending, setPending] = useState<{
       id: string;
       payload: Action;
       version: number;
     } | null>(null);
-  const baseline = useRef({ at: performance.now(), ms: state.remainingMs });
+  useSelectionReset([match.refereeState, serverTime], () => setRemaining(state.remainingMs));
   useEffect(() => {
-    const s = match.refereeState ?? initial;
-    baseline.current = {
-      at: performance.now(),
-      ms: Math.max(
-        0,
-        s.remainingMs -
-          (s.runningSince
-            ? Math.max(
-                0,
-                Date.parse(serverTime ?? new Date().toISOString()) -
-                  Date.parse(s.runningSince),
-              )
-            : 0),
-      ),
-    };
-    setElapsed(0);
-    const timer = window.setInterval(
-      () => setElapsed(performance.now() - baseline.current.at),
-      200,
-    );
+    const current = match.refereeState ?? initial;
+    const at = performance.now();
+    const ms = Math.max(0, current.remainingMs - (current.runningSince
+      ? Math.max(0, Date.parse(serverTime ?? new Date().toISOString()) - Date.parse(current.runningSince)) : 0));
+    const timer = window.setInterval(() => setRemaining(Math.max(0, ms - (current.runningSince ? performance.now() - at : 0))), 200);
     return () => clearInterval(timer);
   }, [match.refereeState, serverTime]);
   const path = `/dojos/${dojoId}/tournaments/${tournamentId}/matches/${match.id}/desk`;
@@ -146,7 +132,7 @@ export default function RefereeDesk({
         style={{ fontSize: "3rem", fontVariantNumeric: "tabular-nums" }}
         aria-label="Tiempo restante"
       >
-        {clockText(baseline.current.ms - (state.runningSince ? elapsed : 0))}
+        {clockText(remaining)}
       </strong>
       <span>{state.runningSince ? "Tiempo en marcha" : "Tiempo detenido"}</span>
       {error ? <p role="alert">{error}</p> : null}

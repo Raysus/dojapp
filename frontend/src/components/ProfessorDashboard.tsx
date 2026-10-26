@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import EventFormSheet from './professor/EventFormSheet';
 import { emptyEventForm } from './professor/EventFormState';
 import ContentFormSheet from './professor/ContentFormSheet';
@@ -120,12 +121,6 @@ const ROSTER_FILTERS: Array<{ key: RosterFilter; label: string }> = [
   { key: 'sinImagen', label: 'Sin imagen' },
 ];
 
-
-
-
-
-
-
 export default function ProfessorDashboard() {
   const { dojoId: routeDojoId, section: routeSection } = useParams<{
     dojoId?: string;
@@ -177,14 +172,20 @@ export default function ProfessorDashboard() {
   const upcomingEvents = events.filter(e => isUpcomingEvent(e.date));
   const pastEvents = events.filter(e => !isUpcomingEvent(e.date));
   const todaySlots = slotsForDate(slots, todayInChile());
-  useEffect(() => {
+  useSelectionReset([section, selectedDojo, location.hash], () => {
     setShowSetup(section === 'herramientas' && location.hash === '#configuracion');
+  });
+  useEffect(() => {
+
   }, [section, selectedDojo, location.hash]);
 
-  useEffect(() => {
-    let mounted = true;
+  useSelectionReset([dojoLoadAttempt], () => {
     setLoadingDojos(true);
     setDojoLoadError(null);
+  });
+  useEffect(() => {
+    let mounted = true;
+
     getMyDojos()
       .then((rows: Dojo[]) => {
         if (!mounted) return;
@@ -205,12 +206,25 @@ export default function ProfessorDashboard() {
     }
   }, [selectedDojo, selectedDojoName]);
 
-  useEffect(() => {
+  useSelectionReset([section], () => {
     setFormError(null);
     setFormSuccess(null);
+  });
+  useEffect(() => {
+
   }, [section]);
 
-  useEffect(() => {
+  useSelectionReset([selectedDojo], () => {
+    setNoPublishIds(new Set());
+    setFeesMissing(false);
+    setNewTrials(0);
+    setPublishOrg(null);
+  });
+  useSelectionReset([selectedDojo], () => {
+    setLoadingDojoData(true);
+    setFormError(null);
+  });
+  useSelectionReset([selectedDojo], () => {
     if (!selectedDojo) {
       setStudents([]);
       setRoster([]);
@@ -224,13 +238,13 @@ export default function ProfessorDashboard() {
       setEditingEventId(null);
       setFormError(null);
       setFormSuccess(null);
-      return;
     }
+  });
+  useEffect(() => {
+    if (!selectedDojo) return;
 
     let mounted = true;
-    setNoPublishIds(new Set());
-    setFeesMissing(false);
-    setNewTrials(0);
+
     getFeesStatus(selectedDojo)
       .then(status => mounted && setFeesMissing(!status.configured))
       .catch(() => undefined);
@@ -248,14 +262,13 @@ export default function ProfessorDashboard() {
     getDojoSchedule(selectedDojo)
       .then(rows => mounted && setSlots(rows ?? []))
       .catch(() => undefined);
-    setPublishOrg(null);
+
     getContentPublishOptions(selectedDojo)
       .then(options => mounted && setPublishOrg(options.organization))
       .catch(() => undefined);
 
     async function load() {
-      setLoadingDojoData(true);
-      setFormError(null);
+
       try {
         const [studentsRes, gradesRes, contentsRes, eventsRes, rosterRes] = await Promise.all([
           getStudentsByDojo(selectedDojo!),
@@ -1023,7 +1036,6 @@ export default function ProfessorDashboard() {
           }
         />
       </div>
-
 
       {showAddStudent || showAddContent || showEventForm ? null : messages}
 

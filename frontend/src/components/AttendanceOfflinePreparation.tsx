@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useAuth } from '../auth/AuthContext';
 import { slotTimeLabel } from '../platform/schedule';
 import { useEffect, useRef, useState } from 'react';
@@ -18,12 +20,15 @@ export default function AttendanceOfflinePreparation({ dojoId, date, online, onP
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selection = useRef('');
-  selection.current = `${dojoId}:${date}`;
+  useLayoutEffect(() => { selection.current = `${dojoId}:${date}`; }, [dojoId, date]);
 
-  useEffect(() => {
-    let alive = true;
+  useSelectionReset([dojoId, date], () => {
     setDay(null);
     setError(null);
+  });
+  useEffect(() => {
+    let alive = true;
+
     void loadPreparedAttendanceDay(dojoId, date).then(value => {
       if (alive) setDay(value);
     }).catch(() => {

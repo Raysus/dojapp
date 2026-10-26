@@ -92,7 +92,7 @@ export default function DojoFees() {
   }, [dojoId])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(load)
   }, [load])
 
   const run = async (action: () => Promise<unknown>, done?: string) => {

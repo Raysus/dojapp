@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   getMyInstructorCredentials,
@@ -52,10 +53,13 @@ export default function InstructorCredentialsCard() {
   const [success, setSuccess] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let active = true;
+  useSelectionReset([revision], () => {
     setLoading(true);
     setError(null);
+  });
+  useEffect(() => {
+    let active = true;
+
     void Promise.resolve().then(() => getMyInstructorCredentials()).then(result => {
       if (!active) return;
       setCredential(result.credential);

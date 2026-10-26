@@ -1,4 +1,10 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
+import { useClock } from '../hooks/useClock';
 import { useEffect, useState } from "react";
+import { useAuth } from '../auth/AuthContext';
+import { Link } from 'react-router-dom';
+import { prepareTheoryShell } from '../platform/offlineShell';
+import { loadTheoryWorkspace, saveTheoryWorkspace, loadLocalTheoryDraft, saveLocalTheoryDraft, clearLocalTheoryDraft } from '../platform/theoryDraft';
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { familyError } from "../services/family-operations.service";
 import {
@@ -22,21 +28,27 @@ export function ExamTheoryPanel({
   dojoId: string;
   studentId: string;
 }) {
+  const { user } = useAuth();
+  if (!user) return null;
   return (
     <TheoryStudentContent
-      key={`${dojoId}-${studentId}`}
+      key={`${user.sub}-${dojoId}-${studentId}`}
+      actorId={user.sub}
       dojoId={dojoId}
       studentId={studentId}
     />
   );
 }
 function TheoryStudentContent({
+  actorId,
   dojoId,
   studentId,
 }: {
+  actorId: string;
   dojoId: string;
   studentId: string;
 }) {
+  const now = useClock();
   const online = useNetworkStatus();
   const [data, setData] = useState<TheoryStudent | null>(null),
     [error, setError] = useState(""),
@@ -46,12 +58,18 @@ function TheoryStudentContent({
   const refresh = () => setRevision((v) => v + 1);
   useEffect(() => {
     let alive = true;
+    if (!online) void loadTheoryWorkspace(actorId, dojoId, studentId).then(cached => {
+      if (alive && cached) setData(cached);
+    }).catch(() => { if (alive) setError('No se pudo abrir el cuestionario guardado.'); });
     if (online)
       getStudentTheory(dojoId, studentId)
         .then((r) => {
           if (alive) {
             setData(r);
             setError("");
+            void saveTheoryWorkspace(actorId, dojoId, studentId, r).catch(() => {
+              if (alive) setNotice('No se pudo preparar la copia sin conexión en este dispositivo.');
+            });
           }
         })
         .catch((e) => {
@@ -60,7 +78,7 @@ function TheoryStudentContent({
     return () => {
       alive = false;
     };
-  }, [dojoId, studentId, online, revision]);
+  }, [actorId, dojoId, studentId, online, revision]);
   const active = data?.calls.find((c) => c.status === "PENDING");
   const history =
     data?.calls.filter((c) => c.required && c.status !== "PENDING") ?? [];
@@ -68,11 +86,26 @@ function TheoryStudentContent({
   return (
     <section className="card stack">
       <h2>Evaluación teórica</h2>
+      {data?.canAnswer && active?.questionnaire && <div className="stack">
+        <Link className="button secondary" to={`/evaluacion?${new URLSearchParams({dojo: dojoId, alumno: studentId})}`}>Abrir evaluación y borrador sin conexión</Link>
+        <button className="button" type="button" disabled={!online || busy} onClick={async () => {
+          setBusy(true); setError('');
+          try {
+            const fresh = await getStudentTheory(dojoId, studentId);
+            await saveTheoryWorkspace(actorId, dojoId, studentId, fresh);
+            await import('../pages/TheoryDraftPage');
+            await prepareTheoryShell();
+            setData(fresh);
+            setNotice('Evaluación preparada. Abre el enlace de evaluación para continuar sin conexión con esta cuenta.');
+          } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo preparar la evaluación.'); }
+          finally { setBusy(false); }
+        }}>Preparar evaluación sin conexión</button>
+      </div>}
       {!online && (
         <p role="status">
-          Necesitas conexión para iniciar, guardar o entregar la evaluación. Si
-          ya estás respondiendo, conserva esta página abierta hasta recuperar la
-          conexión.
+          Puedes continuar el borrador preparado en este dispositivo sin conexión.
+          Iniciar un intento, guardar en el servidor y entregar necesitan Internet.
+          Las respuestas locales no se entregan automáticamente.
         </p>
       )}
       {error && (
@@ -138,7 +171,7 @@ function TheoryStudentContent({
               passed = active.attempts.some((a) => a.passed),
               expired = Boolean(
                 active.deadline &&
-                new Date(active.deadline).getTime() < Date.now(),
+                new Date(active.deadline).getTime() < now,
               ),
               supervisedLocked = Boolean(draft?.supervised && !data.staff);
             if (passed)
@@ -166,11 +199,13 @@ function TheoryStudentContent({
               return (
                 <AttemptForm
                   key={draft.id}
+                  actorId={actorId}
+                  online={online}
                   dojoId={dojoId}
                   studentId={studentId}
                   call={active}
                   attempt={draft}
-                  disabled={!online || busy}
+                  disabled={busy}
                   onError={setError}
                   onNotice={setNotice}
                   onSubmitted={refresh}
@@ -260,6 +295,8 @@ function AttemptHistory({ call }: { call: TheoryCall }) {
   );
 }
 function AttemptForm({
+  actorId,
+  online,
   dojoId,
   studentId,
   call,
@@ -277,6 +314,8 @@ function AttemptForm({
   onError: (message: string) => void;
   onNotice: (message: string) => void;
   onSubmitted: () => void;
+  actorId: string;
+  online: boolean;
 }) {
   const [answers, setAnswers] = useState<Record<string, number>>(
       attempt.answers,
@@ -284,15 +323,26 @@ function AttemptForm({
     [version, setVersion] = useState(attempt.updatedAt),
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    if (
-      !dirty &&
-      new Date(attempt.updatedAt).getTime() > new Date(version).getTime()
-    ) {
+    let alive = true;
+    void loadLocalTheoryDraft(actorId, dojoId, studentId, attempt.id).then(local => {
+      if (alive && local) { setAnswers(local.answers); setVersion(local.version); setDirty(true); }
+    }).catch(() => { if (alive) onError('No se pudo recuperar el borrador de este dispositivo.'); })
+      .finally(() => { if (alive) setHydrated(true); });
+    return () => { alive = false; };
+  }, [actorId, dojoId, studentId, attempt.id, onError]);
+  useEffect(() => {
+    if (!dirty || !hydrated) return;
+    void saveLocalTheoryDraft(actorId, dojoId, studentId, attempt.id, { answers, version })
+      .catch(() => onError('No se pudo guardar el borrador local. No cierres la página hasta guardarlo en el servidor.'));
+  }, [actorId, dojoId, studentId, attempt.id, answers, version, dirty, hydrated, onError]);
+  useSelectionReset([attempt.answers, attempt.updatedAt, hydrated], () => {
+    if (hydrated && !dirty && new Date(attempt.updatedAt).getTime() > new Date(version).getTime()) {
       setAnswers(attempt.answers);
       setVersion(attempt.updatedAt);
     }
-  }, [attempt.answers, attempt.updatedAt, dirty, version]);
+  });
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -304,7 +354,13 @@ function AttemptForm({
   const newerServerDraft =
     new Date(attempt.updatedAt).getTime() > new Date(version).getTime();
   const act = async (submit: boolean) => {
-    if (busy || disabled) return;
+    if (busy || disabled || !hydrated) return;
+    if (!online) {
+      if (submit) { onError('Recupera la conexión para entregar.'); return; }
+      try { await saveLocalTheoryDraft(actorId, dojoId, studentId, attempt.id, { answers, version }); onNotice('Borrador guardado en este dispositivo; aún no está enviado al servidor.'); }
+      catch { onError('No se pudo guardar el borrador local.'); }
+      return;
+    }
     setBusy(true);
     onError("");
     onNotice("");
@@ -316,6 +372,7 @@ function AttemptForm({
         { answers, expectedUpdatedAt: version },
         submit,
       );
+      await clearLocalTheoryDraft(actorId, dojoId, studentId, attempt.id);
       setDirty(false);
       if (result.updatedAt) setVersion(result.updatedAt);
       if (submit) {
@@ -359,6 +416,7 @@ function AttemptForm({
               setAnswers(attempt.answers);
               setVersion(attempt.updatedAt);
               setDirty(false);
+              void clearLocalTheoryDraft(actorId, dojoId, studentId, attempt.id).catch(() => onError("No se pudo limpiar el borrador local."));
               onError("");
               onNotice(
                 "Se cargaron las respuestas guardadas. Los cambios locales se descartaron.",
@@ -374,7 +432,7 @@ function AttemptForm({
         salir. Entregar cierra este intento y corrige las respuestas.
       </p>
       <fieldset
-        disabled={disabled || busy}
+        disabled={disabled || busy || !hydrated}
         className="stack"
         style={{ minWidth: 0, border: 0, padding: 0 }}
       >
@@ -430,13 +488,13 @@ function AttemptForm({
           <button
             className="button primary"
             type="submit"
-            disabled={answered !== total}
+            disabled={!online || answered !== total}
           >
             {busy ? "Procesando…" : "Entregar y corregir"}
           </button>
         </div>
       </fieldset>
-      {dirty && <p className="muted">Hay respuestas sin guardar.</p>}
+      {dirty && <p className="muted">Respuestas guardadas localmente; pendientes de guardar en el servidor. Una entrega requiere conexión y tu confirmación.</p>}
     </form>
   );
 }

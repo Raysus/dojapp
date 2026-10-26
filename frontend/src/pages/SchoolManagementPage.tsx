@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import {BudgetProjection,BranchComparison,GroupChangesInbox} from '../components/ContinuityTools';
 import {StudentDocumentsManager} from '../components/StudentDocuments';
@@ -36,10 +37,13 @@ function useData<T>(url: string) {
     [busy, setBusy] = useState(false),
     [version, setVersion] = useState(0),
     [notice, setNotice] = useState("");
+  useSelectionReset([url, version, online], () => {
+    setData(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
-    setError("");
+
     if (online)
       api
         .get<T>(url)

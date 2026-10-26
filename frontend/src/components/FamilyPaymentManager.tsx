@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { getMyDojos } from "../services/dojos.service";
@@ -57,13 +58,16 @@ export default function FamilyPaymentManager({
       live = false;
     };
   }, [open, allowed, dojoId]);
-  useEffect(() => {
-    let live = true;
+  useSelectionReset([guardian, dojoId], () => {
     setData(null);
     setAmounts({});
     setPending(null);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
+  });
+  useEffect(() => {
+    let live = true;
+
     if (guardian)
       readFamily(dojoId, guardian)
         .then((d) => {

@@ -1,3 +1,4 @@
+import { useSelectionReset } from './useSelectionReset';
 import { useEffect, useState } from 'react';
 import { api } from '../api/axios';
 import { useNetworkStatus } from './useNetworkStatus';
@@ -9,10 +10,13 @@ export function useOperation<T>(url: string, revision = 0) {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [version, setVersion] = useState(0);
+  useSelectionReset([url, online, version, revision], () => {
+    setData(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
-    setError("");
+
     if (online)
       api
         .get<T>(url)

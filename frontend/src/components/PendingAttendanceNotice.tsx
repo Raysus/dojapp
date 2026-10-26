@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -11,10 +12,13 @@ export default function PendingAttendanceNotice() {
   const dojoId = dojoIdFromPath(pathname) ?? currentDojo?.id;
   const [count, setCount] = useState(0);
 
+  useSelectionReset([dojoId, user?.role, user?.sub], () => {
+    setCount(0);
+  });
   useEffect(() => {
     let alive = true;
     let revision = 0;
-    setCount(0);
+
     if (user?.role !== 'PROFESSOR' || !dojoId) return;
     const refresh = () => {
       const request = ++revision;

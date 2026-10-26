@@ -51,3 +51,4 @@ export const prepareClassRequestsShell = () => prepareShell('/avisos');
 export const prepareSyncCenterShell = () => prepareShell('/sincronizacion');
 
 export const prepareExamShell = (dojoId: string) => prepareShell(`/dojos/${encodeURIComponent(dojoId)}/exams`);
+export const prepareTheoryShell = () => prepareShell('/evaluacion');

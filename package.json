@@ -13,10 +13,13 @@
     "check": "npm --prefix backend run typecheck && npm run lint && npm test && npm --prefix backend run build && npm --prefix frontend run build && npm run test:maintainer",
     "test:browser:real": "./scripts/test-browser-real.sh",
     "security": "python3 scripts/scan-secrets.py --self-test && python3 scripts/scan-secrets.py && npm --prefix backend audit --audit-level=high && npm --prefix frontend audit --audit-level=high",
-    "test:maintainer": "node --test deploy/mantenedor-gateway/*.test.mjs deploy/sso/panel-sso.test.mjs && python3 deploy/sso/test_install_panel_sso.py && npm run test:monitor",
-    "test:monitor": "node --test deploy/uptime-worker/*.test.mjs"
+    "test:maintainer": "node --test deploy/mantenedor-gateway/*.test.mjs deploy/sso/panel-sso.test.mjs && python3 deploy/sso/test_install_panel_sso.py && npm run test:monitor && npm run test:recovery",
+    "test:monitor": "node --test deploy/uptime-worker/*.test.mjs",
+    "test:recovery": "python3 deploy/server/test_full_backup.py && node --test deploy/backup-worker/*.test.mjs",
+    "test:redis": "./scripts/test-redis-throttle.sh",
+    "test:malware": "./scripts/test-malware-engine.sh"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.9 <25"
   }
 }

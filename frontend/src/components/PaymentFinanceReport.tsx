@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/axios'
 import { formatClp } from '../brand'
@@ -31,12 +32,20 @@ export default function PaymentFinanceReport({ dojoId }: { dojoId?: string }) {
   const base = dojoId ? `/dojos/${dojoId}/payments/finance` : '/admin/payment-commissions'
   const load = useCallback(async () => {
     const generation = ++request.current
-    setData(null); setError(null); setLoading(true)
+
     try { const res = await api.get<Report>(base, { params: { month } }); if (generation === request.current) setData(res.data) }
     catch (e) { if (generation === request.current) setError(apiErrorMessage(e) ?? 'No se pudo cargar el resumen de pagos.') }
     finally { if (generation === request.current) setLoading(false) }
   }, [base, month])
-  useEffect(() => { setLimit(10); void load(); return () => { request.current = request.current + 1 } }, [load])
+  useSelectionReset([load], () => {
+    setLimit(10);
+  });
+  useSelectionReset([load], () => {
+    setData(null);
+    setError(null);
+    setLoading(true);
+  });
+  useEffect(() => {  void Promise.resolve().then(load); return () => { request.current = request.current + 1 } }, [load])
   const refresh = async (id: string) => {
     setBusy(id); setError(null)
     try { await api.post(`${base}/${id}/refresh`); await load() }

@@ -27,6 +27,7 @@ import { professorDojoPath } from '../platform/routes';
 import { isNativeApp } from '../platform/native';
 import { useMobileApp } from '../mobile/mobileAppContext';
 import PushNoticesCard from '../components/PushNoticesCard';
+import PushDiagnosticsCard from '../components/PushDiagnosticsCard';
 import BiometricLockCard from '../components/BiometricLockCard';
 import TwoFactorCard from '../components/TwoFactorCard';
 import InstructorCredentialsCard from '../components/InstructorCredentialsCard';
@@ -431,6 +432,7 @@ export default function AccountPage() {
           </section>
 
           <PushNoticesCard role={user.role} />
+          <PushDiagnosticsCard admin={user.role === 'ADMIN'} />
 
           <BiometricLockCard />
 

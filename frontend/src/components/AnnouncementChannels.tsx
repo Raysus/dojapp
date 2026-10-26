@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
@@ -18,9 +19,12 @@ export function AnnouncementPreferences({ dojoId }: { dojoId: string }) {
     [open, setOpen] = useState(false),
     [retry, setRetry] = useState(0),
     path = `/dojos/${dojoId}/operations/notice-preferences`;
+  useSelectionReset([open, online, path, retry], () => {
+    setData(null);
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
+
     if (open && online)
       api
         .get<Preference>(path)
@@ -149,9 +153,12 @@ export function AnnouncementDelivery({
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0),
     path = `/dojos/${dojoId}/operations/announcements/${id}/delivery`;
+  useSelectionReset([open, online, path, retry], () => {
+    setData(null);
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
+
     if (open && online)
       api
         .get<Report>(path)

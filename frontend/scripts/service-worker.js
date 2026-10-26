@@ -1,5 +1,5 @@
 /* Dojirapp __VERSION__ (__VERSION_CODE__) */
-const CACHE = 'dojirapp-static-__VERSION_CODE__-v3'
+const CACHE = 'dojirapp-static-__VERSION_CODE__-v4'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -31,7 +31,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return
   if (url.pathname.startsWith('/descargas/')) return
 
-  const shellRoute = /^\/(?:dojos\/[^/]+\/(?:attendance|exams)|avisos|sincronizacion|login|professor|student|familia)?$/.test(url.pathname)
+  const shellRoute = /^\/(?:dojos\/[^/]+\/(?:attendance|exams)|avisos|evaluacion|sincronizacion|login|professor|student|familia)?$/.test(url.pathname)
   const staticAsset = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')
   const freshFirst =
     request.mode === 'navigate' ||
@@ -123,7 +123,7 @@ self.addEventListener('message', (event) => {
   event.waitUntil((async () => {
     try {
       const route = new URL(event.data.route, self.location.origin)
-      if (route.origin !== self.location.origin || !(route.pathname === '/avisos' || route.pathname === '/sincronizacion' || /^\/dojos\/[^/]+\/(attendance|exams)$/.test(route.pathname)) || route.search) throw new Error('route')
+      if (route.origin !== self.location.origin || !(route.pathname === '/evaluacion' || route.pathname === '/avisos' || route.pathname === '/sincronizacion' || /^\/dojos\/[^/]+\/(attendance|exams)$/.test(route.pathname)) || route.search) throw new Error('route')
       const urls = (event.data.assets ?? []).map(value => new URL(value, self.location.origin))
       if (urls.some(url => url.origin !== self.location.origin || !url.pathname.startsWith('/assets/'))) throw new Error('asset')
       const cache = await caches.open(CACHE)

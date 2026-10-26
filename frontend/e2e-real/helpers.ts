@@ -14,6 +14,7 @@ export type Fixture = {
   slugs: string[];
   gradeId: string;
   dueId: string;
+  participationSlotId:string; qrSlotId:string; classDate:string; tomorrow:string; theoryExamId:string;
 };
 export const fixture = (): Fixture =>
   JSON.parse(readFileSync('.tmp/browser-fixture.json', 'utf8')) as Fixture;

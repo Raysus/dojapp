@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { todayInChile } from "../utils/eventFormat";
@@ -29,10 +30,13 @@ export default function TrialBooking({
     [notice, setNotice] = useState(""),
     [retry, setRetry] = useState(0);
   const base = `/dojos/${dojoId}/enrollments/${row.id}`;
+  useSelectionReset([open, online, date, base, retry], () => {
+    setSlots(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setSlots(null);
-    setError("");
+
     if (open && online && date >= todayInChile())
       api
         .get<Slot[]>(`${base}/trial-availability`, { params: { date } })

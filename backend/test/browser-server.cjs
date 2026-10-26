@@ -47,7 +47,7 @@ async function start() {
     const slugs = [];
     const { BILLING_PLANS } = require('../dist/src/billing/plans.catalog');
     for (const plan of BILLING_PLANS) await db.billingPlan.upsert({ where: { id: plan.id }, create: plan, update: {} });
-    for (const purpose of ['online', 'offline']) {
+    for (const purpose of ['online', 'offline', 'participation']) {
       const school = await db.dojo.create({ data: { name: `Escuela QA ${purpose}`, slug: `qa-${purpose}-${suffix}`, styleId: style.id, enrollmentOpen: true } });
       schools.push(school.id);
       slugs.push(school.slug);
@@ -62,6 +62,15 @@ async function start() {
       })) });
     }
     await db.guardianLink.create({ data: { guardianId: guardian.id, studentId: student.id, dojoId: schools[0], relation: 'Madre', createdById: teacher.id, paymentResponsible: true } });
+    await db.guardianLink.create({ data: { guardianId: guardian.id, studentId: student.id, dojoId: schools[2], relation: 'Madre', createdById: teacher.id } });
+    const { nowInChile } = require('../dist/src/schedule/schedule.util');
+    const today = nowInChile();
+    const classDate = today.date;
+    const tomorrow = new Date(new Date(classDate + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0, 10);
+    const participationSlot = await db.classSlot.create({ data: { dojoId: schools[2], weekday: new Date(tomorrow + 'T00:00:00Z').getUTCDay() || 7, startTime: '18:00', name: 'Confirmación QA', rosterConfigured: true, studentIds: [student.id] } });
+    const hourParts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).format(new Date());
+    const qrSlot = await db.classSlot.create({ data: { dojoId: schools[2], weekday: new Date(classDate + 'T00:00:00Z').getUTCDay() || 7, startTime: hourParts, name: 'Llegada QR QA', rosterConfigured: true, studentIds: [student.id] } });
+    const theoryExam = await db.examCall.create({ data: { dojoId: schools[2], userId: student.id, calledById: teacher.id, targetGradeId: nextGrade.id, theoryRequired:true, theoryDeadline:new Date(Date.now()+7*86400000), theoryAssignment: { create: { dojoId:schools[2], studentId:student.id, snapshot: { title:'Teoría sin conexión QA', minimumPercent:60, maxAttempts:2, daysToComplete:7, questions:[{id:randomUUID(),text:'¿Qué corresponde antes de entrenar?',options:['Saludar','Salir del dojo'],correctIndex:0}] } } } } });
     const requirement = await db.enrollmentRequirement.create({ data: { dojoId: schools[0], title: 'Certificado QA', forStudents: true, required: false, expiryRequired: true } });
     const exam = await db.examCall.create({ data: { dojoId: schools[0], userId: student.id, calledById: teacher.id, targetGradeId: nextGrade.id } });
     await db.dojoPaymentAccount.create({ data: { dojoId: schools[0], externalUserId: 'qa-seller', accessToken: encryptSecret('qa-seller'), expiresAt: new Date(Date.now() + 120 * 86400000), connectedById: teacher.id } });
@@ -70,6 +79,7 @@ async function start() {
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
       teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
+      participationSlotId:participationSlot.id, qrSlotId:qrSlot.id, classDate, tomorrow, theoryExamId:theoryExam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
     }));
   } finally {

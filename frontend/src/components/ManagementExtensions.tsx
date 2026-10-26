@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
@@ -11,10 +12,13 @@ function usePanel<T>(load: () => Promise<T>, key: string) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [version, setVersion] = useState(0);
+  useSelectionReset([load, key, online, version], () => {
+    setData(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
-    setError("");
+
     if (online)
       load()
         .then((v) => {

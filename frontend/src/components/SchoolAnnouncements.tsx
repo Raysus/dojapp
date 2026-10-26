@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { AnnouncementPreferences, AnnouncementDelivery } from './AnnouncementChannels';
 import { useNetworkStatus } from '../hooks/useNetworkStatus'
 import { useEffect, useState } from 'react'
@@ -28,14 +29,14 @@ export default function SchoolAnnouncements({
   const [title, setTitle] = useState(''),
     [body, setBody] = useState(''),
     [receipts, setReceipts] = useState<Record<string, ReadReceipt[]>>({})
+  useSelectionReset([dojoId, retry, online], () => {
+    setRows(null);
+    setError(online ? '' : 'Sin conexión: vuelve a conectarte para consultar y confirmar comunicados.');
+  });
   useEffect(() => {
     let live = true
-    setRows(null)
-    setError('')
+
     if (!online) {
-      setError(
-        'Sin conexión: vuelve a conectarte para consultar y confirmar comunicados.',
-      )
       return () => {
         live = false
       }

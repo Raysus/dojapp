@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Sheet } from '../components/AppUi'
@@ -90,8 +91,8 @@ export default function DojoConsents() {
   const loadOverview = useCallback(async () => {
     if (!dojoId) return
     try {
-      setError(null)
-      setOverview(await getDojoConsents(dojoId))
+
+      { const loadedValue = await getDojoConsents(dojoId); setOverview(loadedValue); }
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudieron cargar las autorizaciones.')
     } finally {
@@ -99,18 +100,24 @@ export default function DojoConsents() {
     }
   }, [dojoId])
 
+  useSelectionReset([loadOverview], () => {
+    setError(null);
+  });
   useEffect(() => {
-    void loadOverview()
+    void Promise.resolve().then(loadOverview)
   }, [loadOverview])
 
+  useSelectionReset([dojoId, selectedId], () => {
+    setHistory(null);
+    setEditorError(null);
+    setEditorSuccess(null);
+  });
   useEffect(() => {
     if (!dojoId || !selectedId) {
-      setHistory(null)
       return
     }
     let mounted = true
-    setEditorError(null)
-    setEditorSuccess(null)
+
     getStudentConsents(dojoId, selectedId)
       .then(h => {
         if (!mounted) return

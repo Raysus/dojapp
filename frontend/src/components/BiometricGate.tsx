@@ -9,12 +9,11 @@ import {
 } from '../platform/biometricLock'
 
 export default function BiometricGate({ children }: { children: React.ReactNode }) {
-  const [locked, setLocked] = useState(false)
+  const [locked, setLocked] = useState(() => isNativeApp() && isBiometricLockEnabled() && !isSessionUnlocked())
   const authenticating = useRef(false)
 
   useEffect(() => {
     if (!isNativeApp()) return
-    if (isBiometricLockEnabled() && !isSessionUnlocked()) setLocked(true)
 
     let remove: (() => void) | undefined
     void import('@capacitor/app')
