@@ -153,7 +153,7 @@ describe('SchoolPageService', () => {
     prisma.trialRequest.deleteMany.mockResolvedValue({ count: 0 });
 
     await expect(
-      service.updateTrial('d1', 't-other', 'CONTACTED' as never),
+      service.updateTrial('d1', 't-other', 'CONTACTED'),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.removeTrial('d1', 't-other')).rejects.toBeInstanceOf(
       NotFoundException,

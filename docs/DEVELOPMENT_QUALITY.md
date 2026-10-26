@@ -223,3 +223,29 @@ El monitor independiente está en `deploy/uptime-worker/`, separado del sondeo d
 VPS. Su programación, comprobación del latido y manejo de alertas se describen
 en [su guía](../deploy/uptime-worker/README.md). La revisión de los nueve PR de
 dependencias está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
+
+
+## Actualización coordinada del 26 de octubre de 2026
+
+Esta entrega migra el backend a Nest 12 y TypeScript 6 y activa las nuevas reglas
+de React Hooks sin deshabilitarlas. Usa Node 24.9 o posterior de la rama 24; Jest
+carga los paquetes ESM con `--experimental-vm-modules`. La dependencia obsoleta
+`@types/bcryptjs` se elimina: bcryptjs ya incluye sus tipos.
+
+El adaptador Redis anterior no declara compatibilidad con Nest 12. Se reemplaza
+por almacenamiento atómico Lua con reloj Redis, claves hash y fallo cerrado.
+`npm run test:redis` verifica 40 solicitudes concurrentes desde dos conexiones,
+ventanas, bloqueos, separación de límites y caída del almacén. CI lo ejecuta
+contra su propio Redis; no hay fallback silencioso a memoria en producción.
+
+Los formularios reinician estado al cambiar su selección antes de mostrar otra
+escuela/alumno; los relojes se actualizan mediante suscripciones y el PIN se
+procesa desde eventos de teclado. Se conservan las pruebas de sincronización,
+conflictos y límites existentes. Las pruebas nuevas cubren confirmaciones, QR,
+diagnósticos y borradores teóricos; diez recorridos usan la API y PostgreSQL reales.
+
+El trabajo integra las actualizaciones propuestas por Dependabot en #23, #24 y
+#25. Sus PR originales no deben fusionarse aisladamente sobre esta migración.
+Tras fusionar esta entrega, cerrar los que hayan quedado sustituidos o rebasarlos
+si incorporan cambios nuevos. CI añade `Test malware engine` como requisito del
+despliegue, con archivos sintéticos y sin datos de usuarios.

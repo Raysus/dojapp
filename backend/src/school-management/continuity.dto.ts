@@ -16,12 +16,10 @@ export class CareCaseDto {
   @IsIn(['OPEN', 'WATCHING', 'RESOLVED']) status!: string;
   @IsOptional() @IsUUID() ownerId?: string | null;
   @IsOptional() @Matches(/^20\d{2}-\d{2}-\d{2}$/) nextContactDate?:
-    | string
-    | null;
+    string | null;
   @IsString() @MinLength(3) @MaxLength(1000) actionNote!: string;
   @IsOptional() @IsIn(['RETURNED', 'PAUSED', 'LEFT', 'OTHER']) outcome?:
-    | string
-    | null;
+    string | null;
   @IsOptional() @IsString() @MaxLength(40) expectedUpdatedAt?: string;
   @IsOptional() @IsString() @MaxLength(500) contactNote?: string;
 }

@@ -8,3 +8,7 @@ deploy/secrets/
 
 # Dependency and tooling caches at any workspace level
 node_modules/
+
+# Local Python bytecode
+__pycache__/
+*.pyc

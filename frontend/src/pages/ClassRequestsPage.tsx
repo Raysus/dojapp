@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import FamilyClassRequestsCard from '../components/FamilyClassRequestsCard';
@@ -23,9 +24,17 @@ export default function ClassRequestsPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  useSelectionReset([actorId, user?.role, user?.name, online], () => {
+    setTargets([]);
+    setSelected('');
+    setSavedAt(null);
+    setPreparedAt(null);
+    setLoading(true);
+    setError(null);
+  });
   useEffect(() => {
     let alive = true;
-    setTargets([]); setSelected(''); setSavedAt(null); setPreparedAt(null); setLoading(true); setError(null);
+
     void (async () => {
       try {
         const cache = await loadClassRequestTargets(actorId);

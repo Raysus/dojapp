@@ -7,6 +7,7 @@ import {
   setRefreshToken,
   setToken,
 } from '../platform/storage';
+import { clearTheoryWorkspaces } from '../platform/theoryDraft';
 import { setCachedToken } from '../platform/token';
 import { onUnauthorized } from '../platform/authEvents';
 import { logoutRequest, type AuthTokens } from '../services/auth.service';
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const refresh = await getRefreshToken();
     await logoutRequest(refresh);
     setCachedToken(null);
-    await clearAuthStorage();
+    await Promise.all([clearAuthStorage(), clearTheoryWorkspaces()]);
     setUser(null);
   };
 

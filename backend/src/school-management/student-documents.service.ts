@@ -1,3 +1,4 @@
+import { scanDocument } from '../common/document-malware';
 import { safeDocumentFilename } from '../common/document-filename';
 import {
   BadRequestException,
@@ -289,6 +290,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
   ) {
     if (!file || !file.size || file.size > 3145728)
       throw new BadRequestException('Adjunta un PDF, JPG o PNG de hasta 3 MB');
+    await this.access(this.prisma, d, s, a, false, true);
     const bytes = file.buffer,
       mime =
         bytes.subarray(0, 5).toString() === '%PDF-'
@@ -304,6 +306,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(
         'El archivo debe ser un PDF, JPG o PNG válido',
       );
+    await scanDocument(file.buffer);
     const base =
         safeDocumentFilename(file.originalname)
           .replace(/\.[^.]*$/, '')
@@ -405,14 +408,18 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
     });
   }
   async download(d: string, s: string, a: string, id: string, staff = false) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.access(tx, d, s, a, staff);
-      const f = await tx.studentDocument.findFirst({
-        where: { id, dojoId: d, studentId: s, withdrawnAt: null },
-      });
-      if (!f) throw new NotFoundException();
-      return f;
-    });
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.access(tx, d, s, a, staff);
+        const f = await tx.studentDocument.findFirst({
+          where: { id, dojoId: d, studentId: s, withdrawnAt: null },
+        });
+        if (!f) throw new NotFoundException();
+        await scanDocument(Buffer.from(f.bytes));
+        return f;
+      },
+      { timeout: 20000 },
+    );
   }
   async review(
     d: string,

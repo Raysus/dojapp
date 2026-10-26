@@ -25,7 +25,17 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      QA_REDIS_URL: redis://localhost:6379
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
       postgres:
         image: postgres:16-alpine
         env:
@@ -57,6 +67,8 @@ jobs:
         run: npm run lint:ci
       - name: Test API with coverage thresholds
         run: npm run test:cov -- --runInBand
+      - name: Verify distributed Redis limits
+        run: npx tsx scripts/qa-redis-throttle.ts
       - name: Verify real PostgreSQL class operations
         run: npx tsx scripts/qa-class-operations.ts
       - name: Verify family payment and report operations
@@ -98,6 +110,8 @@ jobs:
         run: node --test ../deploy/mantenedor-gateway/*.test.mjs ../deploy/sso/panel-sso.test.mjs
       - name: Test independent uptime monitor
         run: node --test ../deploy/uptime-worker/*.test.mjs
+      - name: Test encrypted full recovery tooling
+        run: python3 ../deploy/server/test_full_backup.py && node --test ../deploy/backup-worker/*.test.mjs
       - name: Lint frontend (no warnings)
         run: npm run lint:ci
       - name: Build frontend and check types
@@ -128,6 +142,20 @@ jobs:
           path: frontend/coverage/
           retention-days: 7
           if-no-files-found: ignore
+
+  test-malware:
+    name: Test malware engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci
+      - name: Scan benign and EICAR fixtures with private clamd
+        run: ./scripts/test-malware-engine.sh
 
   security:
     name: Security checks
@@ -275,11 +303,12 @@ jobs:
 
   deploy:
     name: Deploy Dojirapp
-    needs: [test-backend, test-frontend, mobile-android, security, browser-real]
+    needs: [test-backend, test-frontend, test-malware, mobile-android, security, browser-real]
     if: |
       always() && !cancelled() &&
       needs.test-backend.result == 'success' &&
       needs.test-frontend.result == 'success' &&
+      needs.test-malware.result == 'success' &&
       needs.security.result == 'success' &&
       needs.browser-real.result == 'success' &&
       (needs.mobile-android.result == 'success' || needs.mobile-android.result == 'skipped') &&

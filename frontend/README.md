@@ -53,7 +53,10 @@ npm run test:e2e
   del inicio y confirmación de un pago. El buzón de correo es local y el proveedor
   de pagos se simula; no hay mensajes ni cargos externos.
 
-La recarga offline permite descargar el shell de Vite, manteniendo el estado de
-conexión en falso. No certifica la caché del service worker ni reemplaza una
-prueba en dispositivos físicos. Capturas y trazas de fallos están en
+La suite real usa web compilada y service workers habilitados; comprueba caché,
+recarga, cierre/reapertura offline y sincronización contra PostgreSQL al volver
+la red. No reemplaza una prueba nativa en dispositivos físicos. Capturas y trazas de fallos están en
 `test-results/`, `test-results-real/` y los informes de Playwright; todos se ignoran en Git.
+
+Para despliegue, móvil, respaldos y recuperación consulta la
+[guía completa de operación](../docs/GUIA_OPERACION.md).

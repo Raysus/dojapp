@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import type { Requirement } from "./ManagementExtensions";
 import { todayInChile } from "../utils/eventFormat";
 import { useEffect, useState } from "react";
@@ -54,10 +55,13 @@ export default function EnrollmentAttachments({
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0);
+  useSelectionReset([open, online, base, token, retry, publicMode, dojoId], () => {
+    setDocs(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setDocs(null);
-    setError("");
+
     if (open && online) {
       const request = publicMode
         ? api.post<Doc[]>(`${base}/list`, { token })

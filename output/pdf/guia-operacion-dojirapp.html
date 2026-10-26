@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Dojirapp · Guía de operación</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#173044;background:#eaf0f4;line-height:1.65}
+body{margin:0}main{max-width:900px;margin:32px auto;background:white;padding:48px 56px;box-shadow:0 12px 40px #132f4012}
+.edition{font-size:12px;text-transform:uppercase;letter-spacing:.16em;color:#287387}
+h1{font-size:34px;line-height:1.18;letter-spacing:-.025em}h2{margin-top:48px;padding-top:18px;border-top:2px solid #dce8ee;font-size:24px;line-height:1.3;scroll-margin-top:24px}
+h3{margin-top:30px;font-size:19px}a{color:#096885;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+pre{background:#f0f5f8;padding:16px;border-left:3px solid #398ba1;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+code{font-family:ui-monospace,monospace;font-size:.89em;background:#f0f5f8;padding:1px 3px}pre code{padding:0;font-size:inherit;background:none}
+li{margin:7px 0}p,li{overflow-wrap:anywhere}footer{margin-top:40px;border-top:1px solid #dce8ee;padding-top:18px;color:#536d7d;font-size:13px}
+@media(max-width:650px){main{margin:0;padding:24px}h1{font-size:28px}}
+@media print{body{background:white}main{margin:0;padding:0;box-shadow:none}h2,h3{break-after:avoid}pre{font-size:10px}a{color:inherit}.edition{color:inherit}}
+</style></head><body><main>
+<div class="edition">Manual operativo · lectura sin conexión</div>
+<h1 id="dojirapp-guía-de-desarrollo-despliegue-y-recuperación">Dojirapp: guía de desarrollo, despliegue y recuperación</h1>
+<p>Manual para operar sin depender de este chat. Actualizado el <strong>26 de octubre de
+2026</strong> con las nuevas funciones y procedimientos de esta entrega. La verificación
+inicial del servidor se hizo sobre <code>main</code> <strong>e2ba9b5</strong>. El 26 se comprobaron una copia
+completa cifrada, su restauración aislada y el antivirus privado. Las funciones
+nuevas llegan al servicio después de fusionar su PR y completar el despliegue.
+Vuelve a comprobar versiones y salud antes de una intervención futura.</p>
+<p>Esta guía no contiene contraseñas ni sustituye tu gestor de credenciales.
+Consérvala junto con una copia del código y un respaldo cifrado fuera del VPS.
+También está disponible como <a href="../../output/pdf/guia-operacion-dojirapp.pdf">PDF imprimible</a>
+y <a href="../../output/pdf/guia-operacion-dojirapp.html">HTML sin conexión</a>. Para copiar
+comandos, usa preferentemente Markdown o HTML y conserva sus saltos de línea.
+Las instrucciones habituales se pueden seguir en orden. Las secciones de
+recuperación cambian datos o infraestructura: se usan ante un incidente concreto,
+después de identificar la causa y preparar un respaldo.</p>
+<h2 id="índice">Índice</h2>
+<ol>
+<li><a href="#1-orientaci%C3%B3n-r%C3%A1pida">Orientación rápida</a></li>
+<li><a href="#2-c%C3%B3mo-funciona-el-sistema">Cómo funciona el sistema</a></li>
+<li><a href="#3-accesos-y-archivos-que-debes-conservar">Accesos y archivos que debes conservar</a></li>
+<li><a href="#4-preparar-tu-equipo">Preparar tu equipo</a></li>
+<li><a href="#5-ejecutar-una-copia-local">Ejecutar una copia local</a></li>
+<li><a href="#6-trabajar-en-el-backend">Trabajar en el backend</a></li>
+<li><a href="#7-trabajar-en-el-frontend-y-el-modo-offline">Trabajar en el frontend y el modo offline</a></li>
+<li><a href="#8-modificar-la-base-de-datos">Modificar la base de datos</a></li>
+<li><a href="#9-comprobar-cambios-antes-de-publicarlos">Comprobar cambios antes de publicarlos</a></li>
+<li><a href="#10-git-pr-y-fusi%C3%B3n">Git, PR y fusión</a></li>
+<li><a href="#11-despliegue-autom%C3%A1tico-y-verificaci%C3%B3n">Despliegue automático y verificación</a></li>
+<li><a href="#12-despliegue-manual-de-emergencia">Despliegue manual de emergencia</a></li>
+<li><a href="#13-configurar-servicios-y-credenciales">Configurar servicios y credenciales</a></li>
+<li><a href="#14-mantenedor-sso-y-sitios-externos">Mantenedor, SSO y sitios externos</a></li>
+<li><a href="#15-android-ios-y-pruebas-en-tel%C3%A9fono">Android, iOS y pruebas en teléfono</a></li>
+<li><a href="#16-respaldos-y-ensayo-de-restauraci%C3%B3n">Respaldos y ensayo de restauración</a></li>
+<li><a href="#17-recuperar-una-base-sin-sobrescribir-la-actual">Recuperar una base sin sobrescribir la actual</a></li>
+<li><a href="#18-volver-a-una-versi%C3%B3n-anterior-del-c%C3%B3digo">Volver a una versión anterior del código</a></li>
+<li><a href="#19-monitor-externo-y-alertas">Monitor externo y alertas</a></li>
+<li><a href="#20-resolver-incidentes-frecuentes">Resolver incidentes frecuentes</a></li>
+<li><a href="#21-reconstruir-el-servicio-en-otro-vps">Reconstruir el servicio en otro VPS</a></li>
+<li><a href="#22-rutina-de-mantenimiento">Rutina de mantenimiento</a></li>
+<li><a href="#23-registro-de-intervenci%C3%B3n-y-referencias">Registro de intervención y referencias</a></li>
+</ol>
+<h2 id="1-orientación-rápida">1. Orientación rápida</h2>
+<p><strong>Si todo funciona y quieres cambiar la aplicación:</strong> prepara una copia local,
+crea una rama, modifica el código, ejecuta las comprobaciones, abre un PR, espera
+CI verde y fusiónalo. GitHub publica <code>main</code>. El despliegue termina únicamente
+cuando el trabajo <code>Deploy Dojirapp</code> está aprobado y la versión del servidor
+coincide con el commit esperado.</p>
+<p><strong>Si la aplicación no funciona:</strong> comienza por los comandos de lectura de esta
+sección y por la sección 20. Identifica si falla el dominio, la web, la API, la
+base o un proveedor. Reinicia solamente el servicio cuya causa hayas entendido.</p>
+<p><strong>Si se perdieron datos:</strong> detén las operaciones afectadas, conserva el estado
+actual y usa las secciones 16 y 17. Volver a código antiguo no recupera filas
+borradas. Restaurar una copia tampoco recupera las operaciones posteriores a ella.</p>
+<p>Desde <strong>tu equipo</strong>, con acceso a Internet:</p>
+<pre><code class="language-bash">curl --fail --silent --show-error --max-time 20 https://dojirapp.cl/api/health
+curl --fail --silent --show-error --max-time 20 --output /dev/null \
+  --write-out 'web HTTP %{http_code}\n' https://dojirapp.cl/
+</code></pre>
+<p>Se espera <code>{&quot;status&quot;:&quot;ok&quot;}</code> y <code>web HTTP 200</code>. El primer endpoint solo confirma
+que responde la API; <strong>no comprueba PostgreSQL ni pagos, correos o notificaciones</strong>.</p>
+<p>Desde una terminal <strong>dentro del VPS</strong>, como operador autorizado:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose ps
+docker compose exec -T dojirapp-api cat RELEASE
+df -h / /opt/dozai
+free -h
+</code></pre>
+<p>Se esperan los servicios en ejecución y PostgreSQL, Redis y gateway sanos.
+<code>RELEASE</code> identifica el código ejecutado, no necesariamente la última rama de Git.
+El despliegue comprobado al redactar esta guía es <code>e2ba9b5</code>.</p>
+<p>Los ejemplos usan Bash en Linux. <strong>LOCAL</strong> significa tu equipo; <strong>VPS</strong> significa
+la sesión SSH remota. No pegues un bloque del VPS en la carpeta local ni viceversa.
+<code>NUMERO_PR</code>, <code>ID_EJECUCION</code>, <code>COMMIT_SANO</code>, <code>FECHA</code> y <code>TU_CLAVE</code> son valores que debes
+sustituir; no son nombres reales ni contraseñas proporcionadas por el manual.
+Ejecuta un bloque por vez y revisa su resultado antes de continuar.</p>
+<h2 id="2-cómo-funciona-el-sistema">2. Cómo funciona el sistema</h2>
+<p>El <strong>frontend</strong> es la interfaz: React 19 y TypeScript, compilados por Vite.
+Nginx sirve sus archivos. El <strong>backend</strong> es la API NestJS 12: recibe peticiones,
+valida entradas, autentica, comprueba permisos y ejecuta reglas de negocio.
+Prisma 6 conecta esa API con <strong>PostgreSQL 16</strong>, donde persisten cuentas, escuelas,
+asistencia, pagos y documentos guardados en la base.</p>
+<pre><code class="language-text">Navegador o shell Android
+          |
+     dojirapp.cl
+          |
+ Cloudflare: DNS, proxy y TLS público
+          |
+ Caddy en el VPS: HTTPS y encaminamiento
+          |-- /api/* -&gt; API NestJS -&gt; PostgreSQL
+          |                     -&gt; Redis / proveedores externos
+          |-- demás rutas -&gt; Nginx -&gt; interfaz React
+
+mantenedor.dojirapp.cl -&gt; gateway administrativo -&gt; API / SSO / auditoría
+Cloudflare Workers -&gt; monitor independiente y almacén de respaldos cifrados
+</code></pre>
+<p>En desarrollo la API escucha en <code>http://localhost:3000</code>, la web en
+<code>http://localhost:5173</code> y PostgreSQL se publica en <code>localhost:5434</code>. En producción
+la API se consulta por <code>https://dojirapp.cl/api</code>: Caddy quita <code>/api</code> antes de
+reenviar. Por eso <code>/health</code> es la ruta local y <code>/api/health</code> la pública.</p>
+<p><strong>Redis 7</strong> guarda sesiones de los sitios externos y límites de solicitudes;
+usa contraseña y volumen persistente. PostgreSQL y Redis no deben tener sus
+puertos públicos en el VPS. Los puertos 80 y 443 corresponden a Caddy. La política
+de firewall admite el proxy Cloudflare y debe conservarse al reconstruir el host.</p>
+<p>El servidor comprobado es <strong>AlmaLinux 9.8</strong>, zona <strong>America/Santiago</strong>, en
+<code>192.141.169.43</code>. El conjunto Compose está en <code>/opt/dozai</code>, compartido con OIKKA
+e Isshin. Un cambio global de Caddy, Redis o Docker puede afectar esos sitios.</p>
+<p>Archivos que sirven como mapa del proyecto:</p>
+<ul>
+<li><code>backend/src/</code>: módulos de API; <code>backend/prisma/schema.prisma</code>: estructura de datos;
+<code>backend/prisma/migrations/</code>: historial SQL.</li>
+<li><code>frontend/src/</code>: páginas, componentes, servicios, permisos y almacenamiento local.</li>
+<li><code>frontend/scripts/service-worker.js</code>: fuente de la caché offline.</li>
+<li><code>packages/domain/</code>: reglas y tipos compartidos.</li>
+<li><code>.github/workflows/deploy.yml</code>: pruebas y publicación automática.</li>
+<li><code>scripts/deploy-dojirapp*.sh</code>: envío, bloqueo de concurrencia y activación.</li>
+<li><code>deploy/docker-compose.yml</code>, <code>deploy/Caddyfile</code>: referencias de infraestructura;
+la copia activa está en <code>/opt/dozai</code>.</li>
+<li><code>deploy/server/</code>: fuentes de respaldos y telemetría; <code>deploy/uptime-worker/</code> y
+<code>deploy/backup-worker/</code>: servicios independientes de Cloudflare.</li>
+</ul>
+<h2 id="3-accesos-y-archivos-que-debes-conservar">3. Accesos y archivos que debes conservar</h2>
+<p>Antes de necesitar una recuperación, confirma que puedes entrar personalmente a:</p>
+<ul>
+<li><strong>GitHub</strong>, repositorio privado <code>Raysus/dojapp</code>, con segundo factor y recuperación.</li>
+<li><strong>Proveedor del VPS</strong>, consola de emergencia, facturación y acceso SSH.</li>
+<li><strong>Registrador del dominio y Cloudflare</strong>, zonas DNS, Workers, KV y correo entrante.</li>
+<li><strong>Resend</strong>, dominio remitente y correo transaccional saliente.</li>
+<li><strong>Firebase</strong>, proyecto y configuración Android para notificaciones FCM.</li>
+<li><strong>Mercado Pago</strong>, aplicación, credenciales y configuración de notificaciones.</li>
+<li><strong>Google Play y Apple</strong>, si distribuyes por sus tiendas; sus altas no las crea Git.</li>
+<li><strong>Cuenta ADMIN de Dojirapp</strong>, segundo factor y códigos de recuperación.</li>
+</ul>
+<p>En tu gestor de credenciales registra el propietario de cada cuenta, su correo de
+recuperación, método MFA y ubicación de sus copias de seguridad. Conserva una
+segunda vía de acceso al VPS fuera de SSH antes de cambiar firewall o autenticación.</p>
+<p>Material crítico <strong>fuera del repositorio y fuera del VPS</strong>:</p>
+<ul>
+<li>Copia cifrada de <code>/opt/dozai/.env</code>, con JWT, MFA, correo, pagos y claves de Redis/DB.</li>
+<li><code>/opt/dozai/secrets/mantenedor-sso</code> y certificados/claves de
+<code>/opt/dozai/caddy-certs/</code>.</li>
+<li>Frase de cifrado de respaldos: en el VPS está en <code>/root/.db-backup-passphrase</code>.
+<strong>Sin esa frase, el archivo <code>.gpg</code> no permite recuperar la base.</strong></li>
+<li>Token del almacén externo: <code>/root/.backup-upload-token</code>; corresponde al secreto
+<code>UPLOAD_TOKEN</code> del worker de respaldos.</li>
+<li>Clave SSH privada autorizada. En este equipo se usa
+<code>/home/raul/.ssh/oracle_santiago</code>; no es una ruta universal para otro ordenador.</li>
+<li>Keystore Android, alias, contraseñas y configuración Firebase, si existen.</li>
+<li>Copias consistentes de volúmenes del mantenedor, sitios externos y Redis.</li>
+</ul>
+<p>GitHub guarda <code>DEPLOY_SSH_KEY</code>. Para móvil, el workflow reconoce
+<code>GOOGLE_SERVICES_JSON</code>, <code>ANDROID_KEYSTORE_BASE64</code>, <code>ANDROID_KEYSTORE_PASSWORD</code>,
+<code>ANDROID_KEY_ALIAS</code> y <code>ANDROID_KEY_PASSWORD</code>. Puedes comprobar <strong>sus nombres</strong>, sin
+mostrar valores, en Settings → Secrets and variables → Actions o con:</p>
+<pre><code class="language-bash">gh secret list --repo Raysus/dojapp
+</code></pre>
+<p>La copia SQL de Dojirapp <strong>no incluye</strong> el <code>.env</code>, la frase GPG, claves privadas,
+los volúmenes externos ni la auditoría SQLite del mantenedor. Tener Git y una
+copia de la base no basta para reconstruir todos los servicios.</p>
+<h2 id="4-preparar-tu-equipo">4. Preparar tu equipo</h2>
+<p>Necesitas Git, Node.js <strong>24.9 o posterior de la rama 24</strong>, npm, Docker con Compose v2, Python 3 y herramientas
+comunes de terminal (<code>curl</code>, <code>rsync</code>, <code>ssh</code>, <code>openssl</code>). Para automatizar GitHub,
+instala su CLI <code>gh</code>. Para el móvil se requieren además Java 21 y Android SDK 36.
+Los comandos de esta guía no requieren que Codex esté instalado.</p>
+<p>LOCAL, al preparar una copia nueva:</p>
+<pre><code class="language-bash">git clone git@github.com:Raysus/dojapp.git
+cd dojapp
+git switch main
+git pull --ff-only
+</code></pre>
+<p>Si usas nvm, <code>nvm install</code> y <code>nvm use</code> leen <code>.nvmrc</code>. Comprueba:</p>
+<pre><code class="language-bash">node --version
+npm --version
+git --version
+docker --version
+docker compose version
+python3 --version
+gh auth status
+</code></pre>
+<p>Node debe mostrar <code>v24...</code>. No sustituyas Node por una versión mayor porque parezca
+más reciente: los contratos actuales exigen <code>&gt;=24 &lt;25</code>. Si Git no puede clonar,
+configura tu acceso GitHub por SSH o HTTPS; <code>gh auth login</code> es la entrada de la CLI.</p>
+<p>Los secretos <code>VITE_*</code> no existen como tales: <strong>toda variable <code>VITE_*</code> puede terminar
+visible en el navegador</strong>. Nunca pongas ahí credenciales de DB, correo o pagos.
+Las URLs públicas sí corresponden a esa configuración.</p>
+<h2 id="5-ejecutar-una-copia-local">5. Ejecutar una copia local</h2>
+<p>LOCAL, desde la raíz del repositorio, crea los <code>.env</code> <strong>solo si no existen</strong>:</p>
+<pre><code class="language-bash">test -f backend/.env || cp backend/.env.example backend/.env
+test -f frontend/.env || cp frontend/.env.example frontend/.env
+</code></pre>
+<p>Edita <code>backend/.env</code>. Usa tu base de desarrollo, no una URL de producción:</p>
+<pre><code class="language-dotenv">DATABASE_URL=postgresql://postgres:postgres@localhost:5434/dojapp
+PORT=3000
+HOST=0.0.0.0
+JWT_SECRET=REEMPLAZAR_POR_UN_VALOR_LOCAL_ALEATORIO
+TRUST_PROXY=false
+</code></pre>
+<p>Puedes generar el valor JWT con <code>openssl rand -hex 32</code> en una terminal privada.
+El ejemplo no es una clave válida para producción. En <code>frontend/.env</code>:</p>
+<pre><code class="language-dotenv">VITE_API_URL=http://localhost:3000
+</code></pre>
+<p>Elimina o comenta la URL ficticia <code>VITE_API_URL_PRODUCTION</code> que trae la plantilla.
+Si quieres compilar un cliente local en modo producción, asígnale expresamente
+<code>http://localhost:3000</code>; esa variable tiene prioridad en los builds de producción.
+No dejes <code>api.tudominio.com</code> como destino de una prueba.</p>
+<p>Para ensayos locales sin servicios reales, deja sin configurar correo, Mercado
+Pago y Firebase. No copies el <code>.env</code> del VPS a tu entorno de trabajo cotidiano.</p>
+<p>Instala y prepara:</p>
+<pre><code class="language-bash">npm run db:up
+npm --prefix backend ci
+npm --prefix frontend ci
+npm --prefix backend run deploy:migrate
+npm --prefix backend run seed:catalog
+</code></pre>
+<p><code>npm ci</code> instala exactamente el lockfile y limpia <code>node_modules</code>. No borres
+<code>package-lock.json</code> para ocultar conflictos. El catálogo crea datos de referencia
+como estilos y grados; no da acceso ADMIN ni crea toda una escuela operativa.</p>
+<p>Abre dos terminales LOCAL en la raíz. En una ejecuta <code>npm run backend:dev</code>; en la
+otra, <code>npm run frontend:dev</code>. Abre <code>http://localhost:5173</code> y comprueba
+<code>curl --fail http://localhost:3000/health</code>. Detén cada proceso con Ctrl+C.
+<code>docker compose stop postgres</code>, desde la raíz local, detiene la base y conserva
+el volumen para otro día.</p>
+<p><strong>Datos de demostración opcionales:</strong> únicamente con <code>DATABASE_URL</code> local y una
+base de ensayo puedes ejecutar <code>npm --prefix backend run deploy:seed</code>. El seed
+incluye identidades de prueba con acceso conocido; consulta <code>backend/prisma/seed.ts</code>.
+No lo ejecutes para reparar producción ni para recuperar una cuenta ADMIN. Aunque
+los usuarios existentes no cambien su contraseña al hacer upsert, puede modificar
+roles, relaciones y otros datos demo. En el VPS deja <code>RUN_SEED=false</code> y
+<code>ALLOW_PROD_SEED=false</code>.</p>
+<h2 id="6-trabajar-en-el-backend">6. Trabajar en el backend</h2>
+<p>Una petición pasa por controlador, DTO/validación, autenticación/permisos, servicio
+y Prisma. El <strong>controlador</strong> define la ruta; el <strong>DTO</strong> limita los datos admitidos;
+el <strong>servicio</strong> aplica la regla; <strong>Prisma</strong> consulta y modifica la base. Los
+guards comprueban rol y pertenencia real a la escuela o familia.</p>
+<p>Ejemplo: para cambiar quién puede marcar asistencia, revisa <code>attendance/</code> y
+<code>authorization/</code>, no solo el botón React. Para un cobro, revisa <code>fee-payments/</code>
+y sus pruebas: una confirmación repetida no debe duplicar un pago. Para devolver
+un nuevo campo a la web, cambia su contrato y la vista que lo consume.</p>
+<p>Trabaja en el módulo del dominio. Conserva DTO, controlador, servicio y pruebas
+separados; usa transacciones cuando una operación deba confirmar varios cambios
+juntos. Usa el bloqueo/concurrencia ya existente en cupos, inscripciones y pagos.
+No concedas acceso por recibir un <code>dojoId</code> del navegador ni registres cuerpos con
+contraseñas, tokens, documentos o información personal.</p>
+<p>Comprobación corta durante una modificación, LOCAL:</p>
+<pre><code class="language-bash">npm --prefix backend run typecheck
+npm --prefix backend run test -- --runInBand privacy.service.spec.ts
+npm --prefix backend run lint:ci
+</code></pre>
+<p>El nombre de la prueba es un ejemplo; reemplázalo por el dominio que cambiaste.
+<code>strict: true</code> detecta incompatibilidades de tipos, pero no reemplaza validaciones
+ni permisos. Antes de publicar, ejecuta también los controles de la sección 9.</p>
+<p><code>npm run build</code> dentro de <code>backend</code> genera <code>dist/src/main.js</code>. Docker usa ese
+archivo; no necesita <code>start:dev</code> en producción. Su entrypoint aplica las
+migraciones pendientes, sincroniza el catálogo y después inicia NestJS. Si falla
+una migración, la API puede no llegar a escuchar: revisa la sección 20.</p>
+<h2 id="7-trabajar-en-el-frontend-y-el-modo-offline">7. Trabajar en el frontend y el modo offline</h2>
+<p><code>frontend/src/pages/</code> contiene rutas; <code>components/</code>, piezas de interfaz;
+<code>services/</code>, comunicación HTTP; <code>platform/</code>, persistencia y adaptación nativa;
+<code>guards/</code>, restricciones de navegación. Los guards visuales ayudan al usuario,
+pero la API vuelve a comprobar permisos.</p>
+<p>Para un cambio de interfaz, encuentra su página, sigue la llamada al servicio y
+comprueba que el contrato coincide con la API. Evita duplicar reglas financieras
+o permisos en componentes. Verifica estados de carga, error, vacío y reintento.</p>
+<p>LOCAL:</p>
+<pre><code class="language-bash">npm --prefix frontend run dev
+npm --prefix frontend run test -- src/platform/nativePush.test.ts
+npm --prefix frontend run lint:ci
+npm --prefix frontend run build
+</code></pre>
+<p><code>build</code> revisa TypeScript y genera <code>frontend/dist/</code>. Cambiar una variable Vite
+requiere volver a compilar; reiniciar Nginx por sí solo no reconstruye JavaScript.
+En producción las URLs correctas son <code>https://dojirapp.cl/api</code>.</p>
+<p>La fuente del service worker es <code>frontend/scripts/service-worker.js</code>.
+<code>frontend/scripts/sync-mobile-release.mjs</code> genera <code>public/sw.js</code>, el manifiesto
+móvil y versiones nativas. Modifica la fuente, no solamente el archivo generado.</p>
+<p>Las colas y borradores offline pertenecen a una <strong>cuenta y escuela concretas</strong>.
+Prueba recarga, cierre/reapertura y reconexión. Comprueba que los datos llegan a
+la base una sola vez y que no aparecen después de cambiar de usuario. No añadas
+API privada o documentos privados a la caché pública del shell.</p>
+<p>Si un usuario ve una versión antigua, primero comprueba conexión, recarga normal
+y actualización del service worker. <strong>No borres datos del sitio ni reinstales la
+app si hay borradores sin sincronizar</strong>: podrías perderlos. Pide sincronizar y
+verificar los datos antes de limpiar almacenamiento.</p>
+<h2 id="8-modificar-la-base-de-datos">8. Modificar la base de datos</h2>
+<p>Una <strong>migración</strong> es un archivo SQL versionado que transforma el esquema. Un
+<strong>respaldo</strong> conserva datos. Una migración aplicada no es un respaldo ni se
+deshace por volver a un commit anterior.</p>
+<p>LOCAL, sobre una base de desarrollo:</p>
+<pre><code class="language-bash">cd backend
+npx prisma migrate status
+# Edita prisma/schema.prisma antes del siguiente paso.
+npx prisma migrate dev --name descripcion_del_cambio
+npx prisma generate
+cd ..
+</code></pre>
+<p>Lee el SQL creado en <code>backend/prisma/migrations/</code>. Confirma que no borra columnas
+o tablas inadvertidamente, que trata filas existentes y que sus índices y
+restricciones son correctos. Versiona tanto <code>schema.prisma</code> como la migración.
+Si Prisma propone resetear tu base local, verifica primero que realmente sea
+una base desechable; no aceptes por costumbre.</p>
+<p>En producción se usa <strong><code>prisma migrate deploy</code></strong>, automáticamente al iniciar la
+API. Nunca uses <code>migrate dev</code>, <code>migrate reset</code> o <code>db push</code> para arreglar ese entorno.
+No edites una migración que ya fue aplicada. Prefiere cambios aditivos y una
+transición en varias entregas: agregar, migrar datos y retirar lo antiguo después.</p>
+<p>Antes de una migración delicada, confirma un respaldo reciente y un ensayo de
+restauración válido. Prueba contra datos representativos en un entorno aislado.
+Si la migración falla parcialmente, inspecciona SQL y estado; no marques una
+migración como aplicada solamente para que el servicio arranque. Prisma 6 explica
+las opciones en <a href="https://www.prisma.io/docs/orm/v6/prisma-migrate/workflows/development-and-production">su guía de migraciones</a>
+y <a href="https://www.prisma.io/docs/orm/v6/prisma-migrate/workflows/patching-and-hotfixing">reparación de migraciones</a>.</p>
+<h2 id="9-comprobar-cambios-antes-de-publicarlos">9. Comprobar cambios antes de publicarlos</h2>
+<p>LOCAL, raíz del repositorio:</p>
+<pre><code class="language-bash">npm run check
+npm run security
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:e2e
+npm run test:browser:real
+git diff --check
+</code></pre>
+<p><code>check</code> reúne tipos API, lint sin advertencias, cobertura API/web, compilación de
+ambos proyectos y pruebas de mantenedor, SSO, instalador y monitor. <code>security</code>
+verifica que el detector reconoce un secreto sintético, escanea las fuentes y
+audita npm. Necesita Docker y acceso a sus imágenes. Nunca uses <code>npm audit fix --force</code> para pasar un control sin revisar qué versiones instala.</p>
+<p><code>test:e2e</code> comprueba contratos visuales con API simulada. <code>test:browser:real</code>
+levanta su PostgreSQL desechable y API real; comprueba persistencia, permisos,
+inscripción, documentos, familias y recorridos offline del navegador. Simula
+correo y pagos: no confirma que un proveedor externo cobre o entregue mensajes.
+Los puertos 3309 y 4174 deben estar libres. Ejecuta ambas suites de navegador en
+serie; no reutilices usuarios o bases operacionales.</p>
+<p>Como referencia histórica, el PR #22 aprobó 627 pruebas API y 311 web, con
+39,64% y 33,21% de líneas en sus informes completos. <strong>Esos números cambian</strong>.
+Los mínimos vigentes están en <code>backend/package.json</code> y
+<code>frontend/vitest.config.ts</code>; Jest calcula su grupo global excluyendo los grupos
+con mínimos propios. Pasar los mínimos no significa que todo esté probado.</p>
+<p>Si falla un control, lee el primer error concreto. Corrige la causa y repite
+la prueba afectada, después los controles del área. No desactives reglas, no
+reduzcas umbrales ni excluyas archivos solo para volver verde el resultado.</p>
+<h2 id="10-git-pr-y-fusión">10. Git, PR y fusión</h2>
+<p>Git conserva versiones. Un <strong>commit</strong> guarda un cambio; una <strong>rama</strong> lo aísla;
+un <strong>PR</strong> permite comparar y revisar antes de incorporarlo a <code>main</code>. Subir una
+rama no despliega la aplicación; fusionar en <code>main</code> sí inicia el flujo de entrega.</p>
+<p>LOCAL, empieza con una copia limpia:</p>
+<pre><code class="language-bash">git status
+git switch main
+git pull --ff-only
+git switch -c codex/descripcion-del-cambio
+</code></pre>
+<p>Si <code>git status</code> muestra cambios que quieres conservar, guárdalos antes de cambiar
+de rama. No uses <code>reset --hard</code> o <code>clean -fd</code> para despejar errores sin saber qué
+eliminarían. Al terminar tu cambio y las pruebas:</p>
+<pre><code class="language-bash">git diff
+git add RUTAS_REVISADAS
+git diff --cached
+git commit -m &quot;Describe el problema y el cambio&quot;
+git push -u origin HEAD
+gh pr create --base main --title &quot;Título claro&quot; --body-file /ruta/a/descripcion.md
+</code></pre>
+<p>Sustituye <code>RUTAS_REVISADAS</code> por archivos concretos y prepara la descripción con
+problema, resultado y pruebas. Revisa que no entren <code>.env</code>, claves, respaldos,
+documentos ni capturas con datos personales. Si Git pide identidad, configúrala
+para ese repositorio con <code>git config user.name</code> y <code>git config user.email</code>.</p>
+<p>En GitHub abre el PR y revisa archivos, comentarios y los cuatro controles:
+<code>Test API</code>, <code>Test web</code>, <code>Security checks</code> y
+<code>Browser with real API and PostgreSQL</code>. Deben estar aprobados. No confundas un
+trabajo Android omitido con una APK probada. Resuelve conflictos y observaciones
+antes de fusionar. La protección de ramas puede estar limitada por el plan del
+repositorio; una fusión permitida por GitHub no garantiza que sea correcta.</p>
+<p>CLI equivalente para comprobar y fusionar <strong>el PR que tú revisaste</strong>:</p>
+<pre><code class="language-bash">gh pr view NUMERO_PR
+gh pr checks NUMERO_PR --watch
+gh pr diff NUMERO_PR
+gh pr merge NUMERO_PR --squash
+git switch main
+git pull --ff-only
+</code></pre>
+<p>En la web usa Merge → Squash and merge. Revisa que nadie haya cambiado la rama
+después de tu revisión. Para fijar un commit concreto, la CLI admite
+<code>--match-head-commit SHA_COMPLETO</code>. No uses fusiones forzadas ni omitas pruebas
+para apurar una entrega.</p>
+<h2 id="11-despliegue-automático-y-verificación">11. Despliegue automático y verificación</h2>
+<p>Abre <a href="https://github.com/Raysus/dojapp/actions">Actions de Dojirapp</a> y selecciona
+<strong>Test and deploy</strong> para el commit fusionado. Primero corren las pruebas; después
+<code>Deploy Dojirapp</code> sincroniza y construye en el VPS. Un PR aprobado no sustituye
+el resultado de esa ejecución posterior a la fusión.</p>
+<p>El flujo habitual:</p>
+<ol>
+<li>GitHub obtiene el código y usa Node 24.</li>
+<li>Comprueba tipos, lint, cobertura, seguridad y operaciones aisladas.</li>
+<li>Autentica SSH con <code>DEPLOY_SSH_KEY</code> y el host conocido en <code>deploy/known_hosts</code>.</li>
+<li>Envía backend/frontend a un directorio temporal independiente del VPS.</li>
+<li>Verifica huellas de contenido y espera un bloqueo <code>flock</code> compartido.</li>
+<li>Conserva <code>.env</code>, detecta qué servicio cambió y construye sus imágenes.</li>
+<li>Levanta contenedores; la API migra la base y sincroniza el catálogo.</li>
+<li>Espera disponibilidad de web/API y verifica <code>RELEASE</code> de la API.</li>
+<li>Solo entonces escribe las marcas de éxito del despliegue.</li>
+</ol>
+<p>Las entregas a <code>main</code> se serializan. <strong>No lances un despliegue manual mientras
+otro esté activo</strong>. Un <code>restart</code> puede ocurrir antes de que NestJS termine de
+arrancar: un 502 breve durante esa ventana no es una confirmación de fallo
+permanente. Espera el resultado de disponibilidad; un error sostenido sí requiere
+investigación. No hay garantía de cero interrupciones ni rollback automático.</p>
+<p>Para observar desde LOCAL:</p>
+<pre><code class="language-bash">gh run list --branch main --event push --limit 5
+gh run watch ID_EJECUCION --exit-status
+</code></pre>
+<p>Confirma que esa ejecución corresponde al commit esperado. Debe terminar
+<code>success</code>, incluido <code>Deploy Dojirapp</code>, no solamente los trabajos de pruebas.
+Después ejecuta los <code>curl</code> de la sección 1 y consulta <code>RELEASE</code> dentro del VPS.
+Comprueba con una cuenta de prueba autorizada el recorrido afectado por el cambio.
+No hagas un cobro real ni envíes notificaciones masivas para probar una entrega.</p>
+<p>Si falla CI, abre el paso rojo o usa <code>gh run view ID_EJECUCION --log-failed</code>.
+Corrige el código en otro PR si ese es el problema. Para una incidencia transitoria
+ya entendida puedes usar <code>gh run rerun ID_EJECUCION --failed</code>. <strong>Reejecutar conserva
+el commit de aquella ejecución</strong>: no relances una versión vieja cuando <code>main</code>
+ya tiene una nueva entrega. <a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs">Referencia de GitHub</a>.</p>
+<p>GitHub puede agotar su cuota de artefactos. Los informes opcionales de cobertura
+pueden generar un aviso sin impedir pruebas ni despliegue. Los artefactos Android
+son obligatorios cuando solicitas esa compilación: una cuota llena puede bloquear
+la entrega móvil. Revisa qué paso falló; no declares que una APK nueva se publicó
+si no existe un artefacto nuevo.</p>
+<h2 id="12-despliegue-manual-de-emergencia">12. Despliegue manual de emergencia</h2>
+<p>Úsalo cuando el flujo GitHub no esté disponible y hayas aprobado localmente los
+controles necesarios. No evita las migraciones, no recupera datos ni reemplaza
+una revisión. El script publica backend y frontend del <strong>directorio actual</strong>,
+incluidos cambios no confirmados si los hubiera; por eso exige una copia limpia.</p>
+<p>LOCAL, para probar tu acceso SSH sin cambiar el servidor:</p>
+<pre><code class="language-bash">ssh -i /ruta/a/TU_CLAVE -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=yes \
+  -o UserKnownHostsFile=deploy/known_hosts root@192.141.169.43
+</code></pre>
+<p>Verifica la identidad del host con la consola del proveedor si la clave cambió.
+No desactives <code>StrictHostKeyChecking</code> ni aceptes una huella desconocida por inercia.
+La configuración actual usa root por llave; <code>sudo</code> y usuarios distintos requieren
+adaptar permisos y la cuenta del script, no compartir claves.</p>
+<p>Antes de publicar, LOCAL:</p>
+<pre><code class="language-bash">git switch main
+git pull --ff-only
+git status --short
+git rev-parse --short HEAD
+gh run list --branch main --limit 5
+npm run check
+npm run security
+</code></pre>
+<p>Si hay cambios sin confirmar o una publicación activa, detente y resuelve eso.
+En este equipo, el script reconoce automáticamente <code>~/.ssh/oracle_santiago</code>.
+En otro equipo puedes cargar tu llave en un agente:</p>
+<pre><code class="language-bash">eval &quot;$(ssh-agent -s)&quot;
+ssh-add /ruta/a/TU_CLAVE
+./scripts/deploy-dojirapp.sh
+</code></pre>
+<p>Se espera <code>OK: COMMIT</code> al final. Verifica salud pública y <code>RELEASE</code>. Para un host
+nuevo el script permite <code>DEPLOY_HOST</code>, <code>DEPLOY_USER</code> y <code>DEPLOY_KNOWN_HOSTS_FILE</code>;
+no cambies esas variables para publicar en una máquina que no hayas preparado.</p>
+<p>Las rutas e imágenes se describen en los scripts; no copies fuentes a mano en
+<code>/opt/dozai/dojirapp</code> mientras el bloqueo del despliegue está ocupado. Si falla
+la construcción, lee su error. Si falla disponibilidad, sigue la sección 20.
+La marca de éxito antigua no confirma que todo se haya revertido automáticamente.</p>
+<h2 id="13-configurar-servicios-y-credenciales">13. Configurar servicios y credenciales</h2>
+<p>En LOCAL hay <code>.env</code> independientes en backend/frontend. En el VPS manda
+<code>/opt/dozai/.env</code>, que Compose inyecta a los servicios. Los archivos de ejemplo
+son plantillas, <strong>no configuraciones completas de producción</strong>.</p>
+<p>Variables principales del servidor:</p>
+<ul>
+<li><code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code>: base. La URL de la API se
+forma dentro de Compose con el host Docker <code>postgres:5432</code>.</li>
+<li><code>JWT_SECRET</code>: firma de acceso. Rotarlo invalida tokens existentes.</li>
+<li><code>MFA_ENCRYPTION_KEY</code>: clave base64 de 32 bytes para secretos MFA. Conservarla
+junto a la base es esencial; no se rota como un JWT sin plan de recuperación.</li>
+<li><code>REDIS_PASSWORD</code>: debe coincidir entre Redis y consumidores. Cambiar una variable
+no cambia automáticamente todas las sesiones o servicios ya arrancados.</li>
+<li><code>DOJIRAPP_API_PUBLIC_URL</code>, <code>DOJIRAPP_CORS_ORIGIN</code>: URL HTTPS y orígenes permitidos.</li>
+<li><code>HEALTH_PROBE_TOKEN</code>: protege <code>/health/db</code>; un 403 sin token es esperado.</li>
+<li><code>RESEND_API_KEY</code>, <code>MAIL_FROM</code>, <code>APP_PUBLIC_URL</code>: correo y enlaces de invitación,
+verificación y contraseña. Email Routing de Cloudflare es recepción, no reemplaza
+el envío transaccional de Resend.</li>
+<li><code>FIREBASE_SERVICE_ACCOUNT_JSON</code>: credencial de servidor FCM. La configuración
+Android <code>google-services.json</code> es otro archivo; ambos tienen funciones distintas.</li>
+<li><code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, <code>VAPID_SUBJECT</code>: push web.</li>
+<li><code>MP_ACCESS_TOKEN</code>, <code>MP_WEBHOOK_SECRET</code>: suscripciones de plataforma;
+<code>MP_CLIENT_ID</code>, <code>MP_CLIENT_SECRET</code>: conexión OAuth de escuelas;
+<code>MP_MARKETPLACE_FEE_PERCENT</code>: comisión configurada.</li>
+<li><code>RUN_SEED=false</code>, <code>ALLOW_PROD_SEED=false</code>: no activar el seed demo en producción.</li>
+</ul>
+<p>Los valores se editan con un editor privado y permisos restringidos. No uses
+<code>cat .env</code>, <code>docker inspect</code> completo ni <code>docker compose config</code> sin filtros para
+compartir diagnóstico: pueden mostrar credenciales. No subas ese archivo a Git.</p>
+<p>Tras cambiar variables de un servicio en el VPS, <strong>recréalo</strong>. <code>restart</code> conserva
+el entorno del contenedor existente. Para cambios solo de API:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose up -d --no-deps --force-recreate dojirapp-api
+</code></pre>
+<p>Primero confirma que PostgreSQL y Redis estén sanos. Si modificaste valores
+consumidos por otros servicios, actualiza esos servicios de forma coordinada.
+Para variables Vite o argumentos de build, reconstruye también la imagen web
+mediante el flujo de despliegue; recrear sin construir mantiene el cliente viejo.</p>
+<p>Mercado Pago debe conservar el webhook
+<code>https://dojirapp.cl/api/billing/mercadopago/notifications</code> y el retorno OAuth
+<code>https://dojirapp.cl/api/payments/mercadopago/oauth</code>, según la configuración de la
+aplicación. Consulta <a href="../../docs/PAYMENT_COMMISSIONS.md">comisiones</a> y las reglas de cobro
+antes de cambiarlos. Las pruebas locales no certifican pagos reales.</p>
+<p><strong>Tuu permanece pausado</strong>: las pruebas sandbox documentadas devolvieron HTTP 403.
+No lo habilites cambiando solo una fila o escondiendo un aviso. Requiere validar
+creación, firma, retorno, callback repetido y conciliación antes de retirar el
+bloqueo. El procedimiento está en <a href="../../docs/TUU_PAYMENTS.md">TUU_PAYMENTS.md</a>.</p>
+<h2 id="14-mantenedor-sso-y-sitios-externos">14. Mantenedor, SSO y sitios externos</h2>
+<p>El panel es <code>https://mantenedor.dojirapp.cl</code>. Usa una cuenta <strong>ADMIN real</strong> de
+Dojirapp, con MFA cuando corresponda. No hay una contraseña universal de este
+manual. Las sesiones del gateway vencen y reiniciarlo las cierra; eso no borra
+usuarios ni el historial persistente.</p>
+<p>El gateway consulta el rol vigente y guarda auditoría SQLite en el volumen
+<code>mantenedor_audit</code>, bajo <code>/data/audit/</code>. Su historia registra operaciones hechas
+por esa vía; no reconstruye cambios manuales previos o ediciones en los CMS
+externos. Si una escritura quedó sin confirmar, consulta primero el recurso
+antes de repetirla: puede haberse ejecutado aunque no regresara su respuesta.</p>
+<p>La telemetría del VPS se genera cada cinco minutos en
+<code>/opt/dozai/operations-status/status.json</code>. El gateway la monta en solo lectura.
+Datos de más de quince minutos son antiguos. Esto no sustituye el monitor externo:
+si el VPS completo cae, su propio panel no puede avisar desde fuera.</p>
+<p><strong>El despliegue habitual solo sincroniza backend y frontend.</strong> Cambios de Caddy,
+Compose, gateway, estáticos del mantenedor, cron y adaptadores SSO necesitan una
+entrega de infraestructura aparte. Subirlos a Git no los activa.</p>
+<p>Para una actualización de infraestructura, prepara copia privada de los archivos
+activos, compara el diff con <code>deploy/</code>, conserva <code>.env</code>, certificados y montajes,
+y sincroniza únicamente lo que revisaste. No reemplaces a ciegas el conjunto
+Compose: incluye OIKKA e Isshin. Una vez instaladas fuentes y configuración, VPS:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose build mantenedor-gateway
+docker compose up -d --no-deps mantenedor-gateway
+docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+</code></pre>
+<p>Si cambiaste montajes o variables del propio Caddy, <code>reload</code> no basta: debes
+recrear ese contenedor después de validar su configuración. Cambiar certificados
+también exige validar su dominio, fecha y correspondencia con la llave privada.</p>
+<p>SSO comparte <code>/opt/dozai/secrets/mantenedor-sso</code> entre gateway, OIKKA e Isshin.
+Conserva ese archivo. El adaptador debe instalarse en los repositorios de ambos
+sitios y sus imágenes deben reconstruirse antes de retirar acceso anterior.
+La instalación y sus condiciones están en <a href="../../deploy/sso/README.md">deploy/sso/README.md</a>.</p>
+<p>Prueba formulario público, rechazo de recursos sin sesión, ingreso ADMIN, entrada
+a ambos sitios, cierre compartido y revocación de rol. <code>/internal/*</code> debe seguir
+inaccesible públicamente. Reiniciar un servicio no puede suplir un secreto que
+falta ni un adaptador no instalado. No crees un ADMIN demo para salir del paso;
+recupera tu cuenta con el flujo de contraseña y códigos MFA conservados.</p>
+<h2 id="15-android-ios-y-pruebas-en-teléfono">15. Android, iOS y pruebas en teléfono</h2>
+<p>La app actual usa Capacitor, identificador <code>com.dojapp.app</code>, versión <code>1.0.1</code>, código
+<code>2</code> al redactar esta guía. El shell de lanzamiento puede cargar
+<code>https://dojirapp.cl</code>: un despliegue web actualiza esa interfaz sin regenerar la
+APK. Cambios en plugins, permisos, configuración Firebase o código nativo <strong>sí
+requieren compilar e instalar un paquete nuevo</strong>.</p>
+<p>La fuente de versión es <code>frontend/mobile-version.json</code>. Al compilar se sincronizan
+<code>public/mobile-release.json</code>, service worker, Android e iOS. Incrementa
+<code>versionCode</code> para una nueva entrega móvil y revisa los archivos modificados.</p>
+<h3 id="compilar-android-con-github">Compilar Android con GitHub</h3>
+<p>En Actions → Test and deploy → Run workflow, selecciona <code>main</code> y activa
+<code>build_android</code>. La alternativa CLI, LOCAL, es:</p>
+<pre><code class="language-bash">gh workflow run deploy.yml --ref main -f build_android=true
+gh run list --workflow deploy.yml --branch main --limit 5
+</code></pre>
+<p>Identifica la nueva ejecución y espera su resultado con <code>gh run watch</code>.
+Ese workflow también puede desplegar la aplicación. Necesita cuota para subir y
+descargar <code>dojirapp-android</code>; no sirve un informe opcional omitido como sustituto.</p>
+<p><strong>Comportamiento actual del workflow:</strong> compila una APK <strong>debug</strong> y la publica
+como <code>dojirapp.apk</code>; si hay keystore, genera además un AAB release firmado. La
+APK descargable no se vuelve release firmada por tener un AAB. Para distribución
+definitiva revisa firma, política de tienda y canal; conservar el keystore evita
+perder continuidad de actualizaciones firmadas.</p>
+<p>Un despliegue normal conserva la APK existente si no recibe una nueva. La URL
+del manifiesto puede cambiar su consulta de versión web sin cambiar la versión
+del binario. Comprueba <code>https://dojirapp.cl/mobile-release.json</code> y el artefacto
+real, no solamente el nombre de descarga.</p>
+<h3 id="compilar-y-probar-localmente">Compilar y probar localmente</h3>
+<p>Con Java 21, SDK 36, build-tools 36.0.0 y platform-tools preparados, LOCAL:</p>
+<pre><code class="language-bash">cd frontend
+npm ci
+npm run build
+CAP_SERVER_URL=https://dojirapp.cl npx cap sync android
+cd android
+./gradlew assembleDebug
+cd ../..
+adb devices -l
+</code></pre>
+<p>La salida está en <code>frontend/android/app/build/outputs/apk/debug/app-debug.apk</code>.
+Para instalarla en <strong>tu teléfono de prueba autorizado</strong>:</p>
+<pre><code class="language-bash">adb install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk
+</code></pre>
+<p>Un error de firma al actualizar no se arregla desinstalando sin pensar: puedes
+perder datos locales pendientes. Conserva el paquete/firma correcto o sincroniza
+primero y acuerda una reinstalación. No distribuyas el paquete debug como si fuera
+una versión de tienda verificada.</p>
+<p>Para probar una API LAN, configura <code>VITE_API_URL_ANDROID</code> con la IP del equipo,
+conecta ambos a la misma WiFi y no uses <code>localhost</code> como IP del equipo desde el
+teléfono. Un bundle de producción da prioridad a <code>VITE_API_URL_PRODUCTION</code>, y un
+shell remoto carga la web remota: cambiar solo la variable Android puede no
+cambiar el destino efectivo. Revisa <code>src/platform/env.ts</code> y genera el tipo de
+build apropiado. HTTP/mixed content se limita al ensayo LAN, no al lanzamiento.</p>
+<p>Si <code>adb devices -l</code> muestra <code>unauthorized</code>, desbloquea y acepta depuración USB.
+Si no aparece el teléfono, comprueba cable de datos, USB, permisos udev y
+platform-tools. No atribuyas ese problema a React o a la API. Revoca la depuración
+USB cuando termines si no la necesitas.</p>
+<p>Recorrido manual con datos ficticios y permiso del dueño del dispositivo:</p>
+<ol>
+<li>Login y escritura con teclado: correo/contraseña visibles y pantalla sin desborde.</li>
+<li>Volver del fondo; cerrar proceso y reabrir: sesión y ruta coherentes.</li>
+<li>Dejar borrador, cortar red, cerrar y abrir en frío; reconectar y comprobar una
+sola sincronización. El shell remoto tiene límites: valida este caso físicamente.</li>
+<li>Conceder notificaciones, confirmar registro FCM, enviar un aviso solo al equipo
+de ensayo y comprobar recepción y ruta al tocarlo.</li>
+<li>Cambiar usuario/escuela y verificar aislamiento. Limpiar datos ficticios y
+restaurar ajustes temporales del dispositivo.</li>
+</ol>
+<p>En el Samsung se comprobaron teclado, fondo/reapertura y FCM; siguen pendientes
+reapertura offline nativa, todos los avisos de negocio e iPhone. El modo Pixel de
+Chromium no equivale a una prueba Android nativa. iOS requiere macOS, Xcode,
+firma Apple y <code>npm --prefix frontend run sync:ios</code>; no se compila en este Linux.</p>
+<h2 id="16-respaldos-y-ensayo-de-restauración">16. Respaldos y ensayo de restauración</h2>
+<p>La programación verificada en el VPS, zona <code>America/Santiago</code>, es:</p>
+<ul>
+<li><strong>Diario 03:30:</strong> <code>/usr/local/sbin/dojirapp-db-backup.sh</code>.</li>
+<li><strong>Día 1 de cada mes 04:30:</strong> <code>/usr/local/sbin/dojirapp-restore-test.sh</code>.</li>
+<li><strong>Cada cinco minutos:</strong> telemetría mediante <code>mantenedor-status.py</code>.</li>
+</ul>
+<p>El respaldo hace <code>pg_dump</code>, comprime SQL, cifra con GPG/AES-256, guarda en
+<code>/root/backups/</code> y sube al worker externo. Conserva copias locales 60 días y
+externas 90 días. El domingo envía una copia cifrada por correo; un fallo genera
+aviso. Las horas dependen de la zona del servidor, no de tu ordenador.</p>
+<p>El worker de respaldos admite archivos de hasta <strong>25 MiB</strong>. El crecimiento de
+documentos puede alcanzar ese límite. El rechazo HTTP 413 exige revisar capacidad
+y almacenamiento externo, no reducir el respaldo hasta omitir tablas.
+Un archivo externo con el mismo nombre devuelve 409: no se sobrescribe. Repetir
+el backup en un día puede renovar la copia local, pero <strong>no renueva la copia
+externa de ese día</strong>. No asumas que eso certifica el estado recién generado.</p>
+<p>VPS, lectura de evidencia:</p>
+<pre><code class="language-bash">ls -lh /root/backups/dojirapp-*.sql.gz.gpg
+journalctl -t dojirapp-db-backup -n 20 --no-pager
+journalctl -t dojirapp-restore-test -n 20 --no-pager
+timedatectl
+</code></pre>
+<p>Los registros deben mostrar éxito reciente, incluida subida. Revisa información
+sensible antes de compartir logs. Un checksum prueba integridad de un archivo,
+<strong>no prueba que la base pueda restaurarse</strong>.</p>
+<p>El ensayo mensual descarga la copia externa más reciente, la descifra y la carga
+en PostgreSQL desechable sin red; comprueba tablas y elimina sus recursos. No
+escribe en la base productiva. Puedes ejecutarlo manualmente, VPS, sin correo:</p>
+<pre><code class="language-bash">RESTORE_TEST_NO_MAIL=1 /usr/local/sbin/dojirapp-restore-test.sh
+</code></pre>
+<p>Se espera <code>OK: ... restaurado en contenedor aislado</code>. Es un ensayo con lectura
+de datos reales: los temporales están protegidos y el script los elimina.
+Para una copia manual, el script diario se puede ejecutar a propósito; recuerda
+la regla de no sobrescritura externa y que puede enviar el correo dominical.</p>
+<p>La frecuencia diaria implica una pérdida posible de cambios desde el último
+respaldo sano, potencialmente cercana a 24 horas y mayor si las copias fallaron.
+La alerta de copia atrasada usa 30 horas. No hay tiempo de recuperación garantizado:
+ensáyalo y mide cuánto tarda en tu infraestructura.</p>
+<h3 id="lo-que-necesita-otra-copia">Lo que necesita otra copia</h3>
+<p>El SQL incluye los documentos guardados como bytes en PostgreSQL, pero no
+configuración del servidor, SQLite del gateway ni archivos de OIKKA/Isshin.
+Programa y comprueba copias cifradas separadas de esos elementos.</p>
+<p>Ejemplo de archivo de configuración privado, <strong>VPS</strong>, ejecutado deliberadamente
+por root con frase GPG ya conservada fuera del servidor:</p>
+<pre><code class="language-bash">set -o pipefail
+umask 077
+tar -C /opt/dozai -czf - .env docker-compose.yml Caddyfile secrets caddy-certs \
+  | gpg --batch --symmetric --cipher-algo AES256 \
+    --passphrase-file /root/.db-backup-passphrase \
+    --output &quot;/root/backups/config-dojirapp-$(date +%Y%m%d-%H%M%S).tar.gz.gpg&quot;
+</code></pre>
+<p>Este ejemplo no se sube automáticamente al worker de SQL, cuyo formato de nombre
+es distinto. Transfiérelo a tu almacenamiento seguro y ensaya abrirlo. No lo
+versiones. Para volúmenes con SQLite o sesiones, prepara una copia consistente:
+detén el escritor correspondiente o usa un método de backup soportado. No copies
+solo <code>admin-audit.sqlite</code> en uso ignorando su WAL. La auditoría y los datos de los
+otros sitios deben tener su propio procedimiento de restauración comprobado.</p>
+<h2 id="17-recuperar-una-base-sin-sobrescribir-la-actual">17. Recuperar una base sin sobrescribir la actual</h2>
+<p>Esta sección es para una pérdida de datos confirmada. Identifica la hora objetivo,
+la copia apropiada y el código compatible; registra qué cambios posteriores se
+perderían. Si el VPS aún funciona, conserva primero su estado actual. Si hay
+sospecha de intrusión, preserva evidencia antes de reinstalar o limpiar.</p>
+<h3 id="a-obtener-y-descifrar-la-copia">A. Obtener y descifrar la copia</h3>
+<p>Puedes usar una copia local cifrada, el adjunto semanal o descargar una del almacén
+externo. Para listar y descargar desde el VPS usa el helper existente, que evita
+poner el token en argumentos visibles. Ejecútalo en una sesión Bash privada:</p>
+<pre><code class="language-bash">umask 077
+. /usr/local/lib/dojirapp-backup-common.sh
+mkdir -p /root/recuperacion-dojirapp
+offsite -f -o /root/recuperacion-dojirapp/lista.json &quot;$OFFSITE_URL/backups&quot;
+python3 -m json.tool /root/recuperacion-dojirapp/lista.json
+</code></pre>
+<p>Elige un nombre de la lista por fecha. No imprimas <code>$TOKEN_FILE</code>, <code>$PASS_FILE</code> o
+<code>$RESEND_API_KEY</code>. Sustituye <code>FECHA</code> por el día real del archivo elegido:</p>
+<pre><code class="language-bash">offsite -f -o /root/recuperacion-dojirapp/respaldo.gpg \
+  &quot;$OFFSITE_URL/backups/dojirapp-FECHA.sql.gz.gpg&quot;
+gpg --batch --decrypt --passphrase-file /root/.db-backup-passphrase \
+  --output /root/recuperacion-dojirapp/respaldo.sql.gz \
+  /root/recuperacion-dojirapp/respaldo.gpg
+gzip -t /root/recuperacion-dojirapp/respaldo.sql.gz
+</code></pre>
+<p>La copia descifrada contiene datos personales; permanece bajo <code>/root</code>, con acceso
+restringido. El paso <code>gzip -t</code> debe terminar sin error. Fuera del VPS puedes
+usar <code>gpg --decrypt</code> con la frase guardada, introducida de forma privada.</p>
+<h3 id="b-restaurar-en-otra-base-y-validar">B. Restaurar en otra base y validar</h3>
+<p>Lo más seguro para ensayar es el contenedor sin red de la sección 16. Para una
+recuperación real en el PostgreSQL existente puedes preparar una <strong>base nueva</strong>,
+con espacio suficiente, sin escribir en la actual. VPS:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose exec -T postgres sh -c \
+  'createdb -U &quot;$POSTGRES_USER&quot; -T template0 dojirapp_recuperacion'
+set -o pipefail
+gzip -dc /root/recuperacion-dojirapp/respaldo.sql.gz \
+  | docker compose exec -T postgres sh -c \
+    'psql -X -v ON_ERROR_STOP=1 -U &quot;$POSTGRES_USER&quot; -d dojirapp_recuperacion' \
+    &gt; /root/recuperacion-dojirapp/carga.log 2&gt;&amp;1
+</code></pre>
+<p>Si ya existe <code>dojirapp_recuperacion</code>, no la borres ni mezcles cargas: revisa quién
+la creó y elige un nombre nuevo en todos los comandos. Un error de carga requiere
+leer <code>carga.log</code> en privado y corregir causa/roles/versión antes de seguir.
+El formato es SQL comprimido: se restaura con <strong>psql</strong>, no con <code>pg_restore</code>.
+<a href="https://www.postgresql.org/docs/16/backup-dump.html">Referencia PostgreSQL 16</a>.</p>
+<p>Comprueba que existen las tablas y que corresponden a la fecha objetivo:</p>
+<pre><code class="language-bash">docker compose exec -T postgres sh -c \
+  'psql -X -U &quot;$POSTGRES_USER&quot; -d dojirapp_recuperacion -c &quot;SELECT count(*) FROM \&quot;User\&quot;;&quot;'
+docker compose exec -T postgres sh -c \
+  'psql -X -U &quot;$POSTGRES_USER&quot; -d dojirapp_recuperacion -c &quot;SELECT count(*) FROM \&quot;Dojo\&quot;;&quot;'
+</code></pre>
+<p>También valida asistencia, documentos, matrículas y pagos relevantes con una API
+aislada, sin claves de proveedores ni tareas automáticas. Que existan dos tablas
+no certifica una restauración de negocio completa. Comprueba que tu rol SQL de
+producción sigue existiendo: <code>pg_dump</code> de una base no incluye todos los roles
+globales del servidor. Conserva también <code>MFA_ENCRYPTION_KEY</code> del momento apropiado.</p>
+<h3 id="c-activar-la-base-recuperada">C. Activar la base recuperada</h3>
+<p>Solo después de aprobar la copia, elegir una ventana de mantenimiento y aceptar
+el efecto de volver a esa fecha:</p>
+<ol>
+<li>Detén nuevas escrituras: pausa API y gateway con
+<code>docker compose stop dojirapp-api mantenedor-gateway</code>. Considera webhooks,
+intentos de pago y clientes con colas offline antes de reabrir.</li>
+<li>Conserva un respaldo del estado que vas a sustituir y una copia privada del
+<code>.env</code>. No elimines la base anterior.</li>
+<li>En <code>/opt/dozai/.env</code>, cambia únicamente <code>POSTGRES_DB</code> al nombre validado,
+por ejemplo <code>dojirapp_recuperacion</code>. En el Compose actual esto cambia la URL
+de la API y el chequeo del contenedor PostgreSQL. No cambies usuario o clave
+como parte incidental de esta recuperación.</li>
+<li>Ejecuta <code>docker compose up -d postgres</code> y espera estado sano. La base restaurada
+debe estar en su volumen persistente existente. En una instalación nueva,
+prepara primero usuario/roles y permisos adecuados.</li>
+<li>Con una imagen de API previamente revisada para ese esquema, ejecuta
+<code>docker compose up -d --no-deps --force-recreate dojirapp-api mantenedor-gateway</code>.
+El entrypoint aplicará migraciones pendientes: confirma antes cuáles son.</li>
+<li>Verifica salud, login, permisos, datos de fecha objetivo, documentos y el
+recorrido afectado. Reconcilia los estados con Mercado Pago antes de repetir
+cobros; restaurar la DB no revierte transacciones del proveedor.</li>
+<li>Reabre operaciones, observa errores y confirma el siguiente respaldo del
+nombre de base nuevo. Conserva temporalmente la anterior de forma restringida.</li>
+</ol>
+<p>No hagas este cambio si la infraestructura dejó de coincidir con el Compose
+descrito. Cambiar la variable por sí solo no crea ni restaura una base. Volver
+después al nombre anterior deja fuera escrituras recibidas en la recuperada:
+requiere otra decisión y conciliación, no un vaivén automático.</p>
+<p>Cuando termine la retención acordada, elimina de forma controlada los temporales
+descifrados. Conserva los cifrados y la evidencia del ensayo. El borrado normal
+de un archivo no garantiza borrado físico en todos los discos o snapshots.</p>
+<h2 id="18-volver-a-una-versión-anterior-del-código">18. Volver a una versión anterior del código</h2>
+<p>Primero distingue <strong>fallo del código</strong>, <strong>migración</strong> y <strong>datos perdidos</strong>. Un
+rollback de aplicación no deshace migraciones ni acciones externas. Si la nueva
+base dejó de ser compatible, prepara una corrección hacia adelante o una
+recuperación ensayada; no publiques código antiguo a ciegas.</p>
+<p>Para un cambio de aplicación que sí admite vuelta atrás, crea un nuevo commit
+de reversión. LOCAL, con copia limpia y controles de la versión resultante:</p>
+<pre><code class="language-bash">git switch main
+git pull --ff-only
+git switch -c codex/revertir-cambio
+git revert COMMIT_A_REVERTIR
+</code></pre>
+<p>El ejemplo corresponde a un commit normal o squash. Un merge con varios padres
+requiere identificar el padre correcto; no añadas <code>-m</code> al azar. Revisa los
+conflictos, conserva migraciones ya aplicadas y prepara explícitamente la
+compatibilidad del historial y del código. Ejecuta las comprobaciones, sube la
+rama, abre un PR y usa el mismo flujo de entrega. No reescribas <code>main</code> con push
+forzado.</p>
+<p>Para preparar una versión antigua sin alterar tu carpeta de trabajo puedes usar
+<code>git worktree add --detach /ruta/nueva COMMIT_SANO</code>. Esto solo prepara código;
+no valida que sea seguro publicarlo contra la base actual. Un despliegue manual
+posterior debe seguir la sección 12 y dejar trazabilidad de la versión activada.</p>
+<h2 id="19-monitor-externo-y-alertas">19. Monitor externo y alertas</h2>
+<p><code>dojirapp-uptime</code> corre en Cloudflare cada cinco minutos, fuera del VPS. Comprueba
+web, API y noticias públicas de OIKKA/Isshin. Reintenta peticiones, exige dos
+ciclos fallidos para confirmar caída, envía aviso de recuperación y limita los
+recordatorios. Resend debe estar disponible para entregar el correo.</p>
+<p>Cada hora revisa que haya un respaldo externo con menos de 30 horas. <strong>Comprueba
+metadatos, no descifra ni restaura la copia</strong>. Una alarma de respaldo no significa
+necesariamente que la DB esté caída; requiere revisar la programación y la subida.</p>
+<p>LOCAL, con cuenta Cloudflare autorizada y Wrangler disponible:</p>
+<pre><code class="language-bash">cd deploy/uptime-worker
+npx wrangler whoami
+npx wrangler deployments list
+npx wrangler kv key get state --binding STATE --remote
+cd ../..
+</code></pre>
+<p><code>lastRunAt</code> debe ser reciente, idealmente del último ciclo y siempre menos de
+quince minutos. Revisa <code>down</code> y <code>fails</code>. Si el latido es antiguo, examina Cron
+Triggers y logs en Cloudflare: el monitor podría estar detenido aunque el VPS
+esté sano. Si Cloudflare o Resend fallan, este mismo circuito puede no avisarte.</p>
+<p>Para actualizar el monitor, primero <code>npm run test:monitor</code>; después, desde su
+directorio, <code>npx wrangler deploy --dry-run</code> y <code>npx wrangler deploy --keep-vars</code>.
+Confirma un latido automático posterior y conserva bindings <code>STATE</code>/<code>BACKUPS</code>,
+secreto <code>RESEND_API_KEY</code> y destinatarios. No crees caídas ficticias en producción
+para probar correos. La guía específica está en
+<a href="../../deploy/uptime-worker/README.md">deploy/uptime-worker/README.md</a>.</p>
+<p>El almacén de respaldos es otro worker: <code>deploy/backup-worker/</code>. Tiene binding
+<code>BACKUPS</code> y secreto <code>UPLOAD_TOKEN</code>, igual al archivo de token del VPS. Actualizar
+<code>dojirapp-uptime</code> no actualiza ese almacén y desplegar la API tampoco despliega
+ninguno de los dos. No recrees namespaces KV vacíos al recuperar infraestructura
+si aún necesitas las copias existentes.</p>
+<h2 id="20-resolver-incidentes-frecuentes">20. Resolver incidentes frecuentes</h2>
+<h3 id="no-abre-el-dominio-tls-falla-o-cloudflare-muestra-error">No abre el dominio, TLS falla o Cloudflare muestra error</h3>
+<p>Comprueba DNS y estado del proxy en Cloudflare, dominio y pago del proveedor,
+conectividad del VPS, Caddy y certificados. Un certificado Origin CA está pensado
+para el tramo Cloudflare-origen: el navegador puede no confiar en él si desactivas
+el proxy. No cambies a DNS sin proxy o bajes la seguridad TLS como solución genérica.
+La configuración del origen se explica en
+<a href="https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/">Cloudflare</a>.</p>
+<p>VPS:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose ps caddy
+docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile
+openssl x509 -in /opt/dozai/caddy-certs/dojirapp.crt -noout -dates -subject
+</code></pre>
+<p>El Caddyfile actual usa certificados de archivo y <code>auto_https off</code>: no asumas que
+Caddy renueva esos archivos por sí solo. Lleva control de vencimiento de todos
+los dominios. El instalador Origin CA del repo afecta Caddy compartido; sigue su
+script y valida cobertura de <code>dojirapp.cl</code>, <code>www</code> y <code>mantenedor</code> antes de usarlo.</p>
+<h3 id="web-responde-pero-api-devuelve-502">Web responde pero API devuelve 502</h3>
+<p>Durante un arranque espera el chequeo de disponibilidad. Si persiste, VPS:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose ps dojirapp-api postgres redis
+docker compose logs --tail=100 dojirapp-api
+docker compose exec -T dojirapp-api cat RELEASE
+</code></pre>
+<p>Examina migraciones, conexión DB/Redis, variables obligatorias y reinicios por
+memoria. Los logs se leen en privado. No recrees PostgreSQL o Redis por probar.
+Una API sana dentro de Docker con 502 público apunta a proxy/red/rutas; una API
+que no inicia exige resolver su primer error de arranque.</p>
+<h3 id="api-dice-ok-pero-las-operaciones-fallan">API dice ok, pero las operaciones fallan</h3>
+<p><code>/health</code> no comprueba la DB. Usa la vista de monitor del mantenedor, que puede
+consultar la sonda protegida, y el chequeo interno PostgreSQL:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose exec -T postgres sh -c \
+  'pg_isready -U &quot;$POSTGRES_USER&quot; -d &quot;$POSTGRES_DB&quot;'
+</code></pre>
+<p>Comprueba también una consulta real autorizada desde la aplicación. Un 403 en
+<code>/api/health/db</code> sin <code>X-Health-Token</code> es la protección esperada; no la elimines.
+Un 401 puede ser sesión vencida; un 403 de negocio, permiso/escuela; un 409,
+conflicto de versión u operación. No asignes rol ADMIN para ocultar esos fallos.</p>
+<h3 id="falló-una-migración">Falló una migración</h3>
+<p>VPS, solo para observar:</p>
+<pre><code class="language-bash">cd /opt/dozai
+docker compose logs --tail=150 dojirapp-api
+docker compose run --rm --no-deps --entrypoint npx dojirapp-api prisma migrate status
+</code></pre>
+<p>El segundo comando crea un contenedor temporal con la configuración de API para
+consultar estado; no inicia su entrypoint normal. Comprueba espacio, bloqueos,
+SQL y restricciones. La resolución debe corresponder a lo que realmente quedó
+aplicado. Antes de <code>migrate resolve</code> usa la referencia Prisma de la sección 8 y
+una copia aislada. No ejecutes <code>reset</code>, no borres <code>_prisma_migrations</code> ni cambies
+checksums para esconder una discrepancia.</p>
+<h3 id="el-servidor-se-queda-sin-espacio-o-memoria">El servidor se queda sin espacio o memoria</h3>
+<p>VPS:</p>
+<pre><code class="language-bash">df -h
+free -h
+docker system df
+docker stats --no-stream
+</code></pre>
+<p>Identifica si crecen imágenes de construcción, logs, respaldos o datos reales.
+Revisa el efecto de cualquier limpieza antes de hacerla. <strong>No uses
+<code>docker compose down -v</code>, <code>docker volume prune</code> o <code>docker system prune --volumes</code>
+en producción</strong>: pueden eliminar los datos que quieres conservar. No suprimas
+respaldos para resolver falta de espacio sin otra copia verificada.
+<a href="https://docs.docker.com/reference/cli/docker/compose/down/">La opción <code>-v</code> elimina volúmenes</a>.</p>
+<h3 id="no-llegan-correos-push-o-pagos">No llegan correos, push o pagos</h3>
+<p>Si web y API están sanas, revisa el proveedor concreto, sus credenciales y el
+estado de entrega. Correo: Resend, dominio remitente, spam, cuota y URL pública.
+Push nativo: permiso Android, Firebase del paquete, credencial FCM y registro del
+dispositivo. Push web: VAPID y suscripción. Pagos: webhook, firma, OAuth y cuenta
+de la escuela. No compartas tokens ni cuerpos completos de rechazos.</p>
+<p>Una respuesta fallida o lenta de checkout no prueba que el cobro no ocurrió.
+Consulta al proveedor y concilia el intento existente antes de repetirlo.
+Tuu sigue pausado; usarlo requiere resolver su bloqueo documentado.</p>
+<h3 id="no-puedo-entrar-al-mantenedor">No puedo entrar al mantenedor</h3>
+<p>Prueba acceso normal a Dojirapp, rol ADMIN vigente, contraseña/MFA y cookies.
+Un reinicio del gateway obliga a iniciar sesión otra vez. Si falla el SSO,
+comprueba gateway sano, montajes del secreto compartido y adaptador de cada sitio.
+Si solo está antigua la telemetría, revisa su cron; no restaures la DB por eso.
+Usa códigos de recuperación guardados ante pérdida de MFA. Sin cuenta alternativa
+o códigos, corresponde recuperación administrativa controlada con verificación
+de identidad; el repo no ofrece un botón universal para saltar MFA.</p>
+<h3 id="no-puedo-entrar-por-ssh">No puedo entrar por SSH</h3>
+<p>Comprueba IP, llave, red, permiso de acceso y consola del proveedor. No cambies
+<code>known_hosts</code> sin verificar la huella. Antes de modificar SSH, mantén tu sesión
+actual, valida con <code>sshd -t</code>, recarga y abre una segunda conexión. Conserva una
+consola de emergencia: un error de firewall puede bloquearte fuera del host.</p>
+<h3 id="exposición-de-una-credencial-o-posible-intrusión">Exposición de una credencial o posible intrusión</h3>
+<p>Revoca/rota la credencial afectada en su proveedor, determina su alcance y preserva
+evidencia. Borrarla del último archivo Git no revoca su valor ni limpia el historial.
+Evalúa sesiones, claves MFA, DB, respaldos y cuentas administrativas antes de
+recuperar. El procedimiento de respuesta está en
+<a href="../../deploy/docs/procedimiento-brecha.md">deploy/docs/procedimiento-brecha.md</a>.
+No incluyas copias de datos personales en tickets o registros de intervención.</p>
+<h2 id="21-reconstruir-el-servicio-en-otro-vps">21. Reconstruir el servicio en otro VPS</h2>
+<p>Esto es una <strong>recuperación de infraestructura</strong>, no un despliegue ordinario.
+El repositorio tiene piezas de configuración, pero no un instalador probado de
+todo el VPS desde cero. Hay elementos externos que debes conservar: archivos
+activos, DNS, firewall, repositorios de OIKKA/Isshin y secretos. No puedes
+recuperar claves perdidas únicamente clonando Git.</p>
+<p>Orden de trabajo:</p>
+<ol>
+<li>Reserva la máquina, activa consola de emergencia, instala Docker/Compose y
+herramientas de respaldo compatibles. Conserva PostgreSQL 16 durante la
+recuperación; una migración mayor del motor es otra tarea.</li>
+<li>Configura hora <code>America/Santiago</code>, acceso SSH por llave y firewall. No cierres
+tu vía de consola y no publiques PostgreSQL/Redis a Internet.</li>
+<li>Recupera <code>/opt/dozai/docker-compose.yml</code>, <code>Caddyfile</code>, <code>.env</code>, certificados,
+secreto SSO y recursos estáticos desde tu archivo cifrado. Usa el repositorio
+para comparar, no para reemplazar secretos por ejemplos.</li>
+<li>Prepara el código en <code>/opt/dozai/dojirapp/backend</code> y <code>frontend</code>, además de
+<code>/opt/dozai/mantenedor-gateway</code>, <code>/opt/dozai/mantenedor</code>, <code>/opt/dozai/oikka-chile</code>
+y <code>/opt/dozai/isshinryutemuco</code>. Las URL y versiones de esos dos repositorios
+externos deben estar en tu inventario privado. Conserva sus adaptadores SSO.</li>
+<li>Recupera volúmenes/archivos de los sitios y auditoría del gateway con su copia
+consistente. Verifica nombres de volúmenes: Compose usa el nombre de proyecto
+para identificarlos. Crear otro proyecto puede crear volúmenes vacíos distintos.</li>
+<li>Levanta solo PostgreSQL/Redis con la configuración restaurada, recupera roles
+y la DB validada, y confirma lectura de datos. Mantén la API fuera hasta
+comprobar esquema, claves MFA y las migraciones que se aplicarían.</li>
+<li>Construye y levanta API, web, gateway y sitios según sus dependencias. Revisa
+disponibilidad interna antes de servir tráfico. Valida Caddy y TLS al final.</li>
+<li>Instala fuentes operativas del repo en <code>/usr/local/lib/</code> y <code>/usr/local/sbin/</code>
+según las rutas de la sección 16 y <code>deploy/mantenedor-gateway/README.md</code>.
+Recupera archivos root-only de frase GPG/token, cron y permisos. No generes
+una frase nueva si necesitas descifrar respaldos antiguos.</li>
+<li>Valida backups y ensayo aislado. Reactiva Workers existentes; conserva los
+namespaces KV con copias. Actualiza destinos solo cuando cambie el dominio.</li>
+<li>Cambia DNS al nuevo VPS cuando el servicio esté preparado. Actualiza la
+huella SSH verificada en <code>deploy/known_hosts</code>, <code>DEPLOY_SSH_KEY</code> si corresponde
+y el host del script de despliegue (su valor predeterminado está en el código).</li>
+<li>Revisa correo, FCM, Mercado Pago, SSO, cargas privadas, permisos y un recorrido
+por escuela/familia con datos de ensayo. Confirma monitor sano y backup nuevo.</li>
+<li>Mantén el host anterior restringido durante el período acordado de reversión;
+evita que ambos acepten escrituras o ejecuten respaldos con el mismo nombre
+sin coordinación. Registra cuál es el servidor operativo.</li>
+</ol>
+<p>No copies el directorio de datos PostgreSQL en caliente entre versiones como
+sustituto de una restauración. No retires el host anterior hasta comprobar la
+recuperación funcional y reconciliar pagos o eventos pendientes. Anota la duración
+real y corrige esta guía con lo aprendido en un simulacro.</p>
+<h2 id="22-rutina-de-mantenimiento">22. Rutina de mantenimiento</h2>
+<p><strong>Cada día o ante una alerta:</strong> revisa web/API, monitor externo y copia reciente.
+Consulta errores relevantes en el mantenedor sin exportar datos sensibles.</p>
+<p><strong>Cada semana:</strong> revisa disco/memoria, avisos del VPS/proveedores, Dependabot,
+capacidad del almacén externo y fallos de CI. Mantén pago de dominio, VPS y
+proveedores al día. Actualiza dependencias en una rama, revisa sus notas,
+instalación limpia y pruebas; no fusiones migraciones mayores automáticamente.</p>
+<p><strong>Cada mes:</strong> revisa el resultado real de restauración, usuarios ADMIN, códigos
+de recuperación, acceso a proveedores y copias de configuración/volúmenes.
+Confirma que la frase GPG conservada fuera del servidor abre una copia reciente.</p>
+<p><strong>Antes de actualizar el sistema o reiniciar el VPS:</strong> confirma respaldos y acceso
+por consola, escoge ventana y revisa qué paquetes cambiarán. Este host usa <code>dnf</code>,
+no <code>apt</code>. No mezcles una actualización mayor de OS/PostgreSQL con una entrega
+funcional. Tras reiniciar, verifica Docker, servicios, cron, salud y monitor.</p>
+<p><strong>Antes del vencimiento de certificados o dominios:</strong> prepara renovación y
+verificación. <code>auto_https off</code> no renueva los archivos por ti. Actualiza también
+los contactos y fechas públicas de <code>security.txt</code> cuando corresponda.</p>
+<p>Pendientes conocidos de la fecha de esta guía:</p>
+<ul>
+<li>Ampliar cobertura global; los mínimos actuales son una protección inicial.</li>
+<li>La migración de esta entrega usa Nest 12, TypeScript 6 en backend y las nuevas
+reglas de lint; mantener Node 24.9 o posterior de la rama 24.</li>
+<li>Ensayar reapertura offline en teléfono y casos de notificación pendientes;
+validar iPhone físicamente y completar distribución móvil definitiva.</li>
+<li>Resolver Tuu en sandbox antes de ofrecerlo a escuelas.</li>
+<li>El respaldo completo y su ensayo aislado de PostgreSQL/SQLite/Redis ya se
+comprobaron. Programar futuras copias según cuota y ensayar aparte el arranque
+de un VPS sustituto y los servicios externos.</li>
+<li>Revisar protección de <code>main</code> cuando el plan GitHub permita imponerla.</li>
+</ul>
+<h3 id="funciones-y-comprobaciones-de-la-entrega-del-26-de-octubre">Funciones y comprobaciones de la entrega del 26 de octubre</h3>
+<p>Consulta <a href="../../docs/CLASS_OPERATIONS_CONTINUITY.md">la guía de confirmaciones, QR, diagnósticos y borradores</a>
+para permisos, plazos y recorridos. La confirmación cierra <strong>30 minutos antes</strong> de
+cada clase en horario de Chile. Los registros QR caducan a los dos minutos y el
+profesor incorpora la llegada al borrador antes de guardar asistencia.</p>
+<p>La evaluación teórica tiene una pantalla <code>/evaluacion</code> preparada para reabrirse
+sin conexión. Los borradores quedan separados por cuenta, escuela, alumno e
+intento. Iniciar, guardar en servidor y entregar requieren conexión. Una entrega
+siempre es explícita. Cerrar sesión borra los borradores de teoría del dispositivo;
+la caducidad de la sesión los conserva para volver a autenticarse con la misma cuenta.</p>
+<p>El <a href="../../deploy/server/FULL_RECOVERY.md">procedimiento de recuperación completa</a>
+explica qué contiene la copia cifrada de 90 días y cómo repetir el ensayo aislado.
+La prueba del 26 recuperó 1.985 archivos, tres bases SQLite y los almacenes
+PostgreSQL/Redis. Las claves deben conservarse fuera del servidor.</p>
+<p>El <a href="../../deploy/malware-scanner/README.md">procedimiento del antivirus</a> es un requisito
+previo al despliegue de esta API. Si el motor falta o no está sano, el despliegue
+se detiene y la versión activa permanece en servicio. Los documentos no pasan
+sin análisis en producción. Las firmas se actualizan con Freshclam y el puerto
+3310 solo existe dentro de Docker.</p>
+<h2 id="23-registro-de-intervención-y-referencias">23. Registro de intervención y referencias</h2>
+<p>Después de cada intervención anota: fecha/zona, motivo, responsable, commit,
+versión de DB, respaldo utilizado, comandos que cambiaron estado, resultado de
+pruebas, ejecución GitHub, versión observada en VPS y pendientes. Conserva solo
+metadatos; no pegues secretos ni documentos de usuarios.</p>
+<p>Ejemplo de registro seguro:</p>
+<pre><code class="language-text">Fecha y zona:
+Motivo y servicio afectado:
+PR / commit / ejecución GitHub:
+Respaldo verificado y hora de sus datos:
+Acción realizada:
+Salud y versión comprobadas después:
+Prueba funcional y resultado:
+Impacto o conciliación pendiente:
+Responsable y siguiente revisión:
+</code></pre>
+<p>Para copiar este manual a otro equipo, guarda también la copia PDF/HTML y los
+archivos técnicos citados. Los enlaces externos amplían información; los pasos
+críticos y las rutas operativas están escritos aquí para lectura sin Internet.
+Las contraseñas y claves deben viajar por tu gestor seguro, no junto a un manual
+sin cifrar.</p>
+<p>Referencias del repositorio:</p>
+<ul>
+<li><a href="../../README.md">Inicio y preparación</a>, <a href="../../backend/README.md">API</a>,
+<a href="../../frontend/README.md">frontend</a> y <a href="../../docs/DEVELOPMENT_QUALITY.md">calidad</a>.</li>
+<li><a href="../../docs/DEPENDENCY_REVIEW.md">Revisión de dependencias</a>,
+<a href="../../deploy/mantenedor-gateway/README.md">mantenedor</a>,
+<a href="../../deploy/sso/README.md">SSO</a> y <a href="../../deploy/uptime-worker/README.md">monitor</a>.</li>
+<li><a href="../../docs/SCHOOL_OPERATIONS.md">Operación de escuelas</a>,
+<a href="../../docs/DAILY_FAMILY_OPERATIONS.md">familias</a>, <a href="../../docs/EXAM_OPERATIONS.md">exámenes</a>,
+<a href="../../docs/FAMILY_TOURNAMENT_OPERATIONS.md">torneos</a> y <a href="../../docs/INSTRUCTOR_CREDENTIALS.md">credenciales docentes</a>.</li>
+</ul>
+<p>Mantén este documento con cada cambio de hosting, dominio, acceso, backup,
+pipeline o proveedor. La referencia más fiable para el comportamiento de una
+entrega es su código versionado y la evidencia de que esa versión está ejecutándose.</p>
+<p>Las copias PDF/HTML se regeneran desde este Markdown con
+<code>python3 scripts/export-operation-guide.py</code>, desde la raíz, en un entorno Python
+que tenga <code>markdown-it-py</code> y <code>reportlab</code>. Son herramientas opcionales de
+documentación; no forman parte del runtime de la aplicación. El procedimiento
+de preparación está en <a href="../../output/pdf/README.md">output/pdf/README.md</a>.</p>
+
+<footer>Fuente editable: docs/GUIA_OPERACION.md. Los enlaces externos requieren Internet.
+También puedes abrir <a href="guia-operacion-dojirapp.pdf">la copia PDF</a> o imprimir esta página.
+Este archivo no carga fuentes, imágenes ni scripts de Internet.</footer>
+</main></body></html>

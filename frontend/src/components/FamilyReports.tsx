@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/axios";
@@ -69,12 +70,15 @@ export function FamilyReportEditor({
       live = false;
     };
   }, [dojoId]);
+  useSelectionReset([open, dojoId, studentId, period, reload], () => {
+    setData(null);
+    setError('');
+    setMessage('');
+  });
   useEffect(() => {
     let live = true;
     if (!open) return;
-    setData(null);
-    setError("");
-    setMessage("");
+
     api
       .get<ReportDraft>(reportPath(dojoId, studentId), { params: { period } })
       .then((r) => {

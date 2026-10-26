@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useNetworkStatus } from '../hooks/useNetworkStatus'
 import { useEffect, useState } from 'react'
 import { api } from '../api/axios'
@@ -36,14 +37,14 @@ export default function SchoolCalendar({
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0),
     [form, setForm] = useState(empty)
+  useSelectionReset([dojoId, retry, online], () => {
+    setRows(null);
+    setError(online ? '' : 'Sin conexión: no se pueden comprobar cambios nuevos del calendario.');
+  });
   useEffect(() => {
     let live = true
-    setRows(null)
-    setError('')
+
     if (!online) {
-      setError(
-        'Sin conexión: no se pueden comprobar cambios nuevos del calendario.',
-      )
       return () => {
         live = false
       }

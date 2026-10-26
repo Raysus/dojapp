@@ -125,7 +125,7 @@ function createPrismaMock() {
   $transaction.mockImplementation((work) =>
     work(tx as unknown as Prisma.TransactionClient),
   );
-  return { tx, $transaction };
+  return { tx, user: tx.user, $transaction };
 }
 
 describe('Instructor credentials: private evidence and review lifecycle', () => {
@@ -158,6 +158,7 @@ describe('Instructor credentials: private evidence and review lifecycle', () => 
       createdAt: NOW,
     });
     service = new InstructorCredentialsService({
+      user: prisma.user,
       $transaction: prisma.$transaction,
     } as unknown as PrismaService);
   });

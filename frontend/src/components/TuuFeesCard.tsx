@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
@@ -60,19 +61,22 @@ function TuuConfiguration({ dojoId }: { dojoId: string }) {
     if (step > 0) stepHeading.current?.focus();
   }, [step]);
 
-  useEffect(() => {
-    const current = ++generation.current;
+  useSelectionReset([dojoId, reload], () => {
     setState(null);
     setHidden(false);
     setLoadError(null);
     setError(null);
-    setSecret("");
+    setSecret('');
     setAcknowledged(false);
     setAttempts([]);
     setAttemptsLoaded(false);
     setNotice(null);
     setBusy(false);
     setStep(0);
+  });
+  useEffect(() => {
+    const current = ++generation.current;
+
     getTuuAccount(dojoId)
       .then((next) => {
         if (generation.current !== current) return;

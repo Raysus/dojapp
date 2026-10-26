@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../api/axios";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
@@ -33,10 +34,13 @@ function Panel<T>({
     [busy, setBusy] = useState(false),
     [version, setVersion] = useState(0),
     [notice, setNotice] = useState("");
+  useSelectionReset([url, open, online, version], () => {
+    setData(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setData(null);
-    setError("");
+
     if (open && online)
       api
         .get<T>(url)

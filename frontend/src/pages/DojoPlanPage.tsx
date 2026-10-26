@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -66,7 +67,7 @@ export default function DojoPlanPage() {
   }, [dojoId, returning])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(load)
   }, [load])
 
   const paidOnline = usage?.provider === 'MERCADOPAGO' && !usage.endsAt
@@ -78,19 +79,21 @@ export default function DojoPlanPage() {
   const paidPlan = params.get('plan')
   const confirmed = paidOnline && (!paidPlan || usage?.planSlug === paidPlan)
 
+  useSelectionReset([returning, confirmed, usage?.planName], () => {
+    if (returning && confirmed && usage) setNotice(`Plan activado. Tu escuela tiene el plan ${usage.planName}.`);
+  });
   useEffect(() => {
     if (!returning || !dojoId || !usage) return
     if (confirmed) {
-      setNotice(`Plan activado. Tu escuela tiene el plan ${usage.planName}.`)
       setParams({}, { replace: true })
       return
     }
+    const timer = window.setTimeout(() => {
     if (polls.current >= 10) {
       setNotice('Mercado Pago todavía no confirma el primer cobro. El plan cambia apenas se apruebe; puedes cerrar esta página.')
       setParams({}, { replace: true })
       return
     }
-    const timer = window.setTimeout(() => {
       polls.current += 1
       syncDojoBilling(dojoId)
         .then(setUsage)
@@ -134,7 +137,7 @@ export default function DojoPlanPage() {
     setBusy(true)
     setError(null)
     try {
-      setUsage(await cancelPlanSubscription(dojoId))
+      { const loadedValue = await cancelPlanSubscription(dojoId); setUsage(loadedValue); }
       setNotice('Renovación cancelada. No se realizará el cobro del próximo mes.')
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo cancelar el pago.')

@@ -22,7 +22,7 @@ import {
 } from '../lesson-plans.logic';
 
 export class LessonBlockDto {
-  @IsIn(BLOCK_KINDS as unknown as string[])
+  @IsIn(BLOCK_KINDS)
   kind!: BlockKind;
 
   @IsInt()

@@ -34,6 +34,13 @@ if [[ ${#services[@]} == 0 ]]; then
   services=(dojirapp-api dojirapp-web)
 fi
 
+# Refuse API activation before the required private scanner is ready.
+# Keep the active sources and containers untouched when provisioning is missing.
+if [[ " ${services[*]} " == *" dojirapp-api "* ]]; then
+  scanner_status=$(docker compose ps --all --format '{{.Health}}' malware-scanner </dev/null)
+  [[ "$scanner_status" == healthy ]] || { echo 'Required malware scanner is not healthy; provision it before API deployment' >&2; exit 1; }
+fi
+
 # Preserve the published Android shell if CI cannot store/download its artifact.
 # Never consume the SSH script's stdin while invoking Docker.
 mobile_cache=.dojirapp-mobile-cache

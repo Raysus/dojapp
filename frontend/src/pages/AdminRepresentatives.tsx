@@ -18,7 +18,7 @@ export default function AdminRepresentatives({ users }: { users: AdminUser[] }) 
 
   const load = async () => {
     try {
-      setOrganizations(await listOrganizations());
+      { const loadedValue = await listOrganizations(); setOrganizations(loadedValue); }
     } catch (err) {
       setError(apiErrorMessage(err) ?? 'No se pudieron cargar las organizaciones.');
       setOrganizations([]);
@@ -26,7 +26,7 @@ export default function AdminRepresentatives({ users }: { users: AdminUser[] }) 
   };
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, []);
 
   const professors = users.filter(u => u.role === 'PROFESSOR');

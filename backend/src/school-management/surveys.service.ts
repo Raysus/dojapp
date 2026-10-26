@@ -579,7 +579,7 @@ export class SurveysService {
         data: {
           surveyId: id,
           actorId,
-          answers: answers as unknown as Prisma.InputJsonValue,
+          answers: answers,
         },
         select: { submittedAt: true },
       });

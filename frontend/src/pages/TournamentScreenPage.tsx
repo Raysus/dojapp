@@ -33,7 +33,7 @@ export default function TournamentScreenPage() {
     [tatami, setTatami] = useState(""),
     [error, setError] = useState(""),
     [elapsed, setElapsed] = useState(0);
-  const received = useRef(performance.now());
+  const received = useRef(0);
   useEffect(() => {
     let live = true;
     let pending = false;

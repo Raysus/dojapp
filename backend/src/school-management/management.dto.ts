@@ -44,8 +44,7 @@ export class CycleReviewDto {
 export class StockDto {
   @IsOptional() @IsInt() @Min(0) @Max(10000) minimumAvailable?: number;
   @IsOptional() @Matches(/^20\d{2}-\d{2}-\d{2}$/) maintenanceDate?:
-    | string
-    | null;
+    string | null;
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
   @IsString() @MinLength(2) @MaxLength(80) category!: string;
   @IsInt() @Min(0) @Max(10000) quantity!: number;

@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -44,9 +45,16 @@ export default function EnrollmentPage() {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  useSelectionReset([slug, actorId], () => {
+    setSchool(null);
+    setError(null);
+    setSent(false);
+    setForm(EMPTY);
+    setSelection({});
+  });
   useEffect(() => {
     let alive = true;
-    setSchool(null); setError(null); setSent(false); setForm(EMPTY); setSelection({});
+
     enrollmentForm(slug)
       .then((data) => {
         if (alive) setSchool(data);

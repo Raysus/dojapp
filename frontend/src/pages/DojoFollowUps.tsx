@@ -1,3 +1,5 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
+import { useClock } from '../hooks/useClock';
 import {CareBoard} from '../components/ContinuityTools';
 import AttendanceAlerts from '../components/AttendanceAlerts';
 import { useCallback, useEffect, useState } from 'react';
@@ -70,6 +72,7 @@ function statusLine(item: FollowUpItem) {
 }
 
 export default function DojoFollowUps() {
+  const now = useClock();
   const { dojoId } = useParams();
   const [board, setBoard] = useState<FollowUpBoard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,8 +82,8 @@ export default function DojoFollowUps() {
   const load = useCallback(async () => {
     if (!dojoId) return;
     try {
-      setError(null);
-      setBoard(await getFollowUps(dojoId));
+
+      { const loadedValue = await getFollowUps(dojoId); setBoard(loadedValue); }
     } catch (e) {
       setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el seguimiento.');
     } finally {
@@ -88,8 +91,11 @@ export default function DojoFollowUps() {
     }
   }, [dojoId]);
 
+  useSelectionReset([load], () => {
+    setError(null);
+  });
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   const markContacted = async (item: FollowUpItem, note?: string) => {
@@ -139,7 +145,7 @@ export default function DojoFollowUps() {
             {item.atRisk && !item.recentlyContacted ? <span className="pill followUpRisk">Escríbele</span> : null}
             {item.lastContact ? (
               <span className="pill" title={item.lastContact.note ?? undefined}>
-                Contactado {relativeDays(Math.max(0, Math.floor((Date.now() - new Date(item.lastContact.at).getTime()) / 86_400_000)))} por {item.lastContact.by}
+                Contactado {relativeDays(Math.max(0, Math.floor((now - new Date(item.lastContact.at).getTime()) / 86_400_000)))} por {item.lastContact.by}
               </span>
             ) : null}
             {item.phoneIsEmergency ? (

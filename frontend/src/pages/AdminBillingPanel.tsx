@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import PaymentFinanceReport from '../components/PaymentFinanceReport'
 import { useEffect, useState } from 'react'
 import { formatPlanPrice } from '../brand'
@@ -25,7 +26,7 @@ export default function AdminBillingPanel() {
   const [savingId, setSavingId] = useState<string | null>(null)
 
   const load = async () => {
-    setError(null)
+
     try {
       const [d, p, i, leads] = await Promise.all([
         listAdminBillingDojos(),
@@ -42,8 +43,11 @@ export default function AdminBillingPanel() {
     }
   }
 
+  useSelectionReset([], () => {
+    setError(null);
+  });
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(load)
   }, [])
 
   const onAssign = async (dojoId: string, planId: string) => {

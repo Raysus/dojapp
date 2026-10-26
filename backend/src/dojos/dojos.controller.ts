@@ -2,9 +2,9 @@ import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Controller, Get, Req, UseGuards, Param } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DojosService } from './dojos.service';
-import { DojoRoleGuard } from 'src/authorization/guards/dojo-role.guard';
+import { DojoRoleGuard } from '../authorization/guards/dojo-role.guard';
 import { DojoRole } from '@prisma/client';
-import { DojoRoles } from 'src/authorization/decorators/dojo-roles.decorator';
+import { DojoRoles } from '../authorization/decorators/dojo-roles.decorator';
 
 @Controller('dojos')
 @UseGuards(JwtAuthGuard)

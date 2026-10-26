@@ -15,7 +15,7 @@ export default function EnrollmentVerifyPage() {
   const [request, setRequest] = useState<Awaited<
     ReturnType<typeof inspectEnrollment>
   > | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(token ? null : "Falta el enlace de verificación. Abre el que recibiste por correo.");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -24,9 +24,6 @@ export default function EnrollmentVerifyPage() {
   useEffect(() => {
     let alive = true;
     if (!token) {
-      setError(
-        "Falta el enlace de verificación. Abre el que recibiste por correo.",
-      );
       return;
     }
     inspectEnrollment(token)

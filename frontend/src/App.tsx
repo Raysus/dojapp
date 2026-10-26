@@ -27,6 +27,7 @@ const DojoEnrollments = lazy(() => import('./pages/DojoEnrollments'));
 const ContentViewer = lazy(() => import('./pages/ContentViewer'));
 const DojoStats = lazy(() => import('./pages/DojoStats'));
 const DojoAttendance = lazy(() => import('./pages/DojoAttendance'));
+const TheoryDraftPage = lazy(() => import('./pages/TheoryDraftPage'));
 const DojoExamBoard = lazy(() => import('./pages/DojoExamBoard'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const ProfessorAttendanceHub = lazy(() => import('./pages/ProfessorAttendanceHub'));
@@ -491,6 +492,10 @@ export default function App() {
           }
         />
 
+        <Route
+          path="/evaluacion"
+          element={<AuthGuard><LazyPage><TheoryDraftPage /></LazyPage></AuthGuard>}
+        />
         <Route
           path="/dojos/:dojoId/exams"
           element={

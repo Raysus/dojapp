@@ -24,7 +24,7 @@ import {
   isContentInDojoScope,
   studentContentWhere,
 } from '../contents/content-visibility';
-import { AuthorizationService } from 'src/authorization/authorization.service';
+import { AuthorizationService } from '../authorization/authorization.service';
 import { StudentProgressHistory } from './dto/student-progress-history.dto';
 import { ExamCallsService } from '../exam-calls/exam-calls.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';

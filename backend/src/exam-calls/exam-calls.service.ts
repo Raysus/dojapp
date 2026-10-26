@@ -85,7 +85,7 @@ export class ExamCallsService {
           examRubrics: {
             ...previous,
             [gradeId]: rubric,
-          } as unknown as Prisma.InputJsonValue,
+          },
         },
       });
       await tx.auditEvent.create({
@@ -218,7 +218,7 @@ export class ExamCallsService {
             callId: created.id,
             dojoId,
             studentId,
-            snapshot: theory as unknown as Prisma.InputJsonValue,
+            snapshot: theory,
           },
         });
       }
@@ -404,7 +404,7 @@ export class ExamCallsService {
           const saved = await tx.examCall.update({
             where: { id: pending.id },
             data: {
-              status: result as ExamCallStatus,
+              status: result,
               targetGradeId,
               notes: input.notes ?? pending.notes,
               resolvedAt: new Date(),

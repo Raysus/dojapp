@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { ENROLLMENT_STAGES } from '../platform/enrollmentStage';
 import {EnrollmentConfiguration} from '../components/ManagementExtensions';
 import EnrollmentAttachments from '../components/EnrollmentAttachments';
@@ -39,7 +40,7 @@ export default function DojoEnrollments() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    setError(null);
+
     try {
       const [s, r, g] = await Promise.all([
         getEnrollmentSettings(dojoId),
@@ -55,8 +56,11 @@ export default function DojoEnrollments() {
       );
     }
   }, [dojoId]);
+  useSelectionReset([load], () => {
+    setError(null);
+  });
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
   useEffect(() => {
     let url: string | undefined;
@@ -82,7 +86,7 @@ export default function DojoEnrollments() {
     setBusy(true);
     setError(null);
     try {
-      setSettings(await setEnrollmentOpen(dojoId, !settings.open));
+      { const loadedValue = await setEnrollmentOpen(dojoId, !settings.open); setSettings(loadedValue); }
     } catch (e) {
       setError(apiErrorMessage(e) ?? "No se pudo cambiar la apertura.");
     } finally {

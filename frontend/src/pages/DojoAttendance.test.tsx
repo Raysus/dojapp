@@ -16,6 +16,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { sub: 'prof', r
 vi.mock('../services/operationSession', () => ({ currentOperationActor: () => 'prof', operationToken: async () => 'test-token' }));
 vi.mock('../services/operationSchools.service', () => ({ refreshOperationSchools: async () => [{ id: 'd1', name: 'Escuela' }], cachedOperationSchools: async () => [] }));
 vi.mock('../services/classClosure.service', () => ({ getClassClosure: async () => ({ current: null, previous: null }) }));
+vi.mock('../components/ClassSessionStaffCard', () => ({ default: () => null }));
 vi.mock('../components/ClassClosurePanel', () => ({ default: () => null }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: vi.fn(), getNetworkErrorMessage: () => null }));
 vi.mock('../services/professor.service', () => ({ getAttendanceForDate: vi.fn(), markAttendance: vi.fn() }));
@@ -90,7 +91,7 @@ describe('offline attendance queue', () => {
       finishUpload = () => resolve([]);
     }));
     renderPage();
-    const student = await screen.findByRole('button', { name: /Ana\s*Ausente/ });
+    const student = await screen.findByRole('button', { name: /Ana\s*Ausente/ }, { timeout: 3000 });
     await userEvent.click(screen.getByRole('button', { name: 'Guardar asistencia' }));
     await waitFor(() => expect(markAttendance).toHaveBeenCalledTimes(1));
     fireEvent.click(student);

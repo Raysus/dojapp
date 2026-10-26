@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from "react";
 import { api } from "../api/axios";
 import { familyError } from "../services/family-operations.service";
@@ -12,10 +13,13 @@ export default function CalendarSubscription() {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0);
+  useSelectionReset([open, online, retry], () => {
+    setRows(null);
+    setError('');
+  });
   useEffect(() => {
     let live = true;
-    setRows(null);
-    setError("");
+
     if (open && online)
       api
         .get<Subscription[]>("/calendar-subscriptions")

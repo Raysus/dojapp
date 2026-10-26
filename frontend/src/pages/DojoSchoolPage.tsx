@@ -95,7 +95,7 @@ export default function DojoSchoolPage() {
   }, [dojoId])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(load)
   }, [load])
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>

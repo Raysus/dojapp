@@ -120,6 +120,10 @@ enum InstructorCredentialStatus {
 }
 
 model User {
+  pushDiagnostics PushDiagnostic[]
+  classConfirmations ClassConfirmation[]
+  classCheckins ClassCheckin[]
+
   familySurveysCreated FamilySurvey[] @relation("FamilySurveyCreator")
   familySurveyResponses FamilySurveyResponse[]
   careCases CareCase[]
@@ -391,6 +395,10 @@ model InstructorCredentialEvent {
 }
 
 model Dojo {
+  classConfirmations ClassConfirmation[]
+  classCheckins ClassCheckin[]
+  qrSessions ClassQrSession[]
+
   examTheoryEnabled Boolean @default(false)
   stockMaintenance StockMaintenance[]
   familySurveys FamilySurvey[]
@@ -2297,4 +2305,63 @@ model FamilySurveyResponse {
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
   @@unique([surveyId, actorId])
   @@index([actorId, submittedAt])
+}
+
+/// Intention to attend, independent of actual attendance and seat allocation.
+model ClassConfirmation {
+ id String @id @default(uuid())
+ dojoId String
+ studentId String
+ actorId String
+ date DateTime @db.Date
+ slotId String
+ startTime String
+ attending Boolean
+ version Int @default(0)
+ updatedAt DateTime @updatedAt
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ student User @relation(fields:[studentId],references:[id],onDelete:Cascade)
+ @@unique([dojoId,studentId,date,slotId])
+ @@index([dojoId,date,slotId])
+}
+model ClassQrSession {
+ id String @id @default(uuid())
+ dojoId String
+ slotId String
+ date DateTime @db.Date
+ startTime String
+ tokenHash String @unique
+ createdById String
+ expiresAt DateTime
+ revokedAt DateTime?
+ createdAt DateTime @default(now())
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ @@index([dojoId,date,slotId])
+}
+/// A QR arrival request; a teacher still confirms actual attendance.
+model ClassCheckin {
+ id String @id @default(uuid())
+ dojoId String
+ studentId String
+ actorId String
+ date DateTime @db.Date
+ slotId String
+ startTime String
+ createdAt DateTime @default(now())
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ student User @relation(fields:[studentId],references:[id],onDelete:Cascade)
+ @@unique([dojoId,studentId,date,slotId])
+ @@index([dojoId,date,slotId])
+}
+model PushDiagnostic {
+ id String @id @default(uuid())
+ userId String
+ category String
+ transport String
+ state String
+ code String?
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId,createdAt])
+ @@index([createdAt])
 }

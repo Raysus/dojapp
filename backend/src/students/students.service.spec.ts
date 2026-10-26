@@ -143,7 +143,7 @@ describe('StudentsService', () => {
         email: 'm@d.cl',
         rut: '11.111.111-1',
         gradeId: 'g1',
-      } as never);
+      });
 
       expect(prisma.user.create).not.toHaveBeenCalled();
       expect(prisma.user.update).toHaveBeenCalledWith(
@@ -166,7 +166,7 @@ describe('StudentsService', () => {
         email: 'p@d.cl',
         rut: '18194675k',
         gradeId: 'g1',
-      } as never);
+      });
 
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
@@ -186,7 +186,7 @@ describe('StudentsService', () => {
         rut: '18.194.675-k',
         password: 'temporal1',
         gradeId: 'g1',
-      } as never);
+      });
 
       expect(
         (
@@ -206,7 +206,7 @@ describe('StudentsService', () => {
           email: 'n@d.cl',
           rut: '18.194.675-1',
           gradeId: 'g1',
-        } as never),
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
@@ -219,7 +219,7 @@ describe('StudentsService', () => {
         email: 'nuevo@d.cl',
         rut: '18194675-K',
         gradeId: 'g1',
-      } as never);
+      });
       await expect(attempt).rejects.toBeInstanceOf(ConflictException);
       await expect(attempt).rejects.not.toThrow(/ra\*|gmail/);
       expect(prisma.user.create).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe('StudentsService', () => {
           email: 'p@d.cl',
           rut: '18194675-K',
           gradeId: 'g1',
-        } as never),
+        }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -267,7 +267,7 @@ describe('StudentsService', () => {
         email: 'p@d.cl',
         rut: '18194675-K',
         gradeId: 'g1',
-      } as never);
+      });
 
       expect(prisma.user.update).toHaveBeenCalledWith(
         matching.objectContaining({ data: { rut: '18194675-K' } }),
@@ -296,7 +296,7 @@ describe('StudentsService', () => {
         email: 'm@d.cl',
         rut: '18194675-K',
         gradeId: 'g1',
-      } as never);
+      });
 
       expect(prisma.user.update).toHaveBeenCalledWith(
         matching.objectContaining({
@@ -327,7 +327,7 @@ describe('StudentsService', () => {
             email: 'x@d.cl',
             rut: '18194675-K',
             gradeId: 'g1',
-          } as never),
+          }),
         ).rejects.toBeInstanceOf(ConflictException);
         expect(prisma.user.update).not.toHaveBeenCalled();
         expect(prisma.dojoMembership.create).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe('StudentsService', () => {
           email: 'p@d.cl',
           rut: '18194675-K',
           gradeId: 'g1',
-        } as never),
+        }),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.dojoMembership.upsert).not.toHaveBeenCalled();
       expect(prisma.dojoMembership.create).not.toHaveBeenCalled();
@@ -365,7 +365,7 @@ describe('StudentsService', () => {
           email: 'alumno@demo.dojirapp.cl',
           rut: '18194675-K',
           gradeId: 'g1',
-        } as never),
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.dojoMembership.create).not.toHaveBeenCalled();
     });

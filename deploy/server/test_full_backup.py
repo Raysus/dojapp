@@ -1,0 +1,72 @@
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec=importlib.util.spec_from_file_location('full_backup',Path(__file__).with_name('dojirapp-full-backup.py'))
+backup=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(backup)
+
+class FullBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
+    def tearDown(self): self.temp.cleanup()
+    def fixture(self):
+        tree=self.root/'source';tree.mkdir()
+        for name,body in {'configuration/.env':'POSTGRES_USER=fixture', 'configuration/docker-compose.yml':'services: {}', 'configuration/Caddyfile':':80 {}', 'configuration/secrets/mantenedor-sso':'private-fixture', 'database.sql':'SELECT 1;', 'redis.rdb':'RDB-fixture', 'images.json':'{}'}.items():
+            p=tree/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(body)
+        for name in ['audit','operations']:
+            file=tree/'volumes/gateway'/f'{name}.sqlite';file.parent.mkdir(parents=True,exist_ok=True)
+            with sqlite3.connect(file) as db: db.execute('CREATE TABLE entries(value TEXT)');db.execute("INSERT INTO entries VALUES('fixture')")
+        checks={str(p.relative_to(tree)):backup.digest(p) for p in tree.rglob('*') if p.is_file()}
+        (tree/'checksums.json').write_text(json.dumps(checks))
+        return tree
+    def test_integrity_requires_complete_configuration_and_both_sqlite_databases(self):
+        tree=self.fixture();self.assertEqual(backup.verify(tree)['sqlite'],2)
+        (tree/'database.sql').write_text('changed')
+        with self.assertRaises(backup.BackupError):backup.verify(tree)
+    def test_online_sqlite_backup_includes_wal_transactions_and_skips_dependency_trees(self):
+        src=self.root/'volume';src.mkdir()
+        db=sqlite3.connect(src/'audit.sqlite');db.execute('PRAGMA journal_mode=WAL');db.execute('CREATE TABLE entries(value TEXT)');db.execute("INSERT INTO entries VALUES('committed')");db.commit()
+        (src/'node_modules').mkdir();(src/'node_modules/unwanted').write_text('skip')
+        backup.copy_stable(src,self.root/'copy')
+        with sqlite3.connect(self.root/'copy/audit.sqlite') as restored:self.assertEqual(restored.execute('SELECT count(*) FROM entries').fetchone()[0],1)
+        self.assertFalse((self.root/'copy/node_modules').exists());self.assertFalse((self.root/'copy/audit.sqlite-wal').exists());db.close()
+    def test_does_not_follow_symlinks(self):
+        src=self.root/'volume';src.mkdir();(src/'link').symlink_to('/etc/passwd')
+        with self.assertRaises(backup.BackupError):backup.copy_stable(src,self.root/'copy')
+    @unittest.skipUnless(shutil.which('gpg'),'GPG not installed')
+    def test_encrypted_roundtrip_and_wrong_passphrase(self):
+        tree=self.fixture();phrase=self.root/'phrase';phrase.write_text('documentation-fixture-only')
+        encrypted=self.root/'contents.gpg';backup.encrypt(tree,encrypted,phrase)
+        self.assertNotIn(b'POSTGRES_USER',encrypted.read_bytes())
+        dest=self.root/'restore';dest.mkdir();restored=backup.extract(encrypted,dest,phrase)
+        self.assertEqual(backup.verify(restored)['sqlite'],2)
+        wrong=self.root/'wrong';wrong.write_text('different-fixture');second=self.root/'second';second.mkdir()
+        with self.assertRaises(backup.BackupError):backup.extract(encrypted,second,wrong)
+    def test_external_parts_roundtrip_and_tampering_are_detected(self):
+        archive=self.root/'archive-dojirapp-20261026T120000Z-aabbccdd.tar.gz.gpg';archive.write_bytes(b'ciphertext-fixture'*6000)
+        stored={};token=self.root/'token';token.write_text('fixture')
+        def request(url,tokenfile,*,data=None):
+            name=url.rsplit('/',1)[-1]
+            if data is not None:stored[name]=data;return b''
+            if name=='archives':return json.dumps([{'name':name} for name in stored if name.endswith('.manifest.json')]).encode()
+            return stored[name]
+        with patch.object(backup,'request',request),patch.object(backup,'CHUNK',50000):
+            meta=backup.upload(archive,'https://fixture.invalid',token);self.assertEqual(len(meta['parts']),3)
+            dest=self.root/'download';dest.mkdir();result,_=backup.download_latest('https://fixture.invalid',token,dest)
+            self.assertEqual(result.read_bytes(),archive.read_bytes())
+            stored[meta['parts'][0]['name']]=b'tampered'
+            with self.assertRaises(backup.BackupError):backup.download_latest('https://fixture.invalid',token,dest)
+    def test_manifest_paths_are_confined_to_the_selected_archive(self):
+        listing=[{'name':'archive-dojirapp-20261026T120000Z-aabbccdd.manifest.json'}]
+        meta={'schema':1,'parts':[{'name':'../secrets'}]}
+        def request(url,*args,**kwargs):return json.dumps(listing if url.endswith('/archives') else meta).encode()
+        with patch.object(backup,'request',request):
+            with self.assertRaises(backup.BackupError):backup.download_latest('https://fixture.invalid',self.root/'token',self.root)
+
+if __name__=='__main__':unittest.main()

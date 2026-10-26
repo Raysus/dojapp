@@ -211,7 +211,7 @@ export class TournamentDeskService {
       await tx.tournamentMatch.update({
         where: { id: matchId },
         data: {
-          refereeState: state as unknown as Prisma.InputJsonValue,
+          refereeState: state,
           refereeVersion: { increment: 1 },
           akaScore: String(state.aka),
           aoScore: String(state.ao),

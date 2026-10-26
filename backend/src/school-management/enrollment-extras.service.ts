@@ -1,3 +1,4 @@
+import { scanDocument } from '../common/document-malware';
 import { safeDocumentFilename } from '../common/document-filename';
 import {
   BadRequestException,
@@ -103,6 +104,7 @@ export class EnrollmentExtrasService {
     const r = await this.token(token);
     if (!file || !file.size || file.size > DOCUMENT_SIZE)
       throw new BadRequestException('Adjunta un PDF, JPG o PNG de hasta 3 MB');
+    await scanDocument(file.buffer);
     const bytes = file.buffer;
     const mime =
       bytes.subarray(0, 5).toString() === '%PDF-'
@@ -242,6 +244,7 @@ export class EnrollmentExtrasService {
       where: { id, enrollmentId, withdrawnAt: null },
     });
     if (!r) throw new NotFoundException('Documento no disponible');
+    await scanDocument(Buffer.from(r.bytes));
     return r;
   }
   async publicDownload(token: string, id: string) {

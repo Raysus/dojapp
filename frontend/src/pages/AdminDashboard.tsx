@@ -1,3 +1,4 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useMemo, useState } from 'react';
 import {
   assignUserToDojo,
@@ -121,8 +122,7 @@ export default function AdminDashboard() {
   };
 
   async function refreshUsers() {
-    setError(null);
-    setUsersLoading(true);
+
     try {
       const data = await listUsers();
       setUsers(data);
@@ -138,7 +138,7 @@ export default function AdminDashboard() {
   }
 
   async function refreshMonitoring() {
-    setError(null);
+
     try {
       const [h, s] = await Promise.all([getHealth(), getStats()]);
       setHealth(h);
@@ -167,7 +167,7 @@ export default function AdminDashboard() {
   }
 
   async function loadDojos() {
-    setError(null);
+
     try {
       const data = await listDojos();
       setDojos(data);
@@ -188,10 +188,10 @@ export default function AdminDashboard() {
 
   async function loadGrades(forDojoId: string) {
     if (!forDojoId) {
-      setGrades([]);
+
       return;
     }
-    setError(null);
+
     try {
       const data = await listGrades(forDojoId);
       setGrades(data);
@@ -202,10 +202,10 @@ export default function AdminDashboard() {
 
   async function loadAssignGrades(forDojoId: string) {
     if (!forDojoId) {
-      setAssignGrades([]);
+
       return;
     }
-    setError(null);
+
     try {
       const data = await listGrades(forDojoId);
       setAssignGrades(data);
@@ -216,10 +216,10 @@ export default function AdminDashboard() {
 
   async function loadStyleGrades(forStyleId: string) {
     if (!forStyleId) {
-      setStyleGrades([]);
+
       return;
     }
-    setError(null);
+
     try {
       const data = await listGradesByStyle(forStyleId);
       setStyleGrades(data);
@@ -232,40 +232,67 @@ export default function AdminDashboard() {
     }
   }
 
-  useEffect(() => {
+  useSelectionReset([tab], () => {
     setSuccess(null);
     setError(null);
+  });
+  useSelectionReset([tab], () => {
+    setError(null);
+    setUsersLoading(true);
+    setError(null);
+    setError(null);
+  });
+  useEffect(() => {
+
     if (tab === 'catalog') {
-      if (!stylesLoaded || !dojosLoaded) void loadCatalog();
+      if (!stylesLoaded || !dojosLoaded) void Promise.resolve().then(() => loadCatalog());
     }
     if (tab === 'users') {
-      if (!usersLoaded) void refreshUsers();
-      if (!dojosLoaded) void loadDojos();
+      if (!usersLoaded) void Promise.resolve().then(() => refreshUsers());
+      if (!dojosLoaded) void Promise.resolve().then(() => loadDojos());
     }
     if (tab === 'content') {
-      if (!dojosLoaded) void loadDojos();
+      if (!dojosLoaded) void Promise.resolve().then(() => loadDojos());
     }
     if (tab === 'monitoring') {
-      if (!monitoringLoaded) void refreshMonitoring();
+      if (!monitoringLoaded) void Promise.resolve().then(() => refreshMonitoring());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
+  useSelectionReset([dojoId, tab], () => {
+    setContentForm((prev) => ({ ...prev, gradeId: '' }));
+  });
+  useSelectionReset([dojoId, tab], () => {
+    setGrades([]);
+    setError(null);
+  });
   useEffect(() => {
     if (tab !== 'content') return;
-    void loadGrades(dojoId);
-    setContentForm(prev => ({ ...prev, gradeId: '' }));
+    void Promise.resolve().then(() => loadGrades(dojoId));
+
   }, [dojoId, tab]);
 
+  useSelectionReset([assignForm.dojoId, tab], () => {
+    setAssignForm((prev) => ({ ...prev, gradeId: '' }));
+  });
+  useSelectionReset([assignForm.dojoId, tab], () => {
+    setAssignGrades([]);
+    setError(null);
+  });
   useEffect(() => {
     if (tab !== 'users') return;
-    void loadAssignGrades(assignForm.dojoId);
-    setAssignForm(prev => ({ ...prev, gradeId: '' }));
+    void Promise.resolve().then(() => loadAssignGrades(assignForm.dojoId));
+
   }, [assignForm.dojoId, tab]);
 
+  useSelectionReset([gradeForm.styleId, tab], () => {
+    setStyleGrades([]);
+    setError(null);
+  });
   useEffect(() => {
     if (tab !== 'catalog') return;
-    void loadStyleGrades(gradeForm.styleId);
+    void Promise.resolve().then(() => loadStyleGrades(gradeForm.styleId));
   }, [gradeForm.styleId, tab]);
 
   async function onCreateStyle(e: React.FormEvent) {
@@ -492,7 +519,7 @@ export default function AdminDashboard() {
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2>Estilos / artes marciales</h2>
-              <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
+              <button className="button secondary" type="button" onClick={() => { setError(null); void loadCatalog(); }}>
                 Refrescar
               </button>
             </div>
@@ -589,7 +616,7 @@ export default function AdminDashboard() {
                 <button className="button" type="submit" disabled={styleLoading}>
                   {styleLoading ? 'Creando…' : 'Crear estilo'}
                 </button>
-                <button className="button secondary" type="button" onClick={() => void loadCatalog()}>
+                <button className="button secondary" type="button" onClick={() => { setError(null); void loadCatalog(); }}>
                   Refrescar
                 </button>
               </div>
@@ -768,7 +795,7 @@ export default function AdminDashboard() {
               <h2>Usuarios</h2>
               <button
                 className="button secondary"
-                onClick={() => void refreshUsers()}
+                onClick={() => { setError(null); setUsersLoading(true); void refreshUsers(); }}
                 disabled={usersLoading}
               >
                 {usersLoading ? 'Actualizando…' : 'Refrescar'}
@@ -879,7 +906,7 @@ export default function AdminDashboard() {
                 <button
                   className="button secondary"
                   type="button"
-                  onClick={() => void refreshUsers()}
+                  onClick={() => { setError(null); setUsersLoading(true); void refreshUsers(); }}
                   disabled={usersLoading}
                 >
                   {usersLoading ? 'Actualizando…' : 'Refrescar usuarios'}

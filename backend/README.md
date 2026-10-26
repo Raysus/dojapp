@@ -1,6 +1,6 @@
 # API de Dojirapp
 
-API NestJS 11 con Prisma 6 y PostgreSQL 16. La preparación conjunta de web y API
+API NestJS 12 con Prisma 6 y PostgreSQL 16. La preparación conjunta de web y API
 está en el [README principal](../README.md).
 
 ## Ejecutar
@@ -56,3 +56,14 @@ para permisos, login, asistencia, inscripciones y pagos. TypeScript usa
 `strict: true`; los DTO recibidos por HTTP conservan sus validaciones. El estado global todavía requiere
 ampliar pruebas; el mínimo protege contra retrocesos, no certifica ausencia de
 fallos. Los resultados quedan en `coverage/`, ignorado por Git.
+
+
+Nest 12 requiere el conjunto coordinado de paquetes Nest y TypeScript 6. Usa
+Node 24.9 o posterior de la rama 24. Los scripts Jest habilitan los módulos VM
+para cargar las dependencias ESM. No instales la actualización aislada con
+`--force` ni `--legacy-peer-deps`. El adaptador Redis atómico se comprueba con
+`../scripts/test-redis-throttle.sh`.
+
+Las confirmaciones, llegada QR, diagnósticos y borradores se describen en
+[su guía funcional](../docs/CLASS_OPERATIONS_CONTINUITY.md). En producción,
+los documentos requieren el [antivirus privado](../deploy/malware-scanner/README.md).

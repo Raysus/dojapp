@@ -1,3 +1,5 @@
+import { useSelectionReset } from '../hooks/useSelectionReset';
+import { ClassParticipationCard } from './ClassParticipationCard';
 import MakeupAvailability from './MakeupAvailability';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -19,7 +21,7 @@ const empty = { date: '', slotId: '', reason: '', makeupDate: '', makeupSlotId: 
 type Props = { dojoId: string; studentId?: string; slots?: CachedClassSlot[]; standalone?: boolean };
 export default function FamilyClassRequestsCard(props: Props) {
   const { user } = useAuth();
-  return <FamilyClassRequestsForm key={`${user?.sub}:${props.dojoId}:${props.studentId}`} {...props} actorId={user?.sub ?? ''} />;
+  return <><ClassParticipationCard dojoId={props.dojoId} studentId={props.studentId ?? user?.sub ?? ""} /><FamilyClassRequestsForm key={`${user?.sub}:${props.dojoId}:${props.studentId}`} {...props} actorId={user?.sub ?? ''} /></>;
 }
 function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [], standalone = false, actorId }: Props & { actorId: string }) {
   const studentId = selectedStudent ?? actorId;
@@ -34,6 +36,12 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
   const [form, setForm] = useState(empty);
   const [recoveryChoice, setRecoveryChoice] = useState<{ id: string; label: string } | null>(null);
   const [revision, setRevision] = useState(0);
+  useSelectionReset([actorId, dojoId, studentId, open, online, revision], () => {
+    setError(null);
+  });
+  useSelectionReset([actorId, dojoId, studentId, open, online, revision], () =>
+    setBusy(Boolean(actorId && open && online)),
+  );
   useEffect(() => {
     if (!actorId || !open) return;
     let alive = true;
@@ -44,9 +52,8 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
       setQueued(pending.filter(item => item.dojoId === dojoId && item.studentId === studentId));
     };
     const reload = () => { void cached().catch(() => { if (alive) setError('No se pudo leer la copia de avisos del dispositivo.'); }); };
-    reload(); setError(null);
+    void Promise.resolve().then(reload);
     if (online) {
-      setBusy(true);
       void syncClassRequests(actorId).then(() => listClassRequests(dojoId, studentId))
         .then(async rows => { if (alive) await saveClassRequestsCache(actorId, dojoId, studentId, rows); })
         .catch(err => { if (alive) setError(apiErrorMessage(err) ?? 'No se pudo actualizar la lista. Conservamos los pendientes del dispositivo.'); })
