@@ -54,7 +54,11 @@ export class CareService {
         add(r.userId, r.name, 'Primeras semanas con poca asistencia'),
       );
     base.inactive.forEach((r) =>
-      add(r.userId, r.name, '14 días sin asistencia, sin contar cierres de la escuela'),
+      add(
+        r.userId,
+        r.name,
+        '14 días sin asistencia, sin contar cierres de la escuela',
+      ),
     );
     alerts.items.forEach((r) =>
       add(

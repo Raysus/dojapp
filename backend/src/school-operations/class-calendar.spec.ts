@@ -229,7 +229,7 @@ describe('school calendar recesses', () => {
     ).toBeNull();
   });
 
-  it('preserves cancellation priority and can still show a manual replacement', async () => {
+  it('preserves cancellation priority and can still show a manual replacement', () => {
     const manual = exception({ status: 'CANCELLED' });
     expect(sessionOverride(slot, '2026-12-21', [manual])).toBeNull();
     expect(
