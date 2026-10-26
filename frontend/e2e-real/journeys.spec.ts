@@ -280,3 +280,57 @@ test('exam notes survive offline reload and only an explicit online confirmation
   await page.reload();
   await expect(page.getByText('Nadie convocado', { exact: true })).toBeVisible();
 });
+
+test('vacation periods persist, are visible to families and preserve independent suspensions after withdrawal', async ({ page, request }) => {
+  const f = fixture(), school = f.schools[0];
+  const endpoint = `${api}/dojos/${school}/operations/calendar/vacations`;
+  expect((await request.get(endpoint)).status()).toBe(401);
+  const addDays = (days: number) => new Date(Date.parse(f.classDate) + days * 86400000).toISOString().slice(0, 10);
+  const data = { startDate: addDays(21), endDate: addDays(28), note: 'Vacaciones de prueba QA' };
+  for (const email of [f.student, f.guardian, f.outsider]) {
+    const token = await accessToken(request, email);
+    const forbidden = await request.post(endpoint, { headers: { Authorization: `Bearer ${token}` }, data });
+    expect(forbidden.status()).toBe(403);
+  }
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dojos/${school}/horario`);
+  await page.getByRole('button', { name: 'Agregar vacaciones o receso', exact: true }).click();
+  await page.getByLabel('Inicio del receso', { exact: true }).fill(data.startDate);
+  await page.getByLabel('Término del receso', { exact: true }).fill(data.endDate);
+  await page.getByLabel('Motivo visible para las familias', { exact: true }).fill(data.note);
+  await page.getByRole('button', { name: 'Guardar período', exact: true }).click();
+  await expect(page.getByText(/^Período guardado/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(data.note, { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const teacher = await accessToken(request, f.teacher), headers = { Authorization: `Bearer ${teacher}` };
+  const periods = await request.get(endpoint, { headers });
+  const period = (await periods.json() as Array<{ id: string; version: string; note: string }>).find(row => row.note === data.note)!;
+  expect(period).toBeDefined();
+  for (const email of [f.student, f.guardian]) {
+    const token = await accessToken(request, email);
+    const visible = await request.get(endpoint, { headers: { Authorization: `Bearer ${token}` } });
+    expect(visible.ok()).toBe(true);
+    expect((await visible.json() as Array<{ id: string }>).some(row => row.id === period.id)).toBe(true);
+  }
+  const outsider = await accessToken(request, f.outsider);
+  expect((await request.get(endpoint, { headers: { Authorization: `Bearer ${outsider}` } })).status()).toBe(403);
+
+  const manual = await request.post(`${api}/dojos/${school}/operations/calendar`, { headers, data: { date: data.startDate, status: 'CANCELLED', note: 'Suspensión independiente QA' } });
+  expect(manual.ok()).toBe(true);
+  await page.getByRole('button', { name: 'Editar período', exact: true }).click();
+  await page.getByLabel('Término del receso', { exact: true }).fill(addDays(30));
+  await page.getByRole('button', { name: 'Guardar período', exact: true }).click();
+  await expect(page.getByText(/^Período guardado/)).toBeVisible();
+  const conflict = await request.patch(`${endpoint}/${period.id}`, { headers, data: { ...data, expectedVersion: period.version } });
+  expect(conflict.status()).toBe(409);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Retirar período', exact: true }).click();
+  await expect(page.getByText(/^Período retirado desde hoy/)).toBeVisible();
+  await expect(page.getByText(data.note, { exact: true })).toHaveCount(0);
+  const calendar = await request.get(`${api}/dojos/${school}/operations/calendar`, { headers });
+  const changes = await calendar.json() as Array<{ note: string; vacationId?: string }>;
+  expect(changes.some(row => row.vacationId === period.id)).toBe(false);
+  expect(changes.some(row => row.note === 'Suspensión independiente QA')).toBe(true);
+});

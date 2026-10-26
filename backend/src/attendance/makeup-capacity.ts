@@ -2,6 +2,7 @@ import { trialSeats } from '../school-management/trial-capacity';
 import { queueMakeupNotification } from './makeup-notification';
 import { DojoRole, Prisma } from '@prisma/client';
 import { nowInChile } from '../schedule/schedule.util';
+import { isSessionSuspended } from '../school-operations/class-calendar';
 
 /** All callers lock the class before notices, including the periodic sweep. */
 export async function lockMakeupSlot(
@@ -26,18 +27,7 @@ export async function promoteMakeups(
     where: { id: slotId, dojoId, archivedAt: null },
   });
   if (!slot || slot.weekday !== (date.getUTCDay() || 7)) return;
-  if (
-    await tx.classException.findFirst({
-      where: {
-        dojoId,
-        date,
-        active: true,
-        status: 'CANCELLED',
-        slotId: { in: ['', slotId] },
-      },
-    })
-  )
-    return;
+  if (await isSessionSuspended(tx, dojoId, date, slotId)) return;
   const waiting = await tx.absenceNotice.findMany({
     where: {
       dojoId,

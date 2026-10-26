@@ -42,7 +42,7 @@ export function getSchoolTools(dojoId: string, canManage: boolean): SchoolTool[]
   const definitions: Array<SchoolTool & { managerOnly?: boolean }> = [
     { key: 'asistencia', group: 'ensenanza', label: 'Asistencia', description: 'Pasar lista y consultar las clases.', to: `${base}/attendance`, aliases: 'lista presentes ausentes registro' },
     { key: 'tatami', group: 'ensenanza', label: 'Modo tatami', description: 'Pasar lista en pantalla grande.', to: `${base}/attendance?tatami=1`, aliases: 'asistencia pantalla entrenamiento' },
-    { key: 'horario', group: 'ensenanza', label: 'Horario y grupos', description: 'Organizar las clases de la semana.', to: `${base}/horario`, aliases: 'calendario dias horas sesiones' },
+    { key: 'horario', group: 'ensenanza', label: 'Horario y grupos', description: 'Organizar clases, vacaciones y recesos.', to: `${base}/horario`, aliases: 'calendario dias horas sesiones vacaciones recesos feriados' },
     { key: 'planes', group: 'ensenanza', label: 'Planes de clase', description: 'Preparar objetivos, ejercicios y tiempos.', to: `${base}/planes-de-clase`, aliases: 'planificacion ejercicios entrenamiento' },
     { key: 'ciclos', group: 'ensenanza', label: 'Ciclos de entrenamiento', description: 'Planificar varias semanas.', to: `${base}/gestion/ciclos`, aliases: 'planificacion temporada plantillas' },
     { key: 'grados', group: 'ensenanza', label: 'Grados y requisitos', description: 'Definir los requisitos de cada grado.', to: `${base}/grados`, aliases: 'cinturones cintas kyu dan programa' },

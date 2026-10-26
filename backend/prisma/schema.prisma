@@ -419,6 +419,7 @@ model Dojo {
   learningGoals LearningGoal[]
   examReadiness ExamReadiness[]
   classExceptions ClassException[]
+  classVacations ClassVacation[]
   schoolAnnouncements SchoolAnnouncement[]
   familyReports StudentFamilyReport[]
   examRubrics Json?
@@ -1836,6 +1837,21 @@ model StudentFamilyReport {
   @@unique([dojoId, studentId, period])
   @@index([studentId, dojoId, publishedAt])
   @@index([noticePending, publishedAt])
+}
+
+/// School-wide recesses. Withdrawal preserves the days before cancelledFrom.
+model ClassVacation {
+  id String @id @default(uuid())
+  dojoId String
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  note String
+  version String @default(uuid()) @db.Uuid
+  cancelledFrom DateTime? @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  @@index([dojoId, startDate, endDate])
 }
 
 model ClassException {

@@ -1,4 +1,5 @@
 import { ClassException, Prisma } from '@prisma/client';
+export type CalendarException = ClassException & { vacationId?: string };
 export async function calendarChanges(
   prisma: Prisma.TransactionClient,
   dojoIds: string[],
@@ -6,13 +7,84 @@ export async function calendarChanges(
   until: string,
 ) {
   if (!dojoIds.length) return [];
-  return prisma.classException.findMany({
+  const start = new Date(from),
+    end = new Date(until);
+  const [exceptions, vacations] = await Promise.all([
+    prisma.classException.findMany({
+      where: {
+        dojoId: { in: dojoIds },
+        active: true,
+        date: { gte: start, lte: end },
+      },
+    }),
+    prisma.classVacation.findMany({
+      where: {
+        dojoId: { in: dojoIds },
+        startDate: { lte: end },
+        endDate: { gte: start },
+        OR: [{ cancelledFrom: null }, { cancelledFrom: { gt: start } }],
+      },
+    }),
+  ]);
+  const result: CalendarException[] = [...exceptions];
+  for (const vacation of vacations) {
+    const last = Math.min(
+      end.getTime(),
+      vacation.endDate.getTime(),
+      vacation.cancelledFrom
+        ? vacation.cancelledFrom.getTime() - 86400000
+        : Infinity,
+    );
+    for (
+      let day = Math.max(start.getTime(), vacation.startDate.getTime());
+      day <= last;
+      day += 86400000
+    ) {
+      const date = new Date(day);
+      result.push({
+        id: `vacation:${vacation.id}:${date.toISOString().slice(0, 10)}`,
+        dojoId: vacation.dojoId,
+        slotId: '',
+        date,
+        status: 'CANCELLED',
+        note: vacation.note,
+        startTime: null,
+        endTime: null,
+        replacementName: null,
+        active: true,
+        updatedAt: vacation.updatedAt,
+        vacationId: vacation.id,
+      });
+    }
+  }
+  return result;
+}
+
+/** Covers both one-day overrides and school-wide recesses, including retained history. */
+export async function isSessionSuspended(
+  prisma: Prisma.TransactionClient,
+  dojoId: string,
+  date: Date,
+  slotId: string,
+) {
+  const cancelled = await prisma.classException.findFirst({
     where: {
-      dojoId: { in: dojoIds },
+      dojoId,
+      date,
       active: true,
-      date: { gte: new Date(from), lte: new Date(until) },
+      status: 'CANCELLED',
+      slotId: { in: ['', slotId] },
     },
   });
+  if (cancelled) return true;
+  return !!(await prisma.classVacation.findFirst({
+    where: {
+      dojoId,
+      startDate: { lte: date },
+      endDate: { gte: date },
+      OR: [{ cancelledFrom: null }, { cancelledFrom: { gt: date } }],
+    },
+  }));
 }
 export function sessionOverride<
   T extends {
@@ -72,7 +144,7 @@ export function nextCalendarClass<
   eligible: (slot: T, date: string) => boolean = () => true,
 ) {
   const today = nowInChile(now);
-  for (let offset = 0; offset < 31; offset++) {
+  for (let offset = 0; offset <= 366; offset++) {
     const day = new Date(new Date(today.date).getTime() + offset * 86400000),
       date = day.toISOString().slice(0, 10);
     const slot = slots

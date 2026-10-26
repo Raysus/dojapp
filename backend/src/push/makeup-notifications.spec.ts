@@ -37,6 +37,7 @@ describe('durable makeup notices', () => {
         findUnique: jest.fn().mockResolvedValue({ role: 'STUDENT' }),
       },
       classException: { findMany: jest.fn().mockResolvedValue([]) },
+      classVacation: { findMany: jest.fn().mockResolvedValue([]) },
       classSlot: {
         findFirst: jest
           .fn()

@@ -17,6 +17,8 @@ describe('FollowUpsService', () => {
     studentProfile: { findMany: jest.fn() },
     studentFollowUp: { findMany: jest.fn(), create: jest.fn() },
     trialRequest: { findMany: jest.fn() },
+    classException: { findMany: jest.fn() },
+    classVacation: { findMany: jest.fn() },
   };
   const authz = {
     assertInstructorInDojo: jest.fn(),
@@ -35,6 +37,8 @@ describe('FollowUpsService', () => {
       ],
     }).compile();
     service = module.get(FollowUpsService);
+    prisma.classException.findMany.mockResolvedValue([]);
+    prisma.classVacation.findMany.mockResolvedValue([]);
   });
 
   it('splits beginners and inactive students with a phone to write to', async () => {
@@ -63,13 +67,13 @@ describe('FollowUpsService', () => {
         { userId: 'ok', _max: { date: daysAgo(1) } },
       ])
       .mockResolvedValueOnce([
-        { userId: 'new', _count: { _all: 1 } },
-        { userId: 'ok', _count: { _all: 5 } },
-      ])
-      .mockResolvedValueOnce([
         { userId: 'new', _min: { date: daysAgo(15) } },
         { userId: 'gone', _min: { date: daysAgo(300) } },
         { userId: 'ok', _min: { date: daysAgo(390) } },
+      ])
+      .mockResolvedValueOnce([
+        { userId: 'new', _count: { _all: 1 } },
+        { userId: 'ok', _count: { _all: 5 } },
       ]);
     prisma.studentProfile.findMany.mockResolvedValue([
       { userId: 'new', emergencyName: 'Papá', emergencyPhone: '+56933334444' },
@@ -90,7 +94,13 @@ describe('FollowUpsService', () => {
       },
     ]);
     schedule.activeSlots.mockResolvedValue([
-      { id: 's1', weekday: 4, startTime: '19:30', name: 'Adultos' },
+      {
+        id: 's1',
+        dojoId: 'dojo-1',
+        weekday: 4,
+        startTime: '19:30',
+        name: 'Adultos',
+      },
     ]);
 
     const board = await service.list('dojo-1', 'prof-1', now);
@@ -122,6 +132,106 @@ describe('FollowUpsService', () => {
         status: 'NEW',
       }),
     ]);
+  });
+
+  async function oneStudent(lastPresentDaysAgo: number) {
+    prisma.dojo.findUnique.mockResolvedValue({ name: 'Shodan' });
+    prisma.dojoMembership.findMany.mockResolvedValue([
+      {
+        userId: 'u1',
+        createdAt: daysAgo(400),
+        user: { name: 'Ana', phone: null },
+      },
+    ]);
+    prisma.attendance.groupBy
+      .mockResolvedValueOnce([
+        { userId: 'u1', _max: { date: daysAgo(lastPresentDaysAgo) } },
+      ])
+      .mockResolvedValueOnce([{ userId: 'u1', _min: { date: daysAgo(300) } }])
+      .mockResolvedValueOnce([]);
+    prisma.studentProfile.findMany.mockResolvedValue([]);
+    prisma.studentFollowUp.findMany.mockResolvedValue([]);
+    prisma.trialRequest.findMany.mockResolvedValue([]);
+    schedule.activeSlots.mockResolvedValue([
+      {
+        id: 's1',
+        dojoId: 'dojo-1',
+        weekday: 4,
+        startTime: '19:30',
+        name: 'Adultos',
+      },
+    ]);
+    return service.list('dojo-1', 'prof-1', now);
+  }
+
+  const vacation = {
+    id: 'vacation-1',
+    dojoId: 'dojo-1',
+    startDate: new Date('2026-09-09'),
+    endDate: new Date('2026-09-28'),
+    cancelledFrom: null,
+    note: 'Vacaciones',
+    version: 'v1',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  it('does not flag a regular student for a vacation and extends attendance evidence', async () => {
+    prisma.classVacation.findMany.mockResolvedValue([vacation]);
+    const board = await oneStudent(21);
+    expect(board.inactive).toEqual([]);
+    expect(prisma.attendance.groupBy).toHaveBeenLastCalledWith(
+      matching.objectContaining({
+        where: {
+          dojoId: 'dojo-1',
+          present: true,
+          date: { gte: new Date('2026-08-26'), lt: new Date('2026-09-29') },
+        },
+      }),
+    );
+  });
+
+  it('retains pre-vacation inactivity and counts overlapping whole-school closures once', async () => {
+    prisma.classVacation.findMany.mockResolvedValue([vacation]);
+    prisma.classException.findMany.mockResolvedValue([
+      {
+        dojoId: 'dojo-1',
+        date: new Date('2026-09-10'),
+        slotId: '',
+        status: 'CANCELLED',
+      },
+    ]);
+    const board = await oneStudent(40);
+    expect(board.inactive[0]).toMatchObject({
+      daysSincePresent: 40,
+      effectiveDaysSincePresent: 20,
+    });
+  });
+
+  it('does not subtract the cancellation of an individual group from whole-school inactivity', async () => {
+    prisma.classException.findMany.mockResolvedValue([
+      {
+        dojoId: 'dojo-1',
+        date: new Date('2026-09-10'),
+        slotId: 's1',
+        status: 'CANCELLED',
+      },
+    ]);
+    const board = await oneStudent(14);
+    expect(board.inactive[0]).toMatchObject({ effectiveDaysSincePresent: 14 });
+  });
+
+  it('invites students to the next effective class instead of a suspended session', async () => {
+    prisma.classException.findMany.mockResolvedValue([
+      {
+        dojoId: 'dojo-1',
+        date: new Date('2026-10-01'),
+        slotId: '',
+        status: 'CANCELLED',
+      },
+    ]);
+    const board = await oneStudent(1);
+    expect(board.nextClass?.date).toBe('2026-10-08');
   });
 
   it('records who contacted the student', async () => {

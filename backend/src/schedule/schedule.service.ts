@@ -97,7 +97,7 @@ export class ScheduleService {
       this.prisma,
       memberships.map((m) => m.dojo.id),
       today,
-      new Date(new Date(today).getTime() + 30 * 86400000)
+      new Date(new Date(today).getTime() + 366 * 86400000)
         .toISOString()
         .slice(0, 10),
     );

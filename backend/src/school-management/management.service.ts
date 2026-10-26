@@ -1,5 +1,6 @@
 import {
   calendarChanges,
+  isSessionSuspended,
   sessionOverride,
 } from '../school-operations/class-calendar';
 import {
@@ -191,15 +192,12 @@ export class ManagementService {
               weekday: session.date.getUTCDay() || 7,
             },
           });
-          const cancelled = await tx.classException.findFirst({
-            where: {
-              dojoId,
-              date: session.date,
-              active: true,
-              status: 'CANCELLED',
-              slotId: { in: ['', session.slotId] },
-            },
-          });
+          const cancelled = await isSessionSuspended(
+            tx,
+            dojoId,
+            session.date,
+            session.slotId,
+          );
           const effective = slot
             ? sessionOverride(
                 slot,

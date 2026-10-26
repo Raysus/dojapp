@@ -65,10 +65,13 @@ function statusLine(item: FollowUpItem) {
   if (item.kind === 'beginner') {
     const start = `Empezó ${relativeDays(item.daysSinceJoined)}`;
     if (item.daysSincePresent === null) return `${start} · aún no viene a clases`;
-    return `${start} · ${plural(item.presentLast14, 'clase', 'clases')} en las últimas 2 semanas`;
+    return `${start} · ${plural(item.presentLast14, 'clase', 'clases')} en los últimos 14 días sin contar cierres`;
   }
   if (item.daysSincePresent === null) return 'No tiene clases registradas';
-  return `Última clase ${relativeDays(item.daysSincePresent)}`;
+  const elapsed = item.effectiveDaysSincePresent ?? item.daysSincePresent;
+  return elapsed < item.daysSincePresent
+    ? `Última clase ${relativeDays(item.daysSincePresent)} · ${elapsed} días sin contar cierres`
+    : `Última clase ${relativeDays(item.daysSincePresent)}`;
 }
 
 export default function DojoFollowUps() {
@@ -191,7 +194,7 @@ export default function DojoFollowUps() {
     <div className="stack">
       <PageHeader
         title="Seguimiento"
-        subtitle="Un mensaje a tiempo retiene más alumnos que cualquier promoción. Los primeros 90 días son los que más cuentan."
+        subtitle="Revisa ausencias y organiza el acompañamiento de los alumnos. Las vacaciones y suspensiones de toda la escuela no cuentan para determinar inactividad."
         back={schoolBack(dojoId)}
       />
 
@@ -216,7 +219,7 @@ export default function DojoFollowUps() {
             <StatCard
               label="Inactivos sin contactar"
               value={inactivePending}
-              hint="Más de 14 días sin asistencia"
+              hint="14 días sin contar cierres de la escuela"
               accent={inactivePending ? 'warning' : 'success'}
             />
             <StatCard label="Contactados esta semana" value={contactedWeek} accent="success" />

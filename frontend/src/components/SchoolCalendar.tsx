@@ -11,6 +11,7 @@ import {
   type CalendarChange,
 } from '../services/schoolOperations.service'
 import type { ClassSlot } from '../services/schedule.service'
+import VacationPeriods from './VacationPeriods'
 const empty = () => ({
   date: todayInChile(),
   slotId: '',
@@ -87,19 +88,21 @@ export default function SchoolCalendar({
     <section className="card stack" aria-label="Cambios del calendario">
       <h3>Cambios del calendario</h3>
       <p className="muted">
-        Feriados, clases suspendidas, horarios especiales y reemplazos. El
+        Vacaciones, feriados, clases suspendidas, horarios especiales y reemplazos. El
         horario semanal se conserva para las demás fechas. Una suspensión de
         toda la escuela tiene prioridad sobre los horarios especiales.
       </p>
       {error && <p role={online ? "alert" : "status"}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      <VacationPeriods dojoId={dojoId} manage={manage} onSaved={() => setRetry(n => n + 1)} />
+      <h4>Cambios por fecha</h4>
       {!rows && !error ? (
         <p>Consultando cambios…</p>
-      ) : rows?.length === 0 ? (
+      ) : rows?.filter(row => !row.vacationId).length === 0 ? (
         <p>No hay cambios futuros publicados.</p>
       ) : null}
       <ul className="content-list">
-        {rows?.slice(0, open ? undefined : 3).map((row) => (
+        {rows?.filter(row => !row.vacationId).slice(0, open ? undefined : 3).map((row) => (
           <li key={row.id}>
             <p>
               <strong>
@@ -151,7 +154,7 @@ export default function SchoolCalendar({
         >
           Actualizar calendario
         </button>
-        {(manage || (rows?.length ?? 0) > 3) && (
+        {(manage || (rows?.filter(row => !row.vacationId).length ?? 0) > 3) && (
           <button
             type="button"
             className="button secondary small"

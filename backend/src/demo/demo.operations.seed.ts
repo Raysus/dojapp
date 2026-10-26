@@ -62,6 +62,15 @@ export async function seedDemoOperations(
   const martin = students.find((s) => s.handle === 'martin.soto');
   const isidora = students.find((s) => s.handle === 'isidora.soto');
 
+  await db.classVacation.create({
+    data: {
+      dojoId,
+      startDate: shift(today, 60),
+      endDate: shift(today, 66),
+      note: 'Vacaciones de ejemplo. Las clases semanales se reanudan al finalizar este período.',
+    },
+  });
+
   const stock = await Promise.all([
     db.stockItem.create({
       data: {

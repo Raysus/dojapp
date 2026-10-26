@@ -33,7 +33,7 @@ type Roster = {
 function nextSession(slots: ClassSlot[], changes: CalendarChange[]) {
   const today = todayInChile(),
     time = timeInChile();
-  for (let offset = 0; offset < 31; offset++) {
+  for (let offset = 0; offset <= 366; offset++) {
     const day = new Date(new Date(today).getTime() + offset * 86400000),
       date = day.toISOString().slice(0, 10);
     const slot = slots.map(s => effectiveClass(s, date, changes)).filter((s): s is NonNullable<typeof s> => !!s)
@@ -105,7 +105,7 @@ export default function ClassPreparation({
       <section className="card stack">
         <h3>Prepara tu próxima clase</h3>
         <p>
-          {slots.length ? 'No hay clases disponibles en los próximos 30 días. Revisa las suspensiones publicadas.' : 'Configura el horario para reunir aquí la lista, los objetivos y el material.'}
+          {slots.length ? 'No hay clases disponibles en los próximos 366 días. Revisa las vacaciones y suspensiones publicadas.' : 'Configura el horario para reunir aquí la lista, los objetivos y el material.'}
         </p>
         <Link className="link" to={`/dojos/${dojoId}/horario`}>
           Configurar horario

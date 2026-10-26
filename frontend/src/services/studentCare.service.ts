@@ -32,6 +32,7 @@ export type FollowUpItem = {
   daysSinceJoined: number;
   lastPresentAt: string | null;
   daysSincePresent: number | null;
+  effectiveDaysSincePresent?: number | null;
   presentLast14: number;
   recentlyContacted: boolean;
   lastContact: FollowUpContact | null;

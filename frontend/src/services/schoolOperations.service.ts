@@ -10,7 +10,18 @@ export type CalendarChange = {
   replacementName: string | null
   note: string
   className: string
+  vacationId?: string
 }
+export type VacationPeriod = {
+  id: string
+  dojoId: string
+  startDate: string
+  endDate: string
+  note: string
+  version: string
+  cancelledFrom: string | null
+}
+export type VacationPeriodInput = Pick<VacationPeriod, 'startDate' | 'endDate' | 'note'>
 export type Announcement = {
   id: string
   active: boolean
@@ -29,6 +40,15 @@ export type ReadReceipt = {
 export const operationsPath = (dojoId: string) => `/dojos/${dojoId}/operations`
 export const readCalendar = async (dojoId: string) =>
   (await api.get<CalendarChange[]>(`${operationsPath(dojoId)}/calendar`)).data
+const vacationsPath = (dojoId: string) => `${operationsPath(dojoId)}/calendar/vacations`
+export const readVacationPeriods = async (dojoId: string) =>
+  (await api.get<VacationPeriod[]>(vacationsPath(dojoId))).data
+export const createVacationPeriod = async (dojoId: string, input: VacationPeriodInput) =>
+  (await api.post<VacationPeriod>(vacationsPath(dojoId), input)).data
+export const updateVacationPeriod = async (dojoId: string, id: string, input: VacationPeriodInput, expectedVersion: string) =>
+  (await api.patch<VacationPeriod>(`${vacationsPath(dojoId)}/${id}`, { ...input, expectedVersion })).data
+export const withdrawVacationPeriod = async (dojoId: string, id: string, expectedVersion: string) =>
+  (await api.post<VacationPeriod>(`${vacationsPath(dojoId)}/${id}/withdraw`, { expectedVersion })).data
 export const readAnnouncements = async (dojoId: string) =>
   (await api.get<Announcement[]>(`${operationsPath(dojoId)}/announcements`))
     .data

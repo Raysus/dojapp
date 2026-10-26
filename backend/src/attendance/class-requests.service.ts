@@ -1,5 +1,6 @@
 import {
   calendarChanges,
+  isSessionSuspended,
   sessionOverride,
 } from '../school-operations/class-calendar';
 import { queueMakeupNotification } from './makeup-notification';
@@ -201,17 +202,7 @@ export class ClassRequestsService {
       where: { id: slotId, dojoId, archivedAt: null },
     });
     if (!slot) throw new BadRequestException('La clase ya no está disponible');
-    if (
-      await tx.classException.findFirst({
-        where: {
-          dojoId,
-          date,
-          active: true,
-          status: 'CANCELLED',
-          slotId: { in: ['', slotId] },
-        },
-      })
-    )
+    if (await isSessionSuspended(tx, dojoId, date, slotId))
       throw new BadRequestException(
         'Esta sesión está suspendida. Elige otra fecha o clase',
       );

@@ -65,6 +65,7 @@ describe('ClassRequestsService', () => {
     },
     classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
     classException: { findMany: jest.fn(), findFirst: jest.fn() },
+    classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     enrollmentRequest: {
       count: jest.fn(),
       findMany: jest.fn(),
@@ -132,6 +133,8 @@ describe('ClassRequestsService', () => {
     prisma.enrollmentRequest.findMany.mockResolvedValue([]);
     prisma.enrollmentRequest.groupBy.mockResolvedValue([]);
     prisma.classException.findMany.mockResolvedValue([]);
+    prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.classException.findFirst.mockResolvedValue(null);
     slot = {
       id: 'slot',

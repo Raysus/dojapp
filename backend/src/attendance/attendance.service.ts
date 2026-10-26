@@ -14,6 +14,7 @@ import { startOfDay, endOfDay, subDays } from 'date-fns';
 import { DojoRole, Prisma } from '@prisma/client';
 import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness';
 import { summarizeAttendance } from '../common/attendance-stats';
+import { calendarChanges } from '../school-operations/class-calendar';
 
 /** A student who came to this class within this window is shown as a regular of the class. */
 const REGULAR_WINDOW_DAYS = 60;
@@ -88,36 +89,6 @@ export class AttendanceService {
       dojoId,
       items.map((item) => item.slotId ?? ''),
     );
-    const cancelled = await this.prisma.classException.findMany({
-      where: {
-        dojoId,
-        active: true,
-        status: 'CANCELLED',
-        date: {
-          in: [
-            ...new Set(
-              items.map(
-                (item) =>
-                  item.date?.toISOString().slice(0, 10) ?? nowInChile().date,
-              ),
-            ),
-          ].map((d) => new Date(d)),
-        },
-      },
-    });
-    if (
-      items.some((item) =>
-        cancelled.some(
-          (c) =>
-            c.date.toISOString().slice(0, 10) ===
-              (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) &&
-            (!c.slotId || c.slotId === item.slotId),
-        ),
-      )
-    )
-      throw new ConflictException(
-        'La sesión fue suspendida. Actualiza el calendario antes de enviar esta asistencia',
-      );
     const scheduled = items.filter((item) => item.slotId);
     if (scheduled.length) {
       const slots = await this.prisma.classSlot.findMany({
@@ -157,6 +128,7 @@ export class AttendanceService {
         });
       try {
         return await this.prisma.$transaction(async (tx) => {
+          await this.assertCalendarOpen(tx, dojoId, items);
           await assertParticipation(
             tx,
             dojoId,
@@ -231,6 +203,7 @@ export class AttendanceService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      await this.assertCalendarOpen(tx, dojoId, items);
       await assertParticipation(
         tx,
         dojoId,
@@ -286,6 +259,36 @@ export class AttendanceService {
       }
       return saved;
     });
+  }
+
+  private async assertCalendarOpen(
+    tx: Prisma.TransactionClient,
+    dojoId: string,
+    items: AttendanceItem[],
+  ) {
+    // Recheck under the school lock: a recess published while a device syncs wins
+    // according to transaction order, without deleting any saved attendance.
+    await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
+    const dates = items
+      .map((item) => item.date?.toISOString().slice(0, 10) ?? nowInChile().date)
+      .sort();
+    if (!dates.length) return;
+    const cancelled = (
+      await calendarChanges(tx, [dojoId], dates[0], dates[dates.length - 1])
+    ).filter((change) => change.status === 'CANCELLED');
+    if (
+      items.some((item) =>
+        cancelled.some(
+          (change) =>
+            change.date.toISOString().slice(0, 10) ===
+              (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) &&
+            (!change.slotId || change.slotId === item.slotId),
+        ),
+      )
+    )
+      throw new ConflictException(
+        'La sesión fue suspendida. Actualiza el calendario antes de enviar esta asistencia',
+      );
   }
 
   private async auditCorrection(

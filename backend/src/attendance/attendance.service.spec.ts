@@ -27,6 +27,7 @@ describe('AttendanceService', () => {
     dojoMembership: { findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
     classException: { findMany: jest.fn() },
+    classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     classSlot: { count: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
     studentProfile: { findMany: jest.fn() },
     $transaction: jest.fn(),
@@ -35,6 +36,8 @@ describe('AttendanceService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     prisma.classException.findMany.mockResolvedValue([]);
+    prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }]);
     prisma.consentRecord.findMany.mockImplementation(
       ({ where }: { where: { userId: string } }) =>

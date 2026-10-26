@@ -13,6 +13,7 @@ import {
   ClassExceptionDto,
   PublishAnnouncementDto,
 } from './school-operations.dto';
+import { calendarChanges } from './class-calendar';
 @Injectable()
 export class SchoolOperationsService {
   constructor(
@@ -20,7 +21,7 @@ export class SchoolOperationsService {
     private readonly authz: AuthorizationService,
     private readonly family: FamilyAccessService,
   ) {}
-  private async reader(dojoId: string, userId: string) {
+  async reader(dojoId: string, userId: string) {
     const [user, member] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
@@ -61,10 +62,17 @@ export class SchoolOperationsService {
   async calendar(dojoId: string, userId: string) {
     const access = await this.reader(dojoId, userId);
     const today = nowInChile().date;
-    const rows = await this.prisma.classException.findMany({
-      where: { dojoId, active: true, date: { gte: new Date(today) } },
-      orderBy: [{ date: 'asc' }, { slotId: 'asc' }],
-    });
+    const until = new Date(new Date(today).getTime() + 366 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const rows = (
+      await calendarChanges(this.prisma, [dojoId], today, until)
+    ).sort(
+      (a, b) =>
+        a.date.getTime() - b.date.getTime() ||
+        a.slotId.localeCompare(b.slotId) ||
+        a.id.localeCompare(b.id),
+    );
     const slots = await this.prisma.classSlot.findMany({
       where: { dojoId },
       select: {

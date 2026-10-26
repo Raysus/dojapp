@@ -11,12 +11,13 @@ import { IconCheck, IconDojo, IconUser } from '../components/icons'
 import '../styles/landing.css'
 
 const BENEFITS = [
-  { icon: <IconCheck />, title: 'Organiza tus clases', text: 'Prepara tus entrenamientos por semanas, pasa asistencia y acompaña el avance de tus alumnos.' },
-  { icon: <IconUser />, title: 'Mantén informadas a las familias', text: 'Una cuenta para consultar la agenda, el material, los avances y los avisos de cada hijo.' },
-  { icon: <IconDojo />, title: 'Gestiona los pagos', text: 'Consulta los saldos familiares y compara el presupuesto de tu escuela con sus ingresos y gastos.' },
+  { icon: <IconCheck />, title: 'Pasa lista con facilidad', text: 'Abre la clase, marca a los presentes y guarda la asistencia. Consulta después los registros de cada alumno.' },
+  { icon: <IconDojo />, title: 'Registra pagos y consulta saldos', text: 'Anota transferencias y abonos, revisa las mensualidades pendientes y consulta los saldos por familia.' },
+  { icon: <IconUser />, title: 'Reúne la información de tu escuela', text: 'Inscripciones, autorizaciones, avances y comunicados en la misma app. Las familias consultan la información que compartes desde su cuenta.' },
 ]
 const QUESTIONS = [
   { q: '¿Puedo empezar gratis?', a: 'Sí. Puedes crear tu escuela con el plan Hajime. Revisa en los planes el cupo de alumnos y elige otro cuando lo necesites.' },
+  { q: '¿Ya tengo mis alumnos en Excel?', a: 'Puedes importar sus datos básicos desde un archivo Excel (.xlsx) o CSV con nombre, correo y RUT. El grado es opcional. Revisa los datos antes de confirmar la importación. Esta función incorpora alumnos; no traslada el historial de pagos o asistencia de otras planillas.' },
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Solicita a la escuela su enlace o código QR de inscripción. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },
@@ -108,15 +109,15 @@ export default function LandingPage() {
             <div className="landingHero-copy">
               <p className="kicker">{APP_TAGLINE}</p>
               <h1>Menos planillas.<span>Más tatami.</span></h1>
-              <p className="landingLead">Organiza tu escuela de artes marciales en un solo lugar.</p>
-              <p className="landingHero-description">Clases, inscripciones, familias y pagos. Selecciona un perfil en el ejemplo y conoce sus herramientas.</p>
+              <p className="landingLead">La app para profesores e instructores de artes marciales.</p>
+              <p className="landingHero-description">Registra asistencia, pagos y avances en un solo lugar. Dedica menos tiempo a mantener planillas de Excel y más tiempo a tus alumnos.</p>
               <div className="landingActions">
                 <Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela</Link>
                 <DemoButton label="Conocer la app" />
               </div>
               <p className="landingSmall">Puedes empezar gratis.</p>
             </div>
-            <div className="landingPreview-stage"><span className="landingPreview-invite" aria-hidden="true">Elige un perfil y prueba sus menús</span><LandingPreview /></div>
+            <div className="landingPreview-stage"><span className="landingPreview-invite" aria-hidden="true">Prueba pasar lista en este ejemplo</span><LandingPreview /></div>
           </div>
         </section>
 
@@ -133,17 +134,24 @@ export default function LandingPage() {
           <div className="landingInner">
             <h2 id="family-title">Un espacio para enseñar y otro para acompañar</h2>
             <div className="landingAudience">
-              <article><h3>Profesores e instructores</h3><p>Empieza en Inicio con la próxima clase y los pendientes. Organiza tus Clases, consulta Alumnos y revisa Finanzas. En Más, las demás herramientas están agrupadas por tema.</p></article>
-              <article><h3>Alumnos y apoderados</h3><p>Encuentra el horario y el material en Clases, los avances e informes en Progreso, y los pagos, permisos y documentos en Gestiones. Los apoderados pueden cambiar de hijo desde su propia cuenta.</p><Link className="landingTextLink" to="/login">Ya tengo una cuenta → Entrar</Link></article>
+              <article><h3>Profesores e instructores</h3><p>Prepara la clase, pasa lista y registra los pagos desde tu escuela. Consulta los pendientes, las estadísticas de asistencia y el avance de tus alumnos sin buscar en archivos separados.</p></article>
+              <article><h3>Alumnos y apoderados</h3><p>Comparte horarios, material, avances y avisos para que las familias puedan consultarlos. Los apoderados gestionan los pagos, permisos y documentos de sus hijos desde su propia cuenta.</p><Link className="landingTextLink" to="/login">Ya tengo una cuenta → Entrar</Link></article>
             </div>
           </div>
         </section>
 
         <section className="landingSection" aria-labelledby="tools-title">
           <div className="landingInner landingReading">
-            <h2 id="tools-title">Herramientas para la gestión de tu escuela</h2>
-            <p className="landingIntro">Selecciona un tema para consultar sus funciones.</p>
+            <h2 id="tools-title">Resuelve las tareas de cada día</h2>
+            <p className="landingIntro">Abre la tarea que necesitas y conoce cómo te ayuda Dojirapp.</p>
             <div className="landingDetails">
+              <details id="asistencia" name="landing-tools">
+                <summary>Registrar asistencia y consultar reportes</summary>
+                <div className="landingDetail-body">
+                  <p>Abre la lista de tu clase, marca a los presentes y guarda la asistencia. También puedes usar un QR de llegada: revisa los registros antes de incorporarlos y confirmar quién asistió.</p>
+                  <p>Consulta las estadísticas de asistencia y organiza el seguimiento de alumnos con ausencias. Registra el contacto con la familia, un responsable y la próxima revisión de cada caso.</p>
+                </div>
+              </details>
               <details id="inscripciones" name="landing-tools">
                 <summary>Recibir inscripciones y reservar clases de prueba</summary>
                 <div className="landingDetail-body">
@@ -154,8 +162,9 @@ export default function LandingPage() {
                 </div>
               </details>
               <details id="entrenamientos" name="landing-tools">
-                <summary>Planificar entrenamientos y reutilizar tus planes</summary>
+                <summary>Organizar clases, vacaciones y planes de entrenamiento</summary>
                 <div className="landingDetail-body">
+                  <p>Programa los períodos de vacaciones de tu escuela y modifica sus fechas cuando sea necesario. Las clases previstas en esos días se muestran como suspendidas.</p>
                   <p>Organiza ciclos de entrenamiento por semanas, con un objetivo y el trabajo de cada sesión. Lleva el seguimiento de lo realizado y aplica los planes a las próximas clases.</p>
                   <p>Guarda un ciclo como plantilla para reutilizarlo con otro grupo, fecha u objetivo. Encuentra tus plantillas por nombre, edad, grado u objetivo de referencia.</p>
                 </div>
@@ -165,7 +174,7 @@ export default function LandingPage() {
                 <div className="landingDetail-body">
                   <p>Define qué evaluar en cada grado y registra las notas del examen. Si tu escuela lo necesita, agrega una evaluación de alternativas con corrección automática. Los menores pueden rendir desde la cuenta de su apoderado o de forma supervisada en el dojo.</p>
                   <p>Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
-                  <p>Realiza seguimiento de alumnos con ausencias, organiza el contacto con sus familias y asigna responsables y fechas de revisión. Los criterios se guardan al convocar al alumno. La evaluación de alternativas necesita conexión. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
+                  <p>Los criterios se guardan al convocar al alumno. Puedes preparar un borrador de la evaluación de alternativas para continuar respondiendo sin conexión; iniciar el intento y entregar las respuestas requieren Internet. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
                 </div>
               </details>
               <details id="familias" name="landing-tools">
@@ -194,8 +203,8 @@ export default function LandingPage() {
               <details id="sin-conexion" name="landing-tools">
                 <summary>Seguir trabajando cuando no hay señal</summary>
                 <div className="landingDetail-body">
-                  <p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar examen, descarga también la lista de alumnos convocados y los criterios de evaluación.</p>
-                  <p>Sin señal puedes pasar asistencia y guardar el resumen de la clase y las notas de un examen. Al volver a conectarte, revisa y envía tus registros. Los cierres de clase y los resultados de examen se confirman uno por uno.</p>
+                  <p>Antes de salir, descarga las listas y los planes de clase en el dispositivo que usarás. Para tomar un examen práctico, descarga también la lista de alumnos convocados y los criterios de evaluación.</p>
+                  <p>Sin señal puedes pasar asistencia y guardar el resumen de la clase y las notas de un examen práctico. Si preparaste un intento de evaluación de alternativas con conexión, también puedes continuar sus respuestas en ese dispositivo. Al reconectarte, revisa y envía tus registros; los cierres, resultados y entregas requieren confirmación.</p>
                   <p className="landingSmall">Las inscripciones, las reservas de prueba, la renovación de documentos, los cambios de grupo, el seguimiento de alumnos, la gestión de ciclos, el inventario y los presupuestos requieren conexión, al igual que los pagos, los cambios de grado y los diplomas.</p>
                 </div>
               </details>
@@ -233,7 +242,7 @@ export default function LandingPage() {
         </section>
 
         <section className="landingCta">
-          <div className="landingInner"><h2>Tu próxima clase, más organizada</h2><p>Crea tu escuela y empieza con tus primeros alumnos.</p><Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela gratis</Link></div>
+          <div className="landingInner"><h2>Dedica más tiempo a enseñar</h2><p>Centraliza tus registros y empieza a organizar tu escuela desde una sola app.</p><Link className="button landingBtn-strike" to="/crear-escuela">Crear mi escuela gratis</Link></div>
         </section>
         <footer className="landingFoot">
           <div className="landingInner"><span>{APP_NAME} · {APP_TAGLINE}</span><nav aria-label="Información de Dojirapp"><Link to="/planes">Planes</Link><Link to="/ayuda">Ayuda</Link><Link to="/privacy">Privacidad</Link><Link to="/terminos">Términos</Link><Link to="/cookies">Cookies</Link><Link to="/autorizaciones">Autorizaciones</Link><a href={`mailto:${LEGAL.contactEmail}`}>Contacto</a></nav></div>

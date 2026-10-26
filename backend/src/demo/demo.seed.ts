@@ -287,6 +287,7 @@ async function rebuildDemoSchool(
   await prisma.lessonPlan.deleteMany({ where: { dojoId } });
   await prisma.classClosure.deleteMany({ where: { dojoId } });
   await prisma.classException.deleteMany({ where: { dojoId } });
+  await prisma.classVacation.deleteMany({ where: { dojoId } });
   await prisma.trialOffer.deleteMany({ where: { dojoId } });
   await prisma.budgetLine.deleteMany({ where: { dojoId } });
   await prisma.pickupAuthorization.deleteMany({ where: { dojoId } });

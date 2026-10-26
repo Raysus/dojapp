@@ -26,6 +26,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
     consentRecord: { findMany: jest.fn() },
     classSlot: { findFirst: jest.fn(), findMany: jest.fn() },
     classException: { findMany: jest.fn() },
+    classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     absenceNotice: { findFirst: jest.fn(), findMany: jest.fn() },
     classConfirmation: {
       findUnique: jest.fn(),
@@ -57,6 +58,8 @@ describe('ClassParticipationService authorization and deadlines', () => {
     db.classSlot.findFirst.mockResolvedValue({ ...slot });
     db.classSlot.findMany.mockResolvedValue([{ ...slot }]);
     db.classException.findMany.mockResolvedValue([]);
+    db.classVacation.findMany.mockResolvedValue([]);
+    db.classVacation.findFirst.mockResolvedValue(null);
     db.absenceNotice.findFirst.mockResolvedValue(null);
     db.absenceNotice.findMany.mockResolvedValue([]);
     db.dojoMembership.findUnique.mockImplementation(

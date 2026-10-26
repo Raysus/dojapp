@@ -14,8 +14,8 @@ function AttendanceExample() {
   const [present, setPresent] = useState(false)
   return <>
     <p className="landingPreview-eyebrow">CLASE INFANTIL · 18:00</p>
-    <h2>Prepara la clase y pasa lista.</h2>
-    <p>Horario, planes, material y exámenes se encuentran en Clases.</p>
+    <h2>Pasa lista en tu próxima clase.</h2>
+    <p>Marca a Martín como presente y comprueba cómo se actualiza la lista.</p>
     <div className="landingPreview-row"><span><strong>Martín Soto</strong><small>Alumno de ejemplo</small></span><button type="button" className={present ? 'is-done' : undefined} aria-pressed={present} onClick={() => setPresent(!present)}>{present ? '✓ Presente' : 'Marcar presente'}</button></div>
     <div className="landingPreview-metric"><strong>{present ? '8' : '7'}<span> / 10</span></strong><span>alumnos presentes</span></div>
     <p className="landingPreview-feedback" role="status">{present ? 'Asistencia marcada solo en este ejemplo.' : 'Prueba marcar la asistencia de Martín.'}</p>
@@ -117,7 +117,7 @@ function FamilyManagementExample({ profile, name }: { profile: 'alumno' | 'apode
 export default function LandingPreview() {
   const id = useId()
   const [profile, setProfile] = useState<Profile>('profesor')
-  const [area, setArea] = useState<Area>('inicio')
+  const [area, setArea] = useState<Area>('clases')
   const [child, setChild] = useState('Martín')
   const isTeacher = profile === 'profesor'
   const areas = isTeacher ? TEACHER_AREAS : FAMILY_AREAS
@@ -126,7 +126,7 @@ export default function LandingPreview() {
 
   return <div className="landingPreview" aria-label="Ejemplo interactivo de la navegación de Dojirapp">
     <div className="landingPreview-top"><span className="landingPreview-brand">DOJIRAPP</span><span className="landingPreview-tag">Ejemplo interactivo</span></div>
-    <div className="landingPreview-profiles" role="group" aria-label="Elige el perfil de ejemplo">{PROFILES.map(([key, label]) => <button type="button" key={key} aria-pressed={profile === key} onClick={() => { setProfile(key); setArea('inicio') }}>{label}</button>)}</div>
+    <div className="landingPreview-profiles" role="group" aria-label="Elige el perfil de ejemplo">{PROFILES.map(([key, label]) => <button type="button" key={key} aria-pressed={profile === key} onClick={() => { setProfile(key); setArea(key === 'profesor' ? 'clases' : 'inicio') }}>{label}</button>)}</div>
     <div className="landingPreview-context"><span>{isTeacher ? 'Mi escuela' : profile === 'apoderado' ? 'Mi familia' : 'Mi entrenamiento'}</span>{profile === 'apoderado' ? <label><span className="landingPreview-srOnly">Hijo del ejemplo</span><select value={child} onChange={event => setChild(event.target.value)}><option>Martín</option><option>Isidora</option></select></label> : <strong>{isTeacher ? 'Dojo Kaizen' : name}</strong>}</div>
     <div className={`landingPreview-nav${isTeacher ? ' landingPreview-nav--teacher' : ''}`} role="group" aria-label={`Secciones del perfil ${profileLabel?.toLocaleLowerCase('es')}`}>{areas.map(([key, label]) => <button type="button" key={key} aria-pressed={area === key} aria-controls={`${id}-content`} onClick={() => setArea(key)}>{label}</button>)}</div>
     <div className="landingPreview-content" id={`${id}-content`} key={`${profile}-${area}-${profile === 'apoderado' ? child : ''}`}>

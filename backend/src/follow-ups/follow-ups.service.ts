@@ -2,13 +2,19 @@ import { attendanceAlert } from './attendance-alerts';
 import { nowInChile } from '../schedule/schedule.util';
 import { Injectable } from '@nestjs/common';
 import { DojoRole, TrialStatus } from '@prisma/client';
-import { subDays } from 'date-fns';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { emptyToNull } from '../events/events.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScheduleService } from '../schedule/schedule.service';
-import { nextClass } from '../schedule/schedule.util';
-import { classifyFollowUp } from './follow-ups.rules';
+import {
+  calendarChanges,
+  nextCalendarClass,
+} from '../school-operations/class-calendar';
+import {
+  attendanceDay,
+  classifyFollowUp,
+  followUpWindowStart,
+} from './follow-ups.rules';
 import { CreateFollowUpDto } from './dto/follow-up.dto';
 
 @Injectable()
@@ -21,12 +27,12 @@ export class FollowUpsService {
 
   async list(dojoId: string, requesterId: string, now = new Date()) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId);
+    const today = nowInChile(now).date;
 
     const [
       dojo,
       memberships,
       lastPresent,
-      recent,
       firstSeen,
       profiles,
       contacts,
@@ -54,17 +60,12 @@ export class FollowUpsService {
       }),
       this.prisma.attendance.groupBy({
         by: ['userId'],
-        where: { dojoId, present: true },
+        where: { dojoId, present: true, date: { lte: new Date(today) } },
         _max: { date: true },
       }),
       this.prisma.attendance.groupBy({
         by: ['userId'],
-        where: { dojoId, present: true, date: { gte: subDays(now, 14) } },
-        _count: { _all: true },
-      }),
-      this.prisma.attendance.groupBy({
-        by: ['userId'],
-        where: { dojoId },
+        where: { dojoId, date: { lte: new Date(today) } },
         _min: { date: true },
       }),
       this.prisma.studentProfile.findMany({
@@ -105,6 +106,40 @@ export class FollowUpsService {
       }),
     ]);
 
+    const from = [
+      attendanceDay(new Date(Date.parse(today) - 14 * 86_400_000)),
+      ...memberships.map((m) => nowInChile(m.createdAt).date),
+      ...firstSeen.flatMap((r) =>
+        r._min.date ? [attendanceDay(r._min.date)] : [],
+      ),
+      ...lastPresent.flatMap((r) =>
+        r._max.date ? [attendanceDay(r._max.date)] : [],
+      ),
+    ].sort()[0];
+    const changes = await calendarChanges(
+      this.prisma,
+      [dojoId],
+      from,
+      attendanceDay(new Date(Date.parse(today) + 366 * 86_400_000)),
+    );
+    const closedDates = new Set(
+      changes
+        .filter((c) => c.status === 'CANCELLED' && !c.slotId)
+        .map((c) => attendanceDay(c.date)),
+    );
+    const recent = await this.prisma.attendance.groupBy({
+      by: ['userId'],
+      where: {
+        dojoId,
+        present: true,
+        date: {
+          gte: new Date(followUpWindowStart(today, closedDates)),
+          lt: new Date(today),
+        },
+      },
+      _count: { _all: true },
+    });
+
     const lastPresentBy = new Map(
       lastPresent.map((r) => [r.userId, r._max.date]),
     );
@@ -121,15 +156,21 @@ export class FollowUpsService {
     const items = memberships.flatMap((m) => {
       const first = firstSeenBy.get(m.userId);
       const joinedAt = first && first < m.createdAt ? first : m.createdAt;
+      const joinedDate = [
+        nowInChile(m.createdAt).date,
+        ...(first ? [attendanceDay(first)] : []),
+      ].sort()[0];
       const lastPresentAt = lastPresentBy.get(m.userId) ?? null;
       const contact = contactBy.get(m.userId);
       const rule = classifyFollowUp(
         {
           joinedAt,
+          joinedDate,
           lastPresentAt,
           presentLast14: recentBy.get(m.userId) ?? 0,
           lastContactAt: contact?.contactedAt ?? null,
           trackingSince,
+          closedDates,
         },
         now,
       );
@@ -151,6 +192,7 @@ export class FollowUpsService {
           daysSinceJoined: rule.daysSinceJoined,
           lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,
           daysSincePresent: rule.daysSincePresent,
+          effectiveDaysSincePresent: rule.effectiveDaysSincePresent,
           presentLast14: recentBy.get(m.userId) ?? 0,
           recentlyContacted: rule.recentlyContacted,
           lastContact: contact
@@ -188,7 +230,7 @@ export class FollowUpsService {
           byName(a, b),
       );
 
-    const next = nextClass(slots, now);
+    const next = nextCalendarClass(slots, changes, now);
     return {
       dojoName: dojo?.name ?? '',
       hasAttendance: trackingSince !== null,
