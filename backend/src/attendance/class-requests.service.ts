@@ -1,3 +1,4 @@
+import { eligibleOn } from '../school-records/continuity.rules';
 import {
   calendarChanges,
   isSessionSuspended,
@@ -81,6 +82,16 @@ export class ClassRequestsService {
       throw new BadRequestException(
         'Consulta una fecha de los próximos 60 días',
       );
+    if (!(await eligibleOn(this.prisma, dojoId, studentId, value))) {
+      await this.assertFamily(dojoId, studentId, actorId);
+      return {
+        date: value,
+        checkedAt: new Date().toISOString(),
+        items: [],
+        unavailableReason:
+          'El alumno está en pausa o con retiro confirmado para esta fecha.',
+      };
+    }
     const [slots, members, confirmed, waiting] = await Promise.all([
       this.prisma.classSlot.findMany({
         where: { dojoId, archivedAt: null, weekday: date.getUTCDay() || 7 },
@@ -236,6 +247,7 @@ export class ClassRequestsService {
       )
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
       if (dto.clientRequestId) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.clientRequestId}, 0))`;
         const receipt = await tx.classRequestSubmission.findUnique({
@@ -258,6 +270,17 @@ export class ClassRequestsService {
           });
         }
       }
+      if (!(await eligibleOn(tx, dojoId, studentId, dto.date)))
+        throw new ConflictException(
+          'El alumno está en pausa o con retiro confirmado para la fecha de ausencia.',
+        );
+      if (
+        dto.makeupDate &&
+        !(await eligibleOn(tx, dojoId, studentId, dto.makeupDate))
+      )
+        throw new ConflictException(
+          'La recuperación coincide con una pausa o retiro del alumno.',
+        );
       const key = JSON.stringify([dojoId, studentId, dto.date, slotId]);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
       if (slotId) {
@@ -396,6 +419,12 @@ export class ClassRequestsService {
       const wantsMakeup =
         dto.status === 'JUSTIFIED' && notice.makeupDate && notice.makeupSlotId;
       if (wantsMakeup) {
+        if (
+          !(await eligibleOn(tx, dojoId, notice.studentId, notice.makeupDate!))
+        )
+          throw new ConflictException(
+            'La recuperación coincide con una pausa o retiro del alumno.',
+          );
         if (notice.makeupDate!.toISOString().slice(0, 10) < nowInChile().date)
           throw new BadRequestException('La fecha de recuperación ya pasó');
         await this.slot(dojoId, notice.makeupSlotId!, notice.makeupDate!, tx);

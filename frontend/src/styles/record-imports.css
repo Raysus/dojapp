@@ -1,0 +1,12 @@
+.recordImport .fieldLabel { min-width: 0; }
+.recordImport .input { max-width: 100%; }
+.recordImport .recordImport-amount { display: block; margin-top: .25rem; }
+.recordImport-confirm { display: flex; align-items: flex-start; gap: .7rem; line-height: 1.6; }
+.recordImport-confirm input { flex: 0 0 auto; margin-top: .35rem; width: 1.15rem; height: 1.15rem; }
+.recordImport .recordImport-matches { display: grid; gap: 1rem; }
+.recordImport .recordImport-match { border: 1px solid var(--border); border-radius: var(--radius-sm, .7rem); padding: 1rem; min-width: 0; }
+.recordImport .recordImport-match p { overflow-wrap: anywhere; }
+.recordImport .recordImport-match .input { width: 100%; }
+.recordImport .dataTable p { margin: .35rem 0; max-width: 34rem; }
+.recordImport .dataTable caption { text-align: left; font-weight: 600; padding-bottom: .7rem; }
+@media (max-width: 540px) { .recordImport .actionBar > .button { width: 100%; } }

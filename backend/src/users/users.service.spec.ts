@@ -190,3 +190,75 @@ describe('UsersService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('personal agreement for supplemental school functions', () => {
+  const user = {
+    id: 'adult',
+    role: 'GUARDIAN',
+    birthDate: new Date('1980-01-01'),
+    accessMode: 'INDEPENDENT',
+    emailVerifiedAt: new Date(),
+  };
+  const db = {
+    user: { findUnique: jest.fn(), update: jest.fn() },
+    schoolFunctionGrant: { count: jest.fn() },
+  };
+  const service = new UsersService(
+    db as unknown as PrismaService,
+    {} as AuthService,
+    {} as PasswordTokensService,
+    {} as MailService,
+  );
+  beforeEach(() => {
+    jest.clearAllMocks();
+    db.user.findUnique.mockResolvedValue(user);
+    db.schoolFunctionGrant.count.mockResolvedValue(1);
+    db.user.update.mockResolvedValue({
+      processorAgreementVersion: '2026-09-30',
+      processorAgreementAcceptedAt: new Date(),
+    });
+  });
+  it('does not let an ordinary guardian sign a management agreement', async () => {
+    db.schoolFunctionGrant.count.mockResolvedValue(0);
+    await expect(
+      service.acceptProcessorAgreement('adult', '2026-09-30'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+  it('allows an assigned adult to sign personally without changing the primary role', async () => {
+    await expect(
+      service.acceptProcessorAgreement('adult', '2026-09-30'),
+    ).resolves.toMatchObject({ ok: true });
+    const call = db.user.update.mock.calls as unknown[][];
+    expect(call[0][0]).toEqual({
+      where: { id: 'adult' },
+      data: {
+        processorAgreementVersion: '2026-09-30',
+        processorAgreementAcceptedAt: matching.any(Date),
+      },
+      select: {
+        processorAgreementAcceptedAt: true,
+        processorAgreementVersion: true,
+      },
+    });
+    expect(db.schoolFunctionGrant.count).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({ userId: 'adult', revokedAt: null }),
+      }),
+    );
+  });
+  it.each([
+    { birthDate: new Date('2016-01-01') },
+    { emailVerifiedAt: null },
+    { accessMode: 'MANAGED' },
+  ])(
+    'rejects an ineligible account even when a grant exists: %j',
+    async (patch) => {
+      db.user.findUnique.mockResolvedValue({ ...user, ...patch });
+      await expect(
+        service.acceptProcessorAgreement('adult', '2026-09-30'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(db.user.update).not.toHaveBeenCalled();
+    },
+  );
+});

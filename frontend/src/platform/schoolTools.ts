@@ -40,6 +40,10 @@ export function getSchoolTools(dojoId: string, canManage: boolean): SchoolTool[]
   const base = `/dojos/${dojoId}`;
   const panel = professorDojoPath(dojoId);
   const definitions: Array<SchoolTool & { managerOnly?: boolean }> = [
+    { key: 'reportes', group: 'administracion', label: 'Reportes y continuidad', description: 'Exportar asistencia, revisar pausas y retiros confirmados.', to: `${base}/reportes`, aliases: 'informes excel csv faltas no asistentes desercion bajas vacaciones individuales' },
+    { key: 'funciones', group: 'administracion', label: 'Asignación de funciones', description: 'Asignar coordinación, auditoría y jueces por vigencia.', to: `${base}/funciones`, aliases: 'perfiles permisos usuarios roles tatami', managerOnly: true },
+    { key: 'historial', group: 'administracion', label: 'Importar historial', description: 'Revisar e incorporar asistencias y pagos anteriores.', to: `${base}/historial/importar`, aliases: 'excel csv planillas carga historica', managerOnly: true },
+    { key: 'banco', group: 'finanzas', label: 'Conciliación bancaria', description: 'Comparar una cartola con cobros pendientes y confirmar coincidencias.', to: `${base}/conciliacion-bancaria`, aliases: 'cartola banco transferencias csv excel conciliacion', managerOnly: true },
     { key: 'asistencia', group: 'ensenanza', label: 'Asistencia', description: 'Pasar lista y consultar las clases.', to: `${base}/attendance`, aliases: 'lista presentes ausentes registro' },
     { key: 'tatami', group: 'ensenanza', label: 'Modo tatami', description: 'Pasar lista en pantalla grande.', to: `${base}/attendance?tatami=1`, aliases: 'asistencia pantalla entrenamiento' },
     { key: 'horario', group: 'ensenanza', label: 'Horario y grupos', description: 'Organizar clases, vacaciones y recesos.', to: `${base}/horario`, aliases: 'calendario dias horas sesiones vacaciones recesos feriados' },

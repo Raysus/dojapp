@@ -26,7 +26,7 @@ export default defineConfig({
     serviceWorkers: 'allow',
   },
   projects: [
-    { name: 'chromium-real', testMatch: ['journeys.spec.ts', 'participation.spec.ts'], use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium-real', testMatch: ['journeys.spec.ts', 'participation.spec.ts', 'expansion.spec.ts'], use: { ...devices['Desktop Chrome'] } },
     { name: 'phone-web', testMatch: 'phone.spec.ts', use: { ...devices['Pixel 7'] } },
   ],
   webServer: [
@@ -36,7 +36,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:3309/health',
       timeout: 240_000,
       reuseExistingServer: false,
-      env: { DATABASE_URL: database },
+      env: { DATABASE_URL: database, TZ: 'America/Santiago' },
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     },
     {

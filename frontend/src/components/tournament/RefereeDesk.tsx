@@ -46,6 +46,7 @@ export default function RefereeDesk({
   aka,
   ao,
   onRefresh,
+  endpoint,
 }: {
   dojoId: string;
   tournamentId: string;
@@ -54,6 +55,7 @@ export default function RefereeDesk({
   aka: string;
   ao: string;
   onRefresh: () => void;
+  endpoint?: string;
 }) {
   const state = match.refereeState ?? {
     ...initial,
@@ -89,7 +91,7 @@ export default function RefereeDesk({
     const timer = window.setInterval(() => setRemaining(Math.max(0, ms - (current.runningSince ? performance.now() - at : 0))), 200);
     return () => clearInterval(timer);
   }, [match.refereeState, serverTime]);
-  const path = `/dojos/${dojoId}/tournaments/${tournamentId}/matches/${match.id}/desk`;
+  const path = endpoint ?? `/dojos/${dojoId}/tournaments/${tournamentId}/matches/${match.id}/desk`;
   async function send(payload: Action, retry?: typeof pending) {
     const version = retry?.version ?? match.refereeVersion ?? 0;
     const id = retry?.id ?? crypto.randomUUID();

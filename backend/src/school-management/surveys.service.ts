@@ -16,6 +16,11 @@ import {
   staffAccess,
   validDay,
 } from './continuity-access';
+import { queueSurveyNotices } from './survey-notifications.service';
+import {
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
 
 export type SurveyQuestion = {
   id: string;
@@ -28,6 +33,9 @@ export type SurveyDraftInput = {
   title: string;
   description?: string;
   closesOn?: string | null;
+  notifyOnPublish?: boolean;
+  reminderDaysBefore?: number | null;
+  noticeChannels?: string[];
   questions: {
     title: string;
     type: 'CHOICE' | 'TEXT';
@@ -53,6 +61,9 @@ type SurveyRow = {
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  notifyOnPublish: boolean;
+  reminderDaysBefore: number | null;
+  noticeChannels: string[];
 };
 const publicFields = {
   id: true,
@@ -66,6 +77,9 @@ const publicFields = {
   archivedAt: true,
   createdAt: true,
   updatedAt: true,
+  notifyOnPublish: true,
+  reminderDaysBefore: true,
+  noticeChannels: true,
 } satisfies Prisma.FamilySurveySelect;
 const MAX_RESPONSES = 5000;
 const PRIVACY_NOTE =
@@ -169,10 +183,36 @@ export class SurveysService {
       };
     });
     const closesOn = input.closesOn ? validDay(input.closesOn, true) : null;
+    const notifyOnPublish = input.notifyOnPublish ?? false;
+    const reminderDaysBefore = input.reminderDaysBefore ?? null;
+    const channels = input.noticeChannels ?? [];
+    if (
+      typeof notifyOnPublish !== 'boolean' ||
+      (reminderDaysBefore !== null &&
+        ![1, 2, 3, 7].includes(reminderDaysBefore)) ||
+      !Array.isArray(channels) ||
+      channels.some((channel) => !['EMAIL', 'PUSH'].includes(channel)) ||
+      new Set(channels).size !== channels.length
+    ) {
+      throw new BadRequestException(
+        'Revisa los canales y la anticipación de los avisos de la encuesta.',
+      );
+    }
+    if (reminderDaysBefore != null && !closesOn)
+      throw new BadRequestException(
+        'Define una fecha límite para activar el recordatorio.',
+      );
+    if ((notifyOnPublish || reminderDaysBefore != null) && !channels.length)
+      throw new BadRequestException(
+        'Selecciona al menos un canal para los avisos de la encuesta.',
+      );
     return {
       title,
       description,
       closesOn,
+      notifyOnPublish,
+      reminderDaysBefore,
+      noticeChannels: channels,
       questions: questions as unknown as Prisma.InputJsonValue,
     };
   }
@@ -196,11 +236,17 @@ export class SurveysService {
       select: { role: true },
     });
     if (ownMembership?.role === 'STUDENT') {
-      if (!guardianManaged(actor)) return true;
-      if (allowManagedRead) return false;
-      throw new ForbiddenException(
-        'Las encuestas corresponden al apoderado adulto de esta cuenta.',
-      );
+      const states = await loadContinuityEvents(tx, dojoId, [actorId]);
+      if (
+        studentStateOn(states.get(actorId) ?? [], nowInChile().date) !==
+        'WITHDRAWN'
+      ) {
+        if (!guardianManaged(actor)) return true;
+        if (allowManagedRead) return false;
+        throw new ForbiddenException(
+          'Las encuestas corresponden al apoderado adulto de esta cuenta.',
+        );
+      }
     }
     if (guardianManaged(actor))
       throw new ForbiddenException(
@@ -208,15 +254,28 @@ export class SurveysService {
       );
     // Lock family links and memberships against concurrent unlink/transfer.
     await tx.$queryRaw`SELECT g."id" FROM "GuardianLink" g JOIN "DojoMembership" m ON m."userId"=g."studentId" AND m."dojoId"=g."dojoId" WHERE g."guardianId"=${actorId} AND g."dojoId"=${dojoId} AND m."role"='STUDENT' ORDER BY g."id" FOR SHARE OF g,m`;
-    const link = await tx.guardianLink.findFirst({
+    const links = await tx.guardianLink.findMany({
       where: {
         guardianId: actorId,
         dojoId,
         student: { dojoMemberships: { some: { dojoId, role: 'STUDENT' } } },
       },
-      select: { id: true },
+      select: { id: true, studentId: true },
     });
-    if (!link)
+    const states = await loadContinuityEvents(
+      tx,
+      dojoId,
+      links.map((link) => link.studentId),
+    );
+    if (
+      !links.some(
+        (link) =>
+          studentStateOn(
+            states.get(link.studentId) ?? [],
+            nowInChile().date,
+          ) !== 'WITHDRAWN',
+      )
+    )
       throw new ForbiddenException(
         'Ya no tienes un alumno vinculado a esta escuela.',
       );
@@ -404,6 +463,8 @@ export class SurveysService {
             ? 'Encuesta cerrada.'
             : 'Encuesta archivada.',
       );
+      if (action === 'PUBLISH')
+        await queueSurveyNotices(tx, { ...updated, dojoId }, 'PUBLISHED');
       return this.summary(updated);
     });
   }
@@ -446,6 +507,28 @@ export class SurveysService {
         responseCount: responses.length,
         privacyNote: PRIVACY_NOTE,
         questions,
+      };
+    });
+  }
+  async noticeReport(dojoId: string, actorId: string, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await staffAccess(tx, dojoId, actorId, true);
+      const survey = await this.find(tx, dojoId, id);
+      const counts = await tx.surveyNoticeDispatch.groupBy({
+        where: { surveyId: id },
+        by: ['kind', 'channel', 'status'],
+        _count: { _all: true },
+      });
+      return {
+        notifyOnPublish: survey.notifyOnPublish,
+        reminderDaysBefore: survey.reminderDaysBefore,
+        noticeChannels: survey.noticeChannels,
+        counts: counts.map((row) => ({
+          kind: row.kind,
+          channel: row.channel,
+          status: row.status,
+          count: row._count._all,
+        })),
       };
     });
   }

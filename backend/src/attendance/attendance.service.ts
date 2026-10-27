@@ -15,6 +15,16 @@ import { DojoRole, Prisma } from '@prisma/client';
 import { schoolInactivity } from '../common/school-inactivity';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { calendarChanges } from '../school-operations/class-calendar';
+import {
+  attendanceDate,
+  attendanceCalendarKey,
+  isAttendanceCalendarDate,
+  ATTENDANCE_DAY_MS,
+} from './attendance-date';
+import {
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
 
 /** A student who came to this class within this window is shown as a regular of the class. */
 const REGULAR_WINDOW_DAYS = 60;
@@ -38,7 +48,7 @@ type AttendanceItem = {
   present: boolean;
   late?: boolean;
   note?: string | null;
-  date?: Date;
+  date?: Date | string;
   slotId?: string | null;
   expectedVersion?: number | null;
 };
@@ -108,7 +118,12 @@ export class AttendanceService {
               dojoId,
               studentId: item.userId,
               makeupSlotId: item.slotId!,
-              makeupDate: startOfDay(item.date ?? new Date()),
+              makeupDate: {
+                gte: attendanceDate(item.date),
+                lt: new Date(
+                  attendanceDate(item.date).getTime() + ATTENDANCE_DAY_MS,
+                ),
+              },
               makeupStatus: 'CONFIRMED',
             },
           });
@@ -143,11 +158,12 @@ export class AttendanceService {
             const key = {
               dojoId,
               userId: item.userId,
-              date: startOfDay(item.date ?? new Date()),
+              date: attendanceDate(item.date),
               slotId: item.slotId ?? '',
             };
             const where = { dojoId_userId_date_slotId: key };
-            const current = await tx.attendance.findUnique({ where });
+            const current = await this.findDayRecord(tx, key, item.date);
+            if (current?.date) key.date = current.date;
             const data = {
               present: Boolean(item.present || item.late),
               late: Boolean(item.late),
@@ -214,7 +230,7 @@ export class AttendanceService {
       );
       const saved = [] as Awaited<ReturnType<typeof tx.attendance.upsert>>[];
       for (const item of items) {
-        const day = startOfDay(item.date ?? new Date());
+        const day = attendanceDate(item.date);
         const slotId = item.slotId ?? '';
         const isLate = Boolean(item.late);
         const isPresent = item.present || isLate;
@@ -226,13 +242,18 @@ export class AttendanceService {
             slotId,
           },
         };
-        const previous = await tx.attendance.findUnique({ where });
+        const previous = await this.findDayRecord(
+          tx,
+          where.dojoId_userId_date_slotId,
+          item.date,
+        );
+        const storedDay = previous?.date ?? day;
         const updated = await tx.attendance.upsert({
           where: {
             dojoId_userId_date_slotId: {
               dojoId,
               userId: item.userId,
-              date: day,
+              date: storedDay,
               slotId,
             },
           },
@@ -251,7 +272,7 @@ export class AttendanceService {
             late: isLate,
             note: item.note ?? null,
             takenById,
-            date: day,
+            date: storedDay,
             slotId,
           },
         });
@@ -259,6 +280,28 @@ export class AttendanceService {
         saved.push(updated);
       }
       return saved;
+    });
+  }
+
+  private async findDayRecord(
+    tx: Prisma.TransactionClient,
+    key: { dojoId: string; userId: string; date: Date; slotId: string },
+    input?: Date | string,
+  ) {
+    const current = await tx.attendance.findUnique({
+      where: { dojoId_userId_date_slotId: key },
+    });
+    if (current || !isAttendanceCalendarDate(input)) return current;
+    // Keep existing timestamps and versions; no historical rows are rewritten.
+    return tx.attendance.findFirst({
+      where: {
+        ...key,
+        date: {
+          gte: key.date,
+          lt: new Date(key.date.getTime() + ATTENDANCE_DAY_MS),
+        },
+      },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -270,10 +313,24 @@ export class AttendanceService {
     // Recheck under the school lock: a recess published while a device syncs wins
     // according to transaction order, without deleting any saved attendance.
     await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
-    const dates = items
-      .map((item) => item.date?.toISOString().slice(0, 10) ?? nowInChile().date)
-      .sort();
+    const dates = items.map((item) => attendanceCalendarKey(item.date)).sort();
     if (!dates.length) return;
+    const continuity = await loadContinuityEvents(tx, dojoId, [
+      ...new Set(items.map((item) => item.userId)),
+    ]);
+    if (
+      items.some(
+        (item) =>
+          studentStateOn(
+            continuity.get(item.userId) ?? [],
+            attendanceCalendarKey(item.date),
+          ) !== 'ACTIVE',
+      )
+    ) {
+      throw new ConflictException(
+        'El alumno está en pausa o tiene un retiro confirmado para esa fecha. Revisa su continuidad antes de enviar la asistencia; el borrador se conserva.',
+      );
+    }
     const cancelled = (
       await calendarChanges(tx, [dojoId], dates[0], dates[dates.length - 1])
     ).filter((change) => change.status === 'CANCELLED');
@@ -282,7 +339,7 @@ export class AttendanceService {
         cancelled.some(
           (change) =>
             change.date.toISOString().slice(0, 10) ===
-              (item.date?.toISOString().slice(0, 10) ?? nowInChile().date) &&
+              attendanceCalendarKey(item.date) &&
             (!change.slotId || change.slotId === item.slotId),
         ),
       )
@@ -345,7 +402,10 @@ export class AttendanceService {
     await this.authz.assertInstructorInDojo(requestedById, dojoId);
     await this.assertSlotsInDojo(dojoId, [slotId]);
 
-    const day = startOfDay(date ? new Date(date) : new Date());
+    const day = attendanceDate(date);
+    const dayRange = isAttendanceCalendarDate(date)
+      ? { gte: day, lt: new Date(day.getTime() + ATTENDANCE_DAY_MS) }
+      : { gte: day, lte: endOfDay(day) };
 
     const [
       memberships,
@@ -374,7 +434,7 @@ export class AttendanceService {
         where: {
           dojoId,
           slotId,
-          date: { gte: startOfDay(day), lte: endOfDay(day) },
+          date: dayRange,
         },
         select: {
           userId: true,
@@ -402,7 +462,7 @@ export class AttendanceService {
               present: true,
               date: {
                 gte: subDays(day, REGULAR_WINDOW_DAYS),
-                lt: startOfDay(day),
+                lt: day,
               },
             },
           })
@@ -416,7 +476,7 @@ export class AttendanceService {
       this.prisma.absenceNotice.findMany({
         where: {
           dojoId,
-          date: day,
+          date: dayRange,
           slotId: slotId ? { in: ['', slotId] } : '',
           status: 'JUSTIFIED',
         },
@@ -426,7 +486,7 @@ export class AttendanceService {
         ? this.prisma.absenceNotice.findMany({
             where: {
               dojoId,
-              makeupDate: day,
+              makeupDate: dayRange,
               makeupSlotId: slotId,
               makeupStatus: 'CONFIRMED',
             },
@@ -435,6 +495,11 @@ export class AttendanceService {
         : Promise.resolve([]),
     ]);
 
+    const continuity = await loadContinuityEvents(
+      this.prisma,
+      dojoId,
+      memberships.map((member) => member.userId),
+    );
     const byUserId = new Map(records.map((r) => [r.userId, r]));
     const profileByUser = new Map(profiles.map((p) => [p.userId, p]));
     const regularIds = new Set(regulars.map((r) => r.userId));
@@ -448,6 +513,14 @@ export class AttendanceService {
     return Promise.all(
       memberships
         .filter((m) => !rosterIds || rosterIds.has(m.userId))
+        .filter(
+          (m) =>
+            byUserId.has(m.userId) ||
+            studentStateOn(
+              continuity.get(m.userId) ?? [],
+              date?.slice(0, 10) ?? nowInChile().date,
+            ) === 'ACTIVE',
+        )
         .map(async (m) => {
           const rec = byUserId.get(m.userId);
           const profile = profileByUser.get(m.userId);

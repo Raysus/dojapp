@@ -1,3 +1,6 @@
+import { SchoolRecordsModule } from './school-records/school-records.module';
+import { SchoolFunctionsModule } from './school-functions/school-functions.module';
+import { RecordImportsModule } from './record-imports/record-imports.module';
 import { SchoolManagementModule } from './school-management/school-management.module';
 import { StudentDevelopmentModule } from './student-development/student-development.module';
 import { SchoolOperationsModule } from './school-operations/school-operations.module';
@@ -106,6 +109,9 @@ const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
     EnrollmentModule,
     FamilyOperationsModule,
     SchoolOperationsModule,
+    SchoolRecordsModule,
+    SchoolFunctionsModule,
+    RecordImportsModule,
     SchoolManagementModule,
     StudentDevelopmentModule,
   ],

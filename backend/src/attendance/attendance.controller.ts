@@ -61,7 +61,7 @@ export class AttendanceController {
         present: item.present,
         late: item.late,
         note: item.note,
-        date: item.date ? new Date(item.date) : undefined,
+        date: item.date,
         slotId: item.slotId ?? '',
       })),
     });

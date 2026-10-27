@@ -1,4 +1,9 @@
 import {
+  eligibleOn,
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -146,6 +151,11 @@ export class ClassParticipationService
     selection: SessionSelectionDto,
     slot: { rosterConfigured: boolean; studentIds: string[] },
   ) {
+    if (!(await eligibleOn(db, dojoId, studentId, selection.date))) {
+      throw new ConflictException(
+        'El alumno está en pausa o tiene un retiro confirmado para esta fecha.',
+      );
+    }
     const absent = await db.absenceNotice.findFirst({
       where: {
         dojoId,
@@ -207,6 +217,9 @@ export class ClassParticipationService
         },
       }),
     ]);
+    const continuity = await loadContinuityEvents(this.prisma, dojoId, [
+      studentId,
+    ]);
     const sessions: Array<{
       slotId: string;
       date: string;
@@ -223,6 +236,8 @@ export class ClassParticipationService
     for (let day = 0; day < 14; day++) {
       const date = new Date(classDate(today).getTime() + day * 86400000),
         key = date.toISOString().slice(0, 10);
+      if (studentStateOn(continuity.get(studentId) ?? [], key) !== 'ACTIVE')
+        continue;
       for (const slot of slots.filter(
         (s) => s.weekday === (date.getUTCDay() || 7),
       )) {

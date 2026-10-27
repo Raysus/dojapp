@@ -21,6 +21,7 @@ describe('MetricsService', () => {
     attendance: { groupBy: jest.fn(), findMany: jest.fn() },
     examCall: { findMany: jest.fn() },
     classException: { findMany: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn() },
   };
   const authz = { assertInstructorInDojo: jest.fn() };
@@ -45,6 +46,7 @@ describe('MetricsService', () => {
     service = module.get<MetricsService>(MetricsService);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
   });
 
   afterEach(() => jest.useRealTimers());

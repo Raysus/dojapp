@@ -21,6 +21,6 @@ import { TournamentsService } from './tournaments.service';
     TournamentScreenController,
   ],
   providers: [TournamentsService, TournamentDeskService],
-  exports: [TournamentsService],
+  exports: [TournamentsService, TournamentDeskService],
 })
 export class TournamentsModule {}

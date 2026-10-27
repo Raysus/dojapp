@@ -11,8 +11,10 @@ import {
 export default function FamilyPaymentManager({
   dojoId,
   agreements,
+  paymentsOnly = false,
 }: {
   dojoId: string;
+  paymentsOnly?: boolean;
   agreements: Array<{ id: string; name: string }>;
 }) {
   const [allowed, setAllowed] = useState(false),
@@ -155,7 +157,7 @@ export default function FamilyPaymentManager({
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary>Pagos y descuentos por familia</summary>
+      <summary>{paymentsOnly ? "Registrar un pago recibido" : "Pagos y descuentos por familia"}</summary>
       <div className="stack">
         <p>
           Registra una transferencia o pago en efectivo para varios hijos,
@@ -183,7 +185,7 @@ export default function FamilyPaymentManager({
           <>
             <strong>Saldo familiar: {money(data.balance)}</strong>
             <fieldset disabled={busy}>
-              <label>
+              {!paymentsOnly ? <label>
                 Tipo
                 <select
                   className="input"
@@ -195,7 +197,7 @@ export default function FamilyPaymentManager({
                     Descuento sobre cobros actuales
                   </option>
                 </select>
-              </label>
+              </label> : null}
               {kind === "PAYMENT" ? (
                 <label>
                   Medio
@@ -264,7 +266,7 @@ export default function FamilyPaymentManager({
                 Registrar {kind === "PAYMENT" ? "pago" : "descuento"}
               </button>
             </fieldset>
-            <details>
+            {!paymentsOnly ? <details>
               <summary>Convenio familiar para mensualidades futuras</summary>
               <p>
                 Aplica el mismo convenio a los hijos de este responsable. Los
@@ -292,7 +294,7 @@ export default function FamilyPaymentManager({
               >
                 Aplicar a la familia
               </button>
-            </details>
+            </details> : null}
           </>
         ) : null}
       </div>

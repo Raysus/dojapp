@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+import { assertJudgeAccess } from '../school-functions/function-access';
 import {
   BadRequestException,
   ConflictException,
@@ -56,6 +58,36 @@ export class TournamentDeskService {
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
   ) {}
+  private async delegated(
+    dojoId: string,
+    tournamentId: string,
+    matchId: string,
+    actorId: string,
+  ) {
+    try {
+      await this.authz.assertInstructorInDojo(actorId, dojoId);
+      return false;
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      const match = await this.prisma.tournamentMatch.findFirst({
+        where: {
+          id: matchId,
+          category: { tournamentId, tournament: { dojoId, hosted: true } },
+        },
+        select: { tatami: true },
+      });
+      if (!match)
+        throw new ForbiddenException('No tienes acceso a este combate.');
+      await assertJudgeAccess(
+        this.prisma,
+        dojoId,
+        actorId,
+        tournamentId,
+        match.tatami,
+      );
+      return true;
+    }
+  }
   async action(
     dojoId: string,
     tournamentId: string,
@@ -63,7 +95,12 @@ export class TournamentDeskService {
     actorId: string,
     dto: DeskActionDto,
   ) {
-    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    const delegated = await this.delegated(
+      dojoId,
+      tournamentId,
+      matchId,
+      actorId,
+    );
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Tournament" WHERE "id" = ${tournamentId} AND "dojoId" = ${dojoId} FOR UPDATE`;
       const tournament = await tx.tournament.findFirst({
@@ -90,6 +127,17 @@ export class TournamentDeskService {
         include: { category: { select: { discipline: true } } },
       });
       if (!match) throw new NotFoundException('Combate no encontrado');
+      if (delegated) {
+        await tx.$queryRaw`SELECT "id" FROM "SchoolFunctionGrant" WHERE "dojoId"=${dojoId} AND "userId"=${actorId} FOR SHARE`;
+        await assertJudgeAccess(
+          tx,
+          dojoId,
+          actorId,
+          tournamentId,
+          match.tatami,
+        );
+      }
+
       if (match.category.discipline !== 'KUMITE')
         throw new BadRequestException(
           'El marcador de puntos y advertencias está disponible para kumite. Registra los resultados de kata desde su llave.',
@@ -248,7 +296,7 @@ export class TournamentDeskService {
     matchId: string,
     actorId: string,
   ) {
-    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    await this.delegated(dojoId, tournamentId, matchId, actorId);
     const match = await this.prisma.tournamentMatch.findFirst({
       where: {
         id: matchId,

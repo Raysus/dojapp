@@ -66,6 +66,7 @@ describe('PushService', () => {
     dojoEvent: { findMany: jest.fn() },
     classSlot: { findMany: jest.fn() },
     classException: { findMany: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     absenceNotice: { findMany: jest.fn() },
     dojoMembership: { findMany: jest.fn() },
@@ -78,6 +79,7 @@ describe('PushService', () => {
     prisma.classSlot.findMany.mockResolvedValue([]);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
     prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.absenceNotice.findMany.mockResolvedValue([]);
     process.env.VAPID_PUBLIC_KEY = keys.publicKey;

@@ -1,9 +1,13 @@
+import { assertJudgeAccess } from '../school-functions/function-access';
+import { JudgeResultDto } from '../school-functions/school-functions.dto';
+import { createHash } from 'node:crypto';
 import { randomUUID } from 'crypto';
 import { remainingTime, RefereeState } from './tournament-desk.service';
 import { assertParticipation } from '../authorization/student-access';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -430,6 +434,39 @@ export class TournamentsService {
     dto: MatchResultDto,
   ) {
     await this.authz.assertInstructorInDojo(requesterId, dojoId);
+    await this.applyMatchResult(dojoId, id, matchId, requesterId, dto);
+    return this.readDetail(dojoId, id);
+  }
+  async setDelegatedResult(
+    dojoId: string,
+    id: string,
+    matchId: string,
+    requesterId: string,
+    body: JudgeResultDto,
+  ) {
+    if (body.note.trim().length < 3)
+      throw new BadRequestException('Indica el fundamento del resultado.');
+    await this.applyMatchResult(
+      dojoId,
+      id,
+      matchId,
+      requesterId,
+      {
+        winnerEntryId: body.winnerEntryId,
+        expectedRefereeVersion: body.expectedVersion,
+      },
+      body,
+    );
+    return { received: true };
+  }
+  private async applyMatchResult(
+    dojoId: string,
+    id: string,
+    matchId: string,
+    requesterId: string,
+    dto: MatchResultDto,
+    delegate?: JudgeResultDto,
+  ) {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Tournament" WHERE "id" = ${id} AND "dojoId" = ${dojoId} FOR UPDATE`;
       const match = await tx.tournamentMatch.findFirst({
@@ -439,6 +476,55 @@ export class TournamentsService {
         },
       });
       if (!match) throw new NotFoundException('Combate no encontrado');
+      if (delegate) {
+        if (
+          !(await tx.tournament.findFirst({
+            where: { id, dojoId, hosted: true },
+            select: { id: true },
+          }))
+        )
+          throw new ForbiddenException(
+            'El torneo ya no está habilitado para arbitraje delegado.',
+          );
+        await tx.$queryRaw`SELECT "id" FROM "SchoolFunctionGrant" WHERE "dojoId"=${dojoId} AND "userId"=${requesterId} FOR SHARE`;
+        await assertJudgeAccess(tx, dojoId, requesterId, id, match.tatami);
+        const receipt = await tx.tournamentDeskEvent.findUnique({
+          where: { requestId: delegate.requestId },
+        });
+        const payloadHash = createHash('sha256')
+          .update(
+            JSON.stringify({
+              winnerEntryId: delegate.winnerEntryId,
+              note: delegate.note.trim(),
+              expectedVersion: delegate.expectedVersion,
+            }),
+          )
+          .digest('hex');
+        if (receipt) {
+          if (
+            receipt.actorId !== requesterId ||
+            receipt.matchId !== matchId ||
+            (receipt.action as { payloadHash?: string }).payloadHash !==
+              payloadHash
+          )
+            throw new ConflictException(
+              'El envío corresponde a otro resultado.',
+            );
+          return;
+        }
+        if (
+          match.refereeVersion !== delegate.expectedVersion ||
+          match.winnerEntryId
+        )
+          throw new ConflictException(
+            'El combate cambió o ya tiene un resultado. Actualiza la mesa.',
+          );
+        if (match.operationStatus !== 'IN_PROGRESS')
+          throw new BadRequestException(
+            'El organizador debe iniciar el combate antes de confirmar el resultado.',
+          );
+      }
+
       if (
         match.refereeState &&
         dto.expectedRefereeVersion !== match.refereeVersion
@@ -594,8 +680,31 @@ export class TournamentsService {
         }
       }
       if (ops.length) await Promise.all(ops);
+      if (delegate) {
+        const payloadHash = createHash('sha256')
+          .update(
+            JSON.stringify({
+              winnerEntryId: delegate.winnerEntryId,
+              note: delegate.note.trim(),
+              expectedVersion: delegate.expectedVersion,
+            }),
+          )
+          .digest('hex');
+        await tx.tournamentDeskEvent.create({
+          data: {
+            matchId,
+            actorId: requesterId,
+            requestId: delegate.requestId,
+            action: {
+              action: 'DELEGATED_RESULT',
+              payloadHash,
+              note: delegate.note.trim(),
+              winnerEntryId: delegate.winnerEntryId,
+            },
+          },
+        });
+      }
     });
-    return this.readDetail(dojoId, id);
   }
 
   async studentResults(dojoId: string, studentId: string, requesterId: string) {

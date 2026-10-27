@@ -6,6 +6,7 @@ import { emptyContentForm } from './professor/ContentFormState';
 import StudentFormSheet from './professor/StudentFormSheet';
 import { emptyStudentForm } from './professor/StudentFormState';
 import SchoolAnnouncements from './SchoolAnnouncements';
+import QuickRecordsCard from './QuickRecordsCard';
 import MonthlyOverview from './MonthlyOverview';
 import ClassPreparation from './ClassPreparation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -732,6 +733,7 @@ export default function ProfessorDashboard() {
         <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
         {schoolAlerts}
       </div>
+      <QuickRecordsCard key={`quick-records-${selectedDojo}`} dojoId={selectedDojo} canManage={leadsSchool} />
       <SchoolAnnouncements key={selectedDojo} dojoId={selectedDojo} manage={leadsSchool} />
       {upcomingEvents.length ? <section className="stack" style={{ gap: 10 }}>
         <SectionTitle action={<Link to={sectionPath(selectedDojo, 'eventos')}>Ver actividades</Link>}>Próximas actividades</SectionTitle>

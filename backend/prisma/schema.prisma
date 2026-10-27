@@ -255,6 +255,14 @@ model User {
   guardianLinksMade        GuardianLink[]            @relation("GuardianLinkBy")
   lessonPlans              LessonPlan[]
   classClosures            ClassClosure[]
+
+  quickRecords            SchoolQuickRecord[]       @relation("QuickStudent")
+  quickActions            SchoolQuickRecord[]       @relation("QuickActor")
+  schoolFunctions         SchoolFunctionGrant[]     @relation("SchoolFunctionUser")
+  assignedSchoolFunctions SchoolFunctionGrant[]     @relation("SchoolFunctionAuthor")
+  surveyNoticeDispatches  SurveyNoticeDispatch[]
+  continuityRecords       StudentContinuityRecord[] @relation("ContinuityStudent")
+  continuityActions       StudentContinuityEvent[]  @relation("ContinuityActor")
 }
 
 model RefreshToken {
@@ -494,6 +502,12 @@ model Dojo {
   pageInstagram String?
   trialOpen     Boolean        @default(true)
   trialRequests TrialRequest[]
+
+  recordImportBatches RecordImportBatch[]
+  quickRecords             SchoolQuickRecord[]
+  schoolFunctions          SchoolFunctionGrant[]
+  theoryQuestionBank       ExamTheoryQuestionBank[]
+  studentContinuityRecords StudentContinuityRecord[]
 }
 
 model EnrollmentRequest {
@@ -570,6 +584,8 @@ model Grade {
 
   @@unique([styleId, order])
   @@unique([styleId, name])
+
+  theoryQuestionBank ExamTheoryQuestionBank[]
 }
 
 /// Per school: what it takes to reach this grade, and how many stripes the grade has.
@@ -1362,6 +1378,8 @@ model Tournament {
   entries    TournamentEntry[]
 
   @@index([dojoId, date])
+
+  functionGrants  SchoolFunctionGrant[]
 }
 
 model TournamentCategory {
@@ -2309,6 +2327,11 @@ model FamilySurvey {
   createdBy User? @relation("FamilySurveyCreator", fields: [createdById], references: [id], onDelete: SetNull)
   responses FamilySurveyResponse[]
   @@index([dojoId, status, createdAt])
+
+  notifyOnPublish    Boolean                @default(false)
+  reminderDaysBefore Int?
+  noticeChannels     String[]               @default([])
+  noticeDispatches   SurveyNoticeDispatch[]
 }
 
 model FamilySurveyResponse {
@@ -2380,4 +2403,168 @@ model PushDiagnostic {
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  @@index([userId,createdAt])
  @@index([createdAt])
+}
+
+
+enum SchoolFunctionKind {
+  COORDINATOR
+  AUDITOR
+  TOURNAMENT_JUDGE
+}
+
+model SchoolFunctionGrant {
+  id           String             @id @default(uuid())
+  dojoId       String
+  userId       String
+  kind         SchoolFunctionKind
+  scopeKey     String             @default("")
+  tournamentId String?
+  tatami       String?
+  startDate    DateTime           @db.Date
+  endDate      DateTime?          @db.Date
+  revokedAt    DateTime?
+  version      String             @default(uuid()) @db.Uuid
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  dojo         Dojo               @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  user         User               @relation("SchoolFunctionUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy    User?              @relation("SchoolFunctionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  tournament   Tournament?        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([dojoId, userId, kind, scopeKey])
+  @@index([userId, revokedAt, startDate, endDate])
+  @@index([dojoId, kind, revokedAt])
+}
+
+model SurveyNoticeDispatch {
+  id            String       @id @default(uuid())
+  surveyId      String
+  userId        String
+  kind          String
+  channel       String
+  status        String       @default("PENDING")
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  claimedAt     DateTime?
+  sentAt        DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  survey        FamilySurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, userId, kind, channel])
+  @@index([status, nextAttemptAt])
+}
+
+model ExamTheoryQuestionBank {
+  id           String    @id @default(uuid())
+  dojoId       String
+  gradeId      String?
+  text         String
+  options      Json
+  correctIndex Int
+  version      String    @default(uuid()) @db.Uuid
+  archivedAt   DateTime?
+  createdById  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  dojo         Dojo      @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  grade        Grade?    @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+
+  @@index([dojoId, gradeId, archivedAt])
+}
+
+enum StudentContinuityKind {
+  PAUSE
+  WITHDRAWAL
+  RETURN
+}
+
+model StudentContinuityRecord {
+  id        String                   @id @default(uuid())
+  dojoId    String
+  studentId String
+  version   String                   @default(uuid()) @db.Uuid
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+  dojo      Dojo                     @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student   User                     @relation("ContinuityStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  events    StudentContinuityEvent[]
+
+  @@unique([dojoId, studentId])
+  @@index([dojoId])
+}
+
+model StudentContinuityEvent {
+  id            String                  @id @default(uuid())
+  recordId      String
+  kind          StudentContinuityKind
+  sequence      Int
+  startDate     DateTime                @db.Date
+  endDate       DateTime?               @db.Date
+  reason        String
+  requestId     String                  @unique @db.Uuid
+  payloadHash   String
+  cancelledFrom DateTime?               @db.Date
+  createdById   String?
+  createdAt     DateTime                @default(now())
+  record        StudentContinuityRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdBy     User?                   @relation("ContinuityActor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([recordId, sequence])
+  @@index([recordId, startDate, createdAt])
+}
+
+enum RecordImportKind {
+  HISTORY_ATTENDANCE
+  HISTORY_PAYMENT
+  BANK
+}
+
+model RecordImportBatch {
+  id          String            @id @default(uuid())
+  dojoId      String
+  actorId     String
+  kind        RecordImportKind
+  fingerprint String
+  createdAt   DateTime          @default(now())
+  rows        RecordImportRow[]
+  dojo        Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+
+  @@unique([dojoId, kind, fingerprint])
+  @@index([dojoId, createdAt])
+}
+
+model RecordImportRow {
+  id          String            @id @default(uuid())
+  batchId     String
+  batch       RecordImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  dojoId      String
+  kind        RecordImportKind
+  fingerprint String
+  line        Int
+  payloadHash String
+  targetId    String
+
+  @@unique([dojoId, kind, fingerprint])
+  @@index([batchId])
+}
+
+model SchoolQuickRecord {
+  id          String   @id @db.Uuid
+  dojoId      String
+  studentId   String
+  actorId     String?
+  kind        String
+  date        DateTime @db.Date
+  slotId      String   @default("")
+  note        String
+  payloadHash String
+  createdAt   DateTime @default(now())
+  dojo        Dojo     @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student     User     @relation("QuickStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  actor       User?    @relation("QuickActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([dojoId, studentId, createdAt])
 }

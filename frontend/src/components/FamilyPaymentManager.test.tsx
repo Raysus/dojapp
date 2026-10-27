@@ -69,6 +69,16 @@ describe('manual family payments in the frontend', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
   afterEach(() => vi.restoreAllMocks());
+  it('keeps quick payment registration separate from discounts and future agreements', async () => {
+    render(<FamilyPaymentManager dojoId="school" agreements={[]} paymentsOnly />);
+    await userEvent.click(await screen.findByText('Registrar un pago recibido'));
+    await userEvent.selectOptions(await screen.findByLabelText('Responsable de pagos'), 'guardian');
+    await screen.findByLabelText('Monto para Ana, Octubre');
+    expect(screen.queryByLabelText('Tipo')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Convenio familiar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name:'Registrar pago'})).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+  });
   it('reserves the manager for professors of the selected school', async () => {
     vi.mocked(getMyDojos).mockResolvedValue([{ id: 'school', myRole: 'INSTRUCTOR' }]);
     render(<FamilyPaymentManager dojoId="school" agreements={agreements} />);

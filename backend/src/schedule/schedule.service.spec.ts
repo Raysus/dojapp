@@ -23,6 +23,7 @@ describe('ScheduleService', () => {
       count: jest.fn(),
     },
     classException: { findMany: jest.fn(), findFirst: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     enrollmentRequest: {
       count: jest.fn(),
@@ -60,6 +61,7 @@ describe('ScheduleService', () => {
     prisma.enrollmentRequest.groupBy.mockResolvedValue([]);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
     prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.classException.findFirst.mockResolvedValue(null);
     prisma.$transaction.mockImplementation(

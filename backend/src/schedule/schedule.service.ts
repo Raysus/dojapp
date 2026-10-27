@@ -1,4 +1,8 @@
 import {
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
+import {
   calendarChanges,
   nextCalendarClass,
 } from '../school-operations/class-calendar';
@@ -111,6 +115,19 @@ export class ScheduleService {
       },
       select: { dojoId: true, makeupSlotId: true, makeupDate: true },
     });
+    const continuity = new Map(
+      await Promise.all(
+        memberships.map(
+          async ({ dojo }) =>
+            [
+              dojo.id,
+              (await loadContinuityEvents(this.prisma, dojo.id, [userId])).get(
+                userId,
+              ) ?? [],
+            ] as const,
+        ),
+      ),
+    );
     return memberships
       .map(({ dojo }) => {
         const slots = rows
@@ -128,13 +145,14 @@ export class ScheduleService {
           changes,
           new Date(),
           (slot, date) =>
-            assigned.has(slot.id) ||
-            bookings.some(
-              (b) =>
-                b.dojoId === dojo.id &&
-                b.makeupSlotId === slot.id &&
-                b.makeupDate?.toISOString().slice(0, 10) === date,
-            ),
+            studentStateOn(continuity.get(dojo.id) ?? [], date) === 'ACTIVE' &&
+            (assigned.has(slot.id) ||
+              bookings.some(
+                (b) =>
+                  b.dojoId === dojo.id &&
+                  b.makeupSlotId === slot.id &&
+                  b.makeupDate?.toISOString().slice(0, 10) === date,
+              )),
         );
         return {
           dojoId: dojo.id,
@@ -190,6 +208,7 @@ export class ScheduleService {
   ) {
     await this.assertStaff(userId, dojoId);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
       await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${slotId} AND "dojoId" = ${dojoId} FOR UPDATE`;
       const existing = await tx.classSlot.findFirst({
         where: { id: slotId, dojoId, archivedAt: null },

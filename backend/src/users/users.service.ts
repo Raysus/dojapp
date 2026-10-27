@@ -1,3 +1,7 @@
+import {
+  activeFunctionWhere,
+  assertFunctionAccount,
+} from '../school-functions/function-access';
 import { guardianManaged } from '../authorization/student-access';
 import {
   BadRequestException,
@@ -201,9 +205,14 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException('Usuario no encontrado');
     if (user.role !== UserRole.PROFESSOR && user.role !== UserRole.ADMIN) {
-      throw new BadRequestException(
-        'Solo profesores, instructores o administradores firman este acuerdo',
-      );
+      const functions = await this.prisma.schoolFunctionGrant.count({
+        where: activeFunctionWhere(userId),
+      });
+      if (!functions)
+        throw new BadRequestException(
+          'No tienes una función de gestión vigente para firmar este acuerdo.',
+        );
+      await assertFunctionAccount(this.prisma, userId, false);
     }
 
     const updated = await this.prisma.user.update({
@@ -415,6 +424,45 @@ export class UsersService {
             expiresAt: true,
             revokedAt: true,
           },
+        },
+        schoolFunctions: {
+          select: {
+            dojoId: true,
+            kind: true,
+            tournamentId: true,
+            tatami: true,
+            startDate: true,
+            endDate: true,
+            revokedAt: true,
+            createdAt: true,
+          },
+        },
+        surveyNoticeDispatches: {
+          select: {
+            surveyId: true,
+            kind: true,
+            channel: true,
+            status: true,
+            createdAt: true,
+            sentAt: true,
+          },
+        },
+        continuityRecords: {
+          select: {
+            dojoId: true,
+            events: {
+              select: {
+                kind: true,
+                startDate: true,
+                endDate: true,
+                cancelledFrom: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+        quickRecords: {
+          select: { dojoId: true, kind: true, date: true, createdAt: true },
         },
         announcementPreferences: true,
         announcementDispatches: {
@@ -677,6 +725,10 @@ export class UsersService {
         ...profileOf(user),
         profilePhoto: user.avatar ? { updatedAt: user.avatar.updatedAt } : null,
       },
+      schoolFunctions: user.schoolFunctions ?? [],
+      surveyNoticeDispatches: user.surveyNoticeDispatches ?? [],
+      studentContinuity: user.continuityRecords ?? [],
+      schoolQuickRecordMetadata: user.quickRecords ?? [],
       memberships: user.dojoMemberships,
       grades: user.studentGrades,
       instructorCredential: user.instructorCredential,
