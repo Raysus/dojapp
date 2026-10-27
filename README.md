@@ -8,6 +8,9 @@ equipo, desarrollar, comprobar cambios, fusionar PR, desplegar, mantener respald
 y recuperar el servicio sin depender del chat. Incluye accesos que debes conservar,
 Android/iOS, monitoreo y resolución de incidentes.
 
+Para bloqueos al instalar, consulta la [guía de distribución móvil](docs/MOBILE_DISTRIBUTION.md):
+Play Protect, Samsung, firma de producción, migración de la APK de pruebas y opciones para iPhone.
+
 ## Desarrollo local
 
 Requisitos: Node.js 24.9 o posterior de la rama 24 LTS (ver `.nvmrc`), npm y Docker Compose. Ejecuta `nvm use` si usas nvm. Instala las dependencias con los

@@ -10,16 +10,16 @@ export default function AppUpdateBar() {
       <div className="appUpdateBar" role="status">
         <p>
           Hay una versión nueva ({update.version}).
-          {update.notes ? ` ${update.notes}` : ''} Instálala encima: tu cuenta sigue.
+          {update.notes ? ` ${update.notes}` : ''} Si Android rechaza la actualización, conserva la app y
+          consulta la guía de instalación antes de desinstalar: podrías tener borradores sin enviar.
         </p>
+        <a className="button secondary" href="/instalar">
+          Guía de instalación
+        </a>
         <button className="button secondary" type="button" onClick={mobile.dismissShellUpdate}>
           Después
         </button>
-        <button
-          className="button"
-          type="button"
-          onClick={() => void openAndroidPackage(update.apkUrl)}
-        >
+        <button className="button" type="button" onClick={() => void openAndroidPackage(update.apkUrl)}>
           Actualizar
         </button>
       </div>

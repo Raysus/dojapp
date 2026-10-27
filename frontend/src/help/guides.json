@@ -424,7 +424,7 @@
       {
         "title": "iPhone",
         "steps": [
-          "Abre dojirapp.cl en Safari (tiene que ser Safari).",
+          "Abre dojirapp.cl en Safari para seguir estos pasos.",
           "Toca Compartir.",
           "Toca «Agregar a inicio».",
           "Entra desde el ícono."
@@ -432,11 +432,11 @@
       },
       {
         "title": "Android",
-        "text": "Abre dojirapp.cl/instalar en el teléfono y sigue los pasos: según el caso, descargas la app o la instalas desde el menú de Chrome con «Instalar aplicación»."
+        "text": "Abre dojirapp.cl/instalar en el teléfono. Recomendamos la app web: en Chrome, abre el menú y elige «Instalar aplicación» o «Agregar a pantalla principal». Si Play Protect o Samsung bloquean una APK, conserva las protecciones y utiliza la app web. Comunica el texto del aviso a soporte."
       },
       {
         "title": "Avisos",
-        "text": "Para recibir avisos de clases, exámenes y mensualidades, entra a «Cuenta» y selecciona «Activar avisos». Las mejoras de las pantallas se cargan automáticamente. Si una versión de Android requiere instalación, recibirás un aviso al abrir la app."
+        "text": "Para recibir avisos de clases, exámenes y mensualidades, entra a «Cuenta» y selecciona «Activar avisos». Las mejoras de las pantallas se cargan automáticamente. Si una versión de Android requiere instalación, recibirás un aviso al abrir la app. Si Android rechaza una actualización, consulta soporte antes de desinstalar para conservar los borradores sin enviar."
       }
     ]
   }
