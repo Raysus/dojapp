@@ -338,4 +338,51 @@ describe('school operations access and confirmation UI', () => {
     );
     expect(window.confirm).toHaveBeenCalled();
   });
+  it('uses kata winner confirmation without the kumite scoreboard', async () => {
+    vi.mocked(functions.getJudgeBoard).mockResolvedValue({
+      id: 'tournament',
+      title: 'Kata QA',
+      date: '2026-10-27',
+      serverTime: '2026-10-27T12:00:00Z',
+      entries: [
+        { id: 'a', name: 'Aka Kata', screenNumber: 1 },
+        { id: 'b', name: 'Ao Kata', screenNumber: 2 },
+      ],
+      categories: [
+        {
+          id: 'category',
+          name: 'Kata',
+          discipline: 'KATA',
+          matches: [
+            {
+              id: 'match',
+              round: 1,
+              slot: 1,
+              akaEntryId: 'a',
+              aoEntryId: 'b',
+              winnerEntryId: null,
+              akaScore: null,
+              aoScore: null,
+              operationStatus: 'IN_PROGRESS',
+              refereeVersion: 0,
+            },
+          ],
+        },
+      ],
+    });
+    wrap(
+      <JudgeWorkspacePage />,
+      '/funciones/escuelas/dojo/torneos/tournament',
+      '/funciones/escuelas/:dojoId/torneos/:tournamentId',
+    );
+    await screen.findByRole('option', { name: /Aka Kata/ });
+    fireEvent.change(screen.getByLabelText('Categoría y combate'), {
+      target: { value: 'match' },
+    });
+    await screen.findByText(
+      'Confirma el ganador de kata conforme al reglamento de esta categoría.',
+    );
+    expect(screen.queryByText(/^Mesa:/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Ganador')).toBeInTheDocument();
+  });
 });

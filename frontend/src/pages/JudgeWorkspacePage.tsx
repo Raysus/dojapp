@@ -41,6 +41,9 @@ export default function JudgeWorkspacePage() {
       live = false;
     };
   }, [dojoId, tournamentId, retry, online]);
+  const discipline = data?.categories.find((category) =>
+    category.matches.some((match) => match.id === selected),
+  )?.discipline;
   const match = data?.categories
       .flatMap((row) => row.matches)
       .find((row) => row.id === selected),
@@ -119,19 +122,26 @@ export default function JudgeWorkspacePage() {
               !match.winnerEntryId &&
               match.operationStatus === 'IN_PROGRESS' ? (
                 <>
-                  <RefereeDesk
-                    key={match.id}
-                    dojoId={dojoId}
-                    tournamentId={tournamentId}
-                    match={match}
-                    serverTime={data.serverTime}
-                    aka={name(match.akaEntryId)}
-                    ao={name(match.aoEntryId)}
-                    endpoint={`${judgePath(dojoId, tournamentId)}/matches/${match.id}/desk`}
-                    onRefresh={() => setRetry((n) => n + 1)}
-                  />
+                  {discipline === 'KUMITE' ? (
+                    <RefereeDesk
+                      key={'desk-' + match.id}
+                      dojoId={dojoId}
+                      tournamentId={tournamentId}
+                      match={match}
+                      serverTime={data.serverTime}
+                      aka={name(match.akaEntryId)}
+                      ao={name(match.aoEntryId)}
+                      endpoint={`${judgePath(dojoId, tournamentId)}/matches/${match.id}/desk`}
+                      onRefresh={() => setRetry((n) => n + 1)}
+                    />
+                  ) : (
+                    <p className="card">
+                      Confirma el ganador de kata conforme al reglamento de esta
+                      categoría.
+                    </p>
+                  )}
                   <JudgeResultForm
-                    key={match.id}
+                    key={'result-' + match.id}
                     dojoId={dojoId}
                     tournamentId={tournamentId}
                     match={match}
