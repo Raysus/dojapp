@@ -17,7 +17,7 @@ const BENEFITS = [
 ]
 const QUESTIONS = [
   { q: '¿Puedo empezar gratis?', a: 'Sí. Puedes crear tu escuela con el plan Hajime. Revisa en los planes el cupo de alumnos y elige otro cuando lo necesites.' },
-  { q: '¿Ya tengo mis alumnos en Excel?', a: 'Puedes importar sus datos básicos desde un archivo Excel (.xlsx) o CSV con nombre, correo y RUT. El grado es opcional. Revisa los datos antes de confirmar la importación. Esta función incorpora alumnos; no traslada el historial de pagos o asistencia de otras planillas.' },
+  { q: '¿Ya tengo mis alumnos en Excel?', a: 'Puedes importar alumnos desde Excel (.xlsx) o CSV e incorporar su historial de asistencia y pagos ya recibidos. Primero revisas los datos y luego confirmas la importación; no se sobrescriben registros diferentes. También puedes descargar reportes por período en Excel o CSV.' },
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Solicita a la escuela su enlace o código QR de inscripción. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },

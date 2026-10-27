@@ -1,4 +1,4 @@
-import { useSelectionReset } from '../hooks/useSelectionReset';
+import { useSelectionReset } from "../hooks/useSelectionReset";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
@@ -40,13 +40,13 @@ export function AnnouncementPreferences({ dojoId }: { dojoId: string }) {
   }, [open, online, path, retry]);
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Cómo quiero recibir avisos de comunicados</summary>
+      <summary>Cómo quiero recibir avisos de comunicados y encuestas</summary>
       {open ? (
         <div className="stack">
           <p>
-            Los comunicados siempre se consultan en Dojirapp. Puedes permitir
-            avisos adicionales para esta escuela y cambiar tu elección cuando
-            quieras.
+            Los comunicados y las encuestas siempre se consultan en Dojirapp.
+            Puedes permitir avisos adicionales para esta escuela y cambiar tu
+            elección cuando quieras.
           </p>
           {error ? <p role="alert">{error}</p> : null}
           {notice ? <p role="status">{notice}</p> : null}
@@ -114,9 +114,10 @@ export function AnnouncementPreferences({ dojoId }: { dojoId: string }) {
             <p>Cargando preferencias…</p>
           )}
           <p className="muted">
-            El aviso no incluye el texto del comunicado. Recibirlo no confirma
-            su lectura. Solo se enviarán avisos de comunicados dirigidos a tu
-            cuenta.
+            El aviso no incluye el texto del comunicado ni preguntas o
+            respuestas de encuestas. Recibirlo no confirma su lectura ni
+            registra una respuesta. Solo se enviarán avisos dirigidos a tu
+            cuenta, mientras mantengas acceso a esta escuela.
           </p>
         </div>
       ) : null}

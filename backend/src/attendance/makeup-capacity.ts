@@ -1,3 +1,7 @@
+import {
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
 import { trialSeats } from '../school-management/trial-capacity';
 import { queueMakeupNotification } from './makeup-notification';
 import { DojoRole, Prisma } from '@prisma/client';
@@ -10,6 +14,7 @@ export async function lockMakeupSlot(
   dojoId: string,
   slotId: string | null,
 ) {
+  await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
   if (slotId)
     await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${slotId} AND "dojoId" = ${dojoId} FOR UPDATE`;
 }
@@ -65,6 +70,11 @@ export async function promoteMakeups(
       select: { studentId: true },
     }),
   ]);
+  const continuity = await loadContinuityEvents(
+    tx,
+    dojoId,
+    waiting.map((notice) => notice.studentId),
+  );
   const active = new Set(members.map((row) => row.userId));
   const assigned = new Set(
     slot.rosterConfigured
@@ -82,6 +92,10 @@ export async function promoteMakeups(
     (await trialSeats(tx, dojoId, slotId, date));
   for (const notice of waiting) {
     if (
+      studentStateOn(
+        continuity.get(notice.studentId) ?? [],
+        date.toISOString().slice(0, 10),
+      ) !== 'ACTIVE' ||
       !active.has(notice.studentId) ||
       absent.has(notice.studentId) ||
       booked.has(notice.studentId)

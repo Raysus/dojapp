@@ -1,3 +1,4 @@
+import { SurveyNotificationsService } from './survey-notifications.service';
 import { PlanningService } from './planning.service';
 import { CareService } from './care.service';
 import { StudentDocumentsService } from './student-documents.service';
@@ -67,6 +68,7 @@ import {
   providers: [
     MaintenanceService,
     SurveysService,
+    SurveyNotificationsService,
     PlanningService,
     CareService,
     StudentDocumentsService,

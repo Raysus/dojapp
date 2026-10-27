@@ -17,6 +17,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
@@ -49,6 +50,13 @@ class SurveyDraftDto {
   @IsString() @MinLength(3) @MaxLength(160) title!: string;
   @IsOptional() @IsString() @MaxLength(1500) description?: string;
   @IsOptional() @Matches(/^20\d{2}-\d{2}-\d{2}$/) closesOn?: string | null;
+  @IsOptional() @IsBoolean() notifyOnPublish?: boolean;
+  @IsOptional() @IsInt() @IsIn([1, 2, 3, 7]) reminderDaysBefore?: number | null;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsIn(['EMAIL', 'PUSH'], { each: true })
+  noticeChannels?: string[];
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(20)
@@ -149,6 +157,16 @@ export class SurveysController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.surveys.results(dojoId, req.user.sub, id);
+  }
+  @Get(':id/notices')
+  @Header('Cache-Control', 'no-store')
+  @DojoRoles(DojoRole.PROFESSOR)
+  notices(
+    @Param('dojoId') dojoId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.surveys.noticeReport(dojoId, req.user.sub, id);
   }
 }
 @Controller('dojos/:dojoId/family-surveys')

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { familyError } from "../services/family-operations.service";
+import QuestionBankPanel from "./QuestionBankPanel";
 import {
   getTheorySettings,
   saveTheoryQuestionnaire,
@@ -70,134 +71,137 @@ function TheorySettingsContent({
     <details className="card">
       <summary>Configurar evaluación teórica por grado</summary>
       <div className="stack" style={{ marginTop: 16 }}>
-      <p>
-        Opcional para cada escuela. Crea preguntas por grado y decide dónde se
-        exige aprobar teoría antes del ascenso. El examen práctico conserva su
-        resultado separado.
-      </p>
-      <p className="muted">
-        Los cambios se aplican a convocatorias nuevas. Las convocatorias ya
-        enviadas conservan sus preguntas, plazo e intentos, aunque desactives
-        esta opción.
-      </p>
-      {!online && (
-        <p role="status">
-          Necesitas conexión para configurar las evaluaciones.
+        <p>
+          Opcional para cada escuela. Crea preguntas por grado y decide dónde se
+          exige aprobar teoría antes del ascenso. El examen práctico conserva su
+          resultado separado.
         </p>
-      )}
-      {error && (
-        <p role="alert" className="alert error">
-          {error}{" "}
-          <button
-            className="button"
-            type="button"
-            disabled={!online || busy}
-            onClick={refresh}
-          >
-            Actualizar
-          </button>
+        <p className="muted">
+          Los cambios se aplican a convocatorias nuevas. Las convocatorias ya
+          enviadas conservan sus preguntas, plazo e intentos, aunque desactives
+          esta opción.
         </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {!data && online && !error && (
-        <p role="status">Cargando configuración…</p>
-      )}
-      {data && (
-        <>
-          <label className="fieldLabel">
-            <span>
-              <input
-                type="checkbox"
-                checked={data.enabled}
-                disabled={!canEdit || busy || !online}
-                onChange={async (e) => {
-                  const enabled = e.target.checked;
+        {!online && (
+          <p role="status">
+            Necesitas conexión para configurar las evaluaciones.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="alert error">
+            {error}{" "}
+            <button
+              className="button"
+              type="button"
+              disabled={!online || busy}
+              onClick={refresh}
+            >
+              Actualizar
+            </button>
+          </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {!data && online && !error && (
+          <p role="status">Cargando configuración…</p>
+        )}
+        {data && (
+          <>
+            <label className="fieldLabel">
+              <span>
+                <input
+                  type="checkbox"
+                  checked={data.enabled}
+                  disabled={!canEdit || busy || !online}
+                  onChange={async (e) => {
+                    const enabled = e.target.checked;
+                    setBusy(true);
+                    setError("");
+                    setNotice("");
+                    try {
+                      await setTheoryEnabled(dojoId, enabled);
+                      setData({ ...data, enabled });
+                      setNotice(
+                        enabled
+                          ? "Teoría activada para nuevas convocatorias en los grados configurados."
+                          : "Teoría desactivada para nuevas convocatorias.",
+                      );
+                    } catch (err) {
+                      setError(familyError(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />{" "}
+                Activar teoría en esta escuela
+              </span>
+            </label>
+            <label className="fieldLabel">
+              Grado al que se postula
+              <select
+                className="input"
+                value={gradeId}
+                onChange={(e) => {
+                  setGradeId(e.target.value);
+                  setNotice("");
+                }}
+                disabled={busy || !online}
+              >
+                {data.grades.map((g) => (
+                  <option value={g.id} key={g.id}>
+                    {g.name}
+                    {g.questionnaire?.required ? " · configurado" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!data.grades.length && (
+              <p>No hay grados disponibles para el estilo de esta escuela.</p>
+            )}
+            {grade && (
+              <QuestionnaireEditor
+                key={`${grade.id}-${grade.questionnaire?.version ?? 0}`}
+                grade={grade}
+                dojoId={dojoId}
+                disabled={!online || busy || !canEdit}
+                onSave={async (content, required) => {
                   setBusy(true);
                   setError("");
                   setNotice("");
                   try {
-                    await setTheoryEnabled(dojoId, enabled);
-                    setData({ ...data, enabled });
+                    await saveTheoryQuestionnaire(dojoId, grade.id, {
+                      content,
+                      required,
+                      expectedVersion: grade.questionnaire?.version ?? null,
+                    });
                     setNotice(
-                      enabled
-                        ? "Teoría activada para nuevas convocatorias en los grados configurados."
-                        : "Teoría desactivada para nuevas convocatorias.",
+                      "Nueva versión guardada. Se usará en las próximas convocatorias para este grado.",
                     );
-                  } catch (err) {
-                    setError(familyError(err));
+                    refresh();
+                  } catch (e) {
+                    setError(familyError(e));
                   } finally {
                     setBusy(false);
                   }
                 }}
-              />{" "}
-              Activar teoría en esta escuela
-            </span>
-          </label>
-          <label className="fieldLabel">
-            Grado al que se postula
-            <select
-              className="input"
-              value={gradeId}
-              onChange={(e) => {
-                setGradeId(e.target.value);
-                setNotice("");
-              }}
-              disabled={busy || !online}
-            >
-              {data.grades.map((g) => (
-                <option value={g.id} key={g.id}>
-                  {g.name}
-                  {g.questionnaire?.required ? " · configurado" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!data.grades.length && (
-            <p>No hay grados disponibles para el estilo de esta escuela.</p>
-          )}
-          {grade && (
-            <QuestionnaireEditor
-              key={`${grade.id}-${grade.questionnaire?.version ?? 0}`}
-              grade={grade}
-              disabled={!online || busy || !canEdit}
-              onSave={async (content, required) => {
-                setBusy(true);
-                setError("");
-                setNotice("");
-                try {
-                  await saveTheoryQuestionnaire(dojoId, grade.id, {
-                    content,
-                    required,
-                    expectedVersion: grade.questionnaire?.version ?? null,
-                  });
-                  setNotice(
-                    "Nueva versión guardada. Se usará en las próximas convocatorias para este grado.",
-                  );
-                  refresh();
-                } catch (e) {
-                  setError(familyError(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          )}
-          {!canEdit && (
-            <p className="muted">
-              Solo el profesor puede cambiar las preguntas y los requisitos.
-            </p>
-          )}
-        </>
-      )}
+              />
+            )}
+            {!canEdit && (
+              <p className="muted">
+                Solo el profesor puede cambiar las preguntas y los requisitos.
+              </p>
+            )}
+          </>
+        )}
       </div>
     </details>
   );
 }
 function QuestionnaireEditor({
+  dojoId,
   grade,
   disabled,
   onSave,
 }: {
+  dojoId: string;
   grade: TheorySettings["grades"][number];
   disabled: boolean;
   onSave: (content: TheoryContent, required: boolean) => Promise<void>;
@@ -234,6 +238,13 @@ function QuestionnaireEditor({
   };
   return (
     <form className="stack" onSubmit={submit}>
+      <QuestionBankPanel
+        dojoId={dojoId}
+        gradeId={grade.id}
+        questions={content.questions}
+        disabled={disabled}
+        onApply={(questions) => update({ questions })}
+      />
       <p>
         {grade.questionnaire
           ? `Versión actual: ${grade.questionnaire.version}. Guardar crea una versión nueva.`

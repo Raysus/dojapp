@@ -636,6 +636,7 @@ export default function AccountPage() {
 
           <section className="card stack">
             <h2 style={{ margin: 0 }}>Mis escuelas</h2>
+            <Link className="button secondary" to="/funciones">Mis funciones y escuelas asignadas</Link>
             {!profile.dojos.length ? (
               <EmptyState
                 icon={<IconDojo />}

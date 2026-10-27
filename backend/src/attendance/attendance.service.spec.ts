@@ -29,12 +29,14 @@ describe('AttendanceService', () => {
       count: jest.fn(),
       groupBy: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
       updateMany: jest.fn(),
     },
     dojoMembership: { findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
     classException: { findMany: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     classSlot: { count: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
     studentProfile: { findMany: jest.fn() },
@@ -43,8 +45,10 @@ describe('AttendanceService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.attendance.findFirst.mockResolvedValue(null);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
     prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.$queryRaw.mockResolvedValue([{ id: 'membership' }]);
     prisma.consentRecord.findMany.mockImplementation(
@@ -437,5 +441,239 @@ describe('AttendanceService', () => {
     expect(rows.map((row) => row.userId)).toEqual(['s1', 's2']);
     expect(rows[0]).toMatchObject({ justified: true, present: false });
     expect(rows[1]).toMatchObject({ makeup: true, present: false });
+  });
+
+  it.each([undefined, null])(
+    'rejects new attendance during a personal pause, including offline version %s',
+    async (expectedVersion) => {
+      prisma.studentContinuityRecord.findMany.mockResolvedValue([
+        {
+          studentId: 'student-1',
+          events: [
+            {
+              id: 'pause',
+              kind: 'PAUSE',
+              sequence: 1,
+              startDate: new Date('2026-10-27'),
+              endDate: new Date('2026-11-03'),
+              cancelledFrom: null,
+            },
+          ],
+        },
+      ]);
+      await expect(
+        service.markAttendance({
+          dojoId: 'dojo-1',
+          takenById: 'prof',
+          userId: 'student-1',
+          present: false,
+          date: new Date('2026-10-27'),
+          expectedVersion,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.attendance.upsert).not.toHaveBeenCalled();
+      expect(prisma.attendance.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not let a withdrawal today invalidate attendance for an earlier active date', async () => {
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([
+      {
+        studentId: 'student-1',
+        events: [
+          {
+            id: 'left',
+            kind: 'WITHDRAWAL',
+            sequence: 1,
+            startDate: new Date('2026-10-27'),
+            endDate: null,
+            cancelledFrom: null,
+          },
+        ],
+      },
+    ]);
+    prisma.attendance.upsert.mockResolvedValue({ present: true, late: false });
+    await expect(
+      service.markAttendance({
+        dojoId: 'dojo-1',
+        takenById: 'prof',
+        userId: 'student-1',
+        present: true,
+        date: new Date('2026-10-26'),
+      }),
+    ).resolves.toMatchObject({ present: true });
+  });
+
+  it('omits unrecorded paused pupils from a class list while retaining saved historical evidence', async () => {
+    prisma.dojoMembership.findMany.mockResolvedValue(
+      ['paused-new', 'paused-saved', 'active'].map((userId) => ({
+        userId,
+        user: { id: userId, name: userId },
+      })),
+    );
+    prisma.studentContinuityRecord.findMany.mockResolvedValue(
+      ['paused-new', 'paused-saved'].map((studentId) => ({
+        studentId,
+        events: [
+          {
+            id: 'pause',
+            kind: 'PAUSE',
+            sequence: 1,
+            startDate: new Date('2026-10-27'),
+            endDate: new Date('2026-11-03'),
+            cancelledFrom: null,
+          },
+        ],
+      })),
+    );
+    prisma.attendance.findMany.mockResolvedValue([
+      { userId: 'paused-saved', present: true, late: false, version: 1 },
+    ]);
+    prisma.studentProfile.findMany.mockResolvedValue([]);
+    const result = await service.getAttendanceForDate(
+      'dojo-1',
+      'prof',
+      '2026-10-27',
+    );
+    expect(result.map((row) => row.userId)).toEqual(['paused-saved', 'active']);
+    expect(result[0].present).toBe(true);
+  });
+  it.each(['2026-10-27', new Date('2026-10-27')])(
+    'saves a calendar-only date without a timezone shift: %s',
+    async (date) => {
+      prisma.attendance.upsert.mockResolvedValue({
+        id: 'dated',
+        date: new Date('2026-10-27'),
+        present: true,
+        late: true,
+      });
+      await service.markAttendance({
+        dojoId: 'dojo-1',
+        userId: 'student-1',
+        takenById: 'prof-1',
+        present: false,
+        late: true,
+        date,
+      });
+      expect(prisma.attendance.upsert).toHaveBeenCalledWith(
+        matching.objectContaining({
+          create: matching.objectContaining({
+            date: new Date('2026-10-27'),
+            present: true,
+            late: true,
+          }),
+        }),
+      );
+    },
+  );
+
+  it('keeps both dates and late state in a versioned offline batch', async () => {
+    prisma.attendance.findUnique.mockResolvedValue(null);
+    prisma.attendance.create.mockImplementation(
+      (q: { data: { date: Date; present: boolean; late: boolean } }) =>
+        Promise.resolve({ ...q.data, id: q.data.date.toISOString() }),
+    );
+    await service.markAttendanceBatch({
+      dojoId: 'dojo-1',
+      takenById: 'prof-1',
+      items: [
+        {
+          userId: 'student-1',
+          present: false,
+          late: true,
+          date: '2026-10-27',
+          expectedVersion: null,
+        },
+        {
+          userId: 'student-1',
+          present: true,
+          late: false,
+          date: '2026-10-28',
+          expectedVersion: null,
+        },
+      ],
+    });
+    expect(prisma.attendance.create).toHaveBeenNthCalledWith(1, {
+      data: matching.objectContaining({
+        date: new Date('2026-10-27'),
+        late: true,
+        present: true,
+      }),
+    });
+    expect(prisma.attendance.create).toHaveBeenNthCalledWith(2, {
+      data: matching.objectContaining({
+        date: new Date('2026-10-28'),
+        late: false,
+      }),
+    });
+  });
+
+  it('reads a prepared roster and makeups within the requested UTC calendar day', async () => {
+    prisma.classSlot.count.mockResolvedValue(1);
+    prisma.dojoMembership.findMany.mockResolvedValue([]);
+    prisma.attendance.findMany.mockResolvedValue([]);
+    prisma.studentProfile.findMany.mockResolvedValue([]);
+    prisma.attendance.groupBy.mockResolvedValue([]);
+    await service.getAttendanceForDate(
+      'dojo-1',
+      'prof-1',
+      '2026-10-27',
+      'slot',
+    );
+    const range = { gte: new Date('2026-10-27'), lt: new Date('2026-10-28') };
+    expect(prisma.attendance.findMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({ date: range }),
+      }),
+    );
+    expect(prisma.absenceNotice.findMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({ makeupDate: range }),
+      }),
+    );
+  });
+
+  it('updates an existing legacy timestamp without changing its date or losing optimistic locking', async () => {
+    const legacy = {
+      id: 'legacy',
+      dojoId: 'dojo-1',
+      userId: 'student-1',
+      date: new Date('2026-10-27T03:00:00Z'),
+      slotId: '',
+      version: 3,
+      present: false,
+      late: false,
+      note: null,
+    };
+    prisma.attendance.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...legacy, version: 4, present: true });
+    prisma.attendance.findFirst.mockResolvedValue(legacy);
+    prisma.attendance.updateMany.mockResolvedValue({ count: 1 });
+    await service.markAttendanceBatch({
+      dojoId: 'dojo-1',
+      takenById: 'prof-1',
+      items: [
+        {
+          userId: 'student-1',
+          date: '2026-10-27',
+          present: true,
+          expectedVersion: 3,
+        },
+      ],
+    });
+    expect(prisma.attendance.create).not.toHaveBeenCalled();
+    expect(prisma.attendance.updateMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({ date: legacy.date, version: 3 }),
+      }),
+    );
+    expect(prisma.attendance.findFirst).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({
+          date: { gte: new Date('2026-10-27'), lt: new Date('2026-10-28') },
+        }),
+      }),
+    );
   });
 });

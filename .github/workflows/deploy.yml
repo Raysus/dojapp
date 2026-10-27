@@ -79,6 +79,8 @@ jobs:
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa node test/operations-qa.cjs
       - name: Verify student continuity operations
         run: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx tsx scripts/qa-continuity-operations.ts
+      - name: Verify school expansion with real PostgreSQL
+        run: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx tsx scripts/qa-school-expansion.ts
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
       - uses: actions/upload-artifact@v4

@@ -18,6 +18,7 @@ describe('FollowUpsService', () => {
     studentFollowUp: { findMany: jest.fn(), create: jest.fn() },
     trialRequest: { findMany: jest.fn() },
     classException: { findMany: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn() },
   };
   const authz = {
@@ -39,6 +40,7 @@ describe('FollowUpsService', () => {
     service = module.get(FollowUpsService);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
   });
 
   it('splits beginners and inactive students with a phone to write to', async () => {
@@ -264,5 +266,56 @@ describe('FollowUpsService', () => {
       by: 'Sensei',
       note: 'WhatsApp',
     });
+  });
+
+  it('extends only the affected student evidence window through an individual pause', async () => {
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([
+      {
+        studentId: 'u1',
+        events: [
+          {
+            id: 'pause',
+            kind: 'PAUSE',
+            sequence: 1,
+            startDate: new Date('2026-09-09'),
+            endDate: new Date('2026-09-28'),
+            cancelledFrom: null,
+          },
+        ],
+      },
+    ]);
+    const board = await oneStudent(21);
+    expect(board.inactive).toEqual([]);
+    expect(prisma.attendance.groupBy).toHaveBeenLastCalledWith(
+      matching.objectContaining({
+        where: {
+          dojoId: 'dojo-1',
+          present: true,
+          date: { gte: new Date('2026-08-26'), lt: new Date('2026-09-29') },
+          OR: [{ userId: 'u1', date: { gte: new Date('2026-08-26') } }],
+        },
+      }),
+    );
+  });
+
+  it('does not propose dropout follow-up for a student with a confirmed withdrawal', async () => {
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([
+      {
+        studentId: 'u1',
+        events: [
+          {
+            id: 'left',
+            kind: 'WITHDRAWAL',
+            sequence: 1,
+            startDate: new Date('2026-09-01'),
+            endDate: null,
+            cancelledFrom: null,
+          },
+        ],
+      },
+    ]);
+    const board = await oneStudent(45);
+    expect(board.inactive).toEqual([]);
+    expect(board.beginners).toEqual([]);
   });
 });

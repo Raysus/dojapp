@@ -65,6 +65,7 @@ describe('ClassRequestsService', () => {
     },
     classRequestSubmission: { findUnique: jest.fn(), create: jest.fn() },
     classException: { findMany: jest.fn(), findFirst: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     enrollmentRequest: {
       count: jest.fn(),
@@ -134,6 +135,7 @@ describe('ClassRequestsService', () => {
     prisma.enrollmentRequest.groupBy.mockResolvedValue([]);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);
+    prisma.studentContinuityRecord.findMany.mockResolvedValue([]);
     prisma.classVacation.findFirst.mockResolvedValue(null);
     prisma.classException.findFirst.mockResolvedValue(null);
     slot = {
@@ -314,9 +316,16 @@ describe('ClassRequestsService', () => {
       (
         (
           prisma.$queryRaw.mock.calls as unknown[][]
-        )[0][0] as TemplateStringsArray
+        )[1][0] as TemplateStringsArray
       ).join(''),
     ).toContain('ClassSlot');
+    expect(
+      (
+        (
+          prisma.$queryRaw.mock.calls as unknown[][]
+        )[0][0] as TemplateStringsArray
+      ).join(''),
+    ).toContain('Dojo');
     expect(authz.assertInstructorInDojo).toHaveBeenCalledWith('prof', 'd1');
     expect(prisma.auditEvent.create).toHaveBeenCalledWith(
       matching.objectContaining({

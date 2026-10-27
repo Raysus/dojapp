@@ -1,3 +1,8 @@
+import {
+  loadContinuityEvents,
+  nonTrainingDates,
+  studentStateOn,
+} from '../school-records/continuity.rules';
 import { Prisma } from '@prisma/client';
 import { nowInChile } from '../schedule/schedule.util';
 import { calendarChanges } from '../school-operations/class-calendar';
@@ -35,6 +40,11 @@ export async function schoolInactivity(
     ...trackedDates.slice(0, 1),
     ...[...lastByUser.values()].map(attendanceDay),
   ].sort()[0];
+  const continuity = await loadContinuityEvents(
+    db,
+    dojoId,
+    memberships.map((member) => member.userId),
+  );
   const changes = await calendarChanges(db, [dojoId], from, today);
   const closedDates = new Set(
     changes
@@ -44,23 +54,32 @@ export async function schoolInactivity(
   return new Map(
     memberships.map((member) => {
       const lastPresentAt = lastByUser.get(member.userId) ?? null;
+      const events = continuity.get(member.userId) ?? [];
+      const individualClosed = new Set([
+        ...closedDates,
+        ...nonTrainingDates(events, from, today),
+      ]);
+      const state = studentStateOn(events, today);
+      const rule = classifyFollowUp(
+        {
+          joinedAt: member.createdAt,
+          joinedDate: [
+            nowInChile(member.createdAt).date,
+            ...(lastPresentAt ? [attendanceDay(lastPresentAt)] : []),
+          ].sort()[0],
+          lastPresentAt,
+          trackingSince,
+          presentLast14: 0,
+          lastContactAt: null,
+          closedDates: individualClosed,
+        },
+        now,
+      );
       return [
         member.userId,
-        classifyFollowUp(
-          {
-            joinedAt: member.createdAt,
-            joinedDate: [
-              nowInChile(member.createdAt).date,
-              ...(lastPresentAt ? [attendanceDay(lastPresentAt)] : []),
-            ].sort()[0],
-            lastPresentAt,
-            trackingSince,
-            presentLast14: 0,
-            lastContactAt: null,
-            closedDates,
-          },
-          now,
-        ),
+        state === 'ACTIVE'
+          ? rule
+          : { ...rule, kind: null, atRisk: false, inactive: false },
       ];
     }),
   );

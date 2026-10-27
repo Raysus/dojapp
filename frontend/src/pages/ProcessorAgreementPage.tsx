@@ -10,6 +10,7 @@ import {
   getMyProfile,
 } from '../services/users.service'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { getMyFunctions } from '../services/schoolFunctions.service'
 import PublicShell from '../components/PublicShell'
 
 export default function ProcessorAgreementPage() {
@@ -24,8 +25,9 @@ export default function ProcessorAgreementPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
-  const canSign =
-    user?.role === 'PROFESSOR' || user?.role === 'ADMIN'
+  const [hasFunction, setHasFunction] = useState(false)
+  const canSign = user?.role === 'PROFESSOR' || user?.role === 'ADMIN' || hasFunction
+  useEffect(() => { let live=true; if(user && !['PROFESSOR','ADMIN'].includes(user.role)) getMyFunctions().then(result=>{if(live)setHasFunction(result.assignments.length>0)}).catch(()=>{}); return()=>{live=false} },[user])
 
   useEffect(() => {
     if (!canSign) return
@@ -61,7 +63,7 @@ export default function ProcessorAgreementPage() {
       setAcceptedAt(res.processorAgreementAcceptedAt)
       setAcceptedVersion(res.processorAgreementVersion)
       setSuccess('Acuerdo aceptado. Queda registrado en tu cuenta.')
-      window.setTimeout(() => navigate('/professor', { replace: true }), 800)
+      window.setTimeout(() => navigate(user?.role === 'PROFESSOR' ? '/professor' : '/funciones', { replace: true }), 800)
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudo registrar la aceptación.')
     } finally {

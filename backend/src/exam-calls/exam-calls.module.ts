@@ -1,3 +1,5 @@
+import { QuestionBankService } from './question-bank.service';
+import { QuestionBankController } from './question-bank.controller';
 import { Module } from '@nestjs/common';
 import { AuthorizationModule } from '../authorization/authorization.module';
 import { GradeProgressionModule } from '../grades/grade-progression.module';
@@ -22,8 +24,9 @@ import { ExamTheoryService } from './exam-theory.service';
     ExamBoardController,
     PublicCertificatesController,
     ExamTheoryController,
+    QuestionBankController,
   ],
-  providers: [ExamCallsService, ExamTheoryService],
+  providers: [ExamCallsService, ExamTheoryService, QuestionBankService],
   exports: [ExamCallsService],
 })
 export class ExamCallsModule {}

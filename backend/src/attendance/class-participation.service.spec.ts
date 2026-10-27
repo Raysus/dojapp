@@ -26,6 +26,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
     consentRecord: { findMany: jest.fn() },
     classSlot: { findFirst: jest.fn(), findMany: jest.fn() },
     classException: { findMany: jest.fn() },
+    studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     absenceNotice: { findFirst: jest.fn(), findMany: jest.fn() },
     classConfirmation: {
@@ -59,6 +60,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
     db.classSlot.findMany.mockResolvedValue([{ ...slot }]);
     db.classException.findMany.mockResolvedValue([]);
     db.classVacation.findMany.mockResolvedValue([]);
+    db.studentContinuityRecord.findMany.mockResolvedValue([]);
     db.classVacation.findFirst.mockResolvedValue(null);
     db.absenceNotice.findFirst.mockResolvedValue(null);
     db.absenceNotice.findMany.mockResolvedValue([]);
@@ -409,5 +411,48 @@ describe('ClassParticipationService authorization and deadlines', () => {
       process.env.JEST_WORKER_ID = original;
     }
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('does not accept an intention while the selected student is paused', async () => {
+    db.studentContinuityRecord.findMany.mockResolvedValue([
+      {
+        studentId: 'student',
+        events: [
+          {
+            id: 'pause',
+            kind: 'PAUSE',
+            sequence: 1,
+            startDate: new Date('2026-10-26'),
+            endDate: new Date('2026-11-02'),
+            cancelledFrom: null,
+          },
+        ],
+      },
+    ]);
+    await expect(
+      service.confirm('dojo', 'student', input),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(db.classConfirmation.upsert).not.toHaveBeenCalled();
+  });
+
+  it('does not offer sessions during a pause or after a confirmed withdrawal', async () => {
+    db.studentContinuityRecord.findMany.mockResolvedValue([
+      {
+        studentId: 'student',
+        events: [
+          {
+            id: 'left',
+            kind: 'WITHDRAWAL',
+            sequence: 1,
+            startDate: new Date('2026-10-26'),
+            endDate: null,
+            cancelledFrom: null,
+          },
+        ],
+      },
+    ]);
+    expect(
+      (await service.upcoming('dojo', 'student', 'student')).sessions,
+    ).toEqual([]);
   });
 });

@@ -15,6 +15,15 @@ import LoadingCard from './components/ui/LoadingCard';
 import PrivacyNotice from './components/PrivacyNotice';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary';
 
+const SchoolReportsPage = lazy(() => import('./pages/SchoolReportsPage'));
+const HistorialImportPage = lazy(() => import('./pages/HistorialImportPage'));
+const BankReconciliationPage = lazy(() => import('./pages/BankReconciliationPage'));
+const FunctionsPage = lazy(() => import('./pages/FunctionsPage'));
+const SchoolFunctionsPage = lazy(() => import('./pages/SchoolFunctionsPage'));
+const FunctionReviewPage = lazy(() => import('./pages/FunctionReviewPage'));
+const FunctionCalendarPage = lazy(() => import('./pages/FunctionCalendarPage'));
+const JudgeWorkspacePage = lazy(() => import('./pages/JudgeWorkspacePage'));
+const SurveyInboxPage = lazy(() => import('./pages/SurveyInboxPage'));
 const TournamentScreenPage = lazy(() => import('./pages/TournamentScreenPage'));
 const ProfessorDashboard = lazy(() => import('./components/ProfessorDashboard'));
 const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
@@ -194,6 +203,15 @@ export default function App() {
       />
 
       <Route element={<Layout />}>
+        <Route path="/dojos/:dojoId/reportes" element={<AuthGuard><LazyPage><SchoolReportsPage /></LazyPage></AuthGuard>} />
+        <Route path="/dojos/:dojoId/historial/importar" element={<AuthGuard><LazyPage><HistorialImportPage /></LazyPage></AuthGuard>} />
+        <Route path="/dojos/:dojoId/conciliacion-bancaria" element={<AuthGuard><LazyPage><BankReconciliationPage /></LazyPage></AuthGuard>} />
+        <Route path="/funciones" element={<AuthGuard><LazyPage><FunctionsPage /></LazyPage></AuthGuard>} />
+        <Route path="/dojos/:dojoId/funciones" element={<AuthGuard><LazyPage><SchoolFunctionsPage /></LazyPage></AuthGuard>} />
+        <Route path="/funciones/escuelas/:dojoId/revision" element={<AuthGuard><LazyPage><FunctionReviewPage /></LazyPage></AuthGuard>} />
+        <Route path="/funciones/escuelas/:dojoId/calendario" element={<AuthGuard><LazyPage><FunctionCalendarPage /></LazyPage></AuthGuard>} />
+        <Route path="/funciones/escuelas/:dojoId/torneos/:tournamentId" element={<AuthGuard><LazyPage><JudgeWorkspacePage /></LazyPage></AuthGuard>} />
+        <Route path="/encuestas" element={<AuthGuard><LazyPage><SurveyInboxPage /></LazyPage></AuthGuard>} />
         <Route path="/sincronizacion" element={<AuthGuard><LazyPage><SyncCenterPage /></LazyPage></AuthGuard>} />
         <Route path="/avisos" element={<AuthGuard><LazyPage><ClassRequestsPage /></LazyPage></AuthGuard>} />
         <Route

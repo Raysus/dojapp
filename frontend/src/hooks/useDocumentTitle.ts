@@ -4,6 +4,15 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 
 const TITLES: Array<{ match: RegExp | string; title: string }> = [
+  { match: '/funciones', title: 'Mis funciones' },
+  { match: '/encuestas', title: 'Encuestas de tu escuela' },
+  { match: /^\/dojos\/[^/]+\/reportes$/, title: 'Reportes y continuidad' },
+  { match: /^\/dojos\/[^/]+\/funciones$/, title: 'Asignación de funciones' },
+  { match: /^\/dojos\/[^/]+\/historial\/importar$/, title: 'Importar historial' },
+  { match: /^\/dojos\/[^/]+\/conciliacion-bancaria$/, title: 'Conciliación bancaria' },
+  { match: /^\/funciones\/escuelas\/[^/]+\/revision$/, title: 'Revisión de caja y actividad' },
+  { match: /^\/funciones\/escuelas\/[^/]+\/calendario$/, title: 'Calendario y equipo' },
+  { match: /^\/funciones\/escuelas\/[^/]+\/torneos\//, title: 'Mesa de arbitraje' },
   { match: '/sincronizacion', title: 'Centro de sincronización' },
   { match: '/avisos', title: 'Avisos y recuperaciones' },
   { match: '/privacy', title: 'Privacidad' },

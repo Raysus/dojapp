@@ -1,3 +1,8 @@
+import {
+  loadContinuityEvents,
+  nonTrainingDates,
+  studentStateOn,
+} from '../school-records/continuity.rules';
 import { attendanceAlert } from './attendance-alerts';
 import { nowInChile } from '../schedule/schedule.util';
 import { Injectable } from '@nestjs/common';
@@ -127,13 +132,46 @@ export class FollowUpsService {
         .filter((c) => c.status === 'CANCELLED' && !c.slotId)
         .map((c) => attendanceDay(c.date)),
     );
+    const continuity = await loadContinuityEvents(
+      this.prisma,
+      dojoId,
+      memberships.map((member) => member.userId),
+    );
+    const closedByStudent = new Map(
+      memberships.map((member) => [
+        member.userId,
+        new Set([
+          ...closedDates,
+          ...nonTrainingDates(continuity.get(member.userId) ?? [], from, today),
+        ]),
+      ]),
+    );
+    const globalWindow = followUpWindowStart(today, closedDates);
+    const windows = memberships.map((member) => ({
+      userId: member.userId,
+      date: {
+        gte: new Date(
+          followUpWindowStart(today, closedByStudent.get(member.userId)!),
+        ),
+      },
+    }));
+    const customWindows = windows.some(
+      (window) => window.date.gte.toISOString().slice(0, 10) !== globalWindow,
+    );
     const recent = await this.prisma.attendance.groupBy({
       by: ['userId'],
       where: {
         dojoId,
         present: true,
+        ...(customWindows ? { OR: windows } : {}),
         date: {
-          gte: new Date(followUpWindowStart(today, closedDates)),
+          gte: new Date(
+            customWindows
+              ? windows
+                  .map((window) => window.date.gte.toISOString().slice(0, 10))
+                  .sort()[0]
+              : globalWindow,
+          ),
           lt: new Date(today),
         },
       },
@@ -154,6 +192,8 @@ export class FollowUpsService {
     }
 
     const items = memberships.flatMap((m) => {
+      if (studentStateOn(continuity.get(m.userId) ?? [], today) !== 'ACTIVE')
+        return [];
       const first = firstSeenBy.get(m.userId);
       const joinedAt = first && first < m.createdAt ? first : m.createdAt;
       const joinedDate = [
@@ -170,7 +210,7 @@ export class FollowUpsService {
           presentLast14: recentBy.get(m.userId) ?? 0,
           lastContactAt: contact?.contactedAt ?? null,
           trackingSince,
-          closedDates,
+          closedDates: closedByStudent.get(m.userId) ?? closedDates,
         },
         now,
       );
@@ -281,11 +321,26 @@ export class FollowUpsService {
         select: { studentId: true, date: true, slotId: true },
       }),
     ]);
+    const continuity = await loadContinuityEvents(
+      this.prisma,
+      dojoId,
+      members.map((member) => member.userId),
+    );
     const items = members
       .flatMap((m) => {
+        if (studentStateOn(continuity.get(m.userId) ?? [], today) !== 'ACTIVE')
+          return [];
         const stats = attendanceAlert(
           records
-            .filter((r) => r.userId === m.userId)
+            .filter(
+              (r) =>
+                r.userId === m.userId &&
+                (r.present ||
+                  studentStateOn(
+                    continuity.get(m.userId) ?? [],
+                    attendanceDay(r.date),
+                  ) === 'ACTIVE'),
+            )
             .map((r) => ({
               ...r,
               justified: justified.some(

@@ -1,4 +1,9 @@
 import {
+  eligibleOn,
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
+import {
   calendarChanges,
   sessionOverride,
 } from '../school-operations/class-calendar';
@@ -547,7 +552,16 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
                   changes,
                 )
               : null;
-            if (baseSlot && !slot && event.state === 'CONFIRMED') {
+            if (
+              event.state === 'CONFIRMED' &&
+              ((baseSlot && !slot) ||
+                !(await eligibleOn(
+                  this.prisma,
+                  notice.dojoId,
+                  notice.studentId,
+                  event.makeupDate,
+                )))
+            ) {
               await this.prisma.makeupNotification.update({
                 where: { id: event.id },
                 data: { processedAt: new Date() },
@@ -639,6 +653,23 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       where: { dojoId: { in: dojoIds }, role: 'STUDENT' },
       select: { userId: true, dojoId: true },
     });
+    const continuityByDojo = new Map(
+      await Promise.all(
+        dojoIds.map(
+          async (dojoId) =>
+            [
+              dojoId,
+              await loadContinuityEvents(
+                this.prisma,
+                dojoId,
+                members
+                  .filter((member) => member.dojoId === dojoId)
+                  .map((member) => member.userId),
+              ),
+            ] as const,
+        ),
+      ),
+    );
     const [links, makeups] = await Promise.all([
       this.prisma.guardianLink.findMany({
         where: {
@@ -680,6 +711,10 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       for (const session of effective.filter(
         (s) =>
           s.dojoId === member.dojoId &&
+          studentStateOn(
+            continuityByDojo.get(member.dojoId)?.get(member.userId) ?? [],
+            day,
+          ) === 'ACTIVE' &&
           !makeups.some(
             (m) =>
               m.studentId === member.userId &&
@@ -1026,6 +1061,30 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         title: 'Inventario de tu escuela',
         body: 'Hay material que necesita revisión. Consulta el inventario en Dojirapp.',
         url: `/dojos/${dojoId}/gestion/inventario`,
+      },
+      devices,
+    );
+  }
+
+  async notifyFamilySurvey(
+    userId: string,
+    dojoId: string,
+    key: string,
+    reminder: boolean,
+  ) {
+    const devices = await this.prisma.pushDevice.findMany({
+      where: { userId },
+    });
+    if (!devices.length) return false;
+    return this.deliver(
+      userId,
+      key,
+      {
+        title: reminder ? 'Encuesta por responder' : 'Encuesta de tu escuela',
+        body: reminder
+          ? 'Hay una encuesta próxima a cerrar. Entra a Dojirapp para revisarla.'
+          : 'Tu escuela publicó una encuesta. Entra a Dojirapp para responder.',
+        url: `/encuestas?dojo=${encodeURIComponent(dojoId)}`,
       },
       devices,
     );

@@ -44,6 +44,7 @@ export class MakeupPromotionService implements OnModuleInit, OnModuleDestroy {
         const { dojoId, makeupSlotId, makeupDate } = session;
         if (!makeupSlotId || !makeupDate) continue;
         await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
           const locked = await tx.$queryRaw<
             Array<{ id: string }>
           >`SELECT "id" FROM "ClassSlot" WHERE "id" = ${makeupSlotId} AND "dojoId" = ${dojoId} FOR UPDATE SKIP LOCKED`;

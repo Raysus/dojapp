@@ -119,8 +119,11 @@ describe('offline attendance queue', () => {
       ? [{ userId: 'bruno', name: 'Bruno', date: day!, present: false }]
       : [{ userId: 'ana', name: 'Ana', date: day!, present: true }]);
     const view = renderPage();
-    await screen.findByRole('button', { name: /Ana\s*Presente/ });
+    // Select the fixture session explicitly: today's default group depends on the Chilean clock.
+    await screen.findByRole('option', { name: /Infantil/ });
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-09-29' } });
+    fireEvent.change(screen.getByLabelText('Clase'), { target: { value: 'kids' } });
+    await screen.findByRole('button', { name: /Ana\s*Presente/ });
     await userEvent.click(screen.getByRole('button', { name: 'Preparar jornada sin conexión' }));
     // Preparing a day also loads the synchronization bundle before storing its lists.
     expect(await screen.findByText(/Disponible sin conexión · 2 clases/, {}, { timeout: 3000 })).toBeInTheDocument();

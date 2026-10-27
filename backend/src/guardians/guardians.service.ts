@@ -1,4 +1,8 @@
 import {
+  loadContinuityEvents,
+  studentStateOn,
+} from '../school-records/continuity.rules';
+import {
   calendarChanges,
   sessionOverride,
 } from '../school-operations/class-calendar';
@@ -327,6 +331,25 @@ export class GuardiansService {
       today.date,
       until,
     );
+    const continuity = new Map(
+      await Promise.all(
+        dojoIds.map(
+          async (dojoId) =>
+            [
+              dojoId,
+              await loadContinuityEvents(
+                this.prisma,
+                dojoId,
+                children
+                  .filter((child) =>
+                    child.dojos.some((dojo) => dojo.dojoId === dojoId),
+                  )
+                  .map((child) => child.studentId),
+              ),
+            ] as const,
+        ),
+      ),
+    );
     const items: Array<{
       id: string;
       sharedKey?: string;
@@ -358,6 +381,13 @@ export class GuardiansService {
             new Date(today.date).getTime() + offset * 86400000,
           );
           const date = day.toISOString().slice(0, 10);
+          if (
+            studentStateOn(
+              continuity.get(dojo.dojoId)?.get(child.studentId) ?? [],
+              date,
+            ) !== 'ACTIVE'
+          )
+            continue;
           const weekday = day.getUTCDay() || 7;
           for (const baseSlot of slots.filter(
             (s) => s.dojoId === dojo.dojoId && s.weekday === weekday,
