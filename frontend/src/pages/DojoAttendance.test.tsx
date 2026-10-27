@@ -21,7 +21,12 @@ vi.mock('../components/ClassClosurePanel', () => ({ default: () => null }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: vi.fn(), getNetworkErrorMessage: () => null }));
 vi.mock('../services/professor.service', () => ({ getAttendanceForDate: vi.fn(), markAttendance: vi.fn() }));
 vi.mock('../services/schedule.service', () => ({ getDojoSchedule: vi.fn() }));
-vi.mock('../services/schoolOperations.service', () => ({ readCalendar: vi.fn().mockResolvedValue([]), operationsPath: (id: string) => `/dojos/${id}/operations`, CALENDAR_CHANGED: 'dojirapp:calendar-changed' }));
+vi.mock('../services/schoolOperations.service', () => ({
+  readCalendar: vi.fn().mockResolvedValue([]),
+  readVacationPeriods: vi.fn().mockResolvedValue([]),
+  operationsPath: (id: string) => `/dojos/${id}/operations`,
+  CALENDAR_CHANGED: 'dojirapp:calendar-changed',
+}));
 vi.mock('../services/lessonPlans.service', () => ({ getClassPlan: vi.fn() }));
 vi.mock('../components/lessonPlan/ClassPlanPanel', () => ({ default: () => null }));
 
@@ -117,7 +122,8 @@ describe('offline attendance queue', () => {
     await screen.findByRole('button', { name: /Ana\s*Presente/ });
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-09-29' } });
     await userEvent.click(screen.getByRole('button', { name: 'Preparar jornada sin conexión' }));
-    expect(await screen.findByText(/Disponible sin conexión · 2 clases/)).toBeInTheDocument();
+    // Preparing a day also loads the synchronization bundle before storing its lists.
+    expect(await screen.findByText(/Disponible sin conexión · 2 clases/, {}, { timeout: 3000 })).toBeInTheDocument();
     vi.mocked(useNetworkStatus).mockReturnValue(false);
     view.rerender(<MemoryRouter initialEntries={['/dojos/d1/attendance']}>
       <Routes><Route path="/dojos/:dojoId/attendance" element={<DojoAttendance />} /></Routes>
