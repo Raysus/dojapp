@@ -4,11 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StudentMetrics } from './dto/student-metrics.dto';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { BillingService } from '../billing/billing.service';
-import {
-  daysSince,
-  INACTIVE_AFTER_DAYS,
-  isReadyForExam,
-} from '../common/readiness';
+import { isReadyForExam } from '../common/readiness';
+import { schoolInactivity } from '../common/school-inactivity';
 import {
   dojoContentWhere,
   isContentOpenToGrade,
@@ -42,6 +39,7 @@ export class MetricsService {
         where: { dojoId, role: DojoRole.STUDENT },
         select: {
           userId: true,
+          createdAt: true,
           user: { select: { id: true, name: true } },
         },
         orderBy: { user: { name: 'asc' } },
@@ -108,7 +106,13 @@ export class MetricsService {
     const completedByUser = new Map<string, Set<string>>();
     const lastActivityByUser = new Map<string, Date>();
     const attendance = summarizeAttendance(attendanceSessions, presentRows);
-    const totalClasses = attendance.totalSessions;
+    const inactivity = await schoolInactivity(
+      this.prisma,
+      dojoId,
+      memberships,
+      attendanceSessions,
+      presentRows,
+    );
     const calledSet = new Set(pendingCalls.map((row) => row.userId));
 
     for (const row of completions) {
@@ -131,11 +135,9 @@ export class MetricsService {
       const own = attendance.forUser(userId);
       const attendancePercentage = own.percentage;
       const lastPresentAt = own.lastPresentAt;
-      const daysSincePresent = daysSince(lastPresentAt);
-      const inactive =
-        daysSincePresent === null
-          ? totalClasses > 0
-          : daysSincePresent >= INACTIVE_AFTER_DAYS;
+      const activity = inactivity.get(userId)!;
+      const { daysSincePresent, effectiveDaysSincePresent, inactive } =
+        activity;
 
       if (!studentGrade) {
         return {
@@ -149,6 +151,7 @@ export class MetricsService {
           attendancePercentage,
           lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,
           daysSincePresent,
+          effectiveDaysSincePresent,
           inactive,
           examCalled: calledSet.has(userId),
           readyForExam: false,
@@ -189,6 +192,7 @@ export class MetricsService {
         attendancePercentage,
         lastPresentAt: lastPresentAt ? lastPresentAt.toISOString() : null,
         daysSincePresent,
+        effectiveDaysSincePresent,
         inactive,
         examCalled: calledSet.has(userId),
         readyForExam: examReadinessEnabled

@@ -45,7 +45,7 @@ en la escuela de ejemplo. Se mantienen los permisos y controles de acceso existe
   regreso a clases. El cierre no cambia la matrícula automáticamente. No hay aún
   un reporte consolidado de deserciones, una tasa histórica ni exportación de retiros.
 
-La inactividad de Seguimiento descuenta los días de vacaciones y suspensiones de
+La inactividad de Inicio, Estadísticas y Seguimiento descuenta los días de vacaciones y suspensiones de
 toda la escuela, deduplicando los períodos superpuestos. La ventana de evidencia
 para principiantes se extiende a los últimos 14 días sin cierre: un receso no crea
 riesgo por sí solo ni elimina señales anteriores. Se conserva la fecha real de la

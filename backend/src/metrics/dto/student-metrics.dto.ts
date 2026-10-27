@@ -9,6 +9,7 @@ export interface StudentMetrics {
   attendancePercentage: number;
   lastPresentAt: string | null;
   daysSincePresent: number | null;
+  effectiveDaysSincePresent?: number | null;
   inactive: boolean;
   examCalled: boolean;
   readyForExam: boolean;

@@ -107,7 +107,7 @@ export default function DojoStats() {
         <StatCard
           label="Inactivos"
           value={progress.filter(s => s.inactive).length}
-          hint="14 días o más sin asistir"
+          hint="14 días sin contar cierres de la escuela"
         />
       </div>
 

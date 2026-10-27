@@ -2,13 +2,21 @@ import { resolveAction } from '../../test/resolve-action';
 import { matching } from '../../test/matchers';
 import { CONSENT_KINDS, CONSENT_VERSIONS } from '../consents/consents.catalog';
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
 
 describe('AttendanceService', () => {
   let service: AttendanceService;
+  const authz = {
+    assertInstructorInDojo: jest.fn(),
+    assertStudentInDojo: jest.fn(),
+  };
   const prisma = {
     $queryRaw: jest.fn(),
     consentRecord: { findMany: jest.fn() },
@@ -71,16 +79,15 @@ describe('AttendanceService', () => {
         { provide: PrismaService, useValue: prisma },
         {
           provide: AuthorizationService,
-          useValue: {
-            assertInstructorInDojo: jest.fn(),
-            assertStudentInDojo: jest.fn(),
-          },
+          useValue: authz,
         },
       ],
     }).compile();
 
     service = module.get<AttendanceService>(AttendanceService);
   });
+
+  afterEach(() => jest.useRealTimers());
 
   it('counts late as present', async () => {
     prisma.attendance.upsert.mockResolvedValue({ present: true, late: true });
@@ -310,7 +317,11 @@ describe('AttendanceService', () => {
     const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
     prisma.dojo.findUnique.mockResolvedValue({ id: 'dojo-1', name: 'Dojo' });
     prisma.dojoMembership.findMany.mockResolvedValue([
-      { userId: 'kid', user: { id: 'kid', name: 'Kid' } },
+      {
+        userId: 'kid',
+        createdAt: new Date('2026-01-01'),
+        user: { id: 'kid', name: 'Kid' },
+      },
     ]);
     prisma.attendance.groupBy.mockResolvedValue([
       { date: day('2026-09-01'), slotId: 'kids' },
@@ -329,6 +340,75 @@ describe('AttendanceService', () => {
       totalClasses: 1,
       attendancePercentage: 100,
     });
+  });
+
+  it('keeps attendance statistics and follow-up inactivity consistent through a long vacation', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-26T15:00:00Z'));
+    prisma.dojo.findUnique.mockResolvedValue({ id: 'dojo-1', name: 'Dojo' });
+    prisma.dojoMembership.findMany.mockResolvedValue([
+      {
+        userId: 'regular',
+        createdAt: new Date('2026-01-01'),
+        user: { name: 'Regular' },
+      },
+      {
+        userId: 'risk',
+        createdAt: new Date('2026-01-01'),
+        user: { name: 'Riesgo previo' },
+      },
+      {
+        userId: 'new',
+        createdAt: new Date('2026-10-24T15:00:00Z'),
+        user: { name: 'Nuevo' },
+      },
+    ]);
+    prisma.attendance.groupBy.mockResolvedValue([
+      { date: new Date('2026-10-01'), slotId: '' },
+    ]);
+    prisma.attendance.findMany.mockResolvedValue([
+      { userId: 'regular', date: new Date('2026-10-01'), slotId: '' },
+      { userId: 'risk', date: new Date('2026-09-01'), slotId: '' },
+    ]);
+    prisma.classVacation.findMany.mockResolvedValue([
+      {
+        id: 'vacation',
+        dojoId: 'dojo-1',
+        startDate: new Date('2026-10-02'),
+        endDate: new Date('2026-10-25'),
+        cancelledFrom: null,
+        note: 'Vacaciones',
+        updatedAt: new Date(),
+      },
+    ]);
+    const result = await service.getAttendanceMetrics('dojo-1', 'prof');
+    expect(
+      result.students.find((row) => row.userId === 'regular'),
+    ).toMatchObject({
+      daysSincePresent: 25,
+      effectiveDaysSincePresent: 1,
+      inactive: false,
+      attendancePercentage: 100,
+    });
+    expect(result.students.find((row) => row.userId === 'risk')).toMatchObject({
+      daysSincePresent: 55,
+      effectiveDaysSincePresent: 31,
+      inactive: true,
+    });
+    expect(result.students.find((row) => row.userId === 'new')).toMatchObject({
+      inactive: false,
+      lastPresentAt: null,
+    });
+    expect(result.totalClasses).toBe(1);
+    expect(prisma.classVacation.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the attendance metrics teaching-permission check before all data access', async () => {
+    authz.assertInstructorInDojo.mockRejectedValue(new ForbiddenException());
+    await expect(
+      service.getAttendanceMetrics('dojo-1', 'outsider'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.dojo.findUnique).not.toHaveBeenCalled();
+    expect(prisma.classVacation.findMany).not.toHaveBeenCalled();
   });
   it('includes only confirmed makeup students beyond the configured roster', async () => {
     prisma.classSlot.count.mockResolvedValue(1);

@@ -15,6 +15,7 @@ export type DojoProgressMetric = {
   attendancePercentage: number;
   lastPresentAt: string | null;
   daysSincePresent: number | null;
+  effectiveDaysSincePresent?: number | null;
   inactive: boolean;
   examCalled: boolean;
   readyForExam: boolean;
@@ -39,6 +40,7 @@ export type AttendanceMetrics = {
     attendancePercentage: number;
     lastPresentAt?: string | null;
     daysSincePresent?: number | null;
+    effectiveDaysSincePresent?: number | null;
     inactive?: boolean;
   }>;
 };

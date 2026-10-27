@@ -12,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { startOfDay, endOfDay, subDays } from 'date-fns';
 import { DojoRole, Prisma } from '@prisma/client';
-import { daysSince, INACTIVE_AFTER_DAYS } from '../common/readiness';
+import { schoolInactivity } from '../common/school-inactivity';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { calendarChanges } from '../school-operations/class-calendar';
 
@@ -29,6 +29,7 @@ type AttendanceMetric = {
   attendancePercentage: number;
   lastPresentAt: string | null;
   daysSincePresent: number | null;
+  effectiveDaysSincePresent?: number | null;
   inactive: boolean;
 };
 
@@ -504,10 +505,17 @@ export class AttendanceService {
 
     const stats = summarizeAttendance(sessions, presentRows);
     const totalClasses = stats.totalSessions;
+    const inactivity = await schoolInactivity(
+      this.prisma,
+      dojoId,
+      memberships,
+      sessions,
+      presentRows,
+    );
 
     const metrics: AttendanceMetric[] = memberships.map((m) => {
       const own = stats.forUser(m.userId);
-      const inactiveDays = daysSince(own.lastPresentAt);
+      const activity = inactivity.get(m.userId)!;
 
       return {
         userId: m.userId,
@@ -520,11 +528,9 @@ export class AttendanceService {
         lastPresentAt: own.lastPresentAt
           ? own.lastPresentAt.toISOString()
           : null,
-        daysSincePresent: inactiveDays,
-        inactive:
-          inactiveDays === null
-            ? totalClasses > 0
-            : inactiveDays >= INACTIVE_AFTER_DAYS,
+        daysSincePresent: activity.daysSincePresent,
+        effectiveDaysSincePresent: activity.effectiveDaysSincePresent,
+        inactive: activity.inactive,
       };
     });
 
