@@ -229,7 +229,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.build_android == true
     runs-on: ubuntu-latest
     env:
-      HAS_RELEASE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -238,6 +237,19 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Require production signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for signing_field in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!signing_field}" ]; then
+              echo "::error::Missing production signing setting: $signing_field. Refusing to publish a debug APK."
+              exit 1
+            fi
+          done
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -266,13 +278,7 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: printf '%s\n' "$GOOGLE_SERVICES_JSON" > google-services.json
-      - name: Assemble debug APK
-        working-directory: frontend/android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
       - name: Prepare release keystore
-        if: env.HAS_RELEASE_KEYSTORE == 'true'
         working-directory: frontend/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -280,26 +286,45 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          umask 077
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/dojirapp-release.keystore
           printf 'storeFile=dojirapp-release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > keystore.properties
-      - name: Assemble signed release bundle
-        if: env.HAS_RELEASE_KEYSTORE == 'true'
+      - name: Assemble signed release APK and bundle
         working-directory: frontend/android
-        run: ./gradlew bundleRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+      - name: Verify production APK
+        run: |
+          sdk_build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          release_apk=frontend/android/app/build/outputs/apk/release/app-release.apk
+          "$sdk_build_tools/apksigner" verify --verbose --print-certs "$release_apk" > "$RUNNER_TEMP/android-signature.txt"
+          if grep -Eq 'certificate DN:.*CN=Android Debug' "$RUNNER_TEMP/android-signature.txt"; then
+            echo "::error::The APK uses an Android Debug certificate."
+            exit 1
+          fi
+          "$sdk_build_tools/aapt" dump badging "$release_apk" > "$RUNNER_TEMP/android-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/android-badging.txt"; then
+            echo "::error::The APK has debugging enabled."
+            exit 1
+          fi
+          grep -q "^package: name='com.dojapp.app' " "$RUNNER_TEMP/android-badging.txt"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/android-signature.txt"
       - name: Pack download
         run: |
           mkdir -p "$RUNNER_TEMP/mobile-out"
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mobile-out/dojirapp.apk"
-          if [ -f frontend/android/app/build/outputs/bundle/release/app-release.aab ]; then
-            cp frontend/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/mobile-out/dojirapp.aab"
-          fi
+          cp frontend/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/mobile-out/dojirapp.apk"
+          cp frontend/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/mobile-out/dojirapp.aab"
           cp frontend/mobile-version.json "$RUNNER_TEMP/mobile-out/mobile-version.json"
       - uses: actions/upload-artifact@v4
         with:
           name: dojirapp-android
           path: ${{ runner.temp }}/mobile-out
           if-no-files-found: error
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f frontend/android/keystore.properties frontend/android/app/dojirapp-release.keystore
 
   deploy:
     name: Deploy Dojirapp

@@ -716,11 +716,17 @@ Identifica la nueva ejecución y espera su resultado con `gh run watch`.
 Ese workflow también puede desplegar la aplicación. Necesita cuota para subir y
 descargar `dojirapp-android`; no sirve un informe opcional omitido como sustituto.
 
-**Comportamiento actual del workflow:** compila una APK **debug** y la publica
-como `dojirapp.apk`; si hay keystore, genera además un AAB release firmado. La
-APK descargable no se vuelve release firmada por tener un AAB. Para distribución
-definitiva revisa firma, política de tienda y canal; conservar el keystore evita
-perder continuidad de actualizaciones firmadas.
+**Comportamiento corregido del workflow:** requiere los cuatro secretos de firma,
+compila APK y AAB **release** y verifica el APK con `apksigner`; rechaza el
+certificado Android Debug y la depuración habilitada. Solo publica la APK release
+como `dojirapp.apk`, sin fallback a debug. Si faltan credenciales, el trabajo móvil
+solicitado falla y bloquea ese despliegue. Las publicaciones que omiten Android
+conservan el archivo anterior, que puede seguir siendo una edición de pruebas.
+
+Consulta la [guía de distribución móvil](MOBILE_DISTRIBUTION.md) para el diagnóstico
+de la APK 1.0.1, los avisos de Play Protect/Samsung, la alternativa web y la
+migración de firma antes de reemplazar una instalación. La firma release no
+garantiza que desaparezca todo aviso ni la aprobación de las tiendas.
 
 Un despliegue normal conserva la APK existente si no recibe una nueva. La URL
 del manifiesto puede cambiar su consulta de versión web sin cambiar la versión

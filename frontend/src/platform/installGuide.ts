@@ -7,13 +7,8 @@ export type InstallStep = {
   detail: string
 }
 
-export function detectPhonePlatform(
-  userAgent: string,
-  maxTouchPoints = 0,
-  platform = '',
-): PhonePlatform {
-  const ios =
-    /iPad|iPhone|iPod/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
+export function detectPhonePlatform(userAgent: string, maxTouchPoints = 0, platform = ''): PhonePlatform {
+  const ios = /iPad|iPhone|iPod/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
   if (ios) return 'ios'
   if (/Android/i.test(userAgent)) return 'android'
   return 'desktop'
@@ -24,11 +19,11 @@ export function stepsFor(channel: InstallChannel, apkReady: boolean): InstallSte
     return [
       {
         title: 'Abre Safari',
-        detail: 'Tiene que ser Safari. En Chrome del iPhone no aparece Agregar a inicio.',
+        detail: 'Abre https://dojirapp.cl en Safari para seguir estos pasos.',
       },
       {
         title: 'Toca Compartir',
-        detail: 'El cuadrado con la flecha, en la barra de abajo.',
+        detail: 'Busca Compartir en la barra o en el menú de Safari.',
       },
       {
         title: 'Agregar a inicio',
@@ -36,7 +31,8 @@ export function stepsFor(channel: InstallChannel, apkReady: boolean): InstallSte
       },
       {
         title: 'Entra por el ícono',
-        detail: 'Usa el mismo correo de la escuela. Después no hace falta el navegador.',
+        detail:
+          'Es la app web: usa el mismo correo de la escuela. Una APK de Android no se instala en iPhone.',
       },
     ]
   }
@@ -45,15 +41,21 @@ export function stepsFor(channel: InstallChannel, apkReady: boolean): InstallSte
     return [
       {
         title: 'Descarga el archivo',
-        detail: 'Es la app de Dojirapp. Todavía no está en la Play Store.',
+        detail: 'Descarga únicamente desde dojirapp.cl. Esta descarga directa está fuera de Google Play.',
       },
       {
-        title: 'Permite instalar',
-        detail: 'Android pregunta si confías en el navegador. Acepta solo esta vez.',
+        title: 'Revisa el aviso de Android',
+        detail:
+          'Si pide permiso al navegador, comprueba el origen. Si aparece un bloqueo de seguridad, utiliza la app web y comunica el aviso a soporte.',
+      },
+      {
+        title: 'Si ya tienes Dojirapp',
+        detail:
+          'Si Android rechaza la actualización, conserva la app y consulta soporte antes de desinstalar: podrías tener borradores sin enviar.',
       },
       {
         title: 'Ábrela e inicia sesión',
-        detail: 'El mismo correo y contraseña. Si ya la tenías, instala encima: la cuenta sigue.',
+        detail: 'Usa el mismo correo y contraseña de tu cuenta.',
       },
     ]
   }

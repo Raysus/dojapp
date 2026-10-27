@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react'
 import { APP_NAME } from '../brand'
-import {
-  detectPhonePlatform,
-  stepsFor,
-  type InstallChannel,
-} from '../platform/installGuide'
+import { detectPhonePlatform, stepsFor, type InstallChannel } from '../platform/installGuide'
 import { isNativeApp } from '../platform/native'
 import {
   apkIsDownloadable,
@@ -76,18 +72,12 @@ export function InstallGuidePanel({
   onDismiss?: () => void
   channel?: InstallChannel
 }) {
-  const detected = detectPhonePlatform(
-    navigator.userAgent,
-    navigator.maxTouchPoints,
-    navigator.platform,
-  )
-  const [picked, setPicked] = useState<InstallChannel>(
-    channel ?? (detected === 'ios' ? 'ios' : 'android'),
-  )
+  const detected = detectPhonePlatform(navigator.userAgent, navigator.maxTouchPoints, navigator.platform)
+  const [picked, setPicked] = useState<InstallChannel>(channel ?? (detected === 'ios' ? 'ios' : 'android'))
   const active = channel ?? picked
   const apkHref = usePublishedApk()
   const pwa = usePwaPrompt()
-  const steps = stepsFor(active, active === 'android' && !!apkHref)
+  const steps = stepsFor(active, false)
   const showChooser = !channel && detected === 'desktop'
 
   return (
@@ -95,9 +85,7 @@ export function InstallGuidePanel({
       <header className="installGuide-hero">
         <p className="installGuide-kicker">En el teléfono</p>
         <h2 id="install-guide-title">Dojirapp en tu teléfono</h2>
-        <p>
-          Instala {APP_NAME} para acceder a tus clases, asistencia y material con tu cuenta habitual.
-        </p>
+        <p>Instala {APP_NAME} para acceder a tus clases, asistencia y material con tu cuenta habitual.</p>
       </header>
 
       {showChooser ? (
@@ -142,20 +130,47 @@ export function InstallGuidePanel({
       </ol>
 
       <p className="installGuide-note">
-        Las mejoras de las pantallas se cargan automáticamente. Si necesitas instalar una nueva versión para
-        Android, recibirás un aviso al abrir la app. Activa las notificaciones de clases, exámenes y mensualidades en Cuenta.
+        La app web permite entrar desde el ícono sin descargar una APK. Las mejoras de las pantallas se cargan
+        automáticamente. Puedes configurar los avisos en Cuenta; su disponibilidad depende del navegador y sus
+        permisos.
       </p>
+
+      {active === 'android' ? (
+        <p className="installGuide-note">
+          Si Play Protect marca una app como dañina o Samsung bloquea el archivo, usa la app web y comunica el
+          texto del aviso a soporte. Mantén activadas las protecciones del teléfono.
+        </p>
+      ) : null}
+
+      {active === 'android' && apkHref ? (
+        <details className="installGuide-apk">
+          <summary>Instalación alternativa mediante APK</summary>
+          <p>
+            La edición Android 1.0.1 se distribuyó como versión de pruebas. Para uso habitual recomendamos la
+            app web mientras se prepara la distribución de producción.
+          </p>
+          <ol className="installGuide-steps">
+            {stepsFor('android', true).map((step, index) => (
+              <li key={step.title}>
+                <span aria-hidden="true">{index + 1}</span>
+                <div>
+                  <strong>{step.title}</strong>
+                  <p>{step.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <a className="button secondary" href={apkHref}>
+            Descargar APK de Android
+          </a>
+        </details>
+      ) : null}
 
       <div className="installGuide-actions">
         {active === 'android' && pwa.available ? (
           <button className="button" type="button" onClick={() => void pwa.install()}>
-            Instalar {APP_NAME}
+            Instalar app web
           </button>
-        ) : null}
-        {active === 'android' && apkHref ? (
-          <a className="button" href={apkHref}>
-            Descargar para Android
-          </a>
         ) : null}
         {onDismiss ? (
           <button className="button secondary" type="button" onClick={onDismiss}>
