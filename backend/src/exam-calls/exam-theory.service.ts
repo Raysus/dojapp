@@ -13,6 +13,7 @@ import {
   isMinor,
 } from '../authorization/student-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { theoryReportDayStart } from './theory-report-date';
 import { theoryAnswers, validateTheory } from './exam-theory.rules';
 
 @Injectable()
@@ -22,6 +23,116 @@ export class ExamTheoryService {
     private readonly authz: AuthorizationService,
   ) {}
 
+  async insights(
+    dojoId: string,
+    actorId: string,
+    from: string,
+    until: string,
+    gradeId?: string,
+  ) {
+    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    const date = (value: string) => {
+      const d = new Date(value);
+      if (
+        !/^20\d{2}-\d{2}-\d{2}$/.test(value) ||
+        !Number.isFinite(d.getTime()) ||
+        d.toISOString().slice(0, 10) !== value
+      )
+        throw new BadRequestException('Revisa las fechas del informe.');
+      return d;
+    };
+    const start = date(from),
+      end = date(until);
+    if (end < start || end.getTime() - start.getTime() > 366 * 86400000)
+      throw new BadRequestException('Consulta un período de hasta 366 días.');
+    const attempts = await this.prisma.examTheoryAttempt.findMany({
+      where: {
+        number: 1,
+        submittedAt: {
+          gte: theoryReportDayStart(from),
+          lt: theoryReportDayStart(
+            new Date(end.getTime() + 86400000).toISOString().slice(0, 10),
+          ),
+        },
+        assignment: {
+          dojoId,
+          ...(gradeId ? { call: { targetGradeId: gradeId } } : {}),
+        },
+      },
+      include: {
+        assignment: {
+          select: {
+            snapshot: true,
+            call: { select: { targetGrade: { select: { name: true } } } },
+          },
+        },
+      },
+      take: 5001,
+      orderBy: { submittedAt: 'asc' },
+    });
+    if (attempts.length > 5000)
+      throw new BadRequestException(
+        'Reduce el período o filtra por grado para consultar hasta 5.000 entregas.',
+      );
+    const questions = new Map<
+      string,
+      {
+        id: string;
+        text: string;
+        grade: string;
+        version: number;
+        answered: number;
+        correct: number;
+      }
+    >();
+    let skipped = 0;
+    for (const attempt of attempts) {
+      try {
+        const content = validateTheory(attempt.assignment.snapshot),
+          meta = attempt.assignment.snapshot as {
+            questionnaireId?: string;
+            version?: number;
+          },
+          answers = attempt.answers as Record<string, number>;
+        for (const q of content.questions) {
+          const key = (meta.questionnaireId ?? 'legacy') + ':' + q.id;
+          const row = questions.get(key) ?? {
+            id: key,
+            text: q.text,
+            grade: attempt.assignment.call.targetGrade?.name ?? 'Sin grado',
+            version: meta.version ?? 0,
+            answered: 0,
+            correct: 0,
+          };
+          row.answered++;
+          if (answers[q.id] === q.correctIndex) row.correct++;
+          questions.set(key, row);
+        }
+      } catch {
+        skipped++;
+      }
+    }
+    await this.authz.assertInstructorInDojo(actorId, dojoId);
+    return {
+      from,
+      until,
+      attempts: attempts.length,
+      skipped,
+      criteria:
+        'Primer intento entregado de cada convocatoria dentro del período, según la hora de Chile. Cada pregunta usa la clave de su variante guardada; no se cuentan preguntas no seleccionadas.',
+      questions: [...questions.values()]
+        .map((q) => ({
+          ...q,
+          incorrect: q.answered - q.correct,
+          correctPercent: Math.round((100 * q.correct) / q.answered),
+        }))
+        .sort(
+          (a, b) =>
+            a.correctPercent - b.correctPercent ||
+            a.text.localeCompare(b.text, 'es'),
+        ),
+    };
+  }
   async settings(dojoId: string, actorId: string) {
     await this.authz.assertInstructorInDojo(actorId, dojoId);
     const dojo = await this.prisma.dojo.findUniqueOrThrow({

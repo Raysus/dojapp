@@ -30,3 +30,6 @@ export const previewBank = async (dojo: string, rows: BankRow[]) =>
   (await api.post<BankPreview>(`${path(dojo)}/bank/preview`, { rows })).data
 export const confirmBank = async (dojo: string, rows: BankRow[], previewToken: string, selections: BankSelection[]) =>
   (await api.post<ImportReceipt>(`${path(dojo)}/bank/confirm`, { rows, previewToken, selections })).data
+
+export type BankAmountAllocation=BankSelection & {amountCents:number}
+export const confirmBankAllocations=async(dojo:string,rows:BankRow[],previewToken:string,selections:BankAmountAllocation[])=>(await api.post<ImportReceipt & {allocations:number}>(`${path(dojo)}/bank/allocate`,{rows,previewToken,selections})).data

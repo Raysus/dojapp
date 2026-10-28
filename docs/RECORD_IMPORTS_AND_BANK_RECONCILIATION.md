@@ -31,7 +31,7 @@ distinto se rechaza para evitar sustituir el historial.
 En **Conciliación bancaria**, se utiliza una cartola adaptada a las columnas
 Fecha, Referencia y Abono, con Cargo o Tipo cuando corresponde. Se reconocen solo
 abonos positivos enteros en CLP; los cargos se omiten. Las fechas numéricas de
-Excel deben convertirse a texto YYYY-MM-DD o DD/MM/YYYY y las referencias deben
+Excel se reconocen según el calendario 1900/1904 del archivo. En CSV deben usar texto YYYY-MM-DD o DD/MM/YYYY. Las referencias deben
 conservarse como texto. No se acepta una columna Monto que no distinga abonos y
 cargos.
 

@@ -8,6 +8,7 @@ import {
   Post,
   Put,
   Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -18,6 +19,15 @@ import { ExamTheoryService } from './exam-theory.service';
 @UseGuards(JwtAuthGuard)
 export class ExamTheoryController {
   constructor(private readonly theory: ExamTheoryService) {}
+  @Get('insights') @Header('Cache-Control', 'no-store') insights(
+    @Param('dojoId') dojo: string,
+    @Req() req: AuthenticatedRequest,
+    @Query('from') from: string,
+    @Query('until') until: string,
+    @Query('gradeId') gradeId?: string,
+  ) {
+    return this.theory.insights(dojo, req.user.sub, from, until, gradeId);
+  }
   @Get('settings')
   @Header('Cache-Control', 'no-store')
   settings(@Param('dojoId') dojo: string, @Req() req: AuthenticatedRequest) {

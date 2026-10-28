@@ -1,3 +1,4 @@
+import TheoryInsights from './TheoryInsights';
 import { useEffect, useState, type FormEvent } from "react";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
 import { familyError } from "../services/family-operations.service";
@@ -70,6 +71,7 @@ function TheorySettingsContent({
   return (
     <details className="card">
       <summary>Configurar evaluación teórica por grado</summary>
+      <TheoryInsights dojoId={dojoId} />
       <div className="stack" style={{ marginTop: 16 }}>
         <p>
           Opcional para cada escuela. Crea preguntas por grado y decide dónde se
@@ -318,6 +320,7 @@ function QuestionnaireEditor({
             />
           </label>
         </div>
+        <details className="stack"><summary>Variantes por alumno</summary><p>Las variantes se generan al convocar y se mantienen durante todos los intentos de esa convocatoria. Las evaluaciones anteriores conservan su versión.</p><label className="recordImport-confirm"><input type="checkbox" checked={content.randomizeQuestions??false} onChange={e=>update({randomizeQuestions:e.target.checked})}/><span>Mezclar el orden de las preguntas</span></label><label className="recordImport-confirm"><input type="checkbox" checked={content.randomizeOptions??false} onChange={e=>update({randomizeOptions:e.target.checked})}/><span>Mezclar las alternativas de cada pregunta</span></label><label className="fieldLabel">Preguntas por alumno<input className="input" type="number" min={1} max={content.questions.length} value={content.questionCount??content.questions.length} onChange={e=>update({questionCount:Number(e.target.value)})}/></label><p className="muted">Una cantidad menor selecciona preguntas al azar sin repetición. Guarda esta configuración para las próximas convocatorias.</p></details>
         {content.questions.map((q, i) => (
           <fieldset
             className="stack"

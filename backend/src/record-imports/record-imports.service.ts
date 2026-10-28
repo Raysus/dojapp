@@ -18,6 +18,7 @@ import { assertReportAccess } from '../school-functions/function-access';
 import { calendarChanges } from '../school-operations/class-calendar';
 import {
   BankConfirmDto,
+  BankAllocateDto,
   BankPreviewDto,
   HistoryConfirmDto,
   HistoryPreviewDto,
@@ -624,6 +625,235 @@ export class RecordImportsService {
         ...(previous ? { targetId: previous.targetId } : {}),
       };
     });
+  }
+  async confirmAllocatedBank(
+    dojoId: string,
+    actorId: string,
+    dto: BankAllocateDto,
+  ) {
+    await this.authz.assertProfessorInDojo(actorId, dojoId);
+    this.limits(dto.rows);
+    const selected = [...dto.selections].sort(
+      (a, b) => a.entryId.localeCompare(b.entryId) || a.line - b.line,
+    );
+    if (
+      !selected.length ||
+      selected.length > 1000 ||
+      new Set(selected.map((s) => `${s.line}:${s.entryId}`)).size !==
+        selected.length ||
+      selected.some(
+        (s) =>
+          !Number.isSafeInteger(s.amountCents) ||
+          s.amountCents < 1 ||
+          s.amountCents > 1000000000,
+      )
+    )
+      throw new BadRequestException(
+        'Revisa los montos y evita repetir un cobro dentro del mismo abono.',
+      );
+    const digest = fingerprint(dto.rows.map(normalizedBank));
+    verifyPreview(
+      this.secret(),
+      actorId,
+      dojoId,
+      'BANK',
+      digest,
+      dto.previewToken,
+    );
+    const batchHash = fingerprint(['BANK_ALLOCATIONS_V1', digest, selected]);
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.lock(tx, dojoId, actorId);
+        const previous = await tx.recordImportBatch.findUnique({
+          where: {
+            dojoId_kind_fingerprint: {
+              dojoId,
+              kind: 'BANK',
+              fingerprint: batchHash,
+            },
+          },
+          include: { _count: { select: { allocations: true, rows: true } } },
+        });
+        if (previous)
+          return {
+            id: previous.id,
+            count: previous._count.rows,
+            allocations: previous._count.allocations,
+            repeated: true,
+          };
+        const rows = await this.bankReview(tx, dojoId, dto);
+        if (rows.some((r) => r.status === 'ERROR'))
+          throw new ConflictException(
+            'La cartola contiene errores. Compruébala nuevamente.',
+          );
+        const usedRows = rows.filter((r) =>
+          selected.some((s) => s.line === r.line),
+        );
+        if (
+          selected.some((s) => !rows.some((r) => r.line === s.line)) ||
+          usedRows.some((r) => r.status !== 'READY')
+        )
+          throw new ConflictException(
+            'Un abono no está disponible o ya fue conciliado. No se modificaron saldos.',
+          );
+        for (const row of usedRows) {
+          const sum = selected
+            .filter((s) => s.line === row.line)
+            .reduce((a, s) => a + s.amountCents, 0);
+          if (sum !== row.amountCents)
+            throw new BadRequestException(
+              `Distribuye exactamente el importe del abono de la fila ${row.line}.`,
+            );
+        }
+        const ids = [...new Set(selected.map((s) => s.entryId))];
+        for (const id of ids)
+          await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id"=${id} FOR UPDATE`;
+        const entries = await tx.ledgerEntry.findMany({
+          where: { id: { in: ids }, dojoId },
+        });
+        for (const id of ids) {
+          const entry = entries.find((e) => e.id === id),
+            items = selected.filter((s) => s.entryId === id);
+          if (
+            !entry ||
+            entry.kind !== 'INCOME' ||
+            entry.status !== 'PENDING' ||
+            entry.currency !== 'CLP' ||
+            entry.parentChargeId
+          )
+            throw new ConflictException(
+              'Un cobro dejó de estar disponible. Actualiza los saldos.',
+            );
+          if (
+            items.some(
+              (s) =>
+                s.expectedAmountCents !== entry.amountCents ||
+                s.expectedUpdatedAt !== entry.updatedAt.toISOString(),
+            ) ||
+            items.reduce((a, s) => a + s.amountCents, 0) > entry.amountCents
+          )
+            throw new ConflictException(
+              'La distribución supera el saldo o el cobro cambió. Genera una nueva vista previa.',
+            );
+          if (
+            await tx.feeCheckout.count({
+              where: {
+                entryId: id,
+                testMode: false,
+                OR: [
+                  { status: 'PAID' },
+                  {
+                    reconciledAt: null,
+                    OR: [
+                      { status: 'PENDING' },
+                      {
+                        paymentStatus: {
+                          in: ['requires_review', 'completed_requires_review'],
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            })
+          )
+            throw new BadRequestException(
+              'Concilia los intentos en línea antes de registrar abonos bancarios.',
+            );
+          if (
+            entry.studentId &&
+            entry.period &&
+            (await tx.feeMandate.count({
+              where: {
+                dojoId,
+                studentId: entry.studentId,
+                status: { in: ['PENDING', 'AUTHORIZED'] },
+              },
+            }))
+          )
+            throw new BadRequestException(
+              'Revisa el cobro automático antes de registrar abonos bancarios.',
+            );
+        }
+        const batch = await tx.recordImportBatch.create({
+          data: { dojoId, actorId, kind: 'BANK', fingerprint: batchHash },
+        });
+        for (const entry of entries) {
+          let balance = entry.amountCents;
+          for (const item of selected.filter((s) => s.entryId === entry.id)) {
+            const row = usedRows.find((r) => r.line === item.line)!;
+            const date = new Date(row.date),
+              full = item.amountCents === balance;
+            const receipt = full
+              ? entry
+              : await tx.ledgerEntry.create({
+                  data: {
+                    dojoId,
+                    organizationId: entry.organizationId,
+                    studentId: entry.studentId,
+                    createdById: actorId,
+                    parentChargeId: entry.id,
+                    kind: 'INCOME',
+                    status: 'PAID',
+                    category: entry.category,
+                    title: `Abono bancario · ${entry.title}`.slice(0, 200),
+                    note: 'Conciliación bancaria confirmada por el responsable',
+                    amountCents: item.amountCents,
+                    currency: 'CLP',
+                    occurredOn: date,
+                    paidOn: date,
+                  },
+                });
+            await tx.bankAllocation.create({
+              data: {
+                batchId: batch.id,
+                entryId: entry.id,
+                paymentEntryId: receipt.id,
+                line: item.line,
+                amountCents: item.amountCents,
+                sourceFingerprint: row.fingerprint,
+              },
+            });
+            await tx.ledgerEntry.update({
+              where: { id: entry.id },
+              data: {
+                amountCents: full ? balance : balance - item.amountCents,
+                status: full ? 'PAID' : 'PENDING',
+                paidOn: full ? date : null,
+                ...(full ? { occurredOn: date } : {}),
+              },
+            });
+            balance -= item.amountCents;
+          }
+        }
+        for (const row of usedRows)
+          await tx.recordImportRow.create({
+            data: {
+              batchId: batch.id,
+              dojoId,
+              kind: 'BANK',
+              fingerprint: row.fingerprint,
+              payloadHash: row.payloadHash,
+              line: row.line,
+              targetId: batch.id,
+            },
+          });
+        await this.audit(
+          tx,
+          dojoId,
+          actorId,
+          batch.id,
+          `Distribuyó ${usedRows.length} abonos bancarios entre ${ids.length} cobros; ${selected.length} asignaciones.`,
+        );
+        return {
+          id: batch.id,
+          count: usedRows.length,
+          allocations: selected.length,
+          repeated: false,
+        };
+      },
+      { timeout: 30000 },
+    );
   }
   async confirmBank(dojoId: string, actorId: string, dto: BankConfirmDto) {
     await this.authz.assertProfessorInDojo(actorId, dojoId);

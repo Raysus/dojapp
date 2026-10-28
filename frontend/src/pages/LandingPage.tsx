@@ -17,7 +17,7 @@ const BENEFITS = [
 ]
 const QUESTIONS = [
   { q: '¿Puedo empezar gratis?', a: 'Sí. Puedes crear tu escuela con el plan Hajime. Revisa en los planes el cupo de alumnos y elige otro cuando lo necesites.' },
-  { q: '¿Ya tengo mis alumnos en Excel?', a: 'Puedes importar alumnos desde Excel (.xlsx) o CSV e incorporar su historial de asistencia y pagos ya recibidos. Primero revisas los datos y luego confirmas la importación; no se sobrescriben registros diferentes. También puedes descargar reportes por período en Excel o CSV.' },
+  { q: '¿Ya tengo mis alumnos en Excel?', a: 'Puedes importar alumnos desde Excel (.xlsx) o CSV e incorporar su historial de asistencia y pagos ya recibidos. Para el historial y las cartolas, puedes relacionar las columnas y guardar el formato de tus planillas. Primero revisas los datos y luego confirmas la importación; no se sobrescriben registros diferentes. También puedes descargar reportes por período en Excel o CSV.' },
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Solicita a la escuela su enlace o código QR de inscripción. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },
@@ -164,7 +164,7 @@ export default function LandingPage() {
               <details id="entrenamientos" name="landing-tools">
                 <summary>Organizar clases, vacaciones y planes de entrenamiento</summary>
                 <div className="landingDetail-body">
-                  <p>Programa los períodos de vacaciones de tu escuela y modifica sus fechas cuando sea necesario. Las clases previstas en esos días se muestran como suspendidas.</p>
+                  <p>Programa los períodos de vacaciones de tu escuela y modifica sus fechas cuando sea necesario. Las clases previstas en esos días se muestran como suspendidas. Asigna instructores, organiza reemplazos y reserva salas o tatamis con control de coincidencias de horario.</p>
                   <p>Organiza ciclos de entrenamiento por semanas, con un objetivo y el trabajo de cada sesión. Lleva el seguimiento de lo realizado y aplica los planes a las próximas clases.</p>
                   <p>Guarda un ciclo como plantilla para reutilizarlo con otro grupo, fecha u objetivo. Encuentra tus plantillas por nombre, edad, grado u objetivo de referencia.</p>
                 </div>
@@ -172,7 +172,7 @@ export default function LandingPage() {
               <details id="operacion" name="landing-tools">
                 <summary>Evaluar y acompañar el avance de cada alumno</summary>
                 <div className="landingDetail-body">
-                  <p>Define qué evaluar en cada grado y registra las notas del examen. Si tu escuela lo necesita, agrega una evaluación de alternativas con corrección automática. Los menores pueden rendir desde la cuenta de su apoderado o de forma supervisada en el dojo.</p>
+                  <p>Define qué evaluar en cada grado y registra las notas del examen. Si tu escuela lo necesita, agrega una evaluación de alternativas con corrección automática, variantes por alumno y resultados por pregunta para preparar refuerzos. Los menores pueden rendir desde la cuenta de su apoderado o de forma supervisada en el dojo.</p>
                   <p>Prepara informes mensuales con asistencia, avances y próximos objetivos. Puedes guardarlos como borrador antes de compartirlos con la familia.</p>
                   <p>Los criterios se guardan al convocar al alumno. Puedes preparar un borrador de la evaluación de alternativas para continuar respondiendo sin conexión; iniciar el intento y entregar las respuestas requieren Internet. Al confirmar una aprobación con conexión, se actualiza el grado y se genera el diploma.</p>
                 </div>

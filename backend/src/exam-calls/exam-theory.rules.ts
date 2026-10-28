@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 export type TheoryQuestion = {
@@ -14,6 +14,9 @@ export type TheoryContent = {
   maxAttempts: number;
   daysToComplete: number;
   questions: TheoryQuestion[];
+  randomizeQuestions?: boolean;
+  randomizeOptions?: boolean;
+  questionCount?: number;
 };
 function text(value: unknown, max: number) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max)
@@ -80,12 +83,36 @@ export function validateTheory(value: unknown): TheoryContent {
       ),
     };
   });
+  for (const key of ['randomizeQuestions', 'randomizeOptions'])
+    if (v[key] !== undefined && typeof v[key] !== 'boolean')
+      throw new BadRequestException(
+        'La configuración de variantes debe ser verdadera o falsa.',
+      );
+  const variants = {
+    ...(v.randomizeQuestions !== undefined
+      ? { randomizeQuestions: v.randomizeQuestions as boolean }
+      : {}),
+    ...(v.randomizeOptions !== undefined
+      ? { randomizeOptions: v.randomizeOptions as boolean }
+      : {}),
+    ...(v.questionCount !== undefined
+      ? {
+          questionCount: integer(
+            v.questionCount,
+            1,
+            questions.length,
+            'Preguntas por alumno',
+          ),
+        }
+      : {}),
+  };
   return {
     title: text(v.title, 150),
     minimumPercent: integer(v.minimumPercent, 1, 100, 'Porcentaje mínimo'),
     maxAttempts: integer(v.maxAttempts, 1, 10, 'Intentos'),
     daysToComplete: integer(v.daysToComplete, 1, 365, 'Plazo en días'),
     questions,
+    ...variants,
   };
 }
 export function theoryAnswers(
@@ -130,7 +157,11 @@ export async function theoryForNewCall(
   });
   if (!latest?.required) return null;
   const content = validateTheory(latest.content);
-  return { questionnaireId: latest.id, version: latest.version, ...content };
+  return {
+    questionnaireId: latest.id,
+    version: latest.version,
+    ...personalizeTheory(content),
+  };
 }
 export async function assertTheoryPassed(
   tx: Prisma.TransactionClient,
@@ -156,4 +187,42 @@ export async function assertTheoryPassed(
     throw new BadRequestException(
       'El alumno debe aprobar la evaluación teórica de esta convocatoria antes de confirmar el ascenso',
     );
+}
+
+/** Generated once per call. Reads, retries and grading use the stored snapshot. */
+export function personalizeTheory(
+  content: TheoryContent,
+  choose: (max: number) => number = (max) => randomInt(max),
+): TheoryContent {
+  const shuffle = <T>(values: T[]) => {
+    const rows = [...values];
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = choose(i + 1);
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+    }
+    return rows;
+  };
+  const questions = (
+    content.randomizeQuestions ||
+    (content.questionCount ?? content.questions.length) <
+      content.questions.length
+      ? shuffle(content.questions)
+      : content.questions
+  )
+    .slice(0, content.questionCount ?? content.questions.length)
+    .map((question) => {
+      if (!content.randomizeOptions)
+        return { ...question, options: [...question.options] };
+      const options = shuffle(
+        question.options.map((text, index) => ({ text, index })),
+      );
+      return {
+        ...question,
+        options: options.map((o) => o.text),
+        correctIndex: options.findIndex(
+          (o) => o.index === question.correctIndex,
+        ),
+      };
+    });
+  return { ...content, questions };
 }

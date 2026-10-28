@@ -75,3 +75,16 @@ export class BankConfirmDto extends BankPreviewDto {
   @Type(() => BankSelectionDto)
   selections!: BankSelectionDto[];
 }
+
+export class BankAmountAllocationDto extends BankSelectionDto {
+  @IsInt() @Min(1) @Max(1000000000) amountCents!: number;
+}
+export class BankAllocateDto extends BankPreviewDto {
+  @IsString() @MaxLength(512) previewToken!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @ValidateNested({ each: true })
+  @Type(() => BankAmountAllocationDto)
+  selections!: BankAmountAllocationDto[];
+}

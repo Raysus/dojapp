@@ -174,8 +174,16 @@ describe('family payments: balances, manual allocations and replay safety', () =
         ...f.charge,
         paymentParts: [{ amountCents: 2500 }],
         adjustmentHistory: [
-          { kind: 'DISCOUNT', amountCents: 1000 },
-          { kind: 'PAYMENT', amountCents: 2500 },
+          {
+            kind: 'DISCOUNT',
+            amountCents: 1000,
+            createdAt: new Date('2026-10-01'),
+          },
+          {
+            kind: 'PAYMENT',
+            amountCents: 2500,
+            createdAt: new Date('2026-10-02'),
+          },
         ],
       },
       { ...f.charge, id: 'paid', status: 'PAID', amountCents: 5000 },
@@ -523,5 +531,29 @@ describe('family payments: balances, manual allocations and replay safety', () =
     await expect(
       f.service.agreement('dojo', 'guardian', 'teacher', { agreementId: null }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it('includes bank allocations in family history without counting the receipt twice', async () => {
+    f.db.ledgerEntry.findMany.mockResolvedValue([
+      {
+        ...f.charge,
+        amountCents: 6000,
+        paymentParts: [{ amountCents: 4000 }],
+        bankAllocations: [
+          { line: 2, amountCents: 4000, createdAt: new Date('2026-10-01') },
+        ],
+      },
+    ]);
+    const result = await f.service.summary('dojo', 'guardian', 'guardian');
+    expect(result.children[0].charges[0]).toMatchObject({
+      paidCents: 4000,
+      amountCents: 6000,
+      history: [
+        {
+          kind: 'PAYMENT',
+          amountCents: 4000,
+          reason: 'Abono bancario conciliado · fila 2',
+        },
+      ],
+    });
   });
 });

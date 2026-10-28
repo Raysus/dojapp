@@ -26,7 +26,23 @@ export async function calendarChanges(
       },
     }),
   ]);
-  const result: CalendarException[] = [...exceptions];
+  const result: CalendarException[] = exceptions.map((row) => ({
+    ...row,
+    replacementName: row.resourceReplacement
+      ? row.resourceInstructorName
+      : row.replacementName,
+    endTime: row.endTime ?? row.resourceEndTime,
+    note: [
+      row.note,
+      row.resourceNote,
+      !row.resourceReplacement && row.resourceInstructorName
+        ? 'Instructor: ' + row.resourceInstructorName
+        : null,
+      row.resourceSpaceName ? 'Espacio: ' + row.resourceSpaceName : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }));
   for (const vacation of vacations) {
     const last = Math.min(
       end.getTime(),
@@ -54,6 +70,12 @@ export async function calendarChanges(
         active: true,
         updatedAt: vacation.updatedAt,
         vacationId: vacation.id,
+        resourceReplacement: false,
+        resourceNote: null,
+        resourceManaged: false,
+        resourceInstructorName: null,
+        resourceSpaceName: null,
+        resourceEndTime: null,
       });
     }
   }

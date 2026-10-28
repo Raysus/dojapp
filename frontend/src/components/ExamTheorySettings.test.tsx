@@ -330,3 +330,11 @@ describe("versioned theory questionnaire editor", () => {
     confirm.mockRestore();
   });
 });
+
+ it('saves individual variant settings explicitly for future calls',async()=>{
+  vi.mocked(useNetworkStatus).mockReturnValue(true);vi.mocked(getTheorySettings).mockResolvedValue(structuredClone(fixture));vi.mocked(saveTheoryQuestionnaire).mockResolvedValue({});
+  await open(true);await screen.findByLabelText('Mezclar el orden de las preguntas');
+  fireEvent.click(screen.getByLabelText('Mezclar el orden de las preguntas'));fireEvent.click(screen.getByLabelText('Mezclar las alternativas de cada pregunta'));fireEvent.change(screen.getByLabelText('Preguntas por alumno'),{target:{value:'2'}});fireEvent.change(screen.getByLabelText('Preguntas por alumno'),{target:{value:'1'}});
+  fireEvent.click(screen.getByRole('button',{name:'Guardar cuestionario para Amarillo'}));
+  await waitFor(()=>expect(saveTheoryQuestionnaire).toHaveBeenCalledWith('school','grade',expect.objectContaining({content:expect.objectContaining({randomizeQuestions:true,randomizeOptions:true,questionCount:1})})));
+ });

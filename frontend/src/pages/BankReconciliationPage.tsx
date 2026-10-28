@@ -1,3 +1,6 @@
+import BankAllocationEditor from '../components/BankAllocationEditor'
+import ImportColumnMapper from '../components/ImportColumnMapper'
+import type { Sheet } from '../utils/spreadsheet'
 import { useState, type ChangeEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import PageHeader from '../components/ui/PageHeader'
@@ -15,6 +18,8 @@ const money = (value: number) => `$${value.toLocaleString('es-CL')}`
 export default function BankReconciliationPage() {
   const { dojoId = '' } = useParams()
   const online = useNetworkStatus()
+  const [sheet,setSheet]=useState<Sheet|null>(null)
+  const [advanced,setAdvanced]=useState(false)
   const [rows, setRows] = useState<BankRow[]>([])
   const [fileName, setFileName] = useState('')
   const [omitted, setOmitted] = useState(0)
@@ -25,21 +30,21 @@ export default function BankReconciliationPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   useSelectionReset([dojoId], () => {
-    setRows([]); setFileName(''); setOmitted(0); setPreview(null); setSelections({}); setConfirmed(false); setError(''); setNotice('')
+    setSheet(null); setRows([]); setFileName(''); setOmitted(0); setPreview(null); setSelections({}); setConfirmed(false); setError(''); setNotice('')
   })
   const load = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file || busy) return
-    setBusy(true); setError(''); setNotice(''); setRows([]); setFileName(''); setPreview(null); setSelections({}); setConfirmed(false)
+    setBusy(true); setSheet(null); setError(''); setNotice(''); setRows([]); setFileName(''); setPreview(null); setSelections({}); setConfirmed(false)
     try {
-      const parsed = parseBankSheet(await readSpreadsheet(file))
+      const raw=await readSpreadsheet(file); setSheet(raw); setFileName(file.name); const parsed = parseBankSheet(raw)
       setRows(parsed.rows); setOmitted(parsed.omitted); setFileName(file.name)
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo leer la cartola.') }
     finally { setBusy(false); event.target.value = '' }
   }
   const inspect = async () => {
     if (!online || busy || !rows.length) return
-    setBusy(true); setError(''); setNotice(''); setConfirmed(false); setSelections({})
+    setBusy(true); setError(''); setNotice(''); setConfirmed(false); setSelections({}); setAdvanced(false)
     try { setPreview(await previewBank(dojoId, rows)) }
     catch (e) { setPreview(null); setError(apiErrorMessage(e) ?? 'No se pudo comprobar la cartola. No se modificó ningún cobro.') }
     finally { setBusy(false) }
@@ -73,10 +78,13 @@ export default function BankReconciliationPage() {
       {fileName ? <p>{fileName} · {rows.length} abonos para revisar · {omitted} filas de cargos o sin abono omitidas. Aún no se modificaron cobros.</p> : null}
       <button className="button secondary" type="button" disabled={busy || !online || !rows.length} onClick={() => void inspect()}>{busy ? 'Procesando…' : 'Comprobar cartola sin guardar'}</button>
     </section>
+    {sheet?<ImportColumnMapper key={`${dojoId}-${fileName}`} sheet={sheet} kind="BANK" dojoId={dojoId} onApply={mapped=>{try{const parsed=parseBankSheet(mapped);setRows(parsed.rows);setOmitted(parsed.omitted);setPreview(null);setSelections({});setConfirmed(false);setError('');setNotice('Columnas aplicadas. Comprueba nuevamente la cartola.')}catch(e){setError(e instanceof Error?e.message:'Revisa las columnas seleccionadas.')}}}/>:null}
     {preview ? <section className="card stack" aria-label="Revisión de conciliación"><h2>2. Revisar y asignar cobros</h2>
       <p>{preview.readyCount} abonos nuevos · {preview.duplicateCount} ya conciliados · {preview.errorCount} con errores.</p>
       <ImportReviewTable rows={preview.rows} />
       {preview.errorCount ? <p className="alert">Corrige el archivo antes de continuar. No se modifica ningún cobro si hay errores.</p> : <>
+        <button className="button secondary" type="button" disabled={busy||!online} onClick={()=>{setAdvanced(!advanced);setConfirmed(false);setSelections({})}}>{advanced?'Volver a una coincidencia por abono':'Distribuir entre varios cobros o combinar abonos'}</button>
+        {advanced?<BankAllocationEditor dojoId={dojoId} rows={rows} preview={preview} onDone={message=>{setNotice(message);setPreview(null);setSelections({});setConfirmed(false);setAdvanced(false)}}/>:<>
         <p>Se muestran hasta 500 cobros pendientes de esta escuela. Cada abono se puede asignar a un cobro del mismo monto en pesos chilenos. Los importes coincidentes son sugerencias; no se asignan automáticamente.</p>
         <div className="recordImport-matches">{preview.rows.filter(row => row.status === 'READY').map(row => {
           const matching = preview.charges.filter(charge => charge.amountCents === row.amountCents)
@@ -91,6 +99,7 @@ export default function BankReconciliationPage() {
           <label className="recordImport-confirm"><input type="checkbox" checked={confirmed} disabled={busy || !online || !chosen.length} onChange={event => setConfirmed(event.target.checked)} /><span>Comprobé el origen de los abonos y la correspondencia de los {chosen.length} cobros seleccionados.</span></label>
           <button className="button" type="button" disabled={busy || !online || !confirmed || !chosen.length} onClick={() => void save()}>{busy ? 'Confirmando…' : `Confirmar ${chosen.length} ${chosen.length === 1 ? 'conciliación' : 'conciliaciones'}`}</button>
         </> : null}
+        </>}
       </>}
     </section> : null}
   </div>

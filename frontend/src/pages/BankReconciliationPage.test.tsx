@@ -1,3 +1,4 @@
+vi.mock('../components/ImportColumnMapper',()=>({default:()=>null}));
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'

@@ -40,6 +40,7 @@ export function getSchoolTools(dojoId: string, canManage: boolean): SchoolTool[]
   const base = `/dojos/${dojoId}`;
   const panel = professorDojoPath(dojoId);
   const definitions: Array<SchoolTool & { managerOnly?: boolean }> = [
+    { key: 'espacios', group: 'ensenanza', label: 'Espacios y reemplazos', description: 'Reservar salas y tatamis y asignar docentes por período.', to: `${base}/espacios`, aliases: 'suplencias instructores reservas sala recinto disponibilidad coincidencias' },
     { key: 'reportes', group: 'administracion', label: 'Reportes y continuidad', description: 'Exportar asistencia, revisar pausas y retiros confirmados.', to: `${base}/reportes`, aliases: 'informes excel csv faltas no asistentes desercion bajas vacaciones individuales' },
     { key: 'funciones', group: 'administracion', label: 'Asignación de funciones', description: 'Asignar coordinación, auditoría y jueces por vigencia.', to: `${base}/funciones`, aliases: 'perfiles permisos usuarios roles tatami', managerOnly: true },
     { key: 'historial', group: 'administracion', label: 'Importar historial', description: 'Revisar e incorporar asistencias y pagos anteriores.', to: `${base}/historial/importar`, aliases: 'excel csv planillas carga historica', managerOnly: true },

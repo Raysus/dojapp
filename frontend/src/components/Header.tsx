@@ -101,6 +101,7 @@ export default function Header() {
                   <p className="shellAccountIdentity">{user.email}</p>
                   <Link to="/account">Mi cuenta</Link>
                   <Link to="/funciones">Mis funciones</Link>
+                  <Link to="/buscar">Buscar en Dojirapp</Link>
                   {user.role !== 'ADMIN' ? <Link to="/avisos">Avisos y solicitudes</Link> : null}
                   <Link to="/ayuda">Ayuda</Link>
                   <div className="shellAccountTheme"><span>Apariencia</span><ThemeToggle /></div>

@@ -1,3 +1,4 @@
+import WorkflowFavorites from './WorkflowFavorites';
 import { useSelectionReset } from '../hooks/useSelectionReset';
 import EventFormSheet from './professor/EventFormSheet';
 import { emptyEventForm } from './professor/EventFormState';
@@ -733,6 +734,7 @@ export default function ProfessorDashboard() {
         <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
         {schoolAlerts}
       </div>
+      <WorkflowFavorites key={`favorites-${selectedDojo}`} dojoId={selectedDojo} canManage={leadsSchool} />
       <QuickRecordsCard key={`quick-records-${selectedDojo}`} dojoId={selectedDojo} canManage={leadsSchool} />
       <SchoolAnnouncements key={selectedDojo} dojoId={selectedDojo} manage={leadsSchool} />
       {upcomingEvents.length ? <section className="stack" style={{ gap: 10 }}>

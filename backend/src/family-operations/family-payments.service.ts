@@ -70,6 +70,9 @@ export class FamilyPaymentsService {
         },
         include: {
           paymentParts: { select: { amountCents: true } },
+          bankAllocations: {
+            select: { amountCents: true, line: true, createdAt: true },
+          },
           adjustmentHistory: {
             select: {
               kind: true,
@@ -118,7 +121,15 @@ export class FamilyPaymentsService {
           discountCents: c.adjustmentHistory
             .filter((a) => a.kind === 'DISCOUNT')
             .reduce((s, a) => s + a.amountCents, 0),
-          history: c.adjustmentHistory,
+          history: [
+            ...c.adjustmentHistory,
+            ...(c.bankAllocations ?? []).map((b) => ({
+              kind: 'PAYMENT' as const,
+              amountCents: b.amountCents,
+              reason: 'Abono bancario conciliado · fila ' + b.line,
+              createdAt: b.createdAt,
+            })),
+          ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
           canPayOnline:
             online &&
             link.paymentResponsible &&

@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RecordImportsService } from './record-imports.service';
 import {
   BankConfirmDto,
+  BankAllocateDto,
   BankPreviewDto,
   HistoryConfirmDto,
   HistoryPreviewDto,
@@ -56,6 +57,15 @@ export class RecordImportsController {
     @Body() dto: BankPreviewDto,
   ) {
     return this.imports.previewBank(dojo, req.user.sub, dto);
+  }
+  @Post('bank/allocate')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  allocateBank(
+    @Param('dojoId') dojo: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: BankAllocateDto,
+  ) {
+    return this.imports.confirmAllocatedBank(dojo, req.user.sub, dto);
   }
   @Post('bank/confirm')
   @Throttle({ default: { limit: 10, ttl: 60000 } })

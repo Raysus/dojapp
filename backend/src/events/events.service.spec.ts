@@ -9,6 +9,9 @@ import { EventsService } from './events.service';
 describe('EventsService', () => {
   let service: EventsService;
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    classResourcePlan: { count: jest.fn() },
     user: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn() },
     dojoEvent: {
@@ -36,6 +39,10 @@ describe('EventsService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(
+      (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
+    );
+    prisma.classResourcePlan.count.mockResolvedValue(0);
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.PROFESSOR });
     const module: TestingModule = await Test.createTestingModule({
       providers: [

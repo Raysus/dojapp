@@ -1,3 +1,4 @@
+import { syncResourceCalendar } from '../workflow/resource-calendar';
 import { Prisma } from '@prisma/client';
 import {
   BadRequestException,
@@ -300,6 +301,7 @@ export class GroupChangesService {
             },
           });
           await promoteSlotMakeups(tx, d, source.id, a);
+          await syncResourceCalendar(tx, d);
         }
         await tx.groupChangeRequest.update({
           where: { id },

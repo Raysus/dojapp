@@ -1,3 +1,5 @@
+import ImportColumnMapper from '../components/ImportColumnMapper'
+import type { Sheet } from '../utils/spreadsheet'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import PageHeader from '../components/ui/PageHeader'
@@ -15,6 +17,7 @@ const batchLabel = { HISTORY_ATTENDANCE: 'Historial de asistencia', HISTORY_PAYM
 export default function HistorialImportPage() {
   const { dojoId = '' } = useParams()
   const online = useNetworkStatus()
+  const [sheet,setSheet]=useState<Sheet|null>(null)
   const [kind, setKind] = useState<'ATTENDANCE' | 'PAYMENT'>('ATTENDANCE')
   const [rows, setRows] = useState<HistoricalRow[]>([])
   const [fileName, setFileName] = useState('')
@@ -26,7 +29,7 @@ export default function HistorialImportPage() {
   const [notice, setNotice] = useState('')
   const [retry, setRetry] = useState(0)
   useSelectionReset([dojoId, kind], () => {
-    setRows([]); setFileName(''); setPreview(null); setConfirmed(false); setError(''); setNotice('')
+    setSheet(null); setRows([]); setFileName(''); setPreview(null); setConfirmed(false); setError(''); setNotice('')
   })
   useEffect(() => {
     let alive = true
@@ -36,8 +39,8 @@ export default function HistorialImportPage() {
   const loadFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file || busy) return
-    setBusy(true); setError(''); setNotice(''); setPreview(null); setConfirmed(false); setRows([]); setFileName('')
-    try { const parsed = parseHistoricalSheet(await readSpreadsheet(file), kind); setRows(parsed); setFileName(file.name) }
+    setBusy(true); setSheet(null); setError(''); setNotice(''); setPreview(null); setConfirmed(false); setRows([]); setFileName('')
+    try { const raw=await readSpreadsheet(file); setSheet(raw); setFileName(file.name); const parsed = parseHistoricalSheet(raw, kind); setRows(parsed); setFileName(file.name) }
     catch (e) { setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.') }
     finally { setBusy(false); event.target.value = '' }
   }
@@ -66,13 +69,14 @@ export default function HistorialImportPage() {
     <section className="card stack">
       <h2>1. Preparar el archivo</h2>
       <label className="fieldLabel">Registros que deseas importar<select className="input" value={kind} disabled={busy} onChange={event => setKind(event.target.value as typeof kind)}><option value="ATTENDANCE">Asistencias históricas</option><option value="PAYMENT">Pagos históricos ya recibidos</option></select></label>
-      <p className="muted">Formato Excel (.xlsx) o CSV; máximo 500 filas y 5 MB. Usa fechas YYYY-MM-DD o DD/MM/YYYY y alumnos ya matriculados. Las fechas numéricas de Excel deben convertirse en texto antes de importar.</p>
+      <p className="muted">Formato Excel (.xlsx) o CSV; máximo 500 filas y 5 MB. Usa fechas YYYY-MM-DD o DD/MM/YYYY y alumnos ya matriculados. Las fechas numéricas de Excel se reconocen automáticamente según el calendario del archivo.</p>
       {kind === 'ATTENDANCE' ? <p>Identifica al alumno por RUT, correo o ID. El ID de clase es opcional: vacío corresponde a la lista del día. No se sobrescriben asistencias diferentes ni se importan sesiones suspendidas.</p> : <p>Importa solo pagos que ya recibiste, con una referencia única y monto entero en pesos chilenos. No se inicia ningún cobro ni se aplica una comisión. Si ya existe una deuda o un pago semejante, debe revisarse antes de incorporarlo.</p>}
       <button className="button ghost" type="button" onClick={() => downloadImportTemplate(historicalTemplate(kind), kind === 'ATTENDANCE' ? 'plantilla-asistencias.csv' : 'plantilla-pagos-historicos.csv')}>Descargar plantilla CSV</button>
       <label className="fieldLabel">Archivo Excel o CSV<input className="input" type="file" accept=".csv,.xlsx" disabled={busy || !online} onChange={event => void loadFile(event)} /></label>
       {fileName ? <p>{fileName} · {rows.length} filas leídas. Aún no se guardaron registros.</p> : null}
       <button className="button secondary" type="button" disabled={busy || !online || !rows.length} onClick={() => void inspect()}>{busy ? 'Procesando…' : 'Comprobar archivo sin guardar'}</button>
     </section>
+    {sheet?<ImportColumnMapper key={`${dojoId}-${kind}-${fileName}`} sheet={sheet} kind={kind} dojoId={dojoId} onApply={mapped=>{try{setRows(parseHistoricalSheet(mapped,kind));setPreview(null);setConfirmed(false);setError('');setNotice('Columnas aplicadas. Comprueba el archivo para generar una nueva vista previa.')}catch(e){setError(e instanceof Error?e.message:'Revisa las columnas seleccionadas.')}}}/>:null}
     {preview ? <section className="card stack" aria-label="Confirmación de importación">
       <h2>2. Revisar y confirmar</h2>
       <p>{preview.readyCount} nuevos · {preview.existingCount} coinciden con registros existentes · {preview.duplicateCount} ya importados · {preview.errorCount} con errores.</p>

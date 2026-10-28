@@ -36,6 +36,8 @@ describe('GroupChangesService', () => {
   >;
   let source: Slot, target: Slot;
   const tx = {
+    classResourcePlan: { findMany: jest.fn() },
+    classException: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
     user: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
@@ -56,6 +58,8 @@ describe('GroupChangesService', () => {
   let service: GroupChangesService;
   beforeEach(() => {
     jest.resetAllMocks();
+    tx.classResourcePlan.findMany.mockResolvedValue([]);
+    tx.classException.findMany.mockResolvedValue([]);
     jest.spyOn(access, 'assertParticipation').mockResolvedValue(undefined);
     jest.useFakeTimers().setSystemTime(new Date('2026-10-22T15:00:00Z'));
     source = {
