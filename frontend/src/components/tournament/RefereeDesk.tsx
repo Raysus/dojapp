@@ -20,6 +20,7 @@ const initial: RefereeState = {
 };
 const actions: Record<string, string> = {
   RESULT: "Registró resultado",
+  DELEGATED_RESULT: "Confirmó resultado como juez asignado",
   START: "Inició tiempo",
   PAUSE: "Pausó tiempo",
   CONFIG: "Configuró mesa",
