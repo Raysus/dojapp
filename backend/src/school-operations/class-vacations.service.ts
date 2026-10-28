@@ -1,3 +1,4 @@
+import { syncResourceCalendar } from '../workflow/resource-calendar';
 import {
   BadRequestException,
   ConflictException,
@@ -129,6 +130,7 @@ export class ClassVacationsService {
         data: { dojoId, ...data, version: randomUUID() },
       });
       await this.audit(tx, actorId, row, 'VACATION_CREATED');
+      await syncResourceCalendar(tx, dojoId);
       return serialize(row);
     });
   }
@@ -173,6 +175,7 @@ export class ClassVacationsService {
       if (changed.count !== 1) throw conflict();
       const row = await tx.classVacation.findUniqueOrThrow({ where: { id } });
       await this.audit(tx, actorId, row, 'VACATION_UPDATED');
+      await syncResourceCalendar(tx, dojoId);
       return serialize(row);
     });
   }
@@ -202,6 +205,7 @@ export class ClassVacationsService {
       if (changed.count !== 1) throw conflict();
       const row = await tx.classVacation.findUniqueOrThrow({ where: { id } });
       await this.audit(tx, actorId, row, 'VACATION_WITHDRAWN');
+      await syncResourceCalendar(tx, dojoId);
       return serialize(row);
     });
   }

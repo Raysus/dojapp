@@ -120,6 +120,9 @@ enum InstructorCredentialStatus {
 }
 
 model User {
+  resourceAssignments ClassResourcePlan[] @relation("ResourceInstructor")
+  resourceActions ClassResourcePlan[] @relation("ResourceAuthor")
+  workflowPreferences WorkflowPreference[]
   pushDiagnostics PushDiagnostic[]
   classConfirmations ClassConfirmation[]
   classCheckins ClassCheckin[]
@@ -403,6 +406,8 @@ model InstructorCredentialEvent {
 }
 
 model Dojo {
+  trainingSpaces TrainingSpace[]
+  resourcePlans ClassResourcePlan[]
   classConfirmations ClassConfirmation[]
   classCheckins ClassCheckin[]
   qrSessions ClassQrSession[]
@@ -770,6 +775,7 @@ model Attendance {
  * Weekly class in the dojo schedule. Archived instead of deleted so past attendance keeps its name.
  */
 model ClassSlot {
+  resourcePlans ClassResourcePlan[]
   id               String    @id @default(uuid())
   dojoId           String
   /**
@@ -1064,6 +1070,8 @@ model Payment {
  * Student fees are not collected in-app; the sensei records what actually moved.
  */
 model LedgerEntry {
+  bankAllocations BankAllocation[] @relation("BankAllocationCharge")
+  bankReceipts BankAllocation[] @relation("BankAllocationPayment")
   id     String       @id @default(uuid())
   kind   LedgerKind
   status LedgerStatus @default(PENDING)
@@ -1113,6 +1121,7 @@ model LedgerEntry {
  * Upcoming class/seminar dates for a dojo. Sensei publishes; students see theirs.
  */
 model DojoEvent {
+  resourcePlans ClassResourcePlan[]
   id    String   @id @default(uuid())
   title String
   body  String   @default("")
@@ -1873,6 +1882,12 @@ model ClassVacation {
 }
 
 model ClassException {
+  resourceReplacement Boolean @default(false)
+  resourceNote String?
+  resourceManaged Boolean @default(false)
+  resourceInstructorName String?
+  resourceSpaceName String?
+  resourceEndTime String?
   id String @id @default(uuid())
   dojoId String
   slotId String @default("")
@@ -1889,6 +1904,7 @@ model ClassException {
   @@index([dojoId, date, active])
 }
 model SchoolAnnouncement {
+  resourcePlan ClassResourcePlan?
   id String @id @default(uuid())
   dojoId String
   title String
@@ -2523,6 +2539,7 @@ enum RecordImportKind {
 }
 
 model RecordImportBatch {
+  allocations BankAllocation[]
   id          String            @id @default(uuid())
   dojoId      String
   actorId     String
@@ -2567,4 +2584,77 @@ model SchoolQuickRecord {
   actor       User?    @relation("QuickActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([dojoId, studentId, createdAt])
+}
+
+model WorkflowPreference {
+  id String @id @default(uuid())
+  userId String
+  scope String
+  kind String
+  payload Json
+  version String @default(uuid()) @db.Uuid
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@unique([userId,scope,kind])
+}
+
+model BankAllocation {
+  id String @id @default(uuid())
+  batchId String
+  entryId String
+  paymentEntryId String @unique
+  line Int
+  amountCents Int
+  sourceFingerprint String
+  createdAt DateTime @default(now())
+  batch RecordImportBatch @relation(fields:[batchId],references:[id],onDelete:Cascade)
+  entry LedgerEntry @relation("BankAllocationCharge",fields:[entryId],references:[id],onDelete:Restrict)
+  paymentEntry LedgerEntry @relation("BankAllocationPayment",fields:[paymentEntryId],references:[id],onDelete:Restrict)
+  @@unique([batchId,line,entryId])
+  @@index([entryId])
+}
+
+model TrainingSpace {
+ id String @id @default(uuid())
+ dojoId String
+ name String
+ capacity Int?
+ archivedAt DateTime?
+ version String @default(uuid()) @db.Uuid
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ plans ClassResourcePlan[]
+ @@unique([dojoId,name])
+ @@index([dojoId,archivedAt])
+}
+model ClassResourcePlan {
+ id String @id @default(uuid())
+ dojoId String
+ slotId String?
+ eventId String?
+ title String
+ startDate DateTime @db.Date
+ endDate DateTime @db.Date
+ startTime String
+ durationMinutes Int
+ instructorId String?
+ spaceId String?
+ replacement Boolean @default(false)
+ cancelledFrom DateTime? @db.Date
+ note String
+ version String @default(uuid()) @db.Uuid
+ requestId String @unique @db.Uuid
+ payloadHash String
+ announcementId String? @unique
+ createdById String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ dojo Dojo @relation(fields:[dojoId],references:[id],onDelete:Cascade)
+ slot ClassSlot? @relation(fields:[slotId],references:[id],onDelete:Cascade)
+ event DojoEvent? @relation(fields:[eventId],references:[id],onDelete:Cascade)
+ instructor User? @relation("ResourceInstructor",fields:[instructorId],references:[id],onDelete:SetNull)
+ author User? @relation("ResourceAuthor",fields:[createdById],references:[id],onDelete:SetNull)
+ space TrainingSpace? @relation(fields:[spaceId],references:[id],onDelete:Restrict)
+ announcement SchoolAnnouncement? @relation(fields:[announcementId],references:[id],onDelete:SetNull)
+ @@index([dojoId,startDate,endDate])
+ @@index([instructorId])
 }

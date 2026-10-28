@@ -19,6 +19,7 @@ describe('ClassVacationsService', () => {
     note: '  Vacaciones de verano  ',
   };
   const db = {
+    classResourcePlan: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
     classVacation: {
@@ -29,6 +30,7 @@ describe('ClassVacationsService', () => {
       updateMany: jest.fn(),
     },
     classException: {
+      findMany: jest.fn(),
       upsert: jest.fn(),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
@@ -42,6 +44,8 @@ describe('ClassVacationsService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    db.classResourcePlan.findMany.mockResolvedValue([]);
+    db.classException.findMany.mockResolvedValue([]);
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-10-26T15:00:00Z'));
     row = {

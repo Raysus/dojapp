@@ -1,3 +1,4 @@
+import { syncResourceCalendar } from '../workflow/resource-calendar';
 import {
   loadContinuityEvents,
   studentStateOn,
@@ -354,6 +355,7 @@ export class ScheduleService {
 
       const row = await tx.classSlot.update({ where: { id: slotId }, data });
       await promoteSlotMakeups(tx, dojoId, slotId, userId);
+      await syncResourceCalendar(tx, dojoId);
       return toPublic(row);
     });
   }
@@ -362,6 +364,7 @@ export class ScheduleService {
   async archive(dojoId: string, slotId: string, userId: string) {
     await this.assertStaff(userId, dojoId);
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "ClassSlot" WHERE "id" = ${slotId} AND "dojoId" = ${dojoId} FOR UPDATE`;
       const existing = await tx.classSlot.findFirst({
         where: { id: slotId, dojoId, archivedAt: null },
@@ -399,6 +402,7 @@ export class ScheduleService {
         where: { id: slotId },
         data: { archivedAt: new Date() },
       });
+      await syncResourceCalendar(tx, dojoId);
     });
     return { ok: true };
   }

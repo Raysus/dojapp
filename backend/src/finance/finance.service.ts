@@ -314,6 +314,15 @@ export class FinanceService {
         );
       if (
         touchesMoney &&
+        (await tx.bankAllocation.count({
+          where: { OR: [{ entryId }, { paymentEntryId: entryId }] },
+        }))
+      )
+        throw new BadRequestException(
+          'Este movimiento tiene conciliaciones bancarias. Gestiona el saldo restante desde Pagos por familia para conservar los comprobantes.',
+        );
+      if (
+        touchesMoney &&
         (current.parentChargeId ||
           (await tx.familyLedgerAdjustment.count({ where: { entryId } })))
       )
@@ -377,6 +386,14 @@ export class FinanceService {
     if (!existing) throw new NotFoundException('Movimiento no existe');
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`;
+      if (
+        await tx.bankAllocation.count({
+          where: { OR: [{ entryId }, { paymentEntryId: entryId }] },
+        })
+      )
+        throw new BadRequestException(
+          'Este movimiento tiene conciliaciones bancarias y no se puede borrar.',
+        );
       const familyEntry = await tx.ledgerEntry.findUnique({
         where: { id: entryId },
         select: {

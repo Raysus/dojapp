@@ -9,6 +9,7 @@ import { ScheduleService } from './schedule.service';
 describe('ScheduleService', () => {
   let service: ScheduleService;
   const prisma = {
+    classResourcePlan: { findMany: jest.fn() },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     absenceNotice: {
@@ -56,6 +57,8 @@ describe('ScheduleService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.classResourcePlan.findMany.mockResolvedValue([]);
+    prisma.classException.findMany.mockResolvedValue([]);
     prisma.enrollmentRequest.count.mockResolvedValue(0);
     prisma.enrollmentRequest.findMany.mockResolvedValue([]);
     prisma.enrollmentRequest.groupBy.mockResolvedValue([]);

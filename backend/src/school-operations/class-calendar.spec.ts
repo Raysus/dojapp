@@ -33,6 +33,12 @@ describe('school calendar recesses', () => {
     ...data,
   });
   const exception = (data: Partial<ClassException> = {}): ClassException => ({
+    resourceReplacement: false,
+    resourceNote: null,
+    resourceManaged: false,
+    resourceInstructorName: null,
+    resourceSpaceName: null,
+    resourceEndTime: null,
     id: 'manual',
     dojoId: 'school',
     slotId: 'class',
@@ -141,7 +147,7 @@ describe('school calendar recesses', () => {
       '2026-12-21',
       '2026-12-21',
     );
-    expect(suspended[0]).toBe(manual);
+    expect(suspended[0]).toEqual(manual);
     expect(sessionOverride(slot, '2026-12-21', suspended)).toBeNull();
     db.classVacation.findMany.mockResolvedValue([
       vacation({ cancelledFrom: new Date('2026-12-21') }),

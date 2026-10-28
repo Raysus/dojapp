@@ -15,8 +15,14 @@ import { TeamService } from './team.service';
 describe('TeamService', () => {
   let service: TeamService;
   const tx = {
+    $queryRaw: jest.fn(),
+    classResourcePlan: { count: jest.fn() },
     user: { create: jest.fn() },
-    dojoMembership: { create: jest.fn() },
+    dojoMembership: {
+      create: jest.fn(),
+      delete: jest.fn(),
+      findUnique: jest.fn(),
+    },
   };
   const prisma = {
     dojo: { findUnique: jest.fn() },
@@ -40,6 +46,12 @@ describe('TeamService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    tx.classResourcePlan.count.mockResolvedValue(0);
+    tx.dojoMembership.findUnique.mockResolvedValue({ role: 'INSTRUCTOR' });
+    tx.dojoMembership.delete.mockImplementation((args: unknown) => {
+      prisma.dojoMembership.delete(args);
+      return Promise.resolve({});
+    });
     prisma.dojo.findUnique.mockResolvedValue({ name: 'Kaizen' });
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.dojoMembership.findUnique.mockResolvedValue(null);

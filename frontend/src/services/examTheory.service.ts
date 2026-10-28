@@ -11,6 +11,9 @@ export type TheoryContent = {
   maxAttempts: number;
   daysToComplete: number;
   questions: TheoryQuestion[];
+  randomizeQuestions?: boolean;
+  randomizeOptions?: boolean;
+  questionCount?: number;
 };
 export type TheorySettings = {
   enabled: boolean;

@@ -1,3 +1,5 @@
+import { syncResourceCalendar } from '../workflow/resource-calendar';
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
@@ -154,11 +156,33 @@ export class EventsService {
     if (dto.time !== undefined) data.time = emptyToNull(dto.time);
     if (dto.place !== undefined) data.place = emptyToNull(dto.place);
 
-    const row = await this.prisma.dojoEvent.update({
-      where: { id: eventId },
-      data,
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
+      const row = await tx.dojoEvent.update({ where: { id: eventId }, data });
+      const booked = await tx.classResourcePlan.count({
+        where: { dojoId, eventId, cancelledFrom: null },
+      });
+      if (booked) {
+        const today = todayInChile();
+        if (
+          row.date < new Date(today) ||
+          row.date.getTime() > Date.parse(today) + 366 * 86400000
+        )
+          throw new BadRequestException(
+            'Retira la reserva antes de mover una actividad fuera del período de planificación.',
+          );
+        await tx.classResourcePlan.updateMany({
+          where: { dojoId, eventId, cancelledFrom: null },
+          data: {
+            startDate: row.date,
+            endDate: row.date,
+            version: randomUUID(),
+          },
+        });
+        await syncResourceCalendar(tx, dojoId);
+      }
+      return toPublic(row);
     });
-    return toPublic(row);
   }
 
   async remove(dojoId: string, eventId: string, userId: string) {
@@ -168,7 +192,10 @@ export class EventsService {
       select: { id: true },
     });
     if (!existing) throw new NotFoundException('El evento no existe');
-    await this.prisma.dojoEvent.delete({ where: { id: eventId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
+      await tx.dojoEvent.delete({ where: { id: eventId } });
+    });
     return { ok: true };
   }
 

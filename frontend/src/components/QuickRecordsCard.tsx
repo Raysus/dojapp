@@ -1,3 +1,4 @@
+import NoteTemplates from './NoteTemplates';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/axios";
 import { useNetworkStatus } from "../hooks/useNetworkStatus";
@@ -260,6 +261,7 @@ function QuickNoteForm({
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
+          <NoteTemplates dojoId={dojoId} kind={kind} onInsert={value=>{if(!note.trim()||window.confirm('¿Reemplazar el texto actual por esta plantilla?'))setNote(value)}} />
           <p className="muted">
             Usa información administrativa. Los antecedentes de salud se
             registran en la ficha autorizada del alumno.

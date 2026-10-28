@@ -1,3 +1,4 @@
+import { syncResourceCalendar } from '../workflow/resource-calendar';
 import { isMinor } from '../authorization/student-access';
 import {
   BadRequestException,
@@ -177,6 +178,7 @@ export class SchoolOperationsService {
           note: dto.note.trim(),
         },
         update: {
+          resourceManaged: false,
           active: true,
           status: dto.status,
           startTime: dto.status === 'CHANGED' ? (dto.startTime ?? null) : null,
@@ -198,6 +200,7 @@ export class SchoolOperationsService {
           summary: `Calendario actualizado: ${dto.date} · ${dto.status}`,
         },
       });
+      await syncResourceCalendar(tx, dojoId);
       return { id: row.id };
     });
   }
@@ -227,6 +230,7 @@ export class SchoolOperationsService {
           summary: 'Se retiró una excepción de calendario',
         },
       });
+      await syncResourceCalendar(tx, dojoId);
       return { ok: true };
     });
   }

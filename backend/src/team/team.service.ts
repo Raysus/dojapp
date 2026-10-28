@@ -1,3 +1,4 @@
+import { nowInChile } from '../schedule/schedule.util';
 import {
   BadRequestException,
   ConflictException,
@@ -169,8 +170,32 @@ export class TeamService {
   /** Only removes access to this school; the account and what they recorded stay. */
   async remove(dojoId: string, userId: string, actorId: string) {
     const membership = await this.instructorMembership(dojoId, userId);
-    await this.prisma.dojoMembership.delete({
-      where: { userId_dojoId: { userId, dojoId } },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
+      const current = await tx.dojoMembership.findUnique({
+        where: { userId_dojoId: { userId, dojoId } },
+      });
+      if (current?.role !== 'INSTRUCTOR')
+        throw new NotFoundException('No es instructor de esta escuela.');
+      if (
+        await tx.classResourcePlan.count({
+          where: {
+            dojoId,
+            instructorId: userId,
+            endDate: { gte: new Date(nowInChile().date) },
+            OR: [
+              { cancelledFrom: null },
+              { cancelledFrom: { gt: new Date(nowInChile().date) } },
+            ],
+          },
+        })
+      )
+        throw new ConflictException(
+          'Reasigna las clases o reemplazos vigentes antes de retirar al instructor.',
+        );
+      await tx.dojoMembership.delete({
+        where: { userId_dojoId: { userId, dojoId } },
+      });
     });
     this.audit.record({
       dojoId,

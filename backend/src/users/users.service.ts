@@ -425,6 +425,9 @@ export class UsersService {
             revokedAt: true,
           },
         },
+        workflowPreferences: {
+          select: { scope: true, kind: true, payload: true, updatedAt: true },
+        },
         schoolFunctions: {
           select: {
             dojoId: true,
@@ -725,6 +728,7 @@ export class UsersService {
         ...profileOf(user),
         profilePhoto: user.avatar ? { updatedAt: user.avatar.updatedAt } : null,
       },
+      workflowPreferences: user.workflowPreferences ?? [],
       schoolFunctions: user.schoolFunctions ?? [],
       surveyNoticeDispatches: user.surveyNoticeDispatches ?? [],
       studentContinuity: user.continuityRecords ?? [],

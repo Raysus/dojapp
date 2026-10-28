@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import QuickRecordsCard from './QuickRecordsCard';
 import { api } from '../api/axios';
+vi.mock('./NoteTemplates',()=>({default:()=>null}));
 vi.mock('../api/axios', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => true }));
 vi.mock('./FamilyPaymentManager', () => ({

@@ -1,3 +1,4 @@
+import { WorkflowModule } from './workflow/workflow.module';
 import { SchoolRecordsModule } from './school-records/school-records.module';
 import { SchoolFunctionsModule } from './school-functions/school-functions.module';
 import { RecordImportsModule } from './record-imports/record-imports.module';
@@ -61,6 +62,7 @@ const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
 
 @Module({
   imports: [
+    WorkflowModule,
     ConfigModule.forRoot({
       isGlobal: true,
       ignoreEnvFile: process.env.NODE_ENV === 'test',

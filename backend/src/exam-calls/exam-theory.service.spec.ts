@@ -60,6 +60,7 @@ function setup() {
       findFirst: query<Prisma.ExamCallFindFirstArgs>(),
     },
     examTheoryAttempt: {
+      findMany: rows<Prisma.ExamTheoryAttemptFindManyArgs>(),
       create: query<Prisma.ExamTheoryAttemptCreateArgs>(),
       findFirst: query<Prisma.ExamTheoryAttemptFindFirstArgs>(),
       findUniqueOrThrow: query<Prisma.ExamTheoryAttemptFindUniqueOrThrowArgs>(),
@@ -545,5 +546,102 @@ describe('theory service: permissions, snapshots and explicit submissions', () =
         false,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe('theory reinforcement report', () => {
+  it('uses each stored option key, counts only selected questions and omits identities', async () => {
+    const { db, service } = setup();
+    const snapshot = {
+      ...content,
+      questionnaireId: 'questionnaire',
+      version: 3,
+    };
+    db.examTheoryAttempt.findMany.mockResolvedValue([
+      {
+        answers: { [question]: 0 },
+        assignment: { snapshot, call: { targetGrade: { name: 'Amarillo' } } },
+      },
+      {
+        answers: { [question]: 0 },
+        assignment: {
+          snapshot: {
+            ...snapshot,
+            questions: [
+              {
+                ...content.questions[0],
+                options: ['Salir', 'Saludar'],
+                correctIndex: 1,
+              },
+            ],
+          },
+          call: { targetGrade: { name: 'Amarillo' } },
+        },
+      },
+      {
+        answers: {},
+        assignment: { snapshot: null, call: { targetGrade: null } },
+      },
+    ]);
+    const result = await service.insights(
+      'school',
+      'teacher',
+      '2026-10-01',
+      '2026-10-28',
+      'grade',
+    );
+    expect(result.skipped).toBe(1);
+    expect(result.attempts).toBe(3);
+    expect(result.questions[0]).toMatchObject({
+      answered: 2,
+      correct: 1,
+      incorrect: 1,
+      correctPercent: 50,
+      version: 3,
+    });
+    expect(db.examTheoryAttempt.findMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({
+          number: 1,
+          assignment: { dojoId: 'school', call: { targetGradeId: 'grade' } },
+        }),
+      }),
+    );
+  });
+  it('handles legacy snapshots and empty results', async () => {
+    const { db, service } = setup();
+    db.examTheoryAttempt.findMany.mockResolvedValue([
+      {
+        answers: { [question]: 0 },
+        assignment: { snapshot: content, call: { targetGrade: null } },
+      },
+    ]);
+    expect(
+      (await service.insights('school', 'teacher', '2026-10-01', '2026-10-28'))
+        .questions[0],
+    ).toMatchObject({ grade: 'Sin grado', version: 0, correctPercent: 100 });
+    db.examTheoryAttempt.findMany.mockResolvedValue([]);
+    expect(
+      (await service.insights('school', 'teacher', '2026-10-01', '2026-10-28'))
+        .questions,
+    ).toEqual([]);
+  });
+  it('rejects invalid, reversed, excessive or oversized reporting windows', async () => {
+    const { db, service } = setup();
+    for (const dates of [
+      ['bad', '2026-10-01'],
+      ['2026-02-30', '2026-10-01'],
+      ['2026-10-28', '2026-10-01'],
+      ['2024-01-01', '2026-10-01'],
+    ])
+      await expect(
+        service.insights('school', 'teacher', dates[0], dates[1]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    db.examTheoryAttempt.findMany.mockResolvedValue(
+      Array.from({ length: 5001 }, () => ({})),
+    );
+    await expect(
+      service.insights('school', 'teacher', '2026-10-01', '2026-10-28'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

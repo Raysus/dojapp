@@ -1,6 +1,6 @@
 import { unzipSync } from 'fflate'
 
-export type Sheet = string[][]
+export type Sheet = string[][] & { readonly source?: 'xlsx' | 'csv'; readonly date1904?: boolean }
 
 export const SPREADSHEET_MAX_BYTES = 5 * 1024 * 1024
 const UNZIPPED_MAX_BYTES = 40 * 1024 * 1024
@@ -85,6 +85,18 @@ function columnIndex(ref: string | null, fallback: number): number {
   return [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
 }
 
+export function excelDate(value: string, date1904 = false): string | null {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null
+  const serial = Math.floor(Number(value))
+  if (!Number.isSafeInteger(serial) || serial < 0 || serial > 100000 || (!date1904 && serial === 60)) return null
+  const origin = date1904 ? Date.UTC(1904, 0, 1) : serial < 60 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30)
+  return new Date(origin + serial * 86400000).toISOString().slice(0, 10)
+}
+export function sheetMetadata(rows: string[][], source: 'xlsx' | 'csv', date1904 = false): Sheet {
+  Object.defineProperties(rows, { source: { value: source }, date1904: { value: date1904 } })
+  return rows as Sheet
+}
+
 /** First worksheet of an .xlsx file, as plain text cells. */
 export function parseXlsx(bytes: Uint8Array): Sheet {
   let unzipped = 0
@@ -109,10 +121,21 @@ export function parseXlsx(bytes: Uint8Array): Sheet {
   const target = rels && relId ? byName(rels, 'Relationship').find(r => r.getAttribute('Id') === relId)?.getAttribute('Target') : null
   if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target}`
 
+  const date1904 = workbook ? ['1', 'true'].includes(byName(workbook, 'workbookPr')[0]?.getAttribute('date1904') ?? '') : false
+  const styles = xml(files['xl/styles.xml'])
+  const custom = new Map(styles ? byName(styles, 'numFmt').map(row => [Number(row.getAttribute('numFmtId')), row.getAttribute('formatCode') ?? '']) : [])
+  const styleRows = styles ? byName(styles, 'cellXfs')[0] : undefined
+  const dateStyles = styleRows ? byName(styleRows, 'xf').map(row => {
+    const id = Number(row.getAttribute('numFmtId'))
+    const format = (custom.get(id) ?? '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '')
+    return [14,15,16,17,22].includes(id) || /[dy]/i.test(format)
+  }) : []
   const sheet = xml(files[sheetPath])
   if (!sheet) throw new Error('No encontramos ninguna hoja en el archivo.')
 
-  return byName(sheet, 'row').map(rowEl => {
+  const sheetRows = byName(sheet, 'row')
+  if (sheetRows.length > 10001) throw new Error('El archivo supera las 10.000 filas de lectura. Divide la planilla.')
+  return sheetMetadata(sheetRows.map(rowEl => {
     const row: string[] = []
     byName(rowEl, 'c').forEach((c, i) => {
       const type = c.getAttribute('t')
@@ -120,13 +143,14 @@ export function parseXlsx(bytes: Uint8Array): Sheet {
       let text: string
       if (type === 's') text = strings[Number(value)] ?? ''
       else if (type === 'inlineStr') text = byName(c, 'is')[0] ? textOf(byName(c, 'is')[0]) : ''
-      else text = value
+      else text = (!type || type === 'n') && dateStyles[Number(c.getAttribute('s') ?? 0)] ? excelDate(value, date1904) ?? value : value
       const col = columnIndex(c.getAttribute('r'), i)
+      if (col > 255) throw new Error('La planilla supera las 256 columnas de lectura. Elimina las columnas vacías o innecesarias.')
       while (row.length < col) row.push('')
       row[col] = text
     })
     return row
-  })
+  }), 'xlsx', date1904)
 }
 
 export async function readSpreadsheet(file: File): Promise<Sheet> {
@@ -137,5 +161,5 @@ export async function readSpreadsheet(file: File): Promise<Sheet> {
   if (/\.xls$/i.test(file.name)) {
     throw new Error('Ese formato de Excel es antiguo. Guárdalo como .xlsx o .csv e inténtalo de nuevo.')
   }
-  return parseCsv(decodeText(bytes))
+  return sheetMetadata(parseCsv(decodeText(bytes)), 'csv')
 }

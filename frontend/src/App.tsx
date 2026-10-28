@@ -15,6 +15,8 @@ import LoadingCard from './components/ui/LoadingCard';
 import PrivacyNotice from './components/PrivacyNotice';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary';
 
+const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
+const GlobalSearchPage = lazy(() => import('./pages/GlobalSearchPage'));
 const SchoolReportsPage = lazy(() => import('./pages/SchoolReportsPage'));
 const HistorialImportPage = lazy(() => import('./pages/HistorialImportPage'));
 const BankReconciliationPage = lazy(() => import('./pages/BankReconciliationPage'));
@@ -203,6 +205,8 @@ export default function App() {
       />
 
       <Route element={<Layout />}>
+        <Route path="/dojos/:dojoId/espacios" element={<AuthGuard><LazyPage><ResourcesPage /></LazyPage></AuthGuard>} />
+        <Route path="/buscar" element={<AuthGuard><LazyPage><GlobalSearchPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/reportes" element={<AuthGuard><LazyPage><SchoolReportsPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/historial/importar" element={<AuthGuard><LazyPage><HistorialImportPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/conciliacion-bancaria" element={<AuthGuard><LazyPage><BankReconciliationPage /></LazyPage></AuthGuard>} />

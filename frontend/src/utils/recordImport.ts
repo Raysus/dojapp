@@ -1,5 +1,5 @@
 import type { BankRow, HistoricalRow } from '../services/recordImports.service'
-import type { Sheet } from './spreadsheet'
+import { excelDate, sheetMetadata, type Sheet } from './spreadsheet'
 
 const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const aliases = {
@@ -10,7 +10,11 @@ const aliases = {
   title: ['concepto', 'titulo', 'descripcion'], category: ['categoria'], period: ['periodo', 'mes'],
   debit: ['cargo', 'debito'], type: ['tipo', 'tipo movimiento'],
 } satisfies Record<string, string[]>
-type Column = keyof typeof aliases
+export type ImportColumn = keyof typeof aliases
+type Column = ImportColumn
+export const importColumnAliases = aliases
+export function detectImportColumns(sheet: Sheet) { const found: Partial<Record<Column,number>>={}; (sheet[0]??[]).forEach((cell,index)=>{for(const key of Object.keys(aliases) as Column[])if(aliases[key].includes(fold(cell)) && found[key]===undefined) found[key]=index});return found }
+export function mapImportSheet(sheet:Sheet,mapping:Partial<Record<Column,number>>,kind:string):Sheet {const fields=Object.keys(mapping) as Column[];return sheetMetadata([fields.map(field=>field==='amount'&&kind==='BANK'?'Abono':aliases[field][0]),...sheet.slice(1).map(row=>fields.map(field=>row[mapping[field]!]??''))],sheet.source??'csv',sheet.date1904??false)}
 function columns(sheet: Sheet) {
   const rows = sheet.map((cells, index) => ({ cells: cells.map(cell => cell.trim()), line: index + 1 })).filter(row => row.cells.some(Boolean))
   if (rows.length < 2) throw new Error('El archivo debe incluir encabezados y al menos una fila.')
@@ -24,11 +28,11 @@ function columns(sheet: Sheet) {
   })
   return { found, body, header: header.cells, cell: (row: string[], column: Column) => found[column] === undefined ? '' : row[found[column]!] ?? '' }
 }
-export function importDate(value: string): string {
+export function importDate(value: string, sheet?: Sheet): string {
   const trimmed = value.trim()
   const match = /^(\d{2})\/(\d{2})\/(20\d{2})$/.exec(trimmed)
   if (match) return `${match[3]}-${match[2]}-${match[1]}`
-  return trimmed
+  return sheet?.source === 'xlsx' ? excelDate(trimmed, sheet.date1904) ?? trimmed : trimmed
 }
 export function importPesos(value: string): number {
   const clean = value.replace(/CLP|\$|\s/gi, '').replace(/,00$/, '')
@@ -50,7 +54,7 @@ export function parseHistoricalSheet(sheet: Sheet, kind: 'ATTENDANCE' | 'PAYMENT
     throw new Error('Incluye Monto, Referencia y Concepto para importar pagos.')
   return body.map(({ cells, line }) => {
     const row: HistoricalRow = {
-      line, date: importDate(cell(cells, 'date')),
+      line, date: importDate(cell(cells, 'date'), sheet),
       ...(cell(cells, 'rut') ? { rut: cell(cells, 'rut') } : {}),
       ...(cell(cells, 'email') ? { email: cell(cells, 'email') } : {}),
       ...(cell(cells, 'studentId') ? { studentId: cell(cells, 'studentId') } : {}),
@@ -89,7 +93,7 @@ export function parseBankSheet(sheet: Sheet): { rows: BankRow[]; omitted: number
     if (['cargo', 'debito', 'egreso'].includes(type) || (Number.isFinite(debit) && debit > 0 && amount === 0) || (!type && amount === 0)) { omitted++; continue }
     if ((type && !['abono', 'credito', 'ingreso'].includes(type)) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !Number.isFinite(debit) || debit > 0)
       throw new Error(`Fila ${line}: no se puede identificar un abono positivo sin cargos. Revisa el formato.`)
-    rows.push({ line, date: importDate(cell(cells, 'date')), reference: cell(cells, 'reference'), amountCents: amount, description: cell(cells, 'title') })
+    rows.push({ line, date: importDate(cell(cells, 'date'), sheet), reference: cell(cells, 'reference'), amountCents: amount, description: cell(cells, 'title') })
   }
   if (!rows.length) throw new Error('El archivo no contiene abonos positivos para revisar.')
   return { rows, omitted }

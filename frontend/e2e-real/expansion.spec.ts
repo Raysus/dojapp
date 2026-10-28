@@ -158,3 +158,18 @@ test('new reports, records and delegated workspaces reject accounts without scho
     await page.getByRole('link', { name: 'Volver al inicio', exact: true }).click();
   }
 });
+
+for (const width of [390,1280]) {
+ test('daily search, favorites and resource reservations persist at '+width+'px',async({page,request},testInfo)=>{
+  test.setTimeout(120000);
+  const f=fixture(),school=f.schools[1];await page.setViewportSize({width,height:900});await login(page);
+  await page.goto('/buscar');await page.getByRole('searchbox').fill('Alumno QA');await page.getByRole('button',{name:'Buscar',exact:true}).click();await expect(page.getByRole('link',{name:'Alumno QA',exact:true}).first()).toBeVisible();await assertResponsive(page,width);
+  await page.goto('/professor/dojos/'+school);await page.getByRole('button',{name:'Elegir favoritos',exact:true}).click();const favorites=page.getByRole('heading',{name:'Mis accesos rápidos'}).locator('..');await favorites.getByLabel('Horario y grupos',{exact:true}).check();await favorites.getByRole('button',{name:'Guardar accesos',exact:true}).click();await expect(favorites.getByRole('link',{name:'Horario y grupos',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('heading',{name:'Mis accesos rápidos'}).locator('..').getByRole('link',{name:'Horario y grupos',exact:true})).toBeVisible();
+  await page.goto('/dojos/'+school+'/espacios');await expect(page.getByRole('heading',{name:'Espacios y reemplazos',exact:true})).toBeVisible();await page.getByText('Salas y tatamis',{exact:true}).click();const room='Tatami navegador '+width;await page.getByLabel('Nombre del espacio',{exact:true}).fill(room);await page.getByLabel('Capacidad (opcional)',{exact:true}).fill('15');await page.getByRole('button',{name:'Guardar espacio',exact:true}).click();await expect(page.getByText('Espacio guardado.',{exact:true})).toBeVisible();
+  const title='Reserva navegador '+width;
+  const fill=async(name:string)=>{await page.getByLabel('Nombre de la actividad',{exact:true}).fill(name);await page.getByLabel('Desde',{exact:true}).fill(f.tomorrow);await page.getByLabel('Inicio',{exact:true}).fill(width===390?'13:00':'15:00');await page.getByLabel('Término',{exact:true}).fill(width===390?'14:00':'16:00');await page.getByRole('combobox',{name:'Espacio',exact:true}).selectOption({label:room});await page.getByLabel('Descripción pública para la clase',{exact:true}).fill('Reserva pública para práctica programada')};
+  await fill(title);await page.getByRole('button',{name:'Guardar asignación',exact:true}).click();await expect(page.getByText('Asignación guardada. Los conflictos se comprobaron antes de confirmar.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Editar asignación '+title,exact:true})).toBeVisible();await assertResponsive(page,width);
+  await fill('Reserva superpuesta '+width);await page.getByRole('button',{name:'Guardar asignación',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Coinciden');await assertResponsive(page,width);await testInfo.attach('resources-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+  const anonymous=await request.get(api+'/dojos/'+school+'/resources');expect(anonymous.status()).toBe(401);const studentHeaders={Authorization:'Bearer '+await accessToken(request,f.student)};expect((await request.get(api+'/dojos/'+school+'/resources',{headers:studentHeaders})).status()).toBe(403);
+ });
+}

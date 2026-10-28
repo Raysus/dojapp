@@ -21,6 +21,7 @@ describe('FinanceService', () => {
     user: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn(), findMany: jest.fn() },
     familyLedgerAdjustment: { count: jest.fn() },
+    bankAllocation: { count: jest.fn() },
     ledgerEntry: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -41,6 +42,7 @@ describe('FinanceService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.bankAllocation.count.mockResolvedValue(0);
     prisma.$transaction.mockImplementation(
       (fn: (client: typeof prisma) => Promise<unknown>) => fn(prisma),
     );
@@ -252,5 +254,24 @@ describe('FinanceService', () => {
     expect(prisma.examCall.count).toHaveBeenCalledWith({
       where: { dojoId: { in: ['dojo-1'] }, status: ExamCallStatus.PENDING },
     });
+  });
+  it('retains bank receipts when editing money or deleting a reconciled movement', async () => {
+    prisma.ledgerEntry.findFirst.mockResolvedValue({
+      id: 'bank',
+      kind: 'INCOME',
+      status: 'PENDING',
+      amountCents: 100,
+      occurredOn: new Date('2026-10-01'),
+      paidOn: null,
+    });
+    prisma.bankAllocation.count.mockResolvedValue(1);
+    await expect(
+      service.update('dojo', 'bank', 'teacher', { amountCents: 50 }),
+    ).rejects.toThrow('conciliaciones bancarias');
+    await expect(service.remove('dojo', 'bank', 'teacher')).rejects.toThrow(
+      'conciliaciones bancarias',
+    );
+    expect(prisma.ledgerEntry.update).not.toHaveBeenCalled();
+    expect(prisma.ledgerEntry.delete).not.toHaveBeenCalled();
   });
 });
