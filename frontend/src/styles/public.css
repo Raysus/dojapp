@@ -157,8 +157,8 @@
 }
 
 .publicShell .brandMark {
-  background: var(--gold-bright);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--gold-bright);
 }
 
 .brandMark--lg {

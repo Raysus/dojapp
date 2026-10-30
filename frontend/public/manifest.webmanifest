@@ -10,12 +10,41 @@
   "background_color": "#070806",
   "theme_color": "#070806",
   "icons": [
-    { "src": "/icons/icon-48.webp", "sizes": "48x48", "type": "image/webp" },
-    { "src": "/icons/icon-72.webp", "sizes": "72x72", "type": "image/webp" },
-    { "src": "/icons/icon-96.webp", "sizes": "96x96", "type": "image/webp" },
-    { "src": "/icons/icon-128.webp", "sizes": "128x128", "type": "image/webp" },
-    { "src": "/icons/icon-192.webp", "sizes": "192x192", "type": "image/webp" },
-    { "src": "/icons/icon-256.webp", "sizes": "256x256", "type": "image/webp" },
-    { "src": "/icons/icon-512.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any maskable" }
+    {
+      "src": "/icons/icon-48.webp?v=2294a21bd7",
+      "sizes": "48x48",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-72.webp?v=2294a21bd7",
+      "sizes": "72x72",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-96.webp?v=2294a21bd7",
+      "sizes": "96x96",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-128.webp?v=2294a21bd7",
+      "sizes": "128x128",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-192.webp?v=2294a21bd7",
+      "sizes": "192x192",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-256.webp?v=2294a21bd7",
+      "sizes": "256x256",
+      "type": "image/webp"
+    },
+    {
+      "src": "/icons/icon-512.webp?v=2294a21bd7",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
   ]
 }

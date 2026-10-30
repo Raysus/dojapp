@@ -57,8 +57,9 @@
 }
 
 .mobileTopBar-mark {
-  background: var(--gold-bright);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--gold-bright);
+  border-radius: 25%;
   font-size: 20px;
 }
 
