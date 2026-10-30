@@ -1,5 +1,5 @@
-/* Dojirapp 1.0.1 (2) */
-const CACHE = 'dojirapp-static-2-v4'
+/* Dojirapp 1.0.2 (3) */
+const CACHE = 'dojirapp-static-3-v4'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
