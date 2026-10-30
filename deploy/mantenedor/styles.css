@@ -666,3 +666,10 @@ button.summary-stat:hover { border-color: #756340; }
 .ops-page .sidebar .nav { scrollbar-color: #4c5641 transparent; }
 .ops-page .menu-toggle { display: none; }
 @media(max-width:850px) { .ops-page .menu-toggle { display: inline-flex; } }
+.module-directory { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .75rem; }
+.module-link { display: grid; gap: .5rem; padding: 1rem; text-align: left; color: var(--gi); background: #20291d; border: 1px solid var(--line); border-radius: .65rem; cursor: pointer; }
+.module-link:hover { border-color: var(--gold); }
+.permission-checks { display: grid; gap: .75rem; border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; }
+.permission-checks label { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: .8rem; align-items: center; }
+.permission-checks input { width: 1.2rem; min-height: 1.2rem; flex: 0 0 auto; }
+#module-launcher { font-size: .78rem; }

@@ -28,12 +28,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { accessMode: true },
+      select: { accessMode: true, role: true },
     });
     if (!user || user.accessMode === 'MANAGED')
       throw new UnauthorizedException(
         'Este perfil es gestionado por su apoderado',
       );
-    return payload;
+    return { ...payload, role: user.role };
   }
 }

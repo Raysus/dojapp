@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // Network emulation can cancel pending requests in another Chromium context.
+  // Network emulation can cancel requests in other contexts of the same browser.
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -16,7 +16,19 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     serviceWorkers: 'block',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      grepInvert: /keeps an offline attendance draft/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'chromium-offline',
+      testMatch: 'journeys.spec.ts',
+      grep: /keeps an offline attendance draft/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',

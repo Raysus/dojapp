@@ -1,22 +1,23 @@
-import { api } from '../api/axios';
-import type { TournamentMatch } from './tournaments.service';
-export type FunctionKind = 'COORDINATOR' | 'AUDITOR' | 'TOURNAMENT_JUDGE';
+import { api } from "../api/axios";
+import type { TournamentMatch } from "./tournaments.service";
+export type FunctionKind = "COORDINATOR" | "AUDITOR" | "TOURNAMENT_JUDGE";
 export const functionLabels = {
-  OWNER: 'Responsable de escuela',
-  TEACHING: 'Instructor',
-  COORDINATOR: 'Coordinación',
-  AUDITOR: 'Auditoría y contabilidad',
-  TOURNAMENT_JUDGE: 'Juez de torneo',
+  OWNER: "Responsable de escuela",
+  TEACHING: "Instructor",
+  COORDINATOR: "Coordinación",
+  AUDITOR: "Auditoría y contabilidad",
+  TOURNAMENT_JUDGE: "Juez de torneo",
 };
 export type Assignment = {
   id?: string;
   dojo: { id: string; name: string };
-  kind: FunctionKind | 'OWNER' | 'TEACHING';
+  kind: FunctionKind | "OWNER" | "TEACHING";
   tournament: { id: string; title: string } | null;
   tatami: string | null;
   endDate: string | null;
 };
 export type MyFunctions = {
+  academicAssignments?: number;
   requiresAgreement: boolean;
   assignments: Assignment[];
 };
@@ -106,7 +107,7 @@ export type JudgeResult = {
 export const workspacePath = (dojo: string) =>
   `/school-functions/dojos/${dojo}`;
 export const getMyFunctions = async () =>
-  (await api.get<MyFunctions>('/school-functions/mine')).data;
+  (await api.get<MyFunctions>("/school-functions/mine")).data;
 export const listFunctions = async (dojo: string) =>
   (await api.get<FunctionList>(`/dojos/${dojo}/functions`)).data;
 export const saveFunction = async (dojo: string, body: GrantDraft) =>

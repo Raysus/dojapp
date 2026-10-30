@@ -1,4 +1,4 @@
-import { MANTENEDOR } from './config.js?v=8'
+import { MANTENEDOR } from './config.js?v=9'
 
 function el(tag, className, text) {
   const node = document.createElement(tag)

@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import PageHeader from '../components/ui/PageHeader';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import PageHeader from "../components/ui/PageHeader";
 import {
   functionLabels,
   getMyFunctions,
   type MyFunctions,
-} from '../services/schoolFunctions.service';
-import { apiErrorMessage } from '../utils/apiError';
+} from "../services/schoolFunctions.service";
+import { apiErrorMessage } from "../utils/apiError";
 export default function FunctionsPage() {
   const [data, setData] = useState<MyFunctions | null>(null),
-    [error, setError] = useState(''),
+    [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;
@@ -17,13 +17,13 @@ export default function FunctionsPage() {
       .then((result) => {
         if (live) {
           setData(result);
-          setError('');
+          setError("");
         }
       })
       .catch((e) => {
         if (live)
           setError(
-            apiErrorMessage(e) ?? 'No se pudieron consultar las funciones.',
+            apiErrorMessage(e) ?? "No se pudieron consultar las funciones.",
           );
       });
     return () => {
@@ -35,8 +35,11 @@ export default function FunctionsPage() {
       <PageHeader
         title="Mis funciones"
         subtitle="Una misma cuenta puede tener funciones distintas en cada escuela, sin cambiar sus vínculos familiares."
-        back={{ to: '/account', label: 'Mi cuenta' }}
+        back={{ to: "/account", label: "Mi cuenta" }}
       />
+      <Link className="button secondary" to="/academico">
+        Abrir espacio académico
+      </Link>
       {error ? (
         <p role="alert" className="alert error">
           {error}
@@ -49,7 +52,8 @@ export default function FunctionsPage() {
       >
         Actualizar funciones
       </button>
-      {data?.requiresAgreement && data.assignments.length ? (
+      {data?.requiresAgreement &&
+      (data.assignments.length || data.academicAssignments) ? (
         <section className="card stack">
           <h2>Acuerdo de gestión</h2>
           <p>
@@ -61,6 +65,16 @@ export default function FunctionsPage() {
           </Link>
         </section>
       ) : null}
+      {(data?.academicAssignments ?? 0) > 0 && (
+        <section className="card stack">
+          <h2>Funciones académicas</h2>
+          <p>
+            Tienes {data!.academicAssignments} asignaciones académicas vigentes.
+            Consulta las escuelas y exámenes autorizados en el espacio
+            académico.
+          </p>
+        </section>
+      )}
       {data ? (
         data.assignments.length ? (
           data.assignments.map((row, i) => (
@@ -71,15 +85,15 @@ export default function FunctionsPage() {
               <h2>{row.dojo.name}</h2>
               <p>
                 <strong>{functionLabels[row.kind]}</strong>
-                {row.endDate ? ` · Hasta ${row.endDate}` : ''}
+                {row.endDate ? ` · Hasta ${row.endDate}` : ""}
               </p>
-              {row.kind === 'TOURNAMENT_JUDGE' ? (
+              {row.kind === "TOURNAMENT_JUDGE" ? (
                 <>
                   <p>
-                    {row.tournament?.title} ·{' '}
+                    {row.tournament?.title} ·{" "}
                     {row.tatami
                       ? `Tatami ${row.tatami}`
-                      : 'Todos los tatamis del torneo'}
+                      : "Todos los tatamis del torneo"}
                   </p>
                   {row.tournament ? (
                     <Link
@@ -104,7 +118,7 @@ export default function FunctionsPage() {
                   >
                     Revisión de caja y actividad
                   </Link>
-                  {row.kind !== 'AUDITOR' ? (
+                  {row.kind !== "AUDITOR" ? (
                     <Link
                       className="button ghost"
                       to={`/funciones/escuelas/${row.dojo.id}/calendario`}
@@ -112,7 +126,7 @@ export default function FunctionsPage() {
                       Calendario y equipo
                     </Link>
                   ) : null}
-                  {['OWNER', 'COORDINATOR'].includes(row.kind) ? (
+                  {["OWNER", "COORDINATOR"].includes(row.kind) ? (
                     <Link
                       className="button ghost"
                       to={`/dojos/${row.dojo.id}/funciones`}
@@ -120,7 +134,7 @@ export default function FunctionsPage() {
                       Funciones de la escuela
                     </Link>
                   ) : null}
-                  {['OWNER', 'TEACHING'].includes(row.kind) ? (
+                  {["OWNER", "TEACHING"].includes(row.kind) ? (
                     <Link to={`/professor/dojos/${row.dojo.id}`}>
                       Panel de la escuela
                     </Link>
@@ -131,9 +145,9 @@ export default function FunctionsPage() {
           ))
         ) : (
           <p className="card">
-            No tienes funciones asignadas. El responsable de una escuela puede
-            asignarte coordinación, auditoría o arbitraje mediante tu correo
-            verificado.
+            No tienes funciones de coordinación, auditoría o arbitraje
+            asignadas. El responsable de una escuela puede asignarte
+            coordinación, auditoría o arbitraje mediante tu correo verificado.
           </p>
         )
       ) : !error ? (

@@ -202,6 +202,7 @@ describe('personal agreement for supplemental school functions', () => {
   const db = {
     user: { findUnique: jest.fn(), update: jest.fn() },
     schoolFunctionGrant: { count: jest.fn() },
+    scopedAccessGrant: { count: jest.fn() },
   };
   const service = new UsersService(
     db as unknown as PrismaService,
@@ -213,6 +214,7 @@ describe('personal agreement for supplemental school functions', () => {
     jest.clearAllMocks();
     db.user.findUnique.mockResolvedValue(user);
     db.schoolFunctionGrant.count.mockResolvedValue(1);
+    db.scopedAccessGrant.count.mockResolvedValue(0);
     db.user.update.mockResolvedValue({
       processorAgreementVersion: '2026-09-30',
       processorAgreementAcceptedAt: new Date(),
@@ -224,6 +226,26 @@ describe('personal agreement for supplemental school functions', () => {
       service.acceptProcessorAgreement('adult', '2026-09-30'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(db.user.update).not.toHaveBeenCalled();
+  });
+  it('lets an adult academic-only delegate accept the agreement without changing their role', async () => {
+    db.schoolFunctionGrant.count.mockResolvedValue(0);
+    db.scopedAccessGrant.count.mockResolvedValue(1);
+    await expect(
+      service.acceptProcessorAgreement('adult', '2026-09-30'),
+    ).resolves.toMatchObject({ ok: true });
+    expect(db.scopedAccessGrant.count).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({ userId: 'adult', revokedAt: null }),
+      }),
+    );
+    expect(db.user.update).toHaveBeenCalledWith(
+      matching.objectContaining({
+        data: {
+          processorAgreementVersion: '2026-09-30',
+          processorAgreementAcceptedAt: matching.any(Date),
+        },
+      }),
+    );
   });
   it('allows an assigned adult to sign personally without changing the primary role', async () => {
     await expect(

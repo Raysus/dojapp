@@ -17,6 +17,8 @@ async function setup(t, overrides = {}) {
   w.setInterval = () => 0
   const users = [{ id: 'admin', name: 'Admin Test', email: 'admin@test.cl', role: 'ADMIN' }, { id: 'guardian', name: 'Apoderado Test', email: 'guardian@test.cl', role: 'GUARDIAN' }]
   const ops = {
+    accessCatalog: async () => ({ profiles: { DIRECTOR: { name: "Director", permissions: ["dojo.directory.read", "exam.board.read", "exam.result.write"] } }, permissions: [{ id: "dojo.directory.read", label: "Ver directorio" }, { id: "exam.board.read", label: "Ver mesa" }, { id: "exam.result.write", label: "Evaluar" }], excludes: ["Caja"] }),
+    accessGrants: async () => [], accessAudit: async () => ({ items: [], next: null }),
     registryUsers: async ({ page = 1, pageSize = 10, q = '', role } = {}) => { const values = await ops.users(); const rows = values.filter(u => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.role === role)); return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, pageSize } },
     registryUser: async id => ({ ...(await ops.users()).find(u => u.id === id), dojoMemberships: [], studentGrades: [], mfaEnabled: false, _count: {} }),
     registrySummary: async () => ({ users: 2, dojos: 1, unassigned: 1, adminsWithoutMfa: 1, unresolvedErrors: 0, privacy: 0, schools: [] }),
@@ -52,7 +54,7 @@ async function setup(t, overrides = {}) {
 
 test('all operations center sections render and navigation preserves the URL', async t => {
   const f = await setup(t)
-  for (const label of ['Inicio', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
+  for (const label of ['Inicio', 'Todas las funciones', 'Permisos y alcances', 'Auditoría de la aplicación', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
     await f.clickTab(label)
     assert.equal(f.doc.querySelector('#section-title').textContent, label)
     assert.ok(f.doc.querySelector('#view').children.length > 0)
@@ -191,4 +193,9 @@ test('history filters and cursor append work and actor content is rendered as te
   await tick(); await tick()
   assert.equal(calls.at(-1).resource, 'Usuarios')
   assert.equal(f.doc.querySelectorAll('#view tbody tr').length, 1)
+})
+
+
+test('module launcher exposes every section and academic checks enforce their UI dependencies', async t => {
+ const f=await setup(t);f.doc.querySelector('#module-launcher').click();await tick();await tick();assert.equal(f.doc.querySelector('#section-title').textContent,'Todas las funciones');assert.ok(f.doc.querySelectorAll('.module-link').length>=22);await f.clickTab('Permisos y alcances');const directory=f.doc.querySelector('[name="dojo.directory.read"]'),board=f.doc.querySelector('[name="exam.board.read"]'),result=f.doc.querySelector('[name="exam.result.write"]');directory.checked=false;directory.dispatchEvent(new f.w.Event('change'));assert.equal(board.checked,false);assert.equal(result.checked,false);result.checked=true;result.dispatchEvent(new f.w.Event('change'));assert.equal(directory.checked,true);assert.equal(board.checked,true);assert.match(f.doc.querySelector('#view').textContent,/asignaciones se suman/);
 })

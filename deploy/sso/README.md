@@ -51,3 +51,14 @@ Caddy espera al healthcheck del gateway al arrancar mediante Compose.
 
 Regresiones del instalador con sitios temporales:
 `python3 deploy/sso/test_install_panel_sso.py`.
+
+Cada publicación de OIKKA e Isshin debe ejecutar el instalador **después del
+rsync y antes de construir la imagen**. Sin ese paso, una sincronización puede
+reemplazar `server/index.ts` y dejar el adaptador desconectado. Los scripts
+`scripts/deploy-oikka.sh` y `scripts/deploy-isshin.sh` de esos repositorios ya
+incluyen el paso. Comprobar después que `/admin/noticias` sin sesión redirige
+al mantenedor y que el antiguo login por contraseña no concede una sesión.
+
+El adaptador actual inicia auditoría central antes de las escrituras de
+publicaciones, medios, eventos y cuenta; registra el resultado HTTP con la
+identidad central. Si no puede iniciar el registro, no ejecuta el controlador.

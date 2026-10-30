@@ -206,6 +206,7 @@ model User {
   instructorCredentialsReviewed InstructorCredential[] @relation("CredentialReviewer")
   instructorCredentialActions InstructorCredentialEvent[] @relation("CredentialActor")
   organizationsRepresented OrganizationRepresentative[]
+  scopedAccessGrants ScopedAccessGrant[]
 
   dojoMemberships DojoMembership[]
   userStyles      UserStyle[]
@@ -329,6 +330,7 @@ model Organization {
   ledgerEntries   LedgerEntry[]
   contents        Content[]
   representatives OrganizationRepresentative[]
+  scopedAccessGrants ScopedAccessGrant[]
 }
 
 /**
@@ -406,6 +408,7 @@ model InstructorCredentialEvent {
 }
 
 model Dojo {
+  scopedAccessGrants ScopedAccessGrant[]
   trainingSpaces TrainingSpace[]
   resourcePlans ClassResourcePlan[]
   classConfirmations ClassConfirmation[]
@@ -2657,4 +2660,38 @@ model ClassResourcePlan {
  announcement SchoolAnnouncement? @relation(fields:[announcementId],references:[id],onDelete:SetNull)
  @@index([dojoId,startDate,endDate])
  @@index([instructorId])
+}
+
+/// Explicit additional capabilities. Never implies membership or access to school management.
+model ScopedAccessGrant {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile String
+  permissions String[]
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dojoId String?
+  dojo Dojo? @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  createdById String
+  revokedById String?
+  reason String
+  @@index([userId, revokedAt])
+}
+
+/// Append-only administrative permission decisions; no credentials or request bodies.
+model AccessPolicyEvent {
+  id String @id @default(uuid())
+  actorId String
+  subjectId String
+  action String
+  grantId String?
+  scope String
+  permissions String[]
+  createdAt DateTime @default(now())
+  @@index([createdAt, id])
+  @@index([subjectId, createdAt])
 }

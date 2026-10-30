@@ -16,7 +16,7 @@ const same = (a, b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.
 
 export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || ':memory:'), operations = new OperationsStore(process.env.OPERATIONS_DB || ':memory:'), telemetryFile = process.env.TELEMETRY_FILE, origin = 'https://mantenedor.dojirapp.cl', apiOrigin = 'http://dojirapp-api:3000', assets = '/srv/mantenedor', secret = process.env.SSO_INTERNAL_SECRET || (process.env.SSO_INTERNAL_SECRET_FILE ? readFileSync(process.env.SSO_INTERNAL_SECRET_FILE, 'utf8').trim() : undefined), healthToken = process.env.HEALTH_PROBE_TOKEN, request = fetch, clock = Date.now, sites = { oikka: 'http://oikka-web:3002', isshin: 'http://isshin:3001' } } = {}) {
   if (!secret || secret.length < 32) throw new Error('SSO_INTERNAL_SECRET must have at least 32 characters')
-  const sessions = new Map(), tickets = new Map(), limits = new Map()
+  const sessions = new Map(), tickets = new Map(), limits = new Map(), panelAudits = new Map()
   const services = [
     { id: 'api', name: 'Dojirapp · API', scope: 'Interna', url: apiOrigin + '/health', json: 'health' },
     { id: 'database', name: 'Base de datos', scope: 'Interna', url: apiOrigin + '/health/db', headers: { 'X-Health-Token': healthToken || '' }, json: 'db' },
@@ -39,6 +39,7 @@ export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || '
     for (const id of sessions.keys()) getSession(id)
     for (const [id, t] of tickets) if (t.expires <= clock()) tickets.delete(id)
     for (const [ip, l] of limits) if (l.until <= clock()) limits.delete(ip)
+    for (const [key, a] of panelAudits) if (a.expires <= clock()) { try { audit.finish(a.id, 0) } catch {} panelAudits.delete(key) }
   }, 30000)
   sweep.unref()
   const upstream = (url, init = {}) => request(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(12000) })
@@ -75,7 +76,25 @@ export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || '
           tickets.delete(data.ticket)
           const s = getSession(t.session)
           if (!s || await validAdmin(s) !== 200) return send(401, { error: 'Sesión finalizada' })
+          s.panelSites ??= new Set(); s.panelSites.add(t.site)
           return send(200, { session: t.session, email: s.user.email })
+        }
+        if (path === '/internal/audit/begin') {
+          const s = getSession(data.session)
+          if (!s || !s.panelSites?.has(data.site) || await validAdmin(s) !== 200) return send(401, { error: 'Sesión finalizada' })
+          if (!['oikka', 'isshin'].includes(data.site) || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(data.method) || !['Publicaciones', 'Medios', 'Eventos', 'Cuenta'].includes(data.resource)) return send(400, { error: 'Evento inválido' })
+          if (panelAudits.size >= 2000) return send(503, { error: 'Registro ocupado' })
+          const entityId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.entityId || '') ? data.entityId : null
+          const id = audit.begin(s.user, { entityId, resource: (data.site === 'oikka' ? 'OIKKA' : 'Isshin') + ' · ' + data.resource, action: { POST: 'Crear', PUT: 'Actualizar', PATCH: 'Actualizar', DELETE: 'Eliminar' }[data.method] })
+          const key = random(); panelAudits.set(key, { id, site: data.site, session: data.session, expires: clock() + 10 * 60000 })
+          return send(200, { key })
+        }
+        if (path === '/internal/audit/finish') {
+          const event = panelAudits.get(data.key)
+          if (!event || event.site !== data.site || event.session !== data.session) return send(404, { error: 'Evento no encontrado' })
+          if (!Number.isInteger(data.status) || (data.status !== 0 && (data.status < 100 || data.status > 599))) return send(400, { error: 'Estado inválido' })
+          audit.finish(event.id, data.status); panelAudits.delete(data.key)
+          return send(200, { ok: true })
         }
         if (path === '/internal/logout') {
           const s = getSession(data.session)

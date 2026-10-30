@@ -1,0 +1,338 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { assertFunctionAccount } from '../school-functions/function-access';
+import { isDemoEmail } from '../demo/demo.catalog';
+
+const reservedAccount = (email?: string) =>
+  isDemoEmail(email) ||
+  /^demo\.[a-z0-9._-]+@dojirapp\.cl$/i.test(email || '') ||
+  ['alumno@dojo.cl', 'sensei@dojo.cl', 'admin@dojo.cl'].includes(
+    (email || '').toLowerCase(),
+  );
+
+export const SCOPED_PERMISSIONS = [
+  {
+    id: 'dojo.directory.read',
+    label: 'Ver directorio básico de dojos',
+    group: 'Directorio',
+  },
+  {
+    id: 'exam.board.read',
+    label: 'Ver mesa académica de exámenes',
+    group: 'Exámenes',
+  },
+  {
+    id: 'exam.result.write',
+    label: 'Evaluar y resolver convocatorias existentes',
+    group: 'Exámenes',
+  },
+] as const;
+export type AcademicPermission = (typeof SCOPED_PERMISSIONS)[number]['id'];
+export const SCOPED_PROFILES = {
+  DIRECTOR: {
+    name: 'Director de organización',
+    permissions: SCOPED_PERMISSIONS.map((p) => p.id),
+  },
+  EXAMINER: {
+    name: 'Examinador invitado',
+    permissions: SCOPED_PERMISSIONS.map((p) => p.id),
+  },
+  OBSERVER: {
+    name: 'Observador académico',
+    permissions: ['dojo.directory.read', 'exam.board.read'],
+  },
+  CUSTOM: { name: 'Personalizado', permissions: [] },
+};
+
+@Injectable()
+export class ScopedAccessService {
+  constructor(private readonly prisma: PrismaService) {}
+  catalog() {
+    return {
+      permissions: SCOPED_PERMISSIONS,
+      profiles: SCOPED_PROFILES,
+      excludes: [
+        'Caja y deudas',
+        'Documentos privados',
+        'Ficha médica',
+        'Edición de equipo y permisos',
+        'Configuración del dojo',
+      ],
+    };
+  }
+  active(userId: string): Prisma.ScopedAccessGrantWhereInput {
+    return {
+      userId,
+      revokedAt: null,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    };
+  }
+  async assertAcademic(
+    userId: string,
+    dojoId: string,
+    permission: AcademicPermission,
+    transaction?: Prisma.TransactionClient,
+  ) {
+    const db = transaction ?? this.prisma;
+    if (transaction) {
+      await db.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR SHARE`;
+      await db.$queryRaw`SELECT "id" FROM "DojoMembership" WHERE "userId"=${userId} AND "dojoId"=${dojoId} FOR SHARE`;
+    }
+    const [user, dojo] = await Promise.all([
+      db.user.findUnique({
+        where: { id: userId },
+        select: { role: true, accessMode: true, email: true },
+      }),
+      db.dojo.findUnique({
+        where: { id: dojoId },
+        select: { organizationId: true },
+      }),
+    ]);
+    if (
+      !user ||
+      user.accessMode === 'MANAGED' ||
+      reservedAccount(user.email) ||
+      !dojo
+    )
+      throw new ForbiddenException('Sin acceso a este ámbito');
+    if (user.role === UserRole.ADMIN) return;
+    const membership = await db.dojoMembership.findUnique({
+      where: { userId_dojoId: { userId, dojoId } },
+      select: { role: true },
+    });
+    if (membership && ['PROFESSOR', 'INSTRUCTOR'].includes(membership.role))
+      return;
+    await assertFunctionAccount(db, userId);
+    // The school organization is resolved from the database, never from request parameters.
+    const grants = await db.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "ScopedAccessGrant"
+      WHERE "userId"=${userId} AND "revokedAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt">CURRENT_TIMESTAMP)
+      AND ${permission}=ANY("permissions")
+      AND ("dojoId"=${dojoId} OR ("organizationId" IS NOT NULL AND "organizationId"=${dojo.organizationId}))
+      FOR SHARE`;
+    if (!grants.length)
+      throw new ForbiddenException(
+        'No tienes este permiso académico en este dojo',
+      );
+  }
+  async directory(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, email: true },
+    });
+    if (!user || reservedAccount(user.email)) return [];
+    let eligible = user?.role === UserRole.ADMIN;
+    if (!eligible) {
+      try {
+        await assertFunctionAccount(this.prisma, userId);
+        eligible = true;
+      } catch (e) {
+        if (!(e instanceof ForbiddenException)) throw e;
+      }
+    }
+    const grants = eligible
+      ? await this.prisma.scopedAccessGrant.findMany({
+          where: {
+            ...this.active(userId),
+            permissions: { has: 'dojo.directory.read' },
+          },
+        })
+      : [];
+    const where: Prisma.DojoWhereInput =
+      user?.role === UserRole.ADMIN
+        ? {}
+        : {
+            OR: [
+              {
+                memberships: {
+                  some: { userId, role: { in: ['PROFESSOR', 'INSTRUCTOR'] } },
+                },
+              },
+              {
+                id: { in: grants.flatMap((g) => (g.dojoId ? [g.dojoId] : [])) },
+              },
+              {
+                organizationId: {
+                  in: grants.flatMap((g) =>
+                    g.organizationId ? [g.organizationId] : [],
+                  ),
+                },
+              },
+            ],
+          };
+    const schools = await this.prisma.dojo.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        organizationId: true,
+        organization: { select: { name: true } },
+        style: { select: { name: true } },
+      },
+    });
+    return schools.map((d) => ({ ...d, academicOnly: true }));
+  }
+  async list(userId?: string) {
+    return this.prisma.scopedAccessGrant.findMany({
+      where: userId ? { userId } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: {
+        user: { select: { name: true, email: true } },
+        organization: { select: { name: true } },
+        dojo: { select: { name: true } },
+      },
+    });
+  }
+  async create(
+    actorId: string,
+    data: {
+      userId: string;
+      profile: string;
+      permissions: string[];
+      organizationId?: string;
+      dojoId?: string;
+      expiresAt?: string;
+      reason: string;
+    },
+  ) {
+    if (data.reason.trim().length < 5)
+      throw new BadRequestException('Explica el motivo de la asignación');
+    if (Boolean(data.organizationId) === Boolean(data.dojoId))
+      throw new BadRequestException(
+        'Selecciona una organización o un dojo, no ambos',
+      );
+    if (!Object.hasOwn(SCOPED_PROFILES, data.profile))
+      throw new BadRequestException('Perfil inválido');
+    const allowed = new Set<string>(SCOPED_PERMISSIONS.map((p) => p.id));
+    const permissions = [...new Set(data.permissions)];
+    if (!permissions.length || permissions.some((p) => !allowed.has(p)))
+      throw new BadRequestException('Permisos inválidos');
+    if (
+      permissions.includes('exam.result.write') &&
+      !permissions.includes('exam.board.read')
+    )
+      throw new BadRequestException('Evaluar requiere ver la mesa de examen');
+    if (
+      permissions.includes('exam.board.read') &&
+      !permissions.includes('dojo.directory.read')
+    )
+      throw new BadRequestException(
+        'Ver exámenes requiere acceso al directorio',
+      );
+    const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+    if (
+      expiresAt &&
+      (!Number.isFinite(expiresAt.getTime()) ||
+        expiresAt.getTime() <= Date.now())
+    )
+      throw new BadRequestException('El vencimiento debe ser futuro');
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: data.userId },
+        select: { id: true, accessMode: true, role: true, email: true },
+      });
+      if (
+        !user ||
+        user.accessMode === 'MANAGED' ||
+        user.role === 'ADMIN' ||
+        reservedAccount(user.email)
+      )
+        throw new BadRequestException(
+          'Selecciona una cuenta real e independiente sin administración global',
+        );
+      await assertFunctionAccount(tx, data.userId, false);
+      if (
+        data.dojoId &&
+        !(await tx.dojo.findUnique({
+          where: { id: data.dojoId },
+          select: { id: true },
+        }))
+      )
+        throw new NotFoundException('Dojo no encontrado');
+      if (
+        data.organizationId &&
+        !(await tx.organization.findUnique({
+          where: { id: data.organizationId },
+          select: { id: true },
+        }))
+      )
+        throw new NotFoundException('Organización no encontrada');
+      const grant = await tx.scopedAccessGrant.create({
+        data: {
+          userId: data.userId,
+          profile: data.profile,
+          permissions,
+          organizationId: data.organizationId || null,
+          dojoId: data.dojoId || null,
+          expiresAt,
+          createdById: actorId,
+          reason: data.reason.trim(),
+        },
+      });
+      await tx.accessPolicyEvent.create({
+        data: {
+          actorId,
+          subjectId: data.userId,
+          grantId: grant.id,
+          action: 'permission.granted',
+          scope: data.dojoId
+            ? 'DOJO:' + data.dojoId
+            : 'ORGANIZATION:' + data.organizationId,
+          permissions,
+        },
+      });
+      return grant;
+    });
+  }
+  async revoke(actorId: string, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "ScopedAccessGrant" WHERE "id"=${id} FOR UPDATE`;
+      const grant = await tx.scopedAccessGrant.findUnique({ where: { id } });
+      if (!grant) throw new NotFoundException('Asignación no encontrada');
+      if (grant.revokedAt) return { ok: true };
+      await tx.scopedAccessGrant.update({
+        where: { id },
+        data: { revokedAt: new Date(), revokedById: actorId },
+      });
+      await tx.accessPolicyEvent.create({
+        data: {
+          actorId,
+          subjectId: grant.userId,
+          grantId: id,
+          action: 'permission.revoked',
+          scope: grant.dojoId
+            ? 'DOJO:' + grant.dojoId
+            : 'ORGANIZATION:' + grant.organizationId,
+          permissions: grant.permissions,
+        },
+      });
+      return { ok: true };
+    });
+  }
+  async check(userId: string, dojoId: string) {
+    const result: Record<string, boolean> = {};
+    for (const p of SCOPED_PERMISSIONS) {
+      try {
+        await this.assertAcademic(userId, dojoId, p.id);
+        result[p.id] = true;
+      } catch (e) {
+        if (!(e instanceof ForbiddenException)) throw e;
+        result[p.id] = false;
+      }
+    }
+    return {
+      permissions: result,
+      grantsManagement: false,
+      explanation:
+        'Estos permisos no añaden gestión del dojo. La pertenencia docente previa mantiene sus permisos propios.',
+    };
+  }
+}

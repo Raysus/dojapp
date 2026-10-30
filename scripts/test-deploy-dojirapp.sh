@@ -38,6 +38,11 @@ make_stage() {
   echo testrelease > "$stage/backend/RELEASE"
   echo app > "$stage/backend/app.js"
   echo web > "$stage/frontend/index.html"
+  mkdir -p "$stage/backend/src/authorization" "$stage/backend/prisma/migrations/20261107120000_scoped_access" "$stage/frontend/src/pages"
+  echo controller > "$stage/backend/src/authorization/scoped-access.controller.ts"
+  echo service > "$stage/backend/src/authorization/scoped-access.service.ts"
+  echo migration > "$stage/backend/prisma/migrations/20261107120000_scoped_access/migration.sql"
+  echo page > "$stage/frontend/src/pages/AcademicAccessPage.tsx"
 }
 run_stage() { bash "$repo/scripts/deploy-dojirapp-remote.sh" "$1" testrelease "$2" "$3" "$work/server"; }
 make_stage; first=$stage; api_hash=$(source_hash "$stage/backend"); web_hash=$(source_hash "$stage/frontend")
@@ -57,6 +62,12 @@ make_stage
 if run_stage "$stage" bad bad > "$work/bad.log" 2>&1; then exit 1; fi
 [[ $(grep -c '^build' "$DEPLOY_TEST_LOG") == 2 ]]
 echo 'OK mismatched upload rejected before activation'
+make_stage
+rm "$stage/frontend/src/pages/AcademicAccessPage.tsx"
+incomplete_api_hash=$(source_hash "$stage/backend"); incomplete_web_hash=$(source_hash "$stage/frontend")
+if run_stage "$stage" "$incomplete_api_hash" "$incomplete_web_hash" > "$work/incomplete.log" 2>&1; then exit 1; fi
+[[ $(grep -c '^build' "$DEPLOY_TEST_LOG") == 2 ]]
+echo 'OK missing academic UI rejected before source changes, build or activation'
 make_stage; echo changed > "$stage/backend/app.js"; api_hash=$(source_hash "$stage/backend"); web_hash=$(source_hash "$stage/frontend")
 old_marker=$(head -1 "$work/server/.dojirapp-api-deploy")
 if DEPLOY_TEST_SCANNER=unhealthy run_stage "$stage" "$api_hash" "$web_hash" > "$work/scanner.log" 2>&1; then exit 1; fi

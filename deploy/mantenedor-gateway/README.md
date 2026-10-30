@@ -4,8 +4,9 @@
 
 El historial registra las escrituras enviadas desde el mantenedor a administración
 y privacidad de Dojirapp, además de inicios de sesión y accesos SSO. No reconstruye
-operaciones anteriores a su instalación ni registra ediciones efectuadas dentro de
-los paneles externos de OIKKA e Isshin o mediante llamadas directas a la API.
+operaciones anteriores a la instalación de cada fuente. Los paneles OIKKA e Isshin
+registran sus rutas administrativas instrumentadas mediante el adaptador SSO. Las
+llamadas directas a la API solo aparecen si su módulo emite su propio AuditEvent.
 
 Cada entrada contiene fecha, identidad del administrador, acción, clase de recurso,
 identificador UUID cuando corresponde, estado y código HTTP. No guarda cuerpos de
@@ -112,3 +113,32 @@ la evidencia de restauración viene del proceso de ensayo ya instalado.
 Los portales externos conservan sus paneles editoriales con SSO. Un CMS común con
 versionado, permisos por función, entrega de correos y despliegues desde el panel
 requiere integrar esos productores; la interfaz no los declara implementados.
+
+
+## Permisos por ámbito y auditoría · versión 9
+
+El acceso «Todas las funciones» es visible en la cabecera, además del menú. Se
+añaden «Permisos y alcances» y «Auditoría de la aplicación». El catálogo de
+capacidades académicas solo ofrece directorio, lectura de mesa y evaluación. No
+concede acceso al mantenedor, finanzas ni gestión privada de otra escuela.
+
+Las asignaciones adicionales se suman a los vínculos y funciones existentes.
+Para retirar una concesión se revoca, conservando evidencia. Su creación y
+revocación se auditan en la misma transacción de PostgreSQL. El acceso delegado
+requiere cuenta adulta independiente y verificada y acuerdo vigente. Los roles
+de los JWT se contrastan con la cuenta actual en cada petición.
+
+El espacio académico de la app está en `/academico`, accesible desde Mis funciones.
+Usa endpoints separados y respuestas mínimas, sin ampliar los guardias de las
+rutas de gestión. Al confirmar resultados vuelve a validar permisos dentro de la
+transacción que resuelve el examen.
+
+Los portales inician auditoría central antes de noticias, galería, videos, eventos
+y edición de cuenta. Se registra sitio, actor central, recurso, UUID cuando
+existe y estado HTTP. Un fallo previo de auditoría impide la escritura; una
+confirmación perdida queda sin confirmar. Se requiere instalar el nuevo
+`panel-sso.ts` y construir los dos portales, además del gateway.
+
+Análisis completo: `docs/design/permisos-y-auditoria.md`. Las pruebas aisladas
+verifican límites de organización, observador, examinador sin acceso a finanzas,
+revocación, confirmación idempotente y exclusión de campos privados.

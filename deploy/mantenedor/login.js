@@ -1,4 +1,4 @@
-import { login, loginMfa, loadSession } from './api.js?v=8'
+import { login, loginMfa, loadSession } from './api.js?v=9'
 const form = document.querySelector('#entry-form')
 const button = document.querySelector('#entry-submit')
 const error = document.querySelector('#entry-error')

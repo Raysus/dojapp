@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -68,6 +69,49 @@ export class ExamBoardController {
         finalScore: dto.finalScore,
       },
     );
+  }
+}
+
+/** Separate academic surface: no DojoRole bypass is introduced on management routes. */
+@Controller('authorization/dojos/:dojoId')
+@UseGuards(JwtAuthGuard)
+export class AcademicExamController {
+  constructor(private readonly examCalls: ExamCallsService) {}
+  @Get('exam-board')
+  @Header('Cache-Control', 'private, no-store')
+  board(@Param('dojoId') dojoId: string, @Req() req: AuthenticatedRequest) {
+    return this.examCalls.listBoard(dojoId, req.user.sub, true);
+  }
+  @Post('students/:studentId/exam-result')
+  @Header('Cache-Control', 'private, no-store')
+  async resolve(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ResolveExamDto,
+  ) {
+    const saved = await this.examCalls.resolveResult(
+      dojoId,
+      studentId,
+      req.user.sub,
+      dto.result,
+      {
+        academicAccess: true,
+        callId: dto.callId,
+        requestId: dto.requestId,
+        expectedUpdatedAt: dto.expectedUpdatedAt,
+        notes: dto.notes,
+        scores: dto.scores ? { ...dto.scores } : undefined,
+        finalScore: dto.finalScore,
+      },
+    );
+    return {
+      id: saved.id,
+      status: saved.status,
+      resolvedById: saved.resolvedById,
+      resolvedAt: saved.resolvedAt,
+      updatedAt: saved.updatedAt,
+    };
   }
 }
 
