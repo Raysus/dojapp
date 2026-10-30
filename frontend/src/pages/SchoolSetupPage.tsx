@@ -40,6 +40,7 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
   const [data, setData] = useState<SchoolSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [retry, setRetry] = useState(0);
   const [notice, setNotice] = useState("");
   const latch = useRef(false);
@@ -57,6 +58,7 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
       .then((result) => {
         if (live) {
           setData(result);
+          setDirty(false);
           setError(null);
         }
       })
@@ -77,6 +79,12 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
   }, [data?.step]);
   const save: Save = async (action, input) => {
     if (!data || latch.current || !online) return;
+    if (action === "step" && dirty) {
+      setError(
+        "Guarda los cambios de este paso antes de cambiar a otro. También puedes actualizar la configuración guardada para descartarlos.",
+      );
+      return;
+    }
     latch.current = true;
     setBusy(true);
     setError(null);
@@ -88,6 +96,7 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
       });
       if (mounted.current) {
         setData(next);
+        setDirty(false);
         setNotice(
           action === "complete"
             ? "Configuración inicial finalizada."
@@ -108,7 +117,19 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
   };
   const home = professorDojoPath(dojoId);
   return (
-    <div className="schoolSetup stack">
+    <div
+      className="schoolSetup stack"
+      onClickCapture={(event) => {
+        if (
+          dirty &&
+          event.target instanceof Element &&
+          event.target.closest("a")
+        ) {
+          event.preventDefault();
+          setError("Guarda los cambios de este paso antes de salir.");
+        }
+      }}
+    >
       <PageHeader
         title="Prepara tu escuela"
         subtitle="Configura lo esencial para comenzar a trabajar con Dojirapp."
@@ -126,12 +147,16 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
       {error ? (
         <div className="alert error" role="alert">
           <p>{error}</p>
+          {dirty ? (
+            <p>Al actualizar se reemplazarán los cambios sin guardar.</p>
+          ) : null}
           <button
             type="button"
             className="button secondary"
             disabled={busy || !online}
             onClick={() => {
               setNotice("");
+              setData(null);
               setRetry((v) => v + 1);
             }}
           >
@@ -170,7 +195,11 @@ function SetupEditor({ dojoId }: { dojoId: string }) {
             <h2 ref={heading} tabIndex={-1} id="setup-step-title">
               {steps[data.step - 1]}
             </h2>
-            <fieldset className="setupFields" disabled={busy || !online}>
+            <fieldset
+              className="setupFields"
+              disabled={busy || !online}
+              onChangeCapture={() => setDirty(true)}
+            >
               <StepForm
                 key={`${data.step}:${data.version}`}
                 data={data}

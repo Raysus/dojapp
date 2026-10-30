@@ -62,6 +62,21 @@ beforeEach(() => {
   vi.mocked(getSchoolSetup).mockResolvedValue(base);
 });
 describe("SchoolSetupPage", () => {
+  it("preserves an edited form when navigating between steps before saving", async () => {
+    show();
+    fireEvent.change(await screen.findByLabelText("Dirección"), {
+      target: { value: "Cambio por guardar" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /2\s*Grupos y horarios/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Guarda los cambios",
+    );
+    expect(saveSchoolSetup).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Dirección")).toHaveValue(
+      "Cambio por guardar",
+    );
+  });
+
   it("saves contact without publishing or changing school identity", async () => {
     vi.mocked(saveSchoolSetup).mockResolvedValue({
       ...base,
