@@ -11,37 +11,37 @@
   "theme_color": "#070806",
   "icons": [
     {
-      "src": "/icons/icon-48.webp?v=2294a21bd7",
+      "src": "/icons/icon-48.webp?v=a29e64c8de",
       "sizes": "48x48",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-72.webp?v=2294a21bd7",
+      "src": "/icons/icon-72.webp?v=a29e64c8de",
       "sizes": "72x72",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-96.webp?v=2294a21bd7",
+      "src": "/icons/icon-96.webp?v=a29e64c8de",
       "sizes": "96x96",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-128.webp?v=2294a21bd7",
+      "src": "/icons/icon-128.webp?v=a29e64c8de",
       "sizes": "128x128",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-192.webp?v=2294a21bd7",
+      "src": "/icons/icon-192.webp?v=a29e64c8de",
       "sizes": "192x192",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-256.webp?v=2294a21bd7",
+      "src": "/icons/icon-256.webp?v=a29e64c8de",
       "sizes": "256x256",
       "type": "image/webp"
     },
     {
-      "src": "/icons/icon-512.webp?v=2294a21bd7",
+      "src": "/icons/icon-512.webp?v=a29e64c8de",
       "sizes": "512x512",
       "type": "image/webp",
       "purpose": "any maskable"

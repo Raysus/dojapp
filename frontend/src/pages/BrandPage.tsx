@@ -35,8 +35,8 @@ export default function BrandPage() {
         <section>
           <h2>Símbolo</h2>
           <p>
-            Un enso abierto atravesado por un cinturón. El círculo es la práctica; el corte es el
-            grado, se llame cinta, nivel o como lo defina cada arte.
+            Un cinturón anudado que representa la enseñanza y el avance de los alumnos.
+            Sus formas simples permiten reconocerlo en la app y en las redes de la escuela.
           </p>
           <div className="brandBook-marks">
             <figure>
@@ -48,7 +48,7 @@ export default function BrandPage() {
               <figcaption>Sobre fondo claro</figcaption>
             </figure>
             <figure>
-              <img src="/brand/icon.png?v=apk-mark-20261030" alt="" width={96} height={96} />
+              <img src="/brand/icon.png?v=cinturon-20261030" alt="" width={96} height={96} />
               <figcaption>Ícono de app</figcaption>
             </figure>
           </div>

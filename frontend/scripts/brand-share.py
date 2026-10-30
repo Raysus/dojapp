@@ -37,3 +37,13 @@ svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBo
        line([('Menos planillas. Más tiempo para enseñar.', gold)], 'body', 28, 72, 449),
        '<rect x="72" y="554" width="1056" height="4" fill="#e0b45a"/>', '</svg>']
 (root / 'src/assets/brand-share.svg').write_text('\n'.join(svg) + '\n')
+
+# Shared outlined lockups for profile kits, covers and social posts.
+for suffix, tagline in [('', True), ('-plain', False)]:
+    lockup = ['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">',
+              '<image href="__BRAND_MARK__" x="40" y="40" width="280" height="280"/>',
+              line([('DOJIRAPP', white)], 'display', 128, 350, 70)]
+    if tagline:
+        lockup.append(line([('Tu escuela en una app', white)], 'body', 36, 350, 230))
+    lockup.append('</svg>')
+    (root / f'src/assets/brand-lockup{suffix}.svg').write_text('\n'.join(lockup) + '\n')

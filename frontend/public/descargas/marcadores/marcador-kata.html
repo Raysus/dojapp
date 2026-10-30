@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marcador Kata · Dojirapp</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070806'/%3E%3Cpath d='M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4' stroke='%23e0b45a' stroke-width='4.2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M12 32h40' stroke='%23e0b45a' stroke-width='5' stroke-linecap='round'/%3E%3Crect x='43.2' y='27.2' width='7.2' height='9.6' rx='1.2' fill='%23e0b45a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%23070806%22%2F%3E%0A%20%20%3Cg%20fill%3D%22%23e0b45a%22%20transform%3D%22translate(3.15%201.5)%20scale(.046)%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M104%20334Q104%20313%20123%20324C236%20395%20346%20419%20461%20446L565%20520%20431%20609C309%20594%20206%20558%20117%20506Q104%20500%20104%20487Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M812%20441C934%20415%201043%20378%201131%20323Q1148%20312%201148%20334L1148%20487Q1148%20499%201136%20507C1057%20550%20980%20578%20908%20592L908%20553Q909%20509%20875%20483Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M480%20434%20598%20351Q626%20332%20651%20349L861%20501Q888%20521%20888%20551L888%20598Q889%20619%20869%20634L718%20745Q697%20758%20679%20744L640%20715%20733%20648Q754%20633%20735%20618Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M441%20620%20565%20539Q584%20528%20602%20540L723%20629%20595%20717Q578%20729%20561%20717L443%20641Q429%20631%20441%20620Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M391%20642Q403%20628%20418%20639L537%20721%20265%20997Q244%201015%20225%201000L127%20920Q114%20909%20125%20896Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M741%20752%20875%20654%201126%20893Q1141%20907%201127%20921L1027%201000Q1007%201015%20990%20999Z%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fsvg%3E%0A">
 <style>
 :root {
   --ink: #070806;
@@ -192,7 +192,18 @@ kbd {
 <body>
 <header class="top">
   <div class="brand">
-    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12130f"/><path d="M18.2 18.6a18.4 18.4 0 1 1-2.6 26.4" stroke="#e0b45a" stroke-width="4.2" stroke-linecap="round"/><path d="M12 32h40" stroke="#e0b45a" stroke-width="5" stroke-linecap="round"/><rect x="43.2" y="27.2" width="7.2" height="9.6" rx="1.2" fill="#e0b45a"/></svg>
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <rect width="64" height="64" rx="16" fill="#070806"/>
+  <g fill="#e0b45a" transform="translate(3.15 1.5) scale(.046)">
+    <path d="M104 334Q104 313 123 324C236 395 346 419 461 446L565 520 431 609C309 594 206 558 117 506Q104 500 104 487Z"/>
+    <path d="M812 441C934 415 1043 378 1131 323Q1148 312 1148 334L1148 487Q1148 499 1136 507C1057 550 980 578 908 592L908 553Q909 509 875 483Z"/>
+    <path d="M480 434 598 351Q626 332 651 349L861 501Q888 521 888 551L888 598Q889 619 869 634L718 745Q697 758 679 744L640 715 733 648Q754 633 735 618Z"/>
+    <path d="M441 620 565 539Q584 528 602 540L723 629 595 717Q578 729 561 717L443 641Q429 631 441 620Z"/>
+    <path d="M391 642Q403 628 418 639L537 721 265 997Q244 1015 225 1000L127 920Q114 909 125 896Z"/>
+    <path d="M741 752 875 654 1126 893Q1141 907 1127 921L1027 1000Q1007 1015 990 999Z"/>
+  </g>
+
+</svg>
     <div><b>Marcador Kata</b><small>Dojirapp · funciona sin internet</small></div>
   </div>
   <span class="pill" id="displayStatus">Pantalla pública cerrada</span>
