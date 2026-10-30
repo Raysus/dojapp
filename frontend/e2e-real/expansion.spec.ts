@@ -148,7 +148,7 @@ test('new reports, records and delegated workspaces reject accounts without scho
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Descargar Excel', exact: true })).toHaveCount(0);
   await page.goto('/funciones');
-  await expect(page.getByText(/No tienes funciones asignadas/)).toBeVisible();
+  await expect(page.getByText(/No tienes funciones de coordinación, auditoría o arbitraje asignadas/)).toBeVisible();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/encuestas?dojo=' + school);

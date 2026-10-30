@@ -64,7 +64,7 @@ import {
 import StripeDots from './StripeDots';
 import ProfessorTaskInbox from './ProfessorTaskInbox';
 import FamilyShortcut from './FamilyShortcut';
-import SetupChecklist from './SetupChecklist';
+import SetupChecklist, { SchoolSetupEntry } from './SetupChecklist';
 import EmailVerifyNotice from './EmailVerifyNotice';
 import { ActionRow, SectionTitle, Tile, TileGroup } from './AppUi';
 import SchoolToolsDirectory from './SchoolToolsDirectory';
@@ -729,7 +729,7 @@ export default function ProfessorDashboard() {
         </div>
       </section>
       {leadsSchool ? <EmailVerifyNotice /> : null}
-      {leadsSchool && !loadingDojoData && (!students.length || !slots.length) ? <ActionRow to={`${sectionPath(selectedDojo, 'herramientas')}#configuracion`} icon={<IconDojo />} title="Prepara tu escuela" detail="Revisa el horario, los alumnos y la configuración inicial." tone="gold" /> : null}
+      {leadsSchool && !loadingDojoData ? <SchoolSetupEntry dojoId={selectedDojo} /> : null}
       <div className="senseiDayGrid">
         <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
         {schoolAlerts}

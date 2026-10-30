@@ -408,6 +408,8 @@ model InstructorCredentialEvent {
 }
 
 model Dojo {
+  setupProgress SchoolSetupProgress?
+
   scopedAccessGrants ScopedAccessGrant[]
   trainingSpaces TrainingSpace[]
   resourcePlans ClassResourcePlan[]
@@ -2694,4 +2696,16 @@ model AccessPolicyEvent {
   createdAt DateTime @default(now())
   @@index([createdAt, id])
   @@index([subjectId, createdAt])
+}
+
+/// School-wide onboarding progress; operational data remains in its own modules.
+model SchoolSetupProgress {
+  dojoId String @id
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  version Int @default(0)
+  step Int @default(1)
+  detailsReviewed Boolean @default(false)
+  studentApproach String?
+  completedAt DateTime?
+  updatedAt DateTime @updatedAt
 }

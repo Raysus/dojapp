@@ -177,19 +177,18 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async createPlan(dojoId: string, dto: FeePlanDto) {
-    const hasDefault =
-      (await this.prisma.feePlan.count({
-        where: { dojoId, isDefault: true },
-      })) > 0;
-    const isDefault = dto.isDefault === true || !hasDefault;
-    const plan = await this.prisma.$transaction(async (tx) => {
+    const { plan, hasDefault } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+      const hasDefault =
+        (await tx.feePlan.count({ where: { dojoId, isDefault: true } })) > 0;
+      const isDefault = dto.isDefault === true || !hasDefault;
       if (isDefault) {
         await tx.feePlan.updateMany({
           where: { dojoId, isDefault: true },
           data: { isDefault: false },
         });
       }
-      return tx.feePlan.create({
+      const plan = await tx.feePlan.create({
         data: {
           dojoId,
           name: dto.name.trim(),
@@ -199,6 +198,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
         },
         select: PLAN_SELECT,
       });
+      return { plan, hasDefault };
     });
     if (!hasDefault) await this.startAutoDues(dojoId);
     return plan;
@@ -207,6 +207,7 @@ export class FeesService implements OnModuleInit, OnModuleDestroy {
   async updatePlan(dojoId: string, planId: string, dto: FeePlanDto) {
     await this.findPlan(dojoId, planId);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
       if (dto.isDefault) {
         await tx.feePlan.updateMany({
           where: { dojoId, isDefault: true },

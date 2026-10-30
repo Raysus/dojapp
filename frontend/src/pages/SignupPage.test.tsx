@@ -108,7 +108,7 @@ describe('SignupPage', () => {
     expect(await screen.findByText('Estás en /dojos/d1/plan?elegir=escuela')).toBeInTheDocument()
   })
 
-  it('starts on the free plan and lands on the school panel', async () => {
+  it('starts the setup wizard on the free plan', async () => {
     vi.mocked(auth.signupRequest).mockResolvedValue({
       access_token: 'a',
       refresh_token: 'r',
@@ -122,7 +122,7 @@ describe('SignupPage', () => {
     expect(screen.getByText(/No requiere tarjeta/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Crear escuela' }))
 
-    expect(await screen.findByText('Estás en /professor/dojos/d1')).toBeInTheDocument()
+    expect(await screen.findByText('Estás en /dojos/d1/configuracion')).toBeInTheDocument()
   })
 
   it('shows why the school could not be created', async () => {
@@ -161,7 +161,7 @@ describe('SignupPage', () => {
     })
     expect(auth.signupRequest).not.toHaveBeenCalled()
     expect(login).not.toHaveBeenCalled()
-    expect(await screen.findByText('Estás en /professor/dojos/d2')).toBeInTheDocument()
+    expect(await screen.findByText('Estás en /dojos/d2/configuracion')).toBeInTheDocument()
   })
 
   it('lists martial arts and asks for the style only when the art has several', async () => {

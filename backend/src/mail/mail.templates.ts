@@ -368,7 +368,10 @@ export function oikkaAffiliationEmail(opts: {
     ['Motivación', r.motivation || 'No informada'],
   ];
   const html = fields
-    .map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`)
+    .map(
+      ([label, value]) =>
+        `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`,
+    )
     .join('');
   const text = fields.map(([label, value]) => `${label}: ${value}`).join('\n');
   const safeSchoolName = r.schoolName.replace(/[\r\n\t]+/g, ' ').slice(0, 140);

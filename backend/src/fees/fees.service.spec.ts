@@ -5,6 +5,7 @@ import { FeesService } from './fees.service';
 
 describe('FeesService', () => {
   const prisma = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     user: { findUniqueOrThrow: jest.fn() },
     dojo: { findUnique: jest.fn(), updateMany: jest.fn() },
     feePlan: {

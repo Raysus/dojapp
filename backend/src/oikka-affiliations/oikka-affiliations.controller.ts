@@ -36,13 +36,16 @@ export class OikkaAffiliationsController {
 
   private async send(dto: NotifyOikkaAffiliationDto) {
     if (!this.mail.enabled) {
-      throw new ServiceUnavailableException('El envío de correo no está disponible.');
+      throw new ServiceUnavailableException(
+        'El envío de correo no está disponible.',
+      );
     }
     const sent = await this.mail.send(
       oikkaAffiliationEmail({ to: recipients[dto.recipient], request: dto }),
       `oikka-affiliation-${dto.requestId}-${dto.recipient.toLowerCase()}`,
     );
-    if (!sent) throw new ServiceUnavailableException('No se pudo enviar la derivación.');
+    if (!sent)
+      throw new ServiceUnavailableException('No se pudo enviar la derivación.');
     return { ok: true };
   }
 }

@@ -22,3 +22,24 @@ export const createMySchool = async (input: NewSchoolInput): Promise<NewSchoolRe
   const res = await api.post('/signup/school', input)
   return res.data
 }
+
+export type StudentApproach = 'MANUAL' | 'IMPORT' | 'ENROLLMENT' | 'LATER'
+export type SchoolSetup = {
+  version: number
+  step: number
+  detailsReviewed: boolean
+  studentApproach: StudentApproach | null
+  completedAt: string | null
+  ready: boolean
+  school: { name: string; style: string; art: string | null; address: string | null; city: string | null; email: string | null; whatsapp: string | null }
+  responsible: { name: string; email: string; verified: boolean }
+  classes: Array<{ id: string; name: string; weekday: number; startTime: string; endTime: string | null; capacity: number | null }>
+  plan: { name: string; amountCents: number } | null
+  students: number
+  pageEnabled: boolean
+  enrollmentOpen: boolean
+}
+export const getSchoolSetup = async (dojoId: string) =>
+  (await api.get<SchoolSetup>(`/dojos/${dojoId}/setup/wizard`)).data
+export const saveSchoolSetup = async (dojoId: string, action: 'details' | 'class' | 'fees' | 'students' | 'step' | 'complete', input: object) =>
+  (await api.put<SchoolSetup>(`/dojos/${dojoId}/setup/wizard/${action}`, input)).data

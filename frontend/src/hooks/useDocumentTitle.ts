@@ -4,6 +4,7 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import { adminSectionFrom, type AdminSection } from '../components/mobileTabBar.utils';
 
 const TITLES: Array<{ match: RegExp | string; title: string }> = [
+  { match: /^\/dojos\/[^/]+\/configuracion$/, title: 'Prepara tu escuela' },
   { match: '/academico', title: 'Espacio académico' },
   { match: /^\/dojos\/[^/]+\/espacios$/, title: 'Espacios y reemplazos' },
   { match: '/buscar', title: 'Buscar en Dojirapp' },
