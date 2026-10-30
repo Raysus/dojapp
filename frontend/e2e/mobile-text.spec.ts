@@ -20,6 +20,9 @@ async function session(page: Page, role: Role) {
       email: 'maria.fernandez.apoderado@example.test', role: 'PROFESSOR', createdAt: '2026-10-01T12:00:00Z',
       dojoMemberships: [], studentGrades: [] }];
     else if (path.includes('instructor-credentials')) json = { items: [], total: 0, pageSize: 25 };
+    else if (path === '/admin/billing/plans') json = [{ id: 'plan1', slug: 'base', name: 'Plan Escuela', priceCents: 10000, maxActiveStudents: 50, requiresQuote: false }];
+    else if (path === '/admin/billing/dojos') json = [{ id: 'd1', name: 'Escuela de artes marciales y formación integral', style: { name: 'Shotokan' }, _count: { memberships: 20 }, subscription: null }];
+    else if (path === '/admin/demo/leads') json = [{ id: 'lead1', name: 'María de los Ángeles Fernández', email: 'maria.fernandez.apoderado@example.test', dojoName: 'Escuela de artes marciales y formación integral', visits: 2, lastVisitAt: '2026-10-01T12:00:00Z', lastRole: 'PROFESSOR', contactOk: true }];
     else if (path === '/admin/payment-commissions') json = { month: '2026-10', count: 0, items: [],
       summary: { expected: 0, charged: 0, returned: 0, unconfirmed: 0, refundUnknown: 0 } };
     await route.fulfill({ json });
@@ -48,6 +51,8 @@ for (const width of [320, 390, 768]) {
     await noPageOverflow(page);
     await page.goto('/admin?tab=billing');
     await expect(page.getByRole('heading', { name: 'Planes publicados' })).toBeVisible();
+    await expect(page.locator('td[data-label="Persona"]')).toContainText('María');
+    expect(await page.locator('.dataTable td:not([data-label])').count()).toBe(0);
     await noPageOverflow(page);
   });
 }
