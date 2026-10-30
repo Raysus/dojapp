@@ -7,3 +7,5 @@ Desde `frontend`, `npm run brand:generate` actualiza iconos web y PWA, Apple Tou
 El generador conserva los tamaños de las pantallas nativas y añade una revisión a las URL de favicon, iconos PWA e imagen social para renovar la caché. Los símbolos de navegación usan la importación de Vite y reciben un nombre de archivo con hash.
 
 Cambiar recursos nativos del proyecto no modifica una APK que ya está instalada: requiere una compilación nueva con una firma compatible. El despliegue web conserva la APK publicada, cuyo icono se usó como referencia; la preparación de la firma sigue siendo un pendiente separado.
+
+La tipografía de la imagen social está convertida a trazados en `frontend/src/assets/brand-share.svg`, para que el contenedor no dependa de fuentes del sistema ni Fontconfig. Para modificar sus textos, actualiza `frontend/scripts/brand-share.py`, ejecútalo con FontTools (`uv run --with fonttools python scripts/brand-share.py` desde `frontend`) y después ejecuta `npm run brand:generate`.
