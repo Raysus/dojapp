@@ -24,6 +24,10 @@ async function checkMark(page: Page, selector: string) {
 for (const width of [320, 1280]) {
   test(`landing and login use the APK mark at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.route('http://127.0.0.1:4173/api/**', async route => {
+      if (new URL(route.request().url()).pathname === '/api/billing/plans') await route.fulfill({ json: [] });
+      else await route.fulfill({ status: 404, json: { message: 'Optional data not included in public layout fixture' } });
+    });
     for (const route of ['/', '/login']) {
       await page.goto(route);
       await checkMark(page, '.brandMark');
