@@ -1,3 +1,4 @@
+import brandMarkUrl from '../assets/brand-mark.svg';
 import type { SVGProps } from 'react';
 
 type IconProps = SVGProps<SVGSVGElement> & { title?: string };
@@ -307,10 +308,8 @@ export function IconSun(props: IconProps) {
 
 export function IconBrand(props: IconProps) {
   return (
-    <BaseIcon {...props} strokeWidth="1.9">
-      <path d="M6.8 6.6a7.2 7.2 0 1 1-1.2 10.4" />
-      <path d="M4 12h16" strokeWidth="2.2" />
-      <path d="M16.4 10.15h2.7v3.7h-2.7z" fill="currentColor" stroke="none" />
+    <BaseIcon {...props} viewBox="0 0 64 64">
+      <image href={brandMarkUrl} width="64" height="64" />
     </BaseIcon>
   );
 }

@@ -41,14 +41,14 @@ export default function BrandPage() {
           <div className="brandBook-marks">
             <figure>
               <img src="/brand/mark.svg" alt="" width={96} height={96} />
-              <figcaption>Sobre tinta</figcaption>
+              <figcaption>Marca principal</figcaption>
             </figure>
             <figure className="is-gi">
               <img src="/brand/mark-on-gi.svg" alt="" width={96} height={96} />
-              <figcaption>Sobre gi</figcaption>
+              <figcaption>Sobre fondo claro</figcaption>
             </figure>
             <figure>
-              <img src="/brand/icon.png" alt="" width={96} height={96} />
+              <img src="/brand/icon.png?v=apk-mark-20261030" alt="" width={96} height={96} />
               <figcaption>Ícono de app</figcaption>
             </figure>
           </div>
