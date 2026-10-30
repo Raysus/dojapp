@@ -89,9 +89,9 @@ export default function AdminBillingPanel() {
             <tbody>
               {plans.map(plan => (
                 <tr key={plan.slug}>
-                  <td>{plan.name}</td>
-                  <td>{plan.maxActiveStudents ?? 'A medida'}</td>
-                  <td>{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</td>
+                  <td data-label="Plan">{plan.name}</td>
+                  <td data-label="Cupo">{plan.maxActiveStudents ?? 'A medida'}</td>
+                  <td data-label="Precio / mes">{formatPlanPrice(plan.priceCents, plan.requiresQuote)}</td>
                 </tr>
               ))}
             </tbody>
@@ -115,17 +115,17 @@ export default function AdminBillingPanel() {
                 const currentId = dojo.subscription?.plan.id ?? ''
                 return (
                   <tr key={dojo.id}>
-                    <td>
+                    <td data-label="Escuela">
                       {dojo.name}
                       <div className="muted">{dojo.style?.name}</div>
                     </td>
-                    <td>
+                    <td data-label="Alumnos">
                       {dojo._count.memberships}
                       {dojo.subscription?.plan.maxActiveStudents != null
                         ? ` / ${dojo.subscription.plan.maxActiveStudents}`
                         : ''}
                     </td>
-                    <td>
+                    <td data-label="Plan">
                       <select
                         className="input"
                         value={currentId}
@@ -204,17 +204,17 @@ export default function AdminBillingPanel() {
               <tbody>
                 {demoLeads.map(lead => (
                   <tr key={lead.id}>
-                    <td>
+                    <td data-label="Persona">
                       {lead.name}
                       <div className="muted">{lead.email}</div>
                     </td>
-                    <td>{lead.dojoName ?? '—'}</td>
-                    <td>{lead.visits}</td>
-                    <td>
+                    <td data-label="Escuela">{lead.dojoName ?? '—'}</td>
+                    <td data-label="Visitas">{lead.visits}</td>
+                    <td data-label="Última visita">
                       {formatDate(lead.lastVisitAt)}
                       <div className="muted">como {lead.lastRole}</div>
                     </td>
-                    <td>{lead.contactOk ? 'Sí' : 'No'}</td>
+                    <td data-label="Acepta correos">{lead.contactOk ? 'Sí' : 'No'}</td>
                   </tr>
                 ))}
               </tbody>
