@@ -1,4 +1,4 @@
-import brandMarkUrl from '../assets/brand-mark.svg';
+import brandMarkUrl from '../assets/brand-mark.svg?no-inline';
 import type { SVGProps } from 'react';
 
 type IconProps = SVGProps<SVGSVGElement> & { title?: string };
