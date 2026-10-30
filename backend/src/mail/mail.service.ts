@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 export type MailMessage = {
   to: string;
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;
@@ -48,7 +49,7 @@ export class MailService {
         body: JSON.stringify({
           from: this.from,
           to: [message.to],
-          reply_to: this.replyTo,
+          reply_to: message.replyTo || this.replyTo,
           subject: message.subject,
           html: message.html,
           text: message.text,

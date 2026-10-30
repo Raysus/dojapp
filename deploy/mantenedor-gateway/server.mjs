@@ -14,8 +14,9 @@ const MAX = 2 * 60 * 60 * 1000
 const random = () => randomBytes(32).toString('base64url')
 const same = (a, b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 
-export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || ':memory:'), operations = new OperationsStore(process.env.OPERATIONS_DB || ':memory:'), telemetryFile = process.env.TELEMETRY_FILE, origin = 'https://mantenedor.dojirapp.cl', apiOrigin = 'http://dojirapp-api:3000', assets = '/srv/mantenedor', secret = process.env.SSO_INTERNAL_SECRET || (process.env.SSO_INTERNAL_SECRET_FILE ? readFileSync(process.env.SSO_INTERNAL_SECRET_FILE, 'utf8').trim() : undefined), healthToken = process.env.HEALTH_PROBE_TOKEN, request = fetch, clock = Date.now, sites = { oikka: 'http://oikka-web:3002', isshin: 'http://isshin:3001' } } = {}) {
+export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || ':memory:'), operations: providedOperations, telemetryFile = process.env.TELEMETRY_FILE, origin = 'https://mantenedor.dojirapp.cl', apiOrigin = 'http://dojirapp-api:3000', assets = '/srv/mantenedor', secret = process.env.SSO_INTERNAL_SECRET || (process.env.SSO_INTERNAL_SECRET_FILE ? readFileSync(process.env.SSO_INTERNAL_SECRET_FILE, 'utf8').trim() : undefined), healthToken = process.env.HEALTH_PROBE_TOKEN, request = fetch, clock = Date.now, sites = { oikka: 'http://oikka-web:3002', isshin: 'http://isshin:3001' } } = {}) {
   if (!secret || secret.length < 32) throw new Error('SSO_INTERNAL_SECRET must have at least 32 characters')
+  const operations = providedOperations || new OperationsStore(process.env.OPERATIONS_DB || ':memory:', Date.now, secret)
   const sessions = new Map(), tickets = new Map(), limits = new Map(), panelAudits = new Map()
   const services = [
     { id: 'api', name: 'Dojirapp · API', scope: 'Interna', url: apiOrigin + '/health', json: 'health' },
@@ -117,13 +118,27 @@ export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || '
       }
       const id = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
       let s = getSession(id)
-      if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) return send(403, { error: 'Origen no permitido' })
+      if (!['GET', 'HEAD'].includes(req.method) && !path.startsWith('/internal/') && req.headers.origin !== origin) return send(403, { error: 'Origen no permitido' })
       if ((path === '/session/login' || path === '/session/mfa') && req.method === 'POST') {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress
         let l = limits.get(ip)
         if (!l || l.until <= clock()) { l = { count: 0, until: clock() + 60000 }; if (limits.size > 10000) return send(429, { error: 'Intenta más tarde' }); limits.set(ip, l) }
         if (++l.count > 5) { res.setHeader('Retry-After', '60'); return send(429, { error: 'Demasiados intentos. Espera un minuto.' }) }
         const data = await body()
+        if (path === '/internal/oikka-affiliations') {
+          const clean = {}
+          const limits = { instructorName: 100, email: 200, phone: 30, schoolName: 140, city: 100, region: 100, martialArt: 80, style: 100, rank: 100, teachingExperience: 80, currentOrganization: 100, publicLink: 240, motivation: 1200 }
+          for (const [key, max] of Object.entries(limits)) {
+            const value = data[key] == null ? '' : data[key]
+            if (typeof value !== 'string' || value.length > max) return send(400, { error: 'Revisa los datos de la solicitud' })
+            clean[key] = value.trim().replace(/[\u0000-\u001f\u007f]/g, '')
+          }
+          if (clean.instructorName.length < 2 || clean.schoolName.length < 2 || clean.city.length < 2 || clean.region.length < 2 || clean.martialArt.length < 2 || clean.style.length < 2 || clean.rank.length < 1 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email) || data.consent !== true) return send(400, { error: 'Revisa los datos y el consentimiento' })
+          clean.consentAt = new Date(clock()).toISOString()
+          clean.privacyNoticeVersion = '2026-10'
+          operations.createOikkaAffiliation(clean)
+          return send(201, { ok: true })
+        }
         const payload = path.endsWith('/mfa') ? { mfa_token: data.mfa_token, code: data.code } : { email: data.email, password: data.password }
         const auth = await upstream(apiOrigin + (path.endsWith('/mfa') ? '/auth/login/mfa' : '/auth/login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         if (!auth.ok) return send(auth.status === 429 ? 429 : 401, { error: 'No se pudo iniciar sesión. Revisa tus credenciales.' })
@@ -195,6 +210,57 @@ export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || '
         '/probe/isshin/api/news': [sites.isshin + '/api/news', {}],
       }
       if (path === '/api/admin/history' && req.method === 'GET') return send(200, audit.list(Object.fromEntries(url.searchParams)))
+      if (path === '/api/admin/oikka-affiliations' && req.method === 'GET') {
+        try { audit.record(s.user, { resource: 'OIKKA · Afiliaciones', action: 'Consultar solicitudes' }) }
+        catch { return send(503, { error: 'No se pudo registrar la consulta.' }) }
+        return send(200, operations.oikkaAffiliations({ status: url.searchParams.get('status') || '' }))
+      }
+      if (path === '/api/admin/oikka-affiliations/summary' && req.method === 'GET') return send(200, operations.oikkaAffiliationCounts())
+      const affiliationForward = path.match(/^\/api\/admin\/oikka-affiliations\/([0-9a-f-]{36})\/forward$/i)
+      if (affiliationForward && req.method === 'POST') {
+        const data = await body(), recipient = data.recipient
+        if (!['CARLOS', 'CHASE'].includes(recipient)) return send(400, { error: 'Destinatario inválido' })
+        const item = operations.oikkaAffiliation(affiliationForward[1])
+        const id = audit.begin(s.user, { entityId: item.id, resource: 'OIKKA · Afiliaciones', action: recipient === 'CHASE' ? 'Derivar a Sensei Chase' : 'Derivar a Sensei Carlos' })
+        let response
+        try {
+          response = await upstream(apiOrigin + '/admin/oikka-affiliations/notify', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              requestId: item.id, recipient,
+              instructorName: item.instructorName, email: item.email, phone: item.phone,
+              schoolName: item.schoolName, city: item.city, region: item.region,
+              martialArt: item.martialArt, style: item.style, rank: item.rank,
+              teachingExperience: item.teachingExperience, currentOrganization: item.currentOrganization,
+              publicLink: item.publicLink, motivation: item.motivation,
+            }),
+          })
+          await response.arrayBuffer()
+          audit.finish(id, response.status, item.id)
+          if (!response.ok) return send(response.status, { error: 'No se pudo derivar por correo. La solicitud sigue disponible.' })
+          operations.updateOikkaAffiliation(item.id, { status: 'FORWARDED', assignedTo: recipient, forwardedAt: new Date(clock()).toISOString() })
+          return send(200, { ok: true })
+        } catch (error) {
+          try { audit.finish(id, 0, item.id) } catch {}
+          throw error
+        }
+      }
+      const affiliationUpdate = path.match(/^\/api\/admin\/oikka-affiliations\/([0-9a-f-]{36})$/i)
+      if (affiliationUpdate && req.method === 'PATCH') {
+        const data = await body(), status = data.status
+        if (!['NEW', 'IN_REVIEW', 'FORWARDED', 'CLOSED'].includes(status)) return send(400, { error: 'Estado inválido' })
+        const item = operations.oikkaAffiliation(affiliationUpdate[1])
+        const id = audit.begin(s.user, { entityId: item.id, resource: 'OIKKA · Afiliaciones', action: 'Actualizar estado' })
+        try {
+          const updated = operations.updateOikkaAffiliation(item.id, { status })
+          audit.finish(id, 200, item.id)
+          return send(200, { id: updated.id, status: updated.status })
+        } catch (error) {
+          try { audit.finish(id, 0, item.id) } catch {}
+          throw error
+        }
+      }
       const opRoot = '/api/admin/operations'
       if (path.startsWith(opRoot + '/')) {
         const route = path.slice(opRoot.length), actor = s.user.email || s.user.id || 'Administrador'

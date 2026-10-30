@@ -70,6 +70,10 @@ informes. Las operaciones anteriores conservan sus rutas y validaciones.
   persistente existente. Confirmar una caída exige tres fallos seguidos; muestras
   con más de tres minutos de antigüedad se muestran como desconocidas. La
   disponibilidad y el tiempo medio corresponden a las muestras de 24 horas.
+- Las solicitudes de afiliación OIKKA comparten esa base y cifran sus datos con
+  AES-256-GCM y una clave derivada del secreto interno. Solo administradores del
+  Mantenedor pueden verlas; se purgan a los 180 días. Las derivaciones a Carlos o
+  Chase quedan en auditoría sin copiar datos personales al historial.
 - Los sondeos corren en el gateway aunque no haya un navegador abierto. Las
   comprobaciones públicas salen del mismo VPS: una pérdida completa del servidor
   necesita un monitor independiente. Este módulo muestra pendientes; no envía

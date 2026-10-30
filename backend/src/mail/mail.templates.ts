@@ -334,6 +334,53 @@ export function trialRequestEmail(opts: {
   };
 }
 
+export function oikkaAffiliationEmail(opts: {
+  to: string;
+  request: {
+    instructorName: string;
+    email: string;
+    phone?: string;
+    schoolName: string;
+    city: string;
+    region: string;
+    martialArt: string;
+    style: string;
+    rank: string;
+    teachingExperience?: string;
+    currentOrganization?: string;
+    publicLink?: string;
+    motivation?: string;
+  };
+}): MailMessage {
+  const r = opts.request;
+  const fields: [string, string][] = [
+    ['Instructor/a', r.instructorName],
+    ['Escuela', r.schoolName],
+    ['Correo', r.email],
+    ['Teléfono', r.phone || 'No informado'],
+    ['Ciudad y región', `${r.city}, ${r.region}`],
+    ['Arte marcial', r.martialArt],
+    ['Estilo', r.style],
+    ['Grado', r.rank],
+    ['Experiencia docente', r.teachingExperience || 'No informada'],
+    ['Organización actual', r.currentOrganization || 'No informada'],
+    ['Enlace público', r.publicLink || 'No informado'],
+    ['Motivación', r.motivation || 'No informada'],
+  ];
+  const html = fields
+    .map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`)
+    .join('');
+  const text = fields.map(([label, value]) => `${label}: ${value}`).join('\n');
+  const safeSchoolName = r.schoolName.replace(/[\r\n\t]+/g, ' ').slice(0, 140);
+  return {
+    to: opts.to,
+    replyTo: r.email,
+    subject: `Solicitud de afiliación OIKKA Chile · ${safeSchoolName}`,
+    html: `<!doctype html><html lang="es"><body style="font-family:Arial,Helvetica,sans-serif;color:#211d18"><h1>Solicitud de afiliación a OIKKA Chile</h1>${html}<p>La solicitud se derivó desde el Mantenedor de Dojirapp para su evaluación.</p></body></html>`,
+    text: `Nueva solicitud de afiliación a OIKKA Chile\n\n${text}\n\nDerivada desde el Mantenedor de Dojirapp.`,
+  };
+}
+
 export function addedToTeamEmail(opts: {
   to: string;
   name: string;

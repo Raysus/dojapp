@@ -24,6 +24,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { AttendanceModule } from './attendance/attendance.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { AdminModule } from './admin/admin.module';
+import { OikkaAffiliationsModule } from './oikka-affiliations/oikka-affiliations.module';
 import { ExamCallsModule } from './exam-calls/exam-calls.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ShopModule } from './shop/shop.module';
@@ -85,6 +86,7 @@ const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
     AttendanceModule,
     MetricsModule,
     AdminModule,
+    OikkaAffiliationsModule,
     ExamCallsModule,
     CatalogModule,
     ShopModule,

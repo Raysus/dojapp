@@ -26,6 +26,7 @@ Responsable de plataforma: **Raúl Antonio Gutiérrez Elgueta**, persona natural
 | 5 | Solicitudes ARCO | Nombre, email, detalle | Titulares | Atender derechos | Obligación legal / consentimiento | Resueltas: 24 meses; abiertas: hasta resolver | Operador / Agencia si aplica |
 | 6 | CMS OIKKA/Isshin | Email admin | Operadores | Publicar noticias | Contrato | Mientras haya cuenta | Hosting |
 | 7 | Consultas WhatsApp/mail | Contacto | Interesados | Responder consultas | Consentimiento / precontrato | Hasta 24 meses | Canal de mensajería |
+| 7b | Afiliación de escuelas a OIKKA Chile | Nombre y contacto del instructor; escuela, ciudad/región, arte, estilo, grado y antecedentes entregados | Instructores postulantes | Revisar y responder una solicitud de afiliación | Solicitud del titular + consentimiento informado | 180 días; eliminación automática | Administradores OIKKA; representante elegido (Sensei Carlos Alvear o Sensei Chase) por correo vía Resend |
 | 8 | Analítica web (si se acepta) | Navegación | Visitantes | Mejora del sitio | Consentimiento | Según proveedor / local | Google (si GA activo) |
 | 9 | Sesiones (refresh tokens) | Identificador de sesión | Usuarios | Autenticación | Contrato | Hasta expiración / revocación (purge limpia vencidos) | Hosting |
 | 9b | Invitaciones y enlaces de contraseña | Nombre, email, token de un solo uso (solo hash en BD) | Usuarios | Activar cuenta / recuperar acceso | Contrato | Tokens: vencen en 1 h–7 días; purge borra usados/vencidos tras 7 días | Resend (EE.UU., envío transaccional) |

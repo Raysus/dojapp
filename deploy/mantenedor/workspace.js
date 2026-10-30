@@ -1,5 +1,5 @@
 const ROLE = { ADMIN: 'Administrador', PROFESSOR: 'Sensei', INSTRUCTOR: 'Instructor', STUDENT: 'Alumno', GUARDIAN: 'Apoderado' }
-const STATE = { OPEN: 'Abierta', IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', UP: 'Disponible', DOWN: 'Caída confirmada', DEGRADED: 'Fallo reciente', UNKNOWN: 'Sin datos recientes', SUCCESS: 'Correcto', FAILED: 'Falló' }
+const STATE = { OPEN: 'Abierta', IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', NEW: 'Nueva', FORWARDED: 'Derivada', CLOSED: 'Cerrada', UP: 'Disponible', DOWN: 'Caída confirmada', DEGRADED: 'Fallo reciente', UNKNOWN: 'Sin datos recientes', SUCCESS: 'Correcto', FAILED: 'Falló' }
 const KIND = { INCIDENT: 'Incidencia', SUPPORT: 'Soporte', PRIVACY: 'Privacidad', TASK: 'Tarea' }
 const PRIORITY = { HIGH: 'Alta', NORMAL: 'Normal', LOW: 'Baja' }
 const date = value => value ? new Date(value).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'medium', timeStyle: 'short' }) : 'Sin registro'
@@ -18,7 +18,7 @@ const table = (headers, rows) => {
   for (const row of rows) { const tr = node('tr'); row.forEach((value, i) => { const td = node('td'); td.dataset.label = headers[i]; td.append(value instanceof Node ? value : node('span', '', value ?? '—')); tr.append(td) }); body.append(tr) }
   t.append(head, body); wrap.append(t); return wrap
 }
-const details = pairs => { const dl = node('dl', 'record-fields'); for (const [key, value] of pairs) { dl.append(node('dt', '', key), node('dd', '', value ?? '—')) } return dl }
+const details = pairs => { const dl = node('dl', 'record-fields'); for (const [key, value] of pairs) { const dd = node('dd'); if (value instanceof Node) dd.append(value); else dd.textContent = value ?? '—'; dl.append(node('dt', '', key), dd) } return dl }
 
 export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cache, readSession, isCurrent, getNavigation, sections }) {
   let dialog, dialogVersion = 0
@@ -49,18 +49,19 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
   }
   async function overview() {
     const navigation = getNavigation()
-    const results = await Promise.allSettled([ops.registrySummary(), ops.operationSummary(), ops.telemetry(), ops.history({})])
+    const results = await Promise.allSettled([ops.registrySummary(), ops.operationSummary(), ops.telemetry(), ops.history({}), ops.oikkaAffiliationSummary()])
     if (!isCurrent('inicio') || navigation !== getNavigation()) return
-    const [summary, operation, telemetry, history] = results.map(r => r.status === 'fulfilled' ? r.value : null)
+    const [summary, operation, telemetry, history, affiliations] = results.map(r => r.status === 'fulfilled' ? r.value : null)
     const top = node('div', 'view-toolbar'); top.append(node('p', 'muted', `Hora de Chile · ${date(new Date())}`), reload(overview))
     const stats = node('section', 'summary-grid'); stats.setAttribute('aria-label', 'Resumen operativo')
-    stats.append(overviewLink('Cuentas operativas', summary?.users ?? 'No disponible', 'Excluye identidades de demostración', 'usuarios'), overviewLink('Sedes registradas', summary?.dojos ?? 'No disponible', 'Incluye el entorno demo identificado', 'sedes'), overviewLink('Errores por atender', summary?.unresolvedErrors ?? 'No disponible', 'App y API', 'errores'), overviewLink('Solicitudes abiertas', operation?.tickets?.open ?? 'No disponible', 'Incidencias, soporte y tareas', 'atencion'))
+    stats.append(overviewLink('Cuentas operativas', summary?.users ?? 'No disponible', 'Excluye identidades de demostración', 'usuarios'), overviewLink('Sedes registradas', summary?.dojos ?? 'No disponible', 'Incluye el entorno demo identificado', 'sedes'), overviewLink('Errores por atender', summary?.unresolvedErrors ?? 'No disponible', 'App y API', 'errores'), overviewLink('Solicitudes abiertas', operation?.tickets?.open ?? 'No disponible', 'Incidencias, soporte y tareas', 'atencion'), overviewLink('Afiliaciones OIKKA', affiliations?.NEW ?? 'No disponible', 'Solicitudes nuevas', 'afiliaciones-oikka'))
     const columns = node('div', 'dashboard-columns'), attention = panel('Requiere atención', 'Pendientes detectados a partir de los registros disponibles.'), list = node('div', 'attention-list')
     const pending = []
     if (summary?.privacy) pending.push(['Privacidad', `${summary.privacy} solicitudes de privacidad abiertas`, 'privacidad'])
     if (summary?.unresolvedErrors) pending.push(['Errores', `${summary.unresolvedErrors} errores sin resolver`, 'errores'])
     if (summary?.unassigned) pending.push(['Calidad', `${summary.unassigned} ${summary.unassigned === 1 ? 'cuenta sin una sede asignada' : 'cuentas sin una sede asignada'}`, 'calidad'])
     if (summary?.adminsWithoutMfa) pending.push(['Seguridad', `${summary.adminsWithoutMfa} ${summary.adminsWithoutMfa === 1 ? 'administrador sin MFA activado' : 'administradores sin MFA activado'}`, 'seguridad'])
+    if (affiliations?.NEW) pending.push(['OIKKA', `${affiliations.NEW} solicitudes de afiliación nuevas`, 'afiliaciones-oikka'])
     if (operation?.tickets?.overdue) pending.push(['Plazos', `${operation.tickets.overdue} registros de atención vencidos`, 'atencion'])
     for (const s of operation?.monitor?.services || []) if (['DOWN', 'DEGRADED'].includes(s.state)) pending.push(['Disponibilidad', s.name + ': ' + STATE[s.state], 'monitoreo'])
     const lastBackup = telemetry?.backup?.events?.at(-1), backupFile = telemetry?.backup?.files?.[0]
@@ -148,6 +149,54 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     tools.append(button('Exportar página', safe(() => csv('tickets', ['Título', 'Tipo', 'Estado', 'Prioridad', 'Responsable', 'Vencimiento', 'Referencia'], (data?.items || []).map(r => [r.title, KIND[r.kind], STATE[r.status], PRIORITY[r.priority], r.owner, r.dueAt, r.reference])))))
     for (const control of [state, kind]) control.addEventListener('change', () => { page = 1; void load().catch(onError) })
     search.addEventListener('input', () => { page = 1; generation++; clearTimeout(debounce); debounce = setTimeout(() => void load().catch(onError), 300) }); await load()
+  }
+  async function oikkaAffiliations() {
+    const p = panel('Solicitudes de afiliación OIKKA', 'Bandeja privada para revisar postulaciones de instructores y sus escuelas. Los datos se cifran en la base del Mantenedor y se eliminan tras 180 días.'), tools = node('div', 'view-toolbar'), filter = select('status', [['', 'Todos los estados'], ['NEW', 'Nuevas'], ['IN_REVIEW', 'En revisión'], ['FORWARDED', 'Derivadas'], ['CLOSED', 'Cerradas']]), results = node('div')
+    tools.append(field('Estado', filter), reload(load)); p.append(tools, results); view.replaceChildren(p)
+    let rows = [], generation = 0
+    function stateLabel(value) { return ({ NEW: 'Nueva', IN_REVIEW: 'En revisión', FORWARDED: 'Derivada', CLOSED: 'Cerrada' })[value] || value }
+    async function detail(item) {
+      return drawer('Solicitud de afiliación', async () => {
+        const body = node('div', 'stack'), selectStatus = select('status', [['NEW', 'Nueva'], ['IN_REVIEW', 'En revisión'], ['FORWARDED', 'Derivada'], ['CLOSED', 'Cerrada']], item.status), edit = node('form', 'form')
+        const email = node('a', '', item.email); email.href = 'mailto:' + item.email
+        const publicLink = node('span', '', item.publicLink || 'No informado')
+        if (item.publicLink) { try { const url = new URL(item.publicLink); if (['http:', 'https:'].includes(url.protocol)) { const a = node('a', '', item.publicLink); a.href = url.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; publicLink.replaceWith(a) } } catch {} }
+        body.append(node('p', 'notice', 'Solicitud de un instructor/a. No contiene fichas ni datos de alumnos.'), details([
+          ['Instructor/a', item.instructorName], ['Correo', email], ['Teléfono', item.phone || 'No informado'], ['Escuela', item.schoolName],
+          ['Ciudad', item.city], ['Región o país', item.region], ['Arte marcial', item.martialArt], ['Estilo o linaje', item.style],
+          ['Grado', item.rank], ['Experiencia docente', item.teachingExperience || 'No informada'], ['Organización actual', item.currentOrganization || 'No informada'],
+          ['Enlace público', publicLink], ['Motivación', item.motivation || 'No informada'], ['Recibida', date(item.createdAt)],
+          ['Consentimiento', `${date(item.consentAt)} · aviso ${item.privacyNoticeVersion || 'registrado'}`],
+          ['Última derivación', item.assignedTo ? `${item.assignedTo === 'CHASE' ? 'Sensei Chase' : 'Sensei Carlos Alvear'} · ${date(item.forwardedAt)}` : 'Aún no derivada'],
+        ]))
+        edit.append(field('Estado', selectStatus)); const save = node('button', 'btn ghost', 'Guardar estado'); save.type = 'submit'; edit.append(save)
+        edit.addEventListener('submit', event => { event.preventDefault(); void run(async () => { await ops.updateOikkaAffiliation(item.id, selectStatus.value); close(); await load(); flash('Estado actualizado') }) })
+        body.append(edit)
+        const recipient = select('recipient', [['CARLOS', 'Sensei Carlos Alvear · senseialvear@gmail.com'], ['CHASE', 'Sensei Chase · masterchase@oikka.com']])
+        const forward = button('Derivar y enviar correo', safe(async () => {
+          const label = recipient.value === 'CHASE' ? 'Sensei Chase · masterchase@oikka.com' : 'Sensei Carlos Alvear · senseialvear@gmail.com'
+          if (!window.confirm(`Se enviarán los datos de esta solicitud a ${label}. ¿Quieres continuar?`)) return
+          await ops.forwardOikkaAffiliation(item.id, recipient.value)
+          close(); await load(); flash('Solicitud derivada por correo')
+        }), 'btn')
+        const route = panel('Derivar a un representante', 'El correo incluye los datos de esta solicitud. La dirección está fijada por el servidor; no se puede cambiar desde el formulario.')
+        route.append(field('Destinatario', recipient), forward)
+        body.append(route)
+        return body
+      })
+    }
+    async function load() {
+      const current = ++generation, response = await ops.oikkaAffiliations(filter.value)
+      if (current !== generation || !p.isConnected) return
+      rows = response.items
+      results.replaceChildren(rows.length ? table(['Escuela', 'Instructor/a', 'Ciudad', 'Recibida', 'Estado', 'Representante', 'Acciones'], rows.map(item => [
+        item.schoolName, item.instructorName, `${item.city} · ${item.region}`, date(item.createdAt), statusLabel(item.status),
+        item.assignedTo ? (item.assignedTo === 'CHASE' ? 'Sensei Chase' : 'Sensei Carlos') : 'Sin derivar',
+        button('Abrir', () => void detail(item)),
+      ])) : empty('No hay solicitudes para este filtro.'))
+    }
+    filter.addEventListener('change', () => void load().catch(onError))
+    await load()
   }
   async function backups() {
     const data = await ops.telemetry(), top = node('div', 'view-toolbar'); top.append(node('p', 'muted', `Recopilación: ${date(data.generatedAt)}`), reload(backups))
@@ -263,5 +312,5 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     async function load(append = false) { const current = ++generation, response = await ops.accessAudit(append && next ? { before: next } : {}); if (current !== generation || !p.isConnected) return; items = append ? [...items,...response.items] : response.items; next = response.next; more.hidden = !next; results.replaceChildren(items.length ? table(['Fecha · Chile', 'Origen', 'Actor / referencia', 'Acción', 'Ámbito / recurso'], items.map(e => [date(e.createdAt),e.source,e.actorId,e.action,e.scope || `${e.dojoId} · ${e.entity}`])) : empty('No hay eventos registrados en estas fuentes.')) }
     await load()
   }
-  return { modules, permissions, applicationAudit, overview, monitor, errors, tickets, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
+  return { modules, permissions, applicationAudit, overview, monitor, errors, tickets, oikkaAffiliations, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
 }

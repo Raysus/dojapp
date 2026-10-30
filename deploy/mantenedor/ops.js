@@ -1,11 +1,12 @@
-import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=9'
+import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=10'
 import { mountSites } from './sites.js?v=9'
-import { createWorkspace } from './workspace.js?v=9'
+import { createWorkspace } from './workspace.js?v=10'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', group: 'Operación' },
   { id: 'modulos', label: 'Todas las funciones', group: 'Operación' },
   { id: 'atencion', label: 'Atención', group: 'Operación' },
+  { id: 'afiliaciones-oikka', label: 'Afiliaciones OIKKA', group: 'Operación' },
   { id: 'monitoreo', label: 'Monitoreo', group: 'Operación' },
   { id: 'errores', label: 'Errores', group: 'Operación' },
   { id: 'respaldos', label: 'Respaldos', group: 'Operación' },
@@ -1015,7 +1016,7 @@ async function show() {
   view.setAttribute('aria-busy', 'true')
   view.replaceChildren(el('p', 'loading-state', 'Cargando información…'))
   try {
-    const render = { modulos: workspace.modules, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
+    const render = { modulos: workspace.modules, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, 'afiliaciones-oikka': workspace.oikkaAffiliations, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
     await render()
   } catch (error) {
     if (currentRequest.signal.aborted) return

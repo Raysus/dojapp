@@ -96,4 +96,8 @@ export const ops = {
     api(`/admin/billing/dojos/${dojoId}`, { method: 'PATCH', body: JSON.stringify({ planId }) }),
   privacyRequests: () => api('/privacy/requests'),
   resolvePrivacy: (id) => api(`/privacy/requests/${id}/resolve`, { method: 'PATCH' }),
+  oikkaAffiliations: (status = '') => api('/admin/oikka-affiliations' + (status ? '?status=' + encodeURIComponent(status) : '')),
+  oikkaAffiliationSummary: () => api('/admin/oikka-affiliations/summary'),
+  forwardOikkaAffiliation: (id, recipient) => api(`/admin/oikka-affiliations/${encodeURIComponent(id)}/forward`, { method: 'POST', body: JSON.stringify({ recipient }) }),
+  updateOikkaAffiliation: (id, status) => api(`/admin/oikka-affiliations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 }
