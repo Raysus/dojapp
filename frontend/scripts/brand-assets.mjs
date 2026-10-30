@@ -46,18 +46,10 @@ for (const file of [...await walk('android/app/src/main/res'), ...await walk('io
 const iosIcon = 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'
 if (await fs.access(path.join(root, iosIcon)).then(() => true, () => false)) outputs.set(iosIcon, await png(1024))
 
-// Shared-link artwork uses the same mark and the application's bundled typefaces.
+// Typography is outlined: no system fonts or Fontconfig are required in Docker.
 const embedded = `data:image/svg+xml;base64,${mark.toString('base64')}`
-const og = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="${ink}"/><image href="${embedded}" x="72" y="64" width="112" height="112"/><rect x="72" y="554" width="1056" height="4" fill="#e0b45a"/></svg>`)
-async function text(text, font, size, file) {
-  return sharp({ text: { text, font: `${font} ${size}`, fontfile: path.join(root, `resources/fonts/${file}`), rgba: true } }).png().toBuffer()
-}
-outputs.set('public/brand/og.png', await sharp(og).composite([
-  { input: await text('<span foreground="#f3efe6">DOJIRAPP</span>', 'Oswald Semi-Bold', 66, 'Oswald-SemiBold.ttf'), left: 210, top: 87 },
-  { input: await text('<span foreground="#f3efe6">TU ESCUELA <span foreground="#e0b45a">EN UNA APP</span></span>', 'Oswald Semi-Bold', 72, 'Oswald-SemiBold.ttf'), left: 72, top: 246 },
-  { input: await text('<span foreground="#f3efe6">Asistencia, pagos y avances en un solo lugar.</span>', 'Sora', 30, 'Sora-Regular.ttf'), left: 72, top: 381 },
-  { input: await text('<span foreground="#e0b45a">Menos planillas. Más tiempo para enseñar.</span>', 'Sora', 28, 'Sora-Regular.ttf'), left: 72, top: 449 },
-]).png().toBuffer())
+const share = await fs.readFile(path.join(root, 'src/assets/brand-share.svg'), 'utf8')
+outputs.set('public/brand/og.png', await sharp(Buffer.from(share.replace('__BRAND_MARK__', embedded))).png().toBuffer())
 
 const manifestPath = path.join(root, 'public/manifest.webmanifest')
 const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'))
