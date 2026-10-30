@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { expect, type Page, type APIRequestContext, type BrowserContext } from '@playwright/test';
 export type Fixture = {
+  wizardSchools: string[];
   teacher: string;
   student: string;
   outsider: string;

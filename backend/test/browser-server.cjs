@@ -75,10 +75,16 @@ async function start() {
     const exam = await db.examCall.create({ data: { dojoId: schools[0], userId: student.id, calledById: teacher.id, targetGradeId: nextGrade.id } });
     await db.dojoPaymentAccount.create({ data: { dojoId: schools[0], externalUserId: 'qa-seller', accessToken: encryptSecret('qa-seller'), expiresAt: new Date(Date.now() + 120 * 86400000), connectedById: teacher.id } });
     const due = await db.ledgerEntry.create({ data: { dojoId: schools[0], studentId: student.id, createdById: teacher.id, kind: 'INCOME', category: 'OTHER', title: 'Cobro navegador QA', amountCents: 30000, occurredOn: new Date() } });
+    const wizardSchools = [];
+    for (const purpose of ['wizard', 'concurrent', 'finance-race']) {
+      const school = await db.dojo.create({ data: { name: `Escuela QA ${purpose}`, slug: `qa-${purpose}-${suffix}`, styleId: style.id } });
+      await db.dojoMembership.create({ data: { dojoId: school.id, userId: teacher.id, role: 'PROFESSOR' } });
+      wizardSchools.push(school.id);
+    }
     const out = path.resolve(__dirname, '../../frontend/.tmp');
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
-      teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
+      wizardSchools, teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
       participationSlotId:participationSlot.id, qrSlotId:qrSlot.id, classDate, tomorrow, theoryExamId:theoryExam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
     }));

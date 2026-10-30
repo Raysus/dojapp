@@ -7,7 +7,6 @@ import LoadingCard from '../components/ui/LoadingCard'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
 import { homeForRole } from '../platform/demo'
-import { professorDojoPath } from '../platform/routes'
 import { listSignupStyles, signupRequest, type SignupStyle } from '../services/auth.service'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
 import { createMySchool } from '../services/dojoSetup.service'
@@ -115,7 +114,7 @@ export default function SignupPage() {
       navigate(
         result.next === 'checkout' && result.planSlug
           ? `/dojos/${result.dojoId}/plan?elegir=${result.planSlug}`
-          : professorDojoPath(result.dojoId),
+          : `/dojos/${result.dojoId}/configuracion`,
         { replace: true },
       )
     } catch (err) {

@@ -1,76 +1,27 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import SetupChecklist from './SetupChecklist';
-import * as setupService from '../services/dojoSetup.service';
-
-vi.mock('../services/enrollment.service', () => ({ getEnrollmentSettings: vi.fn().mockResolvedValue({ open: false, url: null }) }));
-vi.mock('../services/consents.service', () => ({ getDojoConsents: vi.fn().mockResolvedValue({ students: [] }) }));
-
-vi.mock('../services/dojoSetup.service', () => ({
-  getDojoSetup: vi.fn(),
-}));
-
-function renderChecklist() {
-  return render(
-    <MemoryRouter>
-      <SetupChecklist dojoId="d1" />
-    </MemoryRouter>,
-  );
-}
-
-describe('SetupChecklist', () => {
-  it('lists what a new school still has to set up', async () => {
-    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
-      schedule: true,
-      fees: false,
-      students: false,
-      page: false,
-      onlinePayments: false,
-    });
-    renderChecklist();
-
-    expect(await screen.findByText('Pon en marcha tu escuela')).toBeInTheDocument();
-    expect(await screen.findByText('1 de 7 pasos completados')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver todos los pasos' }));
-    expect(screen.getByRole('link', { name: /Configura el horario/ })).toHaveTextContent('Listo');
-    expect(screen.getByRole('link', { name: /Agrega a tu primer alumno/ })).toHaveAttribute(
-      'href',
-      '/professor/dojos/d1/alumnos',
-    );
-    expect(screen.getByRole('link', { name: /Publica la página/ })).toHaveAttribute(
-      'href',
-      '/dojos/d1/pagina',
-    );
+import SetupChecklist, { SchoolSetupEntry } from './SetupChecklist';
+import { getSchoolSetup, type SchoolSetup } from '../services/dojoSetup.service';
+vi.mock('../services/dojoSetup.service', () => ({ getSchoolSetup: vi.fn() }));
+const configured = { version: 2, step: 5, detailsReviewed: true, classes: [{ id: 'c' }], plan: { name: 'Sin mensualidad', amountCents: 0 }, studentApproach: 'LATER', students: 0, completedAt: '2026-10-30', ready: true } as SchoolSetup;
+describe('school setup checklist', () => {
+  it('counts essential preparation without requiring pupils or optional tools', async () => {
+    vi.mocked(getSchoolSetup).mockResolvedValue(configured);
+    render(<MemoryRouter><SetupChecklist dojoId="d1" /></MemoryRouter>);
+    expect(await screen.findByText('5 de 5 pasos completados')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Revisar configuración' })).toHaveAttribute('href', '/dojos/d1/configuracion');
+    expect(screen.getByText(/antes de tener alumnos/)).toBeInTheDocument();
   });
-
-  it('leaves out online payments when they are off', async () => {
-    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
-      schedule: false,
-      fees: false,
-      students: false,
-      page: false,
-      onlinePayments: null,
-    });
-    renderChecklist();
-
-    expect(await screen.findByText('0 de 6 pasos completados')).toBeInTheDocument();
-    expect(screen.queryByText(/Mercado Pago/)).not.toBeInTheDocument();
+  it('keeps a permanent home entry after finishing', async () => {
+    vi.mocked(getSchoolSetup).mockResolvedValue(configured);
+    render(<MemoryRouter><SchoolSetupEntry dojoId="d1" /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: /Configuración de la escuela/ })).toHaveAttribute('href', '/dojos/d1/configuracion');
   });
-
-  it('keeps the completed configuration available with optional steps', async () => {
-    vi.mocked(setupService.getDojoSetup).mockResolvedValue({
-      schedule: true,
-      fees: true,
-      students: true,
-      page: true,
-      onlinePayments: false,
-    });
-    renderChecklist();
-
-    await vi.waitFor(() => expect(setupService.getDojoSetup).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(await screen.findByText('Configuración de tu escuela')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Abre y comparte las inscripciones/ })).toBeInTheDocument();
+  it('does not present failed queries as completed', async () => {
+    vi.mocked(getSchoolSetup).mockRejectedValue(new Error('offline'));
+    render(<MemoryRouter><SetupChecklist dojoId="d1" /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo comprobar');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

@@ -147,11 +147,14 @@ export default function DojoPlanPage() {
   }
 
   const header = (
+    <>
     <PageHeader
       title="Plan de la escuela"
       subtitle="Elige el plan según la cantidad de alumnos de tu escuela. El pago se realiza con Mercado Pago y se renueva automáticamente cada mes."
       back={schoolBack(dojoId)}
     />
+      {dojoId ? <Link className="button secondary" to={`/dojos/${dojoId}/configuracion`}>Continuar configuración de la escuela</Link> : null}
+    </>
   )
 
   if (loading) {

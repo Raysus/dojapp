@@ -1,3 +1,4 @@
+import SetupReturnLink from './SetupReturnLink';
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import MobileTabBar from './MobileTabBar';
@@ -40,6 +41,7 @@ export default function MobileLayout() {
       <NetworkBanner />
       <main className="mobileMain">
         <SyncCenterShortcut />
+        <SetupReturnLink />
         <Outlet />
       </main>
       <MobileTabBar />

@@ -17,6 +17,8 @@ async function setup(t, overrides = {}) {
   w.setInterval = () => 0
   const users = [{ id: 'admin', name: 'Admin Test', email: 'admin@test.cl', role: 'ADMIN' }, { id: 'guardian', name: 'Apoderado Test', email: 'guardian@test.cl', role: 'GUARDIAN' }]
   const ops = {
+    oikkaAffiliationSummary: async () => ({ NEW: 0, IN_REVIEW: 0, FORWARDED: 0, CLOSED: 0 }),
+    oikkaAffiliations: async () => ({ items: [] }),
     accessCatalog: async () => ({ profiles: { DIRECTOR: { name: "Director", permissions: ["dojo.directory.read", "exam.board.read", "exam.result.write"] } }, permissions: [{ id: "dojo.directory.read", label: "Ver directorio" }, { id: "exam.board.read", label: "Ver mesa" }, { id: "exam.result.write", label: "Evaluar" }], excludes: ["Caja"] }),
     accessGrants: async () => [], accessAudit: async () => ({ items: [], next: null }),
     registryUsers: async ({ page = 1, pageSize = 10, q = '', role } = {}) => { const values = await ops.users(); const rows = values.filter(u => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.role === role)); return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, pageSize } },
@@ -54,7 +56,7 @@ async function setup(t, overrides = {}) {
 
 test('all operations center sections render and navigation preserves the URL', async t => {
   const f = await setup(t)
-  for (const label of ['Inicio', 'Todas las funciones', 'Permisos y alcances', 'Auditoría de la aplicación', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
+  for (const label of ['Inicio', 'Afiliaciones OIKKA', 'Todas las funciones', 'Permisos y alcances', 'Auditoría de la aplicación', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
     await f.clickTab(label)
     assert.equal(f.doc.querySelector('#section-title').textContent, label)
     assert.ok(f.doc.querySelector('#view').children.length > 0)

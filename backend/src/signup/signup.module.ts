@@ -1,3 +1,5 @@
+import { SchoolSetupController } from './school-setup.controller';
+import { SchoolSetupService } from './school-setup.service';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
@@ -15,7 +17,7 @@ import { SignupService } from './signup.service';
     BillingModule,
     MailModule,
   ],
-  controllers: [SignupController, DojoSetupController],
-  providers: [SignupService],
+  controllers: [SignupController, DojoSetupController, SchoolSetupController],
+  providers: [SignupService, SchoolSetupService],
 })
 export class SignupModule {}

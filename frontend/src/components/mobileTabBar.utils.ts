@@ -27,6 +27,7 @@ export type TabOptions = {
 };
 
 const hideTabBarPatterns = [
+  /^\/dojos\/[^/]+\/configuracion$/,
   /^\/dojos\/[^/]+\/contents\/[^/]+$/,
   /^\/dojos\/[^/]+\/students\/[^/]+$/,
   /^\/dojos\/[^/]+\/stats$/,
@@ -280,6 +281,8 @@ export function defaultRouteFor(role?: string): string {
 /** Where the back button goes when there is no in-app history (deep link or push notice). */
 export function parentPathFor(role: string, pathname: string, search = ''): string {
   if (pathname === '/academico') return '/funciones';
+  const setupRoute = /^\/dojos\/([^/]+)\/configuracion$/.exec(pathname);
+  if (setupRoute && role === 'PROFESSOR') return `/professor/dojos/${setupRoute[1]}`;
   if (navigationRoleFor(role, pathname) === 'GUARDIAN' && pathname.startsWith('/familia/')) {
     return tabDestination({ to: '/familia?ver=material' }, pathname, search);
   }

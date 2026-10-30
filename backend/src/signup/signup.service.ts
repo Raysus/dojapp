@@ -217,7 +217,7 @@ export class SignupService {
   ) {
     await this.billing.ensureDefaultSubscription(dojoId);
     const link = user.verified
-      ? `${appPublicUrl()}/professor/dojos/${dojoId}`
+      ? `${appPublicUrl()}/dojos/${dojoId}/configuracion`
       : this.passwordTokens.verifyLinkFor(
           await this.passwordTokens.issueVerify(user.id),
         );
