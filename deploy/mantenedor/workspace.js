@@ -20,7 +20,7 @@ const table = (headers, rows) => {
 }
 const details = pairs => { const dl = node('dl', 'record-fields'); for (const [key, value] of pairs) { dl.append(node('dt', '', key), node('dd', '', value ?? '—')) } return dl }
 
-export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cache, readSession, isCurrent, getNavigation }) {
+export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cache, readSession, isCurrent, getNavigation, sections }) {
   let dialog, dialogVersion = 0
   const safe = action => () => void run(action)
   const onError = error => { if (error?.name !== 'AbortError') flash(error.message || 'No se pudo completar la operación', 'error') }
@@ -72,7 +72,7 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     const services = panel('Servicios', 'Comprobaciones automáticas cada minuto.'); for (const s of operation?.monitor?.services || []) { const row = node('div', 'service-line'); row.append(node('span', '', s.name), status(s.state)); services.append(row) }
     if (!operation) services.append(empty('No se pudo consultar el monitor.'))
     services.append(button('Ver monitoreo', () => navigate('monitoreo'))); columns.append(attention, services)
-    const activity = panel('Actividad reciente', 'La cobertura del historial corresponde al mantenedor y sus accesos SSO.'); const entries = history?.items?.slice(0, 5) || []
+    const activity = panel('Actividad reciente', 'Actividad del mantenedor y de las rutas instrumentadas de OIKKA e Isshin.'); const entries = history?.items?.slice(0, 5) || []
     for (const item of entries) { const row = node('div', 'activity-row'); row.append(node('strong', '', `${item.action} · ${item.resource}`), node('small', 'muted', `${date(item.createdAt)} · ${item.actorName || item.actorEmail || 'Administrador'}`), status(item.outcome)); activity.append(row) }
     if (!entries.length) activity.append(empty('No hay actividad reciente disponible.'))
     activity.append(button('Ver historial', () => navigate('historial')))
@@ -229,5 +229,39 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
       const annotations = await ops.annotations(), body = node('div', 'stack'); body.append(details([['Solicitante', r.name], ['Referencia', r.id], ['Tipo', r.kind], ['Estado', r.status], ['Creación', date(r.createdAt)], ['Detalle', r.detail]]), annotationForm('privacy:' + r.id, annotations.find(a => a.resource === 'privacy:' + r.id)), button('Crear tarea con plazo', () => ticketForm({ kind: 'PRIVACY', title: 'Atender solicitud de privacidad', reference: r.id }))); return body
     })
   }
-  return { overview, monitor, errors, tickets, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
+  function modules() {
+    const p = panel('Todas las funciones', 'Abre cualquier módulo desde aquí. El menú lateral también permite recorrerlos.'), search = input('search', 'moduleSearch'), grid = node('div', 'module-directory'); search.placeholder = 'Buscar una función'; search.setAttribute('aria-label', 'Buscar una función'); p.append(search, grid)
+    const render = () => { grid.replaceChildren(); for (const s of sections.filter(s => s.id !== 'modulos' && `${s.label} ${s.group}`.toLowerCase().includes(search.value.toLowerCase()))) { const b = button('', () => navigate(s.id), 'module-link'); b.append(node('small', 'muted', s.group), node('strong', '', s.label), node('span', 'muted', 'Abrir →')); grid.append(b) } }; search.addEventListener('input', render); render(); view.replaceChildren(p)
+  }
+  async function permissions() {
+    const [catalog, grants, people, dojos, organizations] = await Promise.all([ops.accessCatalog(), ops.accessGrants(), ops.registryUsers({ page: 1, pageSize: 50 }), ops.dojos(), ops.organizations()])
+    const p = panel('Permisos adicionales por ámbito', 'Los checks conceden capacidades académicas explícitas. No sustituyen los permisos propios de un sensei en su dojo ni conceden acceso al mantenedor.'), form = node('form', 'form'), user = select('userId', [['', 'Selecciona una cuenta'], ...people.items.filter(u => u.role !== 'ADMIN').map(u => [u.id, u.name + ' · ' + u.email])]), profile = select('profile', Object.entries(catalog.profiles).map(([id,p]) => [id,p.name]), 'DIRECTOR'), scope = select('scope', [['', 'Selecciona el ámbito'], ...organizations.map(o => ['org:' + o.id, 'Organización · ' + o.name]), ...dojos.map(d => ['dojo:' + d.id, 'Dojo · ' + d.name])]), expires = input('datetime-local', 'expires'), reason = input('textarea', 'reason'), search = input('search', 'personSearch'), checks = node('fieldset', 'permission-checks')
+    user.required = scope.required = true; reason.required = true; reason.minLength = 5; reason.maxLength = 300; search.placeholder = 'Buscar cuenta en toda la base'; search.setAttribute('aria-label', 'Buscar cuenta para permisos')
+    checks.append(node('legend', '', 'Acciones permitidas'))
+    const controls = catalog.permissions.map(p => { const c = input('checkbox', p.id); checks.append(field(p.label, c)); return { ...p, control: c } })
+    for (const item of controls) item.control.addEventListener('change', () => {
+      const directory = controls.find(p => p.id === 'dojo.directory.read')?.control, board = controls.find(p => p.id === 'exam.board.read')?.control, result = controls.find(p => p.id === 'exam.result.write')?.control
+      if (item.id === 'exam.result.write' && item.control.checked) { if (board) board.checked = true; if (directory) directory.checked = true }
+      if (item.id === 'exam.board.read') { if (item.control.checked && directory) directory.checked = true; if (!item.control.checked && result) result.checked = false }
+      if (item.id === 'dojo.directory.read' && !item.control.checked) { if (board) board.checked = false; if (result) result.checked = false }
+    })
+    const preset = () => { const values = catalog.profiles[profile.value].permissions; controls.forEach(p => { p.control.checked = values.includes(p.id) }) }; profile.addEventListener('change', preset); preset()
+    let generation = 0, timer
+    search.addEventListener('input', () => { const current = ++generation; clearTimeout(timer); timer = setTimeout(async () => { try { const rows = await ops.registryUsers({ q: search.value.trim(), page: 1, pageSize: 50 }); if (current !== generation || !p.isConnected) return; user.replaceChildren(); const empty = node('option', '', 'Selecciona una cuenta'); empty.value = ''; user.append(empty); for (const u of rows.items.filter(u => u.role !== 'ADMIN')) { const o = node('option', '', u.name + ' · ' + u.email); o.value = u.id; user.append(o) } } catch (e) { onError(e) } }, 250) })
+    form.append(field('Buscar cuenta', search), field('Cuenta', user), field('Perfil de referencia', profile), field('Ámbito', scope), checks, field('Vence · hora del dispositivo; vacío = sin vencimiento', expires), field('Motivo de la asignación', reason), node('p', 'notice', 'Quedan excluidos: ' + catalog.excludes.join(', ') + '. No se cambia el rol global ni se crea una membresía docente.'))
+    const submit = node('button', 'btn', 'Guardar asignación'); submit.type = 'submit'; form.append(submit)
+    form.addEventListener('submit', e => { e.preventDefault(); void run(async () => { const selected = controls.filter(c => c.control.checked).map(c => c.id); if (!selected.length) throw Error('Selecciona al menos un permiso'); if (!window.confirm('¿Conceder estas acciones exclusivamente en el ámbito seleccionado?')) return; const [kind,id] = scope.value.split(':'); await ops.createAccessGrant({ userId: user.value, profile: profile.value, permissions: selected, ...(kind === 'org' ? { organizationId: id } : { dojoId: id }), ...(expires.value ? { expiresAt: new Date(expires.value).toISOString() } : {}), reason: reason.value.trim() }); await permissions(); flash('Asignación guardada y auditada') }) })
+    const simulate = panel('Comprobar permisos efectivos', 'La comprobación consulta el servidor; no guarda cambios ni concede permisos.'), target = select('dojoId', [['', 'Selecciona un dojo'], ...dojos.map(d => [d.id, d.name])]), outcome = node('div')
+    simulate.append(field('Dojo para comprobar con la cuenta seleccionada', target), button('Comprobar', safe(async () => { if (!target.value || !user.value) throw Error('Selecciona cuenta y dojo'); const result = await ops.accessCheck(user.value, target.value); outcome.replaceChildren(table(['Acción', 'Permitida'], catalog.permissions.map(p => [p.label, result.permissions[p.id] ? 'Sí' : 'No'])), node('p', 'notice', result.explanation)) })), outcome)
+    const list = panel('Asignaciones y revocaciones')
+    list.append(grants.length ? table(['Cuenta', 'Perfil / ámbito', 'Acciones', 'Vence', 'Estado', 'Acción'], grants.map(g => [g.user.name, (catalog.profiles[g.profile]?.name || g.profile) + ' · ' + (g.organization?.name || g.dojo?.name), g.permissions.map(id => catalog.permissions.find(p => p.id === id)?.label || id).join(' · '), date(g.expiresAt), g.revokedAt ? 'Revocada' : g.expiresAt && Date.parse(g.expiresAt) <= Date.now() ? 'Vencida' : 'Activa', g.revokedAt ? '—' : button('Revocar', safe(async () => { if (!window.confirm('¿Revocar esta asignación? Sus permisos se volverán a comprobar en el servidor.')) return; await ops.revokeAccessGrant(g.id); await permissions(); flash('Asignación revocada') }))])) : empty('Todavía no hay asignaciones adicionales. No se han concedido permisos automáticamente.'))
+    p.append(node('p', 'notice', 'Las asignaciones se suman. Para quitar una acción, revoca la asignación que la concede. Crear otra con menos checks no retira los permisos anteriores.'), form); view.replaceChildren(p, simulate, list)
+  }
+  async function applicationAudit() {
+    const p = panel('Auditoría de Dojirapp y permisos', 'Registro de decisiones de acceso y cambios que ya emiten los módulos de la aplicación. OIKKA e Isshin aparecen en Historial con su origen.'), results = node('div'), more = button('Cargar anteriores', safe(() => load(true))), link = button('Historial del mantenedor y portales', () => navigate('historial')); let items = [], next, generation = 0
+    p.append(link, results, more); view.replaceChildren(p)
+    async function load(append = false) { const current = ++generation, response = await ops.accessAudit(append && next ? { before: next } : {}); if (current !== generation || !p.isConnected) return; items = append ? [...items,...response.items] : response.items; next = response.next; more.hidden = !next; results.replaceChildren(items.length ? table(['Fecha · Chile', 'Origen', 'Actor / referencia', 'Acción', 'Ámbito / recurso'], items.map(e => [date(e.createdAt),e.source,e.actorId,e.action,e.scope || `${e.dojoId} · ${e.entity}`])) : empty('No hay eventos registrados en estas fuentes.')) }
+    await load()
+  }
+  return { modules, permissions, applicationAudit, overview, monitor, errors, tickets, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
 }

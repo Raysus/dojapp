@@ -67,6 +67,25 @@ export function registerPanelSso(app: express.Express, site: 'oikka' | 'isshin',
       if (adminPage && !req.session.userId) { res.redirect(303, origin + '/?next=' + site); return }
       // All administrative password logins use the central login page.
       if (req.path === '/api/auth/login') { res.status(401).json({ error: 'Ingresa desde ' + origin }); return }
+      const resource = /^\/api\/news(?:\/|$)/.test(req.path) ? 'Publicaciones'
+        : /^\/api\/(media|albums|gallery|videos)(?:\/|$)/.test(req.path) ? 'Medios'
+        : /^\/api\/events(?:\/|$)/.test(req.path) ? 'Eventos'
+        : req.path === '/api/auth/me' ? 'Cuenta' : null
+      if (req.session.maintainerSession && resource && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        const sessionId = req.session.maintainerSession
+        const entityId = req.path.split('/').find(part => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(part))
+        const started = await central('audit/begin', { site, session: sessionId, method: req.method, resource, entityId })
+        if (!started.ok) { res.status(503).json({ error: 'No se pudo registrar la operación. No se realizaron cambios.' }); return }
+        const { key } = await started.json() as { key: string }
+        if (typeof key !== 'string' || key.length !== 43) { res.status(503).json({ error: 'Registro inválido. No se realizaron cambios.' }); return }
+        let finished = false
+        const finish = (status: number) => {
+          if (finished) return; finished = true
+          void central('audit/finish', { site, session: sessionId, key, status }).catch(() => {})
+        }
+        res.once('finish', () => finish(res.statusCode))
+        res.once('close', () => { if (!res.writableFinished) finish(0) })
+      }
       next()
     } catch { res.status(503).json({ error: 'No se pudo verificar la sesión' }) }
   })

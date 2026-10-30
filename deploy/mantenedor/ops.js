@@ -1,9 +1,10 @@
-import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=8'
-import { mountSites } from './sites.js?v=8'
-import { createWorkspace } from './workspace.js?v=8'
+import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=9'
+import { mountSites } from './sites.js?v=9'
+import { createWorkspace } from './workspace.js?v=9'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', group: 'Operación' },
+  { id: 'modulos', label: 'Todas las funciones', group: 'Operación' },
   { id: 'atencion', label: 'Atención', group: 'Operación' },
   { id: 'monitoreo', label: 'Monitoreo', group: 'Operación' },
   { id: 'errores', label: 'Errores', group: 'Operación' },
@@ -18,6 +19,8 @@ const TABS = [
   { id: 'sitios', label: 'Sitios', group: 'Finanzas y sitios' },
   { id: 'contenidos', label: 'Contenidos', group: 'Finanzas y sitios' },
   { id: 'seguridad', label: 'Seguridad', group: 'Control' },
+  { id: 'permisos', label: 'Permisos y alcances', group: 'Control' },
+  { id: 'auditoria', label: 'Auditoría de la aplicación', group: 'Control' },
   { id: 'perfiles', label: 'Perfiles', group: 'Control' },
   { id: 'historial', label: 'Historial', group: 'Control' },
   { id: 'integraciones', label: 'Integraciones', group: 'Control' },
@@ -48,7 +51,7 @@ let cache = {
   orgs: [],
   meta: null,
 }
-const workspace = createWorkspace({ view, ops, readSession, flash, run, loadBase, cache: () => cache, navigate, isCurrent: id => tab === id, getNavigation: () => navigationRequest })
+const workspace = createWorkspace({ view, ops, readSession, flash, run, loadBase, cache: () => cache, navigate, sections: TABS, isCurrent: id => tab === id, getNavigation: () => navigationRequest })
 function navigate(next) {
   if (!TABS.some(item => item.id === next)) return
   tab = next
@@ -108,7 +111,7 @@ async function run(action) {
   if (saving) return
   saving = true
   flash('')
-  const buttons = [...document.querySelectorAll('#view button, #nav button')].map(button => [button, button.disabled])
+  const buttons = [...document.querySelectorAll('#view button, #nav button, #module-launcher, #global-search button')].map(button => [button, button.disabled])
   buttons.forEach(([button]) => { button.disabled = true })
   view.setAttribute('aria-busy', 'true')
   try {
@@ -912,7 +915,7 @@ async function viewPrivacidad() {
 async function viewHistory() {
   const panel = el('section', 'panel')
   const filters = el('div', 'history-filters')
-  const resource = select('resource', [{ value: '', label: 'Todos los recursos' }, ...['Usuarios', 'Sedes', 'Organizaciones', 'Estilos', 'Grados', 'Planes', 'Contenido', 'Privacidad', 'Acceso', 'Errores', 'Atención', 'Seguridad', 'Informes', 'Finanzas'].map(value => ({ value, label: value }))])
+  const resource = select('resource', [{ value: '', label: 'Todos los recursos' }, ...['Usuarios', 'Sedes', 'Organizaciones', 'Estilos', 'Grados', 'Planes', 'Contenido', 'Privacidad', 'Acceso', 'Errores', 'Atención', 'Seguridad', 'Informes', 'Finanzas', 'OIKKA · Publicaciones', 'OIKKA · Medios', 'OIKKA · Eventos', 'OIKKA · Cuenta', 'Isshin · Publicaciones', 'Isshin · Medios', 'Isshin · Eventos', 'Isshin · Cuenta'].map(value => ({ value, label: value }))])
   const outcome = select('outcome', [{ value: '', label: 'Todos los resultados' }, { value: 'SUCCESS', label: 'Completadas' }, { value: 'FAILED', label: 'Fallidas' }, { value: 'UNKNOWN', label: 'Sin confirmar' }, { value: 'PENDING', label: 'En curso' }])
   const refresh = el('button', 'btn ghost', 'Actualizar')
   refresh.type = 'button'
@@ -974,6 +977,9 @@ async function viewHistory() {
 let navigationRequest
 const sectionDescriptions = {
   inicio: 'Pendientes, registros y estado de los servicios en un mismo lugar.',
+  modulos: 'Todas las funciones disponibles del centro de operación.',
+  permisos: 'Permisos académicos por ámbito; sin acceso implícito a gestión.',
+  auditoria: 'Cambios de permisos y actividad registrada dentro de Dojirapp.',
   atencion: 'Incidencias y solicitudes con responsables, plazos y evidencia de cierre.',
   monitoreo: 'Disponibilidad observada, latencia y comprobaciones históricas.',
   errores: 'Investiga errores, asigna seguimiento y comprueba recurrencias.',
@@ -992,7 +998,7 @@ const sectionDescriptions = {
   estilos: 'Configura los estilos de karate y su progresión de grados.',
   planes: 'Consulta capacidades y administra el plan de cada sede.',
   privacidad: 'Revisa y atiende las solicitudes de privacidad.',
-  historial: 'Operaciones realizadas desde el mantenedor. El registro comienza con esta actualización.',
+  historial: 'Operaciones del mantenedor y rutas instrumentadas de OIKKA e Isshin. Cada fuente conserva su alcance de registro.',
 }
 async function show() {
   workspace.close()
@@ -1009,7 +1015,7 @@ async function show() {
   view.setAttribute('aria-busy', 'true')
   view.replaceChildren(el('p', 'loading-state', 'Cargando información…'))
   try {
-    const render = { inicio: workspace.overview, atencion: workspace.tickets, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
+    const render = { modulos: workspace.modules, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
     await render()
   } catch (error) {
     if (currentRequest.signal.aborted) return
@@ -1036,10 +1042,11 @@ logoutBtn.addEventListener('click', () => {
 })
 
 const menuToggle = document.querySelector('#menu-toggle')
+document.querySelector('#module-launcher')?.addEventListener('click', () => navigate('modulos'))
 menuToggle?.addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); menuToggle.setAttribute('aria-expanded', String(open)) })
 document.querySelector('#menu-backdrop')?.addEventListener('click', () => { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') })
 document.addEventListener('keydown', event => { if (event.key === 'Escape') { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') } })
-document.querySelector('#global-search')?.addEventListener('submit', event => { event.preventDefault(); const q = event.target.elements.q.value.trim(); tab = 'usuarios'; history.pushState({}, '', '/app?tab=usuarios&q=' + encodeURIComponent(q)); void show() })
+document.querySelector('#global-search')?.addEventListener('submit', event => { event.preventDefault(); if (saving) return; const q = event.target.elements.q.value.trim(); tab = 'usuarios'; history.pushState({}, '', '/app?tab=usuarios&q=' + encodeURIComponent(q)); void show() })
 
 await loadSession()
 if (readSession()) void show()

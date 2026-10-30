@@ -183,3 +183,17 @@ test('audit failure blocks local operational writes too', async t => {
   const data = await (await f.req('/api/admin/operations/tickets', { headers: { Cookie: cookie } })).json()
   assert.equal(data.total, 0)
 })
+
+test('portal audit is tied to the consumed site and records failures without bodies', async t => {
+  const f = await fixture(t), { cookie } = await f.login(), internal = { Authorization: 'Bearer ' + secret }
+  const page = await f.req('/sso/oikka', { headers: { Cookie: cookie } }), ticket = (await page.text()).match(/name="ticket" value="([^"]+)"/)[1]
+  const grant = await (await f.post('/internal/consume', { site: 'oikka', ticket }, internal)).json()
+  assert.equal((await f.post('/internal/audit/begin', { session: grant.session, site: 'isshin', method: 'POST', resource: 'Publicaciones' }, internal)).status, 401)
+  const started = await f.post('/internal/audit/begin', { session: grant.session, site: 'oikka', method: 'POST', resource: 'Publicaciones', body: 'not-stored' }, internal)
+  assert.equal(started.status, 200)
+  const event = await started.json()
+  assert.equal((await f.post('/internal/audit/finish', { session: 'wrong-session',site:'oikka',key:event.key,status:201 }, internal)).status,404)
+  assert.equal((await f.post('/internal/audit/finish', { session: grant.session,site:'oikka',key:event.key,status:400 }, internal)).status,200)
+  const history = await (await f.req('/api/admin/history?resource=' + encodeURIComponent('OIKKA · Publicaciones'),{headers:{Cookie:cookie}})).json()
+  assert.equal(history.items[0].outcome,'FAILED');assert.doesNotMatch(JSON.stringify(history),/not-stored|test-secret/)
+})

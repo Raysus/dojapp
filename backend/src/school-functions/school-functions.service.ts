@@ -45,7 +45,7 @@ export class SchoolFunctionsService {
     private readonly tournaments: TournamentsService,
   ) {}
   async mine(actorId: string) {
-    const [user, memberships, grants] = await Promise.all([
+    const [user, memberships, grants, academicAssignments] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({
         where: { id: actorId },
         select: {
@@ -65,8 +65,16 @@ export class SchoolFunctionsService {
         },
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.scopedAccessGrant.count({
+        where: {
+          userId: actorId,
+          revokedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+      }),
     ]);
     return {
+      academicAssignments,
       requiresAgreement:
         !user.processorAgreementAcceptedAt ||
         user.processorAgreementVersion !== FUNCTION_AGREEMENT_VERSION,

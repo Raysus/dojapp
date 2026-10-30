@@ -55,6 +55,7 @@ describe('school function assignments and isolated workspace', () => {
       findMany: jest.fn(),
       findFirst: jest.fn(),
     },
+    scopedAccessGrant: { count: jest.fn() },
     schoolFunctionGrant: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -91,6 +92,7 @@ describe('school function assignments and isolated workspace', () => {
     db.dojoMembership.findMany.mockResolvedValue([]);
     db.dojoMembership.findFirst.mockResolvedValue({ id: 'student-member' });
     db.schoolFunctionGrant.findMany.mockResolvedValue([]);
+    db.scopedAccessGrant.count.mockResolvedValue(0);
     db.schoolFunctionGrant.findUnique.mockResolvedValue(null);
     db.schoolFunctionGrant.findFirst.mockResolvedValue(grant());
     db.schoolFunctionGrant.create.mockResolvedValue(grant());
@@ -111,6 +113,26 @@ describe('school function assignments and isolated workspace', () => {
     );
   });
   afterEach(() => jest.useRealTimers());
+  it('reports academic-only assignments without granting school management', async () => {
+    db.scopedAccessGrant.count.mockResolvedValue(1);
+    db.user.findUniqueOrThrow.mockResolvedValue({
+      ...adult,
+      processorAgreementAcceptedAt: null,
+    });
+    await expect(service.mine('target')).resolves.toMatchObject({
+      academicAssignments: 1,
+      requiresAgreement: true,
+      assignments: [],
+    });
+    expect(db.scopedAccessGrant.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'target',
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    });
+    expect(db.schoolFunctionGrant.create).not.toHaveBeenCalled();
+  });
   it('assigns a function to an existing verified adult without changing the global role or membership', async () => {
     await expect(service.save('school', 'owner', input)).resolves.toEqual({
       id: 'grant',

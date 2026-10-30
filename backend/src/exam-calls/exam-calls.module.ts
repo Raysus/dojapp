@@ -7,6 +7,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PushModule } from '../push/push.module';
 import {
   ExamBoardController,
+  AcademicExamController,
   PublicCertificatesController,
 } from './exam-board.controller';
 import { ExamCallsService } from './exam-calls.service';
@@ -22,6 +23,7 @@ import { ExamTheoryService } from './exam-theory.service';
   ],
   controllers: [
     ExamBoardController,
+    AcademicExamController,
     PublicCertificatesController,
     ExamTheoryController,
     QuestionBankController,

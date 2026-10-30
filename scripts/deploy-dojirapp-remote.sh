@@ -17,6 +17,12 @@ source_hash() {
 }
 [[ "$(source_hash "$stage/backend")" == "$api_hash" && "$(source_hash "$stage/frontend")" == "$web_hash" ]] || { echo 'Upload does not match source fingerprints' >&2; exit 1; }
 
+# Academic permissions are a single release unit with their API, migration and UI.
+# Reject an incomplete snapshot before touching the active source or containers.
+for required in backend/src/authorization/scoped-access.controller.ts backend/src/authorization/scoped-access.service.ts backend/prisma/migrations/20261107120000_scoped_access/migration.sql frontend/src/pages/AcademicAccessPage.tsx; do
+  [[ -s "$stage/$required" ]] || { echo "Incomplete academic access release: $required is missing" >&2; exit 1; }
+done
+
 cd "$compose_dir"
 echo '→ waiting for deployment lock'
 exec 9> .dojirapp-deploy.lock

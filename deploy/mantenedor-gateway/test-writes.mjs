@@ -1,13 +1,14 @@
 /** Real HTTP + PostgreSQL integration, only in the dedicated disposable Docker network. */
 import assert from 'node:assert/strict'
+import {randomUUID,createHmac} from 'node:crypto'
 const api = process.env.QA_API_ORIGIN
 const gateway = 'http://127.0.0.1:3010'
 if (process.env.QA_DISPOSABLE !== 'yes' || api !== 'http://qa-api:3000') throw Error('Requires isolated disposable QA containers')
 const email = 'maintainer-admin@qa.invalid', password = 'Disposable-QA-only-NotARealAccount-3615'
 let cookie, checks = 0
-async function request(path, { method = 'GET', body, expected = 200, direct = false, origin = 'https://qa.invalid', authenticated = true } = {}) {
+async function request(path, { method = 'GET', body, expected = 200, direct = false, origin = 'https://qa.invalid', authenticated = true, bearer } = {}) {
   const response = await fetch((direct ? api : gateway) + path, {
-    method, headers: { Origin: origin, ...(authenticated && cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    method, headers: { Origin: origin, ...(bearer ? {Authorization:'Bearer '+bearer} : {}), ...(authenticated && cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined, redirect: 'manual', signal: AbortSignal.timeout(20000),
   })
   const data = await response.json().catch(() => null)
@@ -21,6 +22,28 @@ async function login() {
   assert.match(response.headers.get('set-cookie'), /HttpOnly/)
 }
 await login()
+if (process.env.QA_PHASE === 'academic-exam') {
+ const f=JSON.parse(process.env.QA_ACADEMIC_FIXTURE)
+ const grant=(await request('/api/admin/access/grants',{method:'POST',expected:201,body:{userId:f.actor,profile:'DIRECTOR',organizationId:f.org,permissions:['dojo.directory.read','exam.board.read','exam.result.write'],reason:'QA scoped exam confirmation'}})).data
+ const token=(await request('/auth/login',{direct:true,method:'POST',body:{email:f.email,password}})).data.access_token
+ const h=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),p=Buffer.from(JSON.stringify({sub:f.actor,email:f.email,role:'ADMIN',type:'access',exp:Math.floor(Date.now()/1000)+300})).toString('base64url');
+ const staleAdmin=h+'.'+p+'.'+createHmac('sha256','disposable-qa-jwt-secret-never-use-in-production-123456').update(h+'.'+p).digest('base64url');
+ await request('/admin/access/catalog',{direct:true,bearer:staleAdmin,expected:403})
+ const board=(await request('/authorization/dojos/'+f.dojo+'/exam-board',{direct:true,bearer:token})).data
+ assert.equal(board.pending[0].id,f.call);assert.doesNotMatch(JSON.stringify(board),/PRIVATE-MANAGEMENT-NOTE|@qa.invalid/)
+ await request('/authorization/dojos/'+f.other+'/exam-board',{direct:true,bearer:token,expected:403})
+ await request('/dojos/'+f.dojo+'/payments/finance',{direct:true,bearer:token,expected:403})
+ const body={result:'DEFERRED',callId:f.call,expectedUpdatedAt:f.updatedAt,requestId:randomUUID()}
+ const result=(await request('/authorization/dojos/'+f.dojo+'/students/'+f.student+'/exam-result',{direct:true,bearer:token,method:'POST',body,expected:201})).data
+ assert.equal(result.status,'DEFERRED');assert.equal(result.resolvedById,f.actor);assert.doesNotMatch(JSON.stringify(result),/PRIVATE-MANAGEMENT-NOTE|@qa.invalid/)
+ await request('/authorization/dojos/'+f.dojo+'/students/'+f.student+'/exam-result',{direct:true,bearer:token,method:'POST',body,expected:201})
+ const record=(await request('/api/admin/registry/users/'+f.actor)).data;assert.equal(record.dojoMemberships.length,0)
+ await request('/api/admin/access/grants/'+grant.id+'/revoke',{method:'PATCH',body:{}})
+ await request('/authorization/dojos/'+f.dojo+'/students/'+f.student+'/exam-result',{direct:true,bearer:token,method:'POST',body,expected:403})
+ const events=(await request('/api/admin/access/audit')).data.items
+ assert.equal(events.filter(e=>e.action==='exam.resolved'&&e.entityId===f.call).length,1)
+ console.log(JSON.stringify({phase:'academic-exam',checks,result:'PASS',managementAccess:'denied',crossOrganization:'denied',idempotency:'verified',privateFields:'excluded'}));process.exit(0)
+}
 if (process.env.QA_PHASE === 'verify-persistence') {
   const { data } = await request('/api/admin/history?resource=Usuarios')
   assert.ok(data.items.some(row => row.action === 'Eliminar' && row.outcome === 'SUCCESS'), 'History must survive a gateway restart')
@@ -40,7 +63,8 @@ assert.equal((await call('/admin/registry/users?q=demo.qa')).total, 0)
 assert.equal((await call('/admin/registry/users?q=bulk224')).total, 1)
 await call('/admin/registry/users?page=-1', 'GET', undefined, 400)
 await call('/admin/registry/users?pageSize=10000', 'GET', undefined, 400)
-const firstRecord = registry.items[0]
+const firstRecord = (await call('/admin/registry/users?q=bulk0%40qa.invalid')).items[0]
+assert.equal(firstRecord.email,'bulk0@qa.invalid')
 const record = await call('/admin/registry/users/' + firstRecord.id)
 assert.equal(record.id, firstRecord.id)
 assert.equal(typeof record.mfaEnabled, 'boolean')
@@ -76,6 +100,38 @@ await call('/admin/users/' + user.id, 'PATCH', { name: 'QA Student Updated', rol
 await call('/admin/users/' + user.id + '/assign', 'POST', { dojoId: dojo.id, dojoRole: 'STUDENT', gradeId: grade.id }, 201)
 const people = await call('/admin/users')
 assert.ok(people.find(item => item.id === user.id).dojoMemberships.some(item => item.dojoId === dojo.id))
+const academicLogin = await request('/auth/login', {direct:true,method:'POST',body:{email:firstRecord.email,password}})
+const academicToken = academicLogin.data.access_token
+assert.ok(academicToken)
+const academic = (path, expected=200, method='GET', body) => request(path,{direct:true,bearer:academicToken,expected,method,body})
+const otherOrg = await call('/admin/organizations','POST',{name:'QA Other Organization',slug:'qa-other-organization'},201)
+const otherDojo = await call('/admin/dojos','POST',{name:'QA Other Dojo',styleId:style.id},201)
+await call('/admin/dojos/'+otherDojo.id,'PATCH',{organizationId:otherOrg.id})
+const observer = await call('/admin/access/grants','POST',{userId:firstRecord.id,profile:'OBSERVER',organizationId:org.id,permissions:['dojo.directory.read','exam.board.read'],reason:'QA isolated observer'},201)
+const ownFunctions = (await academic('/school-functions/mine')).data
+assert.equal(ownFunctions.academicAssignments,1);assert.equal(ownFunctions.requiresAgreement,true)
+await academic('/authorization/dojos/'+dojo.id+'/exam-board',403)
+await academic('/users/me/processor-agreement',201,'POST',{})
+assert.equal((await academic('/school-functions/mine')).data.requiresAgreement,false)
+const directory = (await academic('/authorization/directory')).data
+assert.ok(directory.some(d=>d.id===dojo.id));assert.ok(!directory.some(d=>d.id===otherDojo.id))
+await academic('/authorization/dojos/'+dojo.id+'/exam-board')
+await academic('/authorization/dojos/'+otherDojo.id+'/exam-board',403)
+await academic('/dojos/'+dojo.id+'/students',403)
+await academic('/dojos/'+dojo.id+'/payments/finance',403)
+const resultBody={result:'DEFERRED',callId:randomUUID(),requestId:randomUUID(),expectedUpdatedAt:new Date().toISOString()}
+await academic('/authorization/dojos/'+dojo.id+'/students/'+user.id+'/exam-result',403,'POST',resultBody)
+await call('/admin/access/grants/'+observer.id+'/revoke','PATCH',{})
+await academic('/authorization/dojos/'+dojo.id+'/exam-board',403)
+const examiner=await call('/admin/access/grants','POST',{userId:firstRecord.id,profile:'EXAMINER',dojoId:dojo.id,permissions:['dojo.directory.read','exam.board.read','exam.result.write'],expiresAt:new Date(Date.now()+3600000).toISOString(),reason:'QA isolated examiner'},201)
+assert.equal((await academic('/authorization/dojos/'+dojo.id+'/checks')).data.permissions['exam.result.write'],true)
+await academic('/authorization/dojos/'+dojo.id+'/students/'+user.id+'/exam-result',409,'POST',resultBody)
+await academic('/dojos/'+dojo.id+'/payments/finance',403)
+await call('/admin/access/grants/'+examiner.id+'/revoke','PATCH',{})
+await academic('/authorization/dojos/'+dojo.id+'/exam-board',403)
+await call('/admin/access/grants','POST',{userId:firstRecord.id,profile:'DIRECTOR',organizationId:org.id,permissions:['finance.write'],reason:'Invalid permissions QA'},400)
+const accessHistory=await call('/admin/access/audit')
+assert.ok(accessHistory.items.filter(e=>e.source==='Permisos').length>=4)
 const plans = await call('/admin/billing/plans')
 await call('/admin/billing/dojos/' + dojo.id, 'PATCH', { planId: plans.find(plan => plan.slug === 'escuela').id })
 const subscriptions = await call('/admin/billing/dojos')

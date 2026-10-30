@@ -4,12 +4,14 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { ExamCallStatus, Prisma } from '@prisma/client';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { GradeProgressionService } from '../grades/grade-progression.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ScopedAccessService } from '../authorization/scoped-access.service';
 import { PushService } from '../push/push.service';
 import type { ExamResult } from './dto/resolve-exam.dto';
 import { theoryForNewCall, assertTheoryPassed } from './exam-theory.rules';
@@ -40,6 +42,7 @@ export class ExamCallsService {
     private readonly authz: AuthorizationService,
     private readonly grades: GradeProgressionService,
     private readonly push: PushService,
+    @Optional() private readonly scoped?: ScopedAccessService,
   ) {}
 
   async getRubrics(dojoId: string, actorId: string) {
@@ -275,9 +278,21 @@ export class ExamCallsService {
       callId?: string;
       requestId?: string;
       expectedUpdatedAt?: string;
+      academicAccess?: boolean;
     } = {},
   ) {
-    await this.authz.assertInstructorInDojo(resolvedById, dojoId);
+    if (input.academicAccess) {
+      if (!this.scoped) throw new ForbiddenException();
+      await this.scoped.assertAcademic(
+        resolvedById,
+        dojoId,
+        'exam.result.write',
+      );
+      if (!input.callId || !input.expectedUpdatedAt || !input.requestId)
+        throw new BadRequestException(
+          'Selecciona la convocatoria vigente antes de evaluar',
+        );
+    } else await this.authz.assertInstructorInDojo(resolvedById, dojoId);
     await this.authz.assertStudentInDojo(studentId, dojoId);
 
     if (input.requestId && (!input.callId || !input.expectedUpdatedAt))
@@ -287,6 +302,13 @@ export class ExamCallsService {
         return await this.prisma.$transaction(async (tx) => {
           // Serialize exam resolution and folio allocation per school. Promotion and diploma commit together.
           await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR NO KEY UPDATE`;
+          if (input.academicAccess)
+            await this.scoped!.assertAcademic(
+              resolvedById,
+              dojoId,
+              'exam.result.write',
+              tx,
+            );
           const include = {
             targetGrade: { select: { id: true, name: true, order: true } },
             user: { select: { id: true, name: true } },
@@ -485,8 +507,19 @@ export class ExamCallsService {
     };
   }
 
-  async listBoard(dojoId: string, requestedById: string) {
-    await this.authz.assertInstructorInDojo(requestedById, dojoId);
+  async listBoard(
+    dojoId: string,
+    requestedById: string,
+    academicAccess = false,
+  ) {
+    if (academicAccess) {
+      if (!this.scoped) throw new ForbiddenException();
+      await this.scoped.assertAcademic(
+        requestedById,
+        dojoId,
+        'exam.board.read',
+      );
+    } else await this.authz.assertInstructorInDojo(requestedById, dojoId);
 
     const calls = await this.prisma.examCall.findMany({
       where: { dojoId, status: ExamCallStatus.PENDING },
@@ -530,11 +563,11 @@ export class ExamCallsService {
         },
         studentId: call.user.id,
         name: call.user.name,
-        email: call.user.email,
+        email: academicAccess ? undefined : call.user.email,
         currentGrade: gradeByUser.get(call.userId) ?? null,
         targetGrade: call.targetGrade,
         calledAt: call.calledAt.toISOString(),
-        notes: call.notes,
+        notes: academicAccess ? null : call.notes,
       })),
     };
   }

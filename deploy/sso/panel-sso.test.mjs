@@ -84,3 +84,11 @@ test('logout from a linked panel revokes the central session', async () => {
     assert.deepEqual(f.res.body, { ok: true })
   } finally { globalThis.fetch = old }
 })
+
+test('a portal write fails closed if central auditing cannot begin',async()=>{
+ const old=globalThis.fetch;try{const f=fixture();f.req.path='/api/news';f.req.session.maintainerSession='central';globalThis.fetch=async url=>Response.json({ok:false},{status:url.endsWith('/check')?200:503});await f.guard(f.req,f.res,()=>assert.fail('Write must be blocked'));assert.equal(f.res.statusCode,503)}finally{globalThis.fetch=old}
+})
+
+test('portal mutations begin an audit before handlers and finish with HTTP outcome',async()=>{
+ const old=globalThis.fetch,calls=[],listeners={};try{const f=fixture();f.req.path='/api/news';f.req.session.maintainerSession='central';f.res.once=(name,fn)=>{listeners[name]=fn};globalThis.fetch=async(url,init)=>{calls.push({url,data:JSON.parse(init.body)});return Response.json(url.endsWith('/begin')?{key:'k'.repeat(43)}:{ok:true})};let allowed=false;await f.guard(f.req,f.res,()=>{allowed=true;assert.ok(calls.some(c=>c.url.endsWith('/audit/begin')))});assert.equal(allowed,true);f.res.statusCode=201;listeners.finish();await new Promise(r=>setImmediate(r));assert.equal(calls.at(-1).data.status,201);assert.equal(calls.at(-1).data.site,'oikka');assert.doesNotMatch(JSON.stringify(calls),/title|password|tokenHash/)}finally{globalThis.fetch=old}
+})

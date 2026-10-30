@@ -38,6 +38,12 @@ export async function logout() {
 }
 
 export const ops = {
+  accessCatalog: () => api('/admin/access/catalog'),
+  accessGrants: () => api('/admin/access/grants'),
+  createAccessGrant: body => api('/admin/access/grants', { method: 'POST', body: JSON.stringify(body) }),
+  revokeAccessGrant: id => api(`/admin/access/grants/${id}/revoke`, { method: 'PATCH', body: '{}' }),
+  accessCheck: (userId, dojoId) => api(`/admin/access/check/${userId}/${dojoId}`),
+  accessAudit: (params = {}) => api('/admin/access/audit?' + new URLSearchParams(params)),
   registryUsers: (params = {}) => api('/admin/registry/users?' + new URLSearchParams(params)),
   registryUser: id => api('/admin/registry/users/' + encodeURIComponent(id)),
   registrySummary: () => api('/admin/registry/summary'),

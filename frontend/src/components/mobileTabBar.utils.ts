@@ -279,6 +279,7 @@ export function defaultRouteFor(role?: string): string {
 
 /** Where the back button goes when there is no in-app history (deep link or push notice). */
 export function parentPathFor(role: string, pathname: string, search = ''): string {
+  if (pathname === '/academico') return '/funciones';
   if (navigationRoleFor(role, pathname) === 'GUARDIAN' && pathname.startsWith('/familia/')) {
     return tabDestination({ to: '/familia?ver=material' }, pathname, search);
   }

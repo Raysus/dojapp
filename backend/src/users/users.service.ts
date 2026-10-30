@@ -208,7 +208,16 @@ export class UsersService {
       const functions = await this.prisma.schoolFunctionGrant.count({
         where: activeFunctionWhere(userId),
       });
-      if (!functions)
+      const academic = functions
+        ? 0
+        : await this.prisma.scopedAccessGrant.count({
+            where: {
+              userId,
+              revokedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+          });
+      if (!functions && !academic)
         throw new BadRequestException(
           'No tienes una función de gestión vigente para firmar este acuerdo.',
         );
