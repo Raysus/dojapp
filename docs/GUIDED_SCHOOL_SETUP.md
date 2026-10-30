@@ -68,3 +68,18 @@ herramientas requieren conexión. Las validaciones nuevas están en
 `school-setup.service.spec.ts`, `SchoolSetupPage.test.tsx` y
 `e2e-real/school-setup.spec.ts`; el último utiliza HTTP, PostgreSQL y sesiones
 reales locales con transportes externos sustituidos por dobles de prueba.
+
+## Validación de entrega
+
+El 30 de octubre de 2026 aprobaron 999 pruebas de backend y 479 de frontend,
+con sus controles de cobertura, tipos, lint y compilaciones. También aprobaron
+los controles de mantenedor, SSO, monitor y recuperación. Se actualizaron dos
+fixtures que no reflejaban los módulos ya existentes, sin alterar esos módulos.
+
+Los 16 recorridos generales de navegador aprobaron con API y PostgreSQL reales
+locales. Los tres recorridos del asistente aprobaron en otra base desechable:
+guardado/reanudación desde una segunda sesión, escuela sin alumnos, modalidad
+sin mensualidad, finalización, restricciones de acceso, reintentos concurrentes
+y configuración simultánea desde Mensualidades. Se verificaron anchos 320,
+390, 768 y 1280, con inspección de las capturas de datos y revisión final.
+No se usó un teléfono físico ni información de producción.

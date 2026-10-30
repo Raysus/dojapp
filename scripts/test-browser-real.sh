@@ -16,4 +16,4 @@ done
 qa_endpoint="$(docker port "$qa_container" 5432/tcp)"
 qa_port="${qa_endpoint##*:}"
 BROWSER_DATABASE_URL="postgresql://quality:quality-local-only@127.0.0.1:${qa_port}/dojirapp_browser_qa" \
-  npm --prefix "$qa_root/frontend" run test:e2e:real
+  npm --prefix "$qa_root/frontend" run test:e2e:real -- "$@"

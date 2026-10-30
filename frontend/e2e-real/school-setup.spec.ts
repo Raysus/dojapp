@@ -62,11 +62,15 @@ test("guides an empty school through setup, saves between sessions and works at 
   await page
     .getByRole("button", { name: "Continuar con modalidad de cobro" })
     .click();
-  await page.getByLabel("Modalidad", { exact: true }).selectOption("FREE");
+  await page
+    .getByRole("combobox", { name: "Modalidad", exact: true })
+    .selectOption("FREE");
   await page
     .getByRole("button", { name: "Guardar modalidad y continuar" })
     .click();
-  await page.getByLabel("Incorporación de alumnos").selectOption("LATER");
+  await page
+    .getByRole("combobox", { name: "Incorporación de alumnos", exact: true })
+    .selectOption("LATER");
   await page
     .getByRole("button", { name: "Guardar elección y revisar" })
     .click();
@@ -81,6 +85,13 @@ test("guides an empty school through setup, saves between sessions and works at 
   await expect(
     page.getByText(/La configuración inicial está finalizada/),
   ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    )
+    .toBe(true);
   await page.screenshot({
     path: "test-results-real/setup-review-390.png",
     fullPage: true,
@@ -94,6 +105,13 @@ test("guides an empty school through setup, saves between sessions and works at 
     .click();
   await expect(page.getByLabel("Comuna o ciudad")).toHaveValue("Ñuñoa QA");
   await page.setViewportSize({ width: 320, height: 900 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    )
+    .toBe(true);
   await page.screenshot({
     path: "test-results-real/setup-details-320.png",
     fullPage: true,
