@@ -53,7 +53,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -85,7 +85,7 @@ jobs:
         run: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/operations_qa npx tsx scripts/qa-daily-workflow.ts
       - name: Verify deployment serialization
         run: ../scripts/test-deploy-dojirapp.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         continue-on-error: true
         if: always()
         with:
@@ -101,7 +101,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -129,7 +129,7 @@ jobs:
       - name: Upload browser failure diagnostics
         if: failure()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-test-diagnostics
           path: |
@@ -138,7 +138,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         continue-on-error: true
         if: always()
         with:
@@ -151,7 +151,7 @@ jobs:
     name: Test malware engine
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -165,7 +165,7 @@ jobs:
     name: Security checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -195,7 +195,7 @@ jobs:
           --health-cmd "pg_isready -U quality -d dojirapp_browser_qa"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -216,7 +216,7 @@ jobs:
           docker build -t dojirapp-web:qa frontend
           docker build -t dojirapp-gateway:qa deploy/mantenedor-gateway
           QA_API_IMAGE=dojirapp-api:qa QA_GATEWAY_IMAGE=dojirapp-gateway:qa python3 scripts/test-mantenedor-isolated.py deploy
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         continue-on-error: true
         if: failure()
         with:
@@ -235,7 +235,7 @@ jobs:
     env:
       HAS_GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -254,7 +254,7 @@ jobs:
               exit 1
             fi
           done
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -321,7 +321,7 @@ jobs:
           cp frontend/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/mobile-out/dojirapp.apk"
           cp frontend/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/mobile-out/dojirapp.aab"
           cp frontend/mobile-version.json "$RUNNER_TEMP/mobile-out/mobile-version.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dojirapp-android
           path: ${{ runner.temp }}/mobile-out
@@ -344,7 +344,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         if: needs.mobile-android.result == 'success'
         with:
