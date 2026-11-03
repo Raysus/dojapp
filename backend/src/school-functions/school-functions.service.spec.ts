@@ -128,6 +128,7 @@ describe('school function assignments and isolated workspace', () => {
       where: {
         userId: 'target',
         revokedAt: null,
+        approvalStatus: 'APPROVED',
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
     });

@@ -141,3 +141,76 @@ describe('Scoped academic access', () => {
     );
   });
 });
+
+describe('Sensitive access approval', () => {
+  const grant = {
+    id: 'g',
+    userId: 'person',
+    createdById: 'first',
+    dojoId: 'dojo',
+    organizationId: null,
+    permissions: ['dojo.directory.read', 'finance.read'],
+    approvalStatus: 'PENDING',
+    revokedAt: null,
+    expiresAt: null,
+    examCallId: null,
+  };
+  const tx = {
+    scopedAccessGrant: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findUnique: jest.fn() },
+    accessPolicyEvent: { create: jest.fn() },
+    $queryRaw: jest.fn(),
+  };
+  const db = {
+    $transaction: (fn: (arg: typeof tx) => Promise<unknown>) => fn(tx),
+  };
+  beforeEach(() => {
+    jest.resetAllMocks();
+    tx.scopedAccessGrant.findUnique.mockResolvedValue(grant);
+    tx.user.findUnique.mockResolvedValue({
+      role: 'PROFESSOR',
+      accessMode: 'INDEPENDENT',
+      email: 'real@example.cl',
+      birthDate: new Date('1990-01-01'),
+      emailVerifiedAt: new Date(),
+    });
+  });
+  it('does not permit the requester to approve their own sensitive grant', async () => {
+    const service = new ScopedAccessService(db as unknown as PrismaService);
+    await expect(
+      service.decide('first', 'g', true, 'Solicitud verificada'),
+    ).rejects.toThrow(/otro administrador/);
+    expect(tx.scopedAccessGrant.update).not.toHaveBeenCalled();
+  });
+  it('keeps approval and its policy audit in one transaction', async () => {
+    const service = new ScopedAccessService(db as unknown as PrismaService);
+    await service.decide('second', 'g', true, 'Identidad y ámbito verificados');
+    expect(tx.scopedAccessGrant.update).toHaveBeenCalledWith(
+      matching.objectContaining({
+        data: matching.objectContaining({
+          approvalStatus: 'APPROVED',
+          approvedById: 'second',
+        }),
+      }),
+    );
+    expect(tx.accessPolicyEvent.create).toHaveBeenCalledWith(
+      matching.objectContaining({
+        data: matching.objectContaining({
+          action: 'permission.approved',
+          actorId: 'second',
+        }),
+      }),
+    );
+  });
+  it('does not activate expired requests', async () => {
+    tx.scopedAccessGrant.findUnique.mockResolvedValue({
+      ...grant,
+      expiresAt: new Date(0),
+    });
+    const service = new ScopedAccessService(db as unknown as PrismaService);
+    await expect(
+      service.decide('second', 'g', true, 'Solicitud verificada'),
+    ).rejects.toThrow(/venció/);
+    expect(tx.scopedAccessGrant.update).not.toHaveBeenCalled();
+  });
+});

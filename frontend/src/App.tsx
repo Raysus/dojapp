@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 const SchoolSetupPage = lazy(() => import('./pages/SchoolSetupPage'));
+const DelegatedManagementPage = lazy(() => import('./pages/DelegatedManagementPage'));
 const AcademicAccessPage = lazy(() => import('./pages/AcademicAccessPage'));
 const SchoolManagementPage = lazy(() => import('./pages/SchoolManagementPage'));
 import { Routes, Route, Navigate } from 'react-router-dom';
@@ -213,6 +214,7 @@ export default function App() {
         <Route path="/dojos/:dojoId/reportes" element={<AuthGuard><LazyPage><SchoolReportsPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/historial/importar" element={<AuthGuard><LazyPage><HistorialImportPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/conciliacion-bancaria" element={<AuthGuard><LazyPage><BankReconciliationPage /></LazyPage></AuthGuard>} />
+        <Route path="/gestion-delegada" element={<AuthGuard><LazyPage><DelegatedManagementPage /></LazyPage></AuthGuard>} />
         <Route path="/academico" element={<AuthGuard><LazyPage><AcademicAccessPage /></LazyPage></AuthGuard>} />
         <Route path="/funciones" element={<AuthGuard><LazyPage><FunctionsPage /></LazyPage></AuthGuard>} />
         <Route path="/dojos/:dojoId/funciones" element={<AuthGuard><LazyPage><SchoolFunctionsPage /></LazyPage></AuthGuard>} />

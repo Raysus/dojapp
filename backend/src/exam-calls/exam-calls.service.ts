@@ -287,6 +287,8 @@ export class ExamCallsService {
         resolvedById,
         dojoId,
         'exam.result.write',
+        undefined,
+        input.callId,
       );
       if (!input.callId || !input.expectedUpdatedAt || !input.requestId)
         throw new BadRequestException(
@@ -308,6 +310,7 @@ export class ExamCallsService {
               dojoId,
               'exam.result.write',
               tx,
+              input.callId,
             );
           const include = {
             targetGrade: { select: { id: true, name: true, order: true } },
@@ -521,8 +524,18 @@ export class ExamCallsService {
       );
     } else await this.authz.assertInstructorInDojo(requestedById, dojoId);
 
+    const allowedCalls = academicAccess
+      ? await this.scoped!.examScope(requestedById, dojoId, 'exam.board.read')
+      : null;
+    const resultCalls = academicAccess
+      ? await this.scoped!.examScope(requestedById, dojoId, 'exam.result.write')
+      : null;
     const calls = await this.prisma.examCall.findMany({
-      where: { dojoId, status: ExamCallStatus.PENDING },
+      where: {
+        dojoId,
+        status: ExamCallStatus.PENDING,
+        ...(allowedCalls !== null ? { id: { in: allowedCalls } } : {}),
+      },
       orderBy: { calledAt: 'asc' },
       include: {
         user: { select: { id: true, name: true, email: true } },
@@ -554,6 +567,11 @@ export class ExamCallsService {
       dojoId,
       pending: calls.map((call) => ({
         id: call.id,
+        ...(academicAccess
+          ? {
+              canResolve: resultCalls === null || resultCalls.includes(call.id),
+            }
+          : {}),
         updatedAt: call.updatedAt.toISOString(),
         rubric: call.rubricSnapshot,
         theory: {

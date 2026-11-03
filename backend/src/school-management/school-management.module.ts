@@ -65,6 +65,7 @@ import {
     CalendarSubscriptionsController,
     CalendarFeedController,
   ],
+  exports: [StudentDocumentsService],
   providers: [
     MaintenanceService,
     SurveysService,

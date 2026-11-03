@@ -214,6 +214,7 @@ export class UsersService {
             where: {
               userId,
               revokedAt: null,
+              approvalStatus: 'APPROVED',
               OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
             },
           });

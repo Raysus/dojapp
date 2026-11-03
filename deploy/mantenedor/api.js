@@ -38,6 +38,10 @@ export async function logout() {
 }
 
 export const ops = {
+  decideAccessGrant: (id,decision,reason) => api(`/admin/access/grants/${id}/${decision}`, {method:'POST',body:JSON.stringify({reason})}),
+  accessAlerts: () => api('/admin/access/alerts'),
+  acknowledgeAccessAlert: id => api(`/admin/access/alerts/${id}/acknowledge`, {method:'POST',body:'{}'}),
+  accessExamCalls: id => api(`/admin/access/exam-calls/${id}`),
   accessCatalog: () => api('/admin/access/catalog'),
   accessGrants: () => api('/admin/access/grants'),
   createAccessGrant: body => api('/admin/access/grants', { method: 'POST', body: JSON.stringify(body) }),

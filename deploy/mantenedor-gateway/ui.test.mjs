@@ -19,7 +19,8 @@ async function setup(t, overrides = {}) {
   const ops = {
     oikkaAffiliationSummary: async () => ({ NEW: 0, IN_REVIEW: 0, FORWARDED: 0, CLOSED: 0 }),
     oikkaAffiliations: async () => ({ items: [] }),
-    accessCatalog: async () => ({ profiles: { DIRECTOR: { name: "Director", permissions: ["dojo.directory.read", "exam.board.read", "exam.result.write"] } }, permissions: [{ id: "dojo.directory.read", label: "Ver directorio" }, { id: "exam.board.read", label: "Ver mesa" }, { id: "exam.result.write", label: "Evaluar" }], excludes: ["Caja"] }),
+    accessCatalog: async () => ({ profiles: { DIRECTOR: { name: "Director", permissions: ["dojo.directory.read", "exam.board.read", "exam.result.write"] } }, permissions: [{ id: "dojo.directory.read", label: "Ver directorio", requires:[] }, { id: "exam.board.read", label: "Ver mesa",requires:["dojo.directory.read"] }, { id: "exam.result.write", label: "Evaluar",requires:["dojo.directory.read","exam.board.read"],sensitive:true }], excludes: ["Caja"] }),
+    accessAlerts: async () => [], accessExamCalls:async()=>[],
     accessGrants: async () => [], accessAudit: async () => ({ items: [], next: null }),
     registryUsers: async ({ page = 1, pageSize = 10, q = '', role } = {}) => { const values = await ops.users(); const rows = values.filter(u => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.role === role)); return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, pageSize } },
     registryUser: async id => ({ ...(await ops.users()).find(u => u.id === id), dojoMemberships: [], studentGrades: [], mfaEnabled: false, _count: {} }),
@@ -200,4 +201,13 @@ test('history filters and cursor append work and actor content is rendered as te
 
 test('module launcher exposes every section and academic checks enforce their UI dependencies', async t => {
  const f=await setup(t);f.doc.querySelector('#module-launcher').click();await tick();await tick();assert.equal(f.doc.querySelector('#section-title').textContent,'Todas las funciones');assert.ok(f.doc.querySelectorAll('.module-link').length>=22);await f.clickTab('Permisos y alcances');const directory=f.doc.querySelector('[name="dojo.directory.read"]'),board=f.doc.querySelector('[name="exam.board.read"]'),result=f.doc.querySelector('[name="exam.result.write"]');directory.checked=false;directory.dispatchEvent(new f.w.Event('change'));assert.equal(board.checked,false);assert.equal(result.checked,false);result.checked=true;result.dispatchEvent(new f.w.Event('change'));assert.equal(directory.checked,true);assert.equal(board.checked,true);assert.match(f.doc.querySelector('#view').textContent,/asignaciones se suman/);
+})
+
+test('sensitive assignments show pending approval and denial alerts can be acknowledged',async t=>{
+ let acknowledged=false,decision;
+ const grants=[{id:'pending',user:{name:'Cuenta receptora'},profile:'DIRECTOR',dojo:{name:'Escuela'},permissions:['exam.result.write'],createdById:'someone-else',approvalStatus:'PENDING'}];
+ const f=await setup(t,{accessGrants:async()=>grants,accessAlerts:async()=>acknowledged?[]:[{id:'alert',actorId:'actor',route:'/authorization/dojos/:dojoId/management/finance',count:5,state:'OPEN'}],acknowledgeAccessAlert:async()=>{acknowledged=true},decideAccessGrant:async(id,action,reason)=>{decision={id,action,reason};grants[0].approvalStatus='APPROVED'}});
+ f.w.prompt=()=> 'Revisión independiente';await f.clickTab('Permisos y alcances');assert.match(f.doc.querySelector('#view').textContent,/Pendiente de segunda aprobación/);
+ [...f.doc.querySelectorAll('#view button')].find(b=>b.textContent==='Aprobar').click();await tick();await tick();assert.deepEqual(decision,{id:'pending',action:'approve',reason:'Revisión independiente'});
+ [...f.doc.querySelectorAll('#view button')].find(b=>b.textContent==='Reconocer').click();await tick();await tick();assert.equal(acknowledged,true);assert.match(f.doc.querySelector('#view').textContent,/Sin alertas registradas/);
 })

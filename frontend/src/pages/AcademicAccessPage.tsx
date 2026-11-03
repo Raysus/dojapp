@@ -20,7 +20,9 @@ type School = {
   organization: { name: string } | null;
   style: { name: string };
 };
-type AcademicCall = Omit<ExamBoardPending, "email" | "notes">;
+type AcademicCall = Omit<ExamBoardPending, "email" | "notes"> & {
+  canResolve?: boolean;
+};
 type Board = {
   key: string;
   permissions: Record<string, boolean>;
@@ -60,7 +62,7 @@ export default function AcademicAccessPage() {
         if (active)
           setDirectoryError(
             apiErrorMessage(error) ||
-              "No se pudo consultar el directorio académico.",
+              "No se pudo consultar el directorio académico."
           );
       })
       .finally(() => {
@@ -76,12 +78,12 @@ export default function AcademicAccessPage() {
     let active = true;
     const load = async () => {
       const checks = await api.get<{ permissions: Record<string, boolean> }>(
-        `/authorization/dojos/${dojo}/checks`,
+        `/authorization/dojos/${dojo}/checks`
       );
       if (!active) return;
       const result = checks.data.permissions["exam.board.read"]
         ? await api.get<{ pending: AcademicCall[] }>(
-            `/authorization/dojos/${dojo}/exam-board`,
+            `/authorization/dojos/${dojo}/exam-board`
           )
         : null;
       if (active)
@@ -107,7 +109,10 @@ export default function AcademicAccessPage() {
   }, [dojo, key]);
 
   async function resolve(row: AcademicCall, result: ExamResult) {
-    if (submitting.current || !current?.permissions["exam.result.write"])
+    if (
+      submitting.current ||
+      !(row.canResolve ?? current?.permissions["exam.result.write"])
+    )
       return;
     setActionError("");
     setNotice("");
@@ -120,10 +125,12 @@ export default function AcademicAccessPage() {
       result === "PASSED"
         ? "la aprobación"
         : result === "FAILED"
-          ? "la reprobación"
-          : "el aplazamiento";
+        ? "la reprobación"
+        : "el aplazamiento";
     if (!window.confirm(`¿Confirmar ${decision} de ${row.name}?`)) return;
-    const requestKey = `${dojo}:${row.id}:${row.updatedAt}:${result}:${JSON.stringify(value)}`;
+    const requestKey = `${dojo}:${row.id}:${
+      row.updatedAt
+    }:${result}:${JSON.stringify(value)}`;
     requestIds.current[requestKey] ??= crypto.randomUUID();
     submitting.current = true;
     setBusy(true);
@@ -137,14 +144,14 @@ export default function AcademicAccessPage() {
           requestId: requestIds.current[requestKey],
           scores: value.scores,
           notes: value.notes,
-        },
+        }
       );
       setNotice(`Resultado de ${row.name} registrado correctamente.`);
       setRevision((previous) => previous + 1);
     } catch (error) {
       setActionError(
         apiErrorMessage(error) ||
-          "No se pudo confirmar el resultado. Actualiza la mesa antes de reintentar.",
+          "No se pudo confirmar el resultado. Actualiza la mesa antes de reintentar."
       );
     } finally {
       submitting.current = false;
@@ -257,7 +264,7 @@ export default function AcademicAccessPage() {
               .
             </p>
           )}
-          {current.permissions["exam.result.write"] ? (
+          {row.canResolve ?? current.permissions["exam.result.write"] ? (
             <>
               <ExamRubricForm
                 idPrefix={`academic-${row.id}`}
