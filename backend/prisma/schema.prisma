@@ -2670,6 +2670,11 @@ model ScopedAccessGrant {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   profile String
+  examCallId String?
+  approvalStatus String @default("APPROVED")
+  approvedById String?
+  approvedAt DateTime?
+  decisionReason String?
   permissions String[]
   organizationId String?
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -2708,4 +2713,41 @@ model SchoolSetupProgress {
   studentApproach String?
   completedAt DateTime?
   updatedAt DateTime @updatedAt
+}
+
+/// HTTP journal: route templates and opaque references only, never bodies or credentials.
+model RequestAudit {
+ id String @id @default(uuid())
+ actorId String
+ method String
+ route String
+ dojoId String?
+ status Int?
+ outcome String @default("PENDING")
+ createdAt DateTime @default(now())
+ completedAt DateTime?
+ @@index([createdAt,id])
+ @@index([actorId,createdAt])
+}
+model AccessDenialBucket {
+ key String @id
+ actorId String
+ route String
+ dojoId String?
+ windowStart DateTime
+ count Int @default(1)
+ @@index([windowStart])
+}
+model AccessSecurityAlert {
+ id String @id @default(uuid())
+ bucketKey String @unique
+ actorId String
+ route String
+ dojoId String?
+ count Int
+ state String @default("OPEN")
+ createdAt DateTime @default(now())
+ acknowledgedAt DateTime?
+ acknowledgedById String?
+ @@index([state,createdAt])
 }

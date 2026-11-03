@@ -1,3 +1,7 @@
+import {
+  ScopedAccessService,
+  AcademicPermission,
+} from '../authorization/scoped-access.service';
 import { scanDocument } from '../common/document-malware';
 import { safeDocumentFilename } from '../common/document-filename';
 import {
@@ -8,6 +12,7 @@ import {
   NotFoundException,
   OnModuleInit,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -82,6 +87,7 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly push: PushService,
+    @Optional() private readonly scoped?: ScopedAccessService,
   ) {}
   onModuleInit() {
     if (process.env.JEST_WORKER_ID) return;
@@ -98,9 +104,13 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
     a: string,
     staff: boolean,
     write = false,
+    delegated?: AcademicPermission,
   ) {
     if (staff) {
-      await staffAccess(tx, d, a, true);
+      if (delegated) {
+        if (!this.scoped) throw new ForbiddenException();
+        await this.scoped.assertAcademic(a, d, delegated, tx);
+      } else await staffAccess(tx, d, a, true);
       if (
         !(await tx.dojoMembership.findFirst({
           where: { dojoId: d, userId: s, role: 'STUDENT' },
@@ -407,10 +417,25 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
       return { ok: true };
     });
   }
-  async download(d: string, s: string, a: string, id: string, staff = false) {
+  async download(
+    d: string,
+    s: string,
+    a: string,
+    id: string,
+    staff = false,
+    delegated = false,
+  ) {
     return this.prisma.$transaction(
       async (tx) => {
-        await this.access(tx, d, s, a, staff);
+        await this.access(
+          tx,
+          d,
+          s,
+          a,
+          staff,
+          false,
+          delegated ? 'documents.download' : undefined,
+        );
         const f = await tx.studentDocument.findFirst({
           where: { id, dojoId: d, studentId: s, withdrawnAt: null },
         });
@@ -427,10 +452,19 @@ export class StudentDocumentsService implements OnModuleInit, OnModuleDestroy {
     a: string,
     id: string,
     b: StudentDocumentReviewDto,
+    delegated = false,
   ) {
     return this.prisma.$transaction(async (tx) => {
       await schoolLock(tx, d);
-      await this.access(tx, d, s, a, true);
+      await this.access(
+        tx,
+        d,
+        s,
+        a,
+        true,
+        false,
+        delegated ? 'documents.review' : undefined,
+      );
       const f = await tx.studentDocument.findFirst({
         where: { id, dojoId: d, studentId: s, withdrawnAt: null },
       });

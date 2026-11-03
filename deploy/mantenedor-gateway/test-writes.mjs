@@ -21,10 +21,16 @@ async function login() {
   cookie = response.headers.get('set-cookie').split(';')[0]
   assert.match(response.headers.get('set-cookie'), /HttpOnly/)
 }
+let approverToken;
+async function approve(grant,expected=201){
+ if(!approverToken)approverToken=(await request('/auth/login',{direct:true,method:'POST',body:{email:'approver@qa.invalid',password}})).data.access_token;
+ return request('/admin/access/grants/'+grant.id+'/approve',{direct:true,bearer:approverToken,method:'POST',expected,body:{reason:'QA independent second approval'}});
+}
 await login()
 if (process.env.QA_PHASE === 'academic-exam') {
  const f=JSON.parse(process.env.QA_ACADEMIC_FIXTURE)
  const grant=(await request('/api/admin/access/grants',{method:'POST',expected:201,body:{userId:f.actor,profile:'DIRECTOR',organizationId:f.org,permissions:['dojo.directory.read','exam.board.read','exam.result.write'],reason:'QA scoped exam confirmation'}})).data
+ await approve(grant);
  const token=(await request('/auth/login',{direct:true,method:'POST',body:{email:f.email,password}})).data.access_token
  const h=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),p=Buffer.from(JSON.stringify({sub:f.actor,email:f.email,role:'ADMIN',type:'access',exp:Math.floor(Date.now()/1000)+300})).toString('base64url');
  const staleAdmin=h+'.'+p+'.'+createHmac('sha256','disposable-qa-jwt-secret-never-use-in-production-123456').update(h+'.'+p).digest('base64url');
@@ -43,6 +49,40 @@ if (process.env.QA_PHASE === 'academic-exam') {
  const events=(await request('/api/admin/access/audit')).data.items
  assert.equal(events.filter(e=>e.action==='exam.resolved'&&e.entityId===f.call).length,1)
  console.log(JSON.stringify({phase:'academic-exam',checks,result:'PASS',managementAccess:'denied',crossOrganization:'denied',idempotency:'verified',privateFields:'excluded'}));process.exit(0)
+}
+if(process.env.QA_PHASE==='advanced-access'){
+ const f=JSON.parse(process.env.QA_ADVANCED_FIXTURE),token=(await request('/auth/login',{direct:true,method:'POST',body:{email:f.email,password}})).data.access_token;
+ const actor=(path,expected=200,method='GET',body)=>request('/authorization/dojos/'+f.dojo+path,{direct:true,bearer:token,expected,method,body});
+ const create=async(permissions,extra={})=>(await request('/api/admin/access/grants',{method:'POST',expected:201,body:{userId:f.actor,profile:'CUSTOM',dojoId:f.dojo,permissions,reason:'QA granular access',...extra}})).data;
+ const finance=await create(['dojo.directory.read','finance.read']);assert.equal(finance.approvalStatus,'PENDING');
+ await actor('/management/finance?month=2026-10',403);
+ await request('/api/admin/access/grants/'+finance.id+'/approve',{method:'POST',expected:403,body:{reason:'Self approval rejected'}});
+ await approve(finance);const ledger=(await actor('/management/finance?month=2026-10')).data;assert.equal(ledger.items[0].amountCents,12345);assert.doesNotMatch(JSON.stringify(ledger),/password|token|PRIVATE-MANAGEMENT-NOTE/);
+ await actor('/management/documents',403);await actor('/management/users',403);
+ await request('/authorization/dojos/'+f.other+'/management/finance?month=2026-10',{direct:true,bearer:token,expected:403});
+ await request('/api/admin/access/grants/'+finance.id+'/revoke',{method:'PATCH',body:{}});await actor('/management/finance?month=2026-10',403);
+ const docs=await create(['dojo.directory.read','documents.read','documents.download','documents.review']);await approve(docs);
+ const files=(await actor('/management/documents')).data;assert.equal(files.items[0].id,f.document);assert.doesNotMatch(JSON.stringify(files),/bytes|password|reviewNote/);
+ const file=await actor('/management/students/'+f.student+'/documents/'+f.document+'/download');assert.match(file.response.headers.get('content-type'),/application\/pdf/);
+ const review={status:'REUPLOAD',note:'Corregir documento QA',expectedUpdatedAt:f.documentVersion};await actor('/management/students/'+f.student+'/documents/'+f.document+'/review',201,'POST',review);await actor('/management/students/'+f.student+'/documents/'+f.document+'/review',409,'POST',review);
+ await request('/api/admin/access/grants/'+docs.id+'/revoke',{method:'PATCH',body:{}});await actor('/management/documents',403);
+ const team=await create(['dojo.directory.read','users.read','team.read','team.write']);await approve(team);
+ assert.ok((await actor('/management/users')).data.items.some(x=>x.user.id===f.student));
+ await actor('/management/team/add',201,'POST',{email:f.teacher});assert.ok((await actor('/management/team')).data.some(x=>x.user.email===f.teacher));
+ await actor('/management/team/remove',201,'POST',{email:f.teacher});assert.equal((await actor('/management/team')).data.length,0);
+ await request('/api/admin/access/grants/'+team.id+'/revoke',{method:'PATCH',body:{}});await actor('/management/team',403);
+ const limited=await create(['dojo.directory.read','exam.board.read','exam.result.write'],{examCallId:f.calls[0].id,expiresAt:new Date(Date.now()+3600000).toISOString()});await approve(limited);
+ const board=(await actor('/exam-board')).data;assert.equal(board.pending.length,1);assert.equal(board.pending[0].id,f.calls[0].id);assert.equal(board.pending[0].canResolve,true);
+ const result=i=>({result:'DEFERRED',callId:f.calls[i].id,expectedUpdatedAt:f.calls[i].updatedAt,requestId:randomUUID()});
+ await actor('/students/'+f.calls[1].student+'/exam-result',403,'POST',result(1));await actor('/students/'+f.calls[0].student+'/exam-result',201,'POST',result(0));
+ await request('/api/admin/access/grants/'+limited.id+'/revoke',{method:'PATCH',body:{}});
+ const rejected=await create(['dojo.directory.read','finance.read']);await request('/api/admin/access/grants/'+rejected.id+'/reject',{method:'POST',expected:201,body:{reason:'QA rejected request'}});await approve(rejected,409);
+ for(let i=0;i<6;i++)await actor('/management/finance?month=2026-10',403);
+ let alerts=[];for(let i=0;i<30;i++){alerts=(await request('/api/admin/access/alerts')).data;if(alerts.some(a=>a.actorId===f.actor&&a.count>=5))break;await new Promise(r=>setTimeout(r,100))}
+ const alert=alerts.find(a=>a.actorId===f.actor&&a.count>=5);assert.ok(alert);await request('/api/admin/access/alerts/'+alert.id+'/acknowledge',{method:'POST',expected:201,body:{}});
+ const audit=(await request('/api/admin/access/audit')).data.items;assert.ok(audit.some(a=>a.source==='HTTP'&&a.action.includes('management')));assert.ok(audit.some(a=>a.action==='permission.approved'));
+ assert.doesNotMatch(JSON.stringify(audit),/Disposable-QA|Bearer |password|Corregir documento QA/);
+ console.log(JSON.stringify({phase:'advanced-access',checks,result:'PASS',dualApproval:true,examScope:true,managementIsolation:true,denialAlerts:true,httpJournal:true}));process.exit(0)
 }
 if (process.env.QA_PHASE === 'verify-persistence') {
   const { data } = await request('/api/admin/history?resource=Usuarios')
@@ -124,6 +164,8 @@ await academic('/authorization/dojos/'+dojo.id+'/students/'+user.id+'/exam-resul
 await call('/admin/access/grants/'+observer.id+'/revoke','PATCH',{})
 await academic('/authorization/dojos/'+dojo.id+'/exam-board',403)
 const examiner=await call('/admin/access/grants','POST',{userId:firstRecord.id,profile:'EXAMINER',dojoId:dojo.id,permissions:['dojo.directory.read','exam.board.read','exam.result.write'],expiresAt:new Date(Date.now()+3600000).toISOString(),reason:'QA isolated examiner'},201)
+assert.equal((await academic('/authorization/dojos/'+dojo.id+'/checks')).data.permissions['exam.result.write'],false)
+await approve(examiner)
 assert.equal((await academic('/authorization/dojos/'+dojo.id+'/checks')).data.permissions['exam.result.write'],true)
 await academic('/authorization/dojos/'+dojo.id+'/students/'+user.id+'/exam-result',409,'POST',resultBody)
 await academic('/dojos/'+dojo.id+'/payments/finance',403)

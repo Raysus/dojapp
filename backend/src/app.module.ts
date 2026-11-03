@@ -1,3 +1,5 @@
+import { DelegatedManagementModule } from './delegated-management/delegated-management.module';
+import { RequestAuditModule } from './request-audit/request-audit.module';
 import { WorkflowModule } from './workflow/workflow.module';
 import { SchoolRecordsModule } from './school-records/school-records.module';
 import { SchoolFunctionsModule } from './school-functions/school-functions.module';
@@ -64,6 +66,8 @@ const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
 @Module({
   imports: [
     WorkflowModule,
+    RequestAuditModule,
+    DelegatedManagementModule,
     ConfigModule.forRoot({
       isGlobal: true,
       ignoreEnvFile: process.env.NODE_ENV === 'test',

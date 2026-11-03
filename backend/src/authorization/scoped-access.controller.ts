@@ -1,3 +1,4 @@
+import { RequestAuditService } from '../request-audit/request-audit.service';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -32,15 +33,29 @@ import { ScopedAccessService } from './scoped-access.service';
 
 class CreateScopedGrantDto {
   @IsUUID() userId!: string;
-  @IsIn(['DIRECTOR', 'EXAMINER', 'OBSERVER', 'CUSTOM']) profile!: string;
+  @IsIn([
+    'DIRECTOR',
+    'EXAMINER',
+    'OBSERVER',
+    'CUSTOM',
+    'FINANCE',
+    'DOCUMENTS',
+    'TEAM',
+  ])
+  profile!: string;
   @IsArray()
   @ArrayUnique()
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(10)
   @IsString({ each: true })
   permissions!: string[];
   @IsOptional() @IsUUID() organizationId?: string;
   @IsOptional() @IsUUID() dojoId?: string;
+  @IsOptional() @IsUUID() examCallId?: string;
   @IsOptional() @IsDateString() expiresAt?: string;
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
+class AccessDecisionDto {
   @IsString() @MinLength(5) @MaxLength(300) reason!: string;
 }
 
@@ -51,6 +66,7 @@ export class ScopedAccessAdminController {
   constructor(
     private readonly access: ScopedAccessService,
     private readonly prisma: PrismaService,
+    private readonly journal: RequestAuditService,
   ) {}
   @Get('catalog') catalog() {
     return this.access.catalog();
@@ -69,6 +85,43 @@ export class ScopedAccessAdminController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.access.revoke(req.user.sub, id);
+  }
+  @Post('grants/:id/approve') approve(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AccessDecisionDto,
+  ) {
+    return this.access.decide(req.user.sub, id, true, dto.reason);
+  }
+  @Post('grants/:id/reject') reject(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AccessDecisionDto,
+  ) {
+    return this.access.decide(req.user.sub, id, false, dto.reason);
+  }
+  @Get('alerts') alerts() {
+    return this.journal.alerts();
+  }
+  @Post('alerts/:id/acknowledge') acknowledge(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.journal.acknowledge(id, req.user.sub);
+  }
+  @Get('exam-calls/:dojoId') examCalls(
+    @Param('dojoId', ParseUUIDPipe) dojoId: string,
+  ) {
+    return this.prisma.examCall.findMany({
+      where: { dojoId, status: 'PENDING' },
+      select: {
+        id: true,
+        user: { select: { name: true } },
+        targetGrade: { select: { name: true } },
+      },
+      orderBy: { calledAt: 'asc' },
+      take: 200,
+    });
   }
   @Get('check/:userId/:dojoId') check(
     @Param('userId', ParseUUIDPipe) userId: string,
@@ -92,7 +145,7 @@ export class ScopedAccessAdminController {
           ],
         }
       : {};
-    const [permissions, schools] = await Promise.all([
+    const [permissions, schools, requests] = await Promise.all([
       this.prisma.accessPolicyEvent.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -113,8 +166,24 @@ export class ScopedAccessAdminController {
           summary: true,
         },
       }),
+      this.prisma.requestAudit.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 101,
+      }),
     ]);
     const all = [
+      ...requests.map((e) => ({
+        ...e,
+        source: 'HTTP',
+        action: e.method + ' ' + e.route,
+        scope:
+          (e.dojoId || 'Cuenta') +
+          ' · ' +
+          e.outcome +
+          ' · ' +
+          (e.status ?? 'sin confirmar'),
+      })),
       ...permissions.map((e) => ({ ...e, source: 'Permisos' })),
       ...schools.map((e) => ({ ...e, source: 'Dojirapp' })),
     ].sort(

@@ -69,6 +69,7 @@ export class SchoolFunctionsService {
         where: {
           userId: actorId,
           revokedAt: null,
+          approvalStatus: 'APPROVED',
           OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         },
       }),

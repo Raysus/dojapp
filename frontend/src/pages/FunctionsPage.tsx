@@ -23,7 +23,7 @@ export default function FunctionsPage() {
       .catch((e) => {
         if (live)
           setError(
-            apiErrorMessage(e) ?? "No se pudieron consultar las funciones.",
+            apiErrorMessage(e) ?? "No se pudieron consultar las funciones."
           );
       });
     return () => {
@@ -39,6 +39,9 @@ export default function FunctionsPage() {
       />
       <Link className="button secondary" to="/academico">
         Abrir espacio académico
+      </Link>
+      <Link className="button secondary" to="/gestion-delegada">
+        Abrir gestión delegada por permisos
       </Link>
       {error ? (
         <p role="alert" className="alert error">
@@ -67,11 +70,11 @@ export default function FunctionsPage() {
       ) : null}
       {(data?.academicAssignments ?? 0) > 0 && (
         <section className="card stack">
-          <h2>Funciones académicas</h2>
+          <h2>Permisos adicionales</h2>
           <p>
-            Tienes {data!.academicAssignments} asignaciones académicas vigentes.
-            Consulta las escuelas y exámenes autorizados en el espacio
-            académico.
+            Tienes {data!.academicAssignments} asignaciones vigentes. Usa el
+            espacio académico o la gestión delegada según las acciones
+            autorizadas.
           </p>
         </section>
       )}
