@@ -798,8 +798,13 @@ La programación verificada en el VPS, zona `America/Santiago`, es:
 
 El respaldo hace `pg_dump`, comprime SQL, cifra con GPG/AES-256, guarda en
 `/root/backups/` y sube al worker externo. Conserva copias locales 60 días y
-externas 90 días. El domingo envía una copia cifrada por correo; un fallo genera
-aviso. Las horas dependen de la zona del servidor, no de tu ordenador.
+externas 90 días. El domingo envía una copia cifrada por correo. Si falla ese
+envío, se registra como `MAIL` por separado del resultado del respaldo. Las horas
+se rigen por la zona del servidor.
+
+Si falla la conexión al Worker por su ruta habitual, el cliente usa otra entrada
+de Cloudflare resuelta por DNS y sigue validando TLS para el nombre original del
+Worker. La alternativa se aplica solo al destino predeterminado.
 
 El worker de respaldos admite archivos de hasta **25 MiB**. El crecimiento de
 documentos puede alcanzar ese límite. El rechazo HTTP 413 exige revisar capacidad
@@ -831,8 +836,9 @@ RESTORE_TEST_NO_MAIL=1 /usr/local/sbin/dojirapp-restore-test.sh
 
 Se espera `OK: ... restaurado en contenedor aislado`. Es un ensayo con lectura
 de datos reales: los temporales están protegidos y el script los elimina.
-Para una copia manual, el script diario se puede ejecutar a propósito; recuerda
-la regla de no sobrescritura externa y que puede enviar el correo dominical.
+Para una copia manual sin correo, usa `BACKUP_NO_MAIL=1
+/usr/local/sbin/dojirapp-db-backup.sh` y recuerda la regla de no sobrescritura
+externa.
 
 La frecuencia diaria implica una pérdida posible de cambios desde el último
 respaldo sano, potencialmente cercana a 24 horas y mayor si las copias fallaron.

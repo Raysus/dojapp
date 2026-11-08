@@ -59,12 +59,12 @@ if [ "$(envget POSTGRES_USER)" != postgres ]; then
   docker exec "$CONTAINER" psql -q -U postgres -d restore -c "CREATE ROLE \"$(envget POSTGRES_USER)\"" >/dev/null
 fi
 if ! zcat "$work/backup.sql.gz" | docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d restore \
-  >/dev/null 2>"$work/psql.err"; then
-  fail "la carga del respaldo dio error: $(head -c 600 "$work/psql.err")"
+  >/dev/null 2>&1; then
+  fail "la carga del respaldo en PostgreSQL aislado dio error"
 fi
 
 restored() { docker exec "$CONTAINER" psql -U postgres -d restore -tAc "SELECT count(*) FROM \"$1\""; }
-live() { docker compose exec -T postgres psql -U "$(envget POSTGRES_USER)" -d "$(envget POSTGRES_DB)" -tAc "SELECT count(*) FROM \"$1\""; }
+live() { docker compose exec -T postgres psql -U "$(envget POSTGRES_USER)" -d "$(envget POSTGRES_DB)" -tAc "SELECT count(*) FROM \"$1\"" </dev/null; }
 
 report=""
 for table in "${TABLES[@]}"; do
@@ -72,13 +72,13 @@ for table in "${TABLES[@]}"; do
 done
 [ "$(restored User)" -gt 0 ] || fail "el respaldo restaurado no tiene usuarios"
 
+logger -t dojirapp-restore-test "OK: $latest restored"
 notify "Prueba de restauración de Dojirapp: OK ($stamp)" "El respaldo más reciente de la copia externa se descargó, descifró y cargó sin errores en una base de prueba.
 
 Respaldo: $latest (subido $uploaded)
 
 Filas por tabla:
 $report
-Es normal que hoy haya algunas filas más que en el respaldo."
+Es normal que hoy haya algunas filas más que en el respaldo." || logger -t dojirapp-restore-test 'MAIL: restore notification failed; restoration already verified'
 
-logger -t dojirapp-restore-test "OK: $latest restored"
 printf 'OK: %s restaurado en contenedor aislado; %s tablas comprobadas\n' "$latest" "${#TABLES[@]}"
