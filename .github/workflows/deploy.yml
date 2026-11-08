@@ -114,8 +114,8 @@ jobs:
         run: node --test ../deploy/mantenedor-gateway/*.test.mjs ../deploy/sso/panel-sso.test.mjs
       - name: Test independent uptime monitor
         run: node --test ../deploy/uptime-worker/*.test.mjs
-      - name: Test encrypted full recovery tooling
-        run: python3 ../deploy/server/test_full_backup.py && node --test ../deploy/backup-worker/*.test.mjs
+      - name: Test encrypted backup and recovery tooling
+        run: bash ../deploy/server/test_daily_backup.sh && python3 ../deploy/server/test_full_backup.py && node --test ../deploy/backup-worker/*.test.mjs
       - name: Lint frontend (no warnings)
         run: npm run lint:ci
       - name: Build frontend and check types
@@ -356,7 +356,7 @@ jobs:
           mkdir -p frontend/public/descargas
           cp mobile-artifact/dojirapp.apk frontend/public/descargas/dojirapp.apk
           cp mobile-artifact/mobile-version.json frontend/mobile-version.json
-      - uses: webfactory/ssh-agent@v0.9.1
+      - uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Trust VPS host key

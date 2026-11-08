@@ -20,11 +20,13 @@ import subprocess
 import tarfile
 import tempfile
 import time
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 import uuid
 
+from dojirapp_backup_status import STATE, record_result
+
 CHUNK = 20 * 1024 * 1024
+MIN_FREE = 3 * 1024**3
 PART = re.compile(r"archive-dojirapp-\d{8}T\d{6}Z-[a-f0-9]{8}\.part-\d{3}\.gpg")
 MANIFEST = re.compile(r"archive-dojirapp-\d{8}T\d{6}Z-[a-f0-9]{8}\.manifest\.json")
 EXCLUDE = {'.git', 'node_modules', 'dist', 'coverage', 'android', 'ios', '__pycache__', '.wrangler'}
@@ -34,7 +36,7 @@ class BackupError(Exception):
     pass
 
 def command(args, *, cwd=None, output=None, timeout=600):
-    result = subprocess.run(args, cwd=cwd, stdout=output if output is not None else subprocess.PIPE,
+    result = subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=output if output is not None else subprocess.PIPE,
                             stderr=subprocess.PIPE, timeout=timeout)
     if result.returncode:
         # Command output may contain secrets, SQL rows or configuration: never log it.
@@ -103,8 +105,10 @@ def collect(root, tree):
     (host/'root.crontab').write_text(cron.stdout)
     for path in [Path('/etc/cron.d'), Path('/etc/ssh/sshd_config.d')]:
         copy_stable(path, host/path.name)
-    for path in [Path('/usr/local/lib/dojirapp-backup-common.sh'), *Path('/usr/local/sbin').glob('dojirapp-*'), Path('/usr/local/sbin/mantenedor-status.py'), Path('/usr/local/sbin/update-cloudflare-allow.sh')]:
+    for path in [Path('/usr/local/lib/dojirapp-backup-common.sh'), *Path('/usr/local/sbin').glob('dojirapp-*'), Path('/usr/local/sbin/dojirapp_backup_status.py'), Path('/usr/local/sbin/mantenedor-status.py'), Path('/usr/local/sbin/update-cloudflare-allow.sh')]:
         if path.is_file(): shutil.copy2(path, host/path.name)
+    if STATE.is_dir():
+        copy_stable(STATE, host/'backup-status')
     (tree/'database.sql').parent.mkdir(exist_ok=True)
     with (tree/'database.sql').open('wb') as out:
         command(compose+['exec','-T','postgres','sh','-c','exec pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"'], cwd=root, output=out)
@@ -139,21 +143,39 @@ def encrypt(tree, path, passfile):
     command(['gpg','--homedir',str(home),'--batch','--yes','--pinentry-mode','loopback','--no-symkey-cache','--symmetric','--cipher-algo','AES256','--passphrase-file',str(passfile),'-o',str(path),str(plain)])
 
 def request(url, tokenfile, *, data=None):
-    if not url.startswith('https://'): raise BackupError('El almacén externo debe usar HTTPS')
-    req = urllib.request.Request(url, data=data, method='PUT' if data is not None else 'GET', headers={'Authorization':'Bearer '+tokenfile.read_text().strip(),'Content-Type':'application/octet-stream','User-Agent':'dojirapp-backup/1.0'})
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *args, **kwargs): return None
-    for attempt in range(3):
-        try:
-            with urllib.request.build_opener(NoRedirect).open(req,timeout=120) as response: return response.read(CHUNK+1)
-        except urllib.error.HTTPError as error:
-            if error.code==409 and data is not None:
-                existing=request(url,tokenfile)
-                if hashlib.sha256(existing).digest()==hashlib.sha256(data).digest(): return b''
-                raise BackupError('Existe una copia externa distinta; no se sobrescribió') from None
-            if error.code < 500: raise BackupError(f'El almacén rechazó la operación (HTTP {error.code})') from None
-        except (OSError, TimeoutError): pass
-        if attempt<2: time.sleep(2**attempt)
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None:
+        raise BackupError('El almacén externo debe usar HTTPS')
+    # Reuse the daily transport and its TLS fallback. The token stays in the
+    # protected header file managed by offsite; only ciphertext uses stdin.
+    script = '''set -euo pipefail
+. /usr/local/lib/dojirapp-backup-common.sh
+TOKEN_FILE=$1
+OFFSITE_URL=$2
+shift 2
+offsite "$@"
+'''
+    with tempfile.TemporaryDirectory(prefix='.backup-transfer-', dir='/root') as directory:
+        response = Path(directory) / 'response'
+        args = ['bash', '-c', script, 'dojirapp-offsite', str(tokenfile), f'https://{parsed.netloc}',
+                '--retry', '0', '--max-time', '120', '--max-filesize', str(CHUNK + 1),
+                '--proto', '=https', '--output', str(response), '--write-out', '%{http_code}']
+        if data is not None:
+            args += ['-X', 'PUT', '-H', 'Content-Type: application/octet-stream', '--data-binary', '@-']
+        for attempt in range(3):
+            result = subprocess.run(args + [url], input=data or b'', capture_output=True, timeout=140)
+            if result.returncode == 0 and result.stdout.isdigit():
+                status = int(result.stdout)
+                if 200 <= status < 300:
+                    return response.read_bytes()
+                if status == 409 and data is not None:
+                    if request(url, tokenfile) == data:
+                        return b''
+                    raise BackupError('La copia externa existente difiere del original')
+                if status < 500:
+                    raise BackupError(f'El almacén rechazó la operación (HTTP {status})')
+            if attempt < 2:
+                time.sleep(2**attempt)
     raise BackupError('El almacén externo no respondió; la copia no se considera entregada')
 
 def upload(path, remote, tokenfile):
@@ -170,13 +192,16 @@ def upload(path, remote, tokenfile):
     request(remote+'/archives/'+base+'.manifest.json',tokenfile,data=json.dumps(manifest).encode())
     return manifest
 
-def download_latest(remote, tokenfile, directory):
-    listing=json.loads(request(remote+'/archives',tokenfile))
-    names=sorted(r['name'] for r in listing if MANIFEST.fullmatch(r.get('name','')))
-    if not names: raise BackupError('No hay una copia completa externa disponible')
-    meta=json.loads(request(remote+'/archives/'+names[-1],tokenfile))
+def download_latest(remote, tokenfile, directory, *, manifest=None):
+    if manifest is None:
+        listing=json.loads(request(remote+'/archives',tokenfile))
+        names=sorted(r['name'] for r in listing if MANIFEST.fullmatch(r.get('name','')))
+        if not names: raise BackupError('No hay una copia completa externa disponible')
+        manifest=names[-1]
+    if not MANIFEST.fullmatch(manifest): raise BackupError('Manifiesto externo inválido')
+    meta=json.loads(request(remote+'/archives/'+manifest,tokenfile))
     if meta.get('schema')!=1 or not isinstance(meta.get('parts'),list) or not 0<len(meta['parts'])<=100: raise BackupError('Manifiesto inválido')
-    prefix=names[-1].removesuffix('.manifest.json')
+    prefix=manifest.removesuffix('.manifest.json')
     dest=directory/'download.tar.gz.gpg'
     with dest.open('wb') as stream:
         for index,part in enumerate(meta['parts']):
@@ -186,7 +211,7 @@ def download_latest(remote, tokenfile, directory):
             if len(data)!=part.get('size') or len(data)>CHUNK or hashlib.sha256(data).hexdigest()!=part.get('sha256'): raise BackupError('La parte externa no coincide con su checksum')
             stream.write(data)
     if dest.stat().st_size!=meta.get('size') or digest(dest)!=meta.get('sha256'): raise BackupError('El archivo externo no coincide con su checksum')
-    return dest,names[-1]
+    return dest,manifest
 
 def extract(archive, directory, passfile):
     plain=directory/'decrypted.tar.gz'
@@ -228,7 +253,7 @@ def restore_test(tree):
     try:
         command(['docker','run','-d','--name',tag,'--network','none','--memory','512m','-e','POSTGRES_HOST_AUTH_METHOD=trust','-e','POSTGRES_DB=recovery',images['postgres']])
         for _ in range(45):
-            if subprocess.run(['docker','exec',tag,'pg_isready','-q','-U','postgres','-d','recovery'],capture_output=True).returncode==0: break
+            if subprocess.run(['docker','exec',tag,'pg_isready','-q','-h','127.0.0.1','-U','postgres','-d','recovery'],capture_output=True).returncode==0: break
             time.sleep(1)
         else: raise BackupError('No arrancó PostgreSQL aislado')
         if user!='postgres': command(['docker','exec',tag,'psql','-U','postgres','-d','recovery','-c',f'CREATE ROLE "{user}"'])
@@ -251,9 +276,49 @@ def restore_test(tree):
         command(['docker','exec',redis_name,'redis-cli','dbsize'])
     finally: subprocess.run(['docker','rm','-f',redis_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
+BACKUP_FAILURES = (BackupError, OSError, ValueError, TypeError, KeyError, sqlite3.Error, subprocess.SubprocessError, tarfile.TarError)
+
+
+def run_backup(args):
+    if shutil.disk_usage('/root').free < MIN_FREE or shutil.disk_usage(args.out).free < MIN_FREE:
+        raise BackupError('Se requieren 3 GiB libres para el respaldo completo')
+    with tempfile.TemporaryDirectory(prefix='.full-recovery-', dir='/root') as tmp:
+        workspace = Path(tmp)
+        tree = workspace / 'recovery'
+        tree.mkdir()
+        collect(args.root, tree)
+        result = verify(tree)
+        stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        archive = args.out / f'archive-dojirapp-{stamp}-{uuid.uuid4().hex[:8]}.tar.gz.gpg'
+        with tempfile.TemporaryDirectory(prefix='.encrypted-', dir=args.out) as staging:
+            encrypted = Path(staging) / archive.name
+            encrypt(tree, encrypted, args.pass_file)
+            os.replace(encrypted, archive)
+        meta = upload(archive, args.remote, args.token_file)
+    record_result('full-backup', 'SUCCESS')
+    command(['logger', '-t', 'dojirapp-full-backup', 'OK: ' + archive.name])
+    print(json.dumps({'status':'OK','scope':'configuration,sources,PostgreSQL,SQLite,Redis,site-files',
+                      'archive':archive.name,'bytes':meta['size'],**result}), flush=True)
+    return archive.name.removesuffix('.tar.gz.gpg') + '.manifest.json'
+
+
+def run_restore(args, manifest):
+    if shutil.disk_usage('/root').free < MIN_FREE:
+        raise BackupError('Se requieren 3 GiB libres para el ensayo completo')
+    with tempfile.TemporaryDirectory(prefix='.full-recovery-', dir='/root') as tmp:
+        workspace = Path(tmp)
+        archive, name = download_latest(args.remote, args.token_file, workspace, manifest=manifest)
+        tree = extract(archive, workspace, args.pass_file)
+        result = verify(tree)
+        restore_test(tree)
+    record_result('full-restore', 'SUCCESS')
+    command(['logger', '-t', 'dojirapp-full-restore-test', 'OK: ' + name])
+    print(json.dumps({'status':'OK','manifest':name,'isolated':True,**result}), flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['backup','restore-test'])
+    parser.add_argument('action',choices=['backup','restore-test','backup-and-restore'])
     parser.add_argument('--root',type=Path,default=Path('/opt/dozai'))
     parser.add_argument('--out',type=Path,default=Path('/root/backups/full'))
     parser.add_argument('--pass-file',type=Path,default=Path('/root/.db-backup-passphrase'))
@@ -262,29 +327,27 @@ def main():
     args=parser.parse_args()
     if os.geteuid()!=0: raise BackupError('Ejecutar con el operador root autorizado')
     os.umask(0o077)
-    for file in [args.pass_file,args.token_file]:
-        if not file.is_file() or not file.stat().st_size or file.stat().st_mode & 0o077: raise BackupError('La frase y el token deben existir con permisos privados')
-    args.out.mkdir(parents=True,exist_ok=True)
     with open('/run/lock/dojirapp-full-backup.lock','w') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        with tempfile.TemporaryDirectory(prefix='.full-recovery-',dir='/root') as tmp:
-            workspace=Path(tmp)
-            if args.action=='backup':
-                tree=workspace/'recovery';tree.mkdir();collect(args.root,tree);result=verify(tree)
-                stamp=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-                archive=args.out/f'archive-dojirapp-{stamp}-{uuid.uuid4().hex[:8]}.tar.gz.gpg'
-                encrypt(tree,archive,args.pass_file);meta=upload(archive,args.remote,args.token_file)
-                print(json.dumps({'status':'OK','scope':'configuration,sources,PostgreSQL,SQLite,Redis,site-files','archive':archive.name,'bytes':meta['size'],**result}))
-                command(['logger','-t','dojirapp-full-backup','OK: '+archive.name])
-            else:
-                archive,name=download_latest(args.remote,args.token_file,workspace)
-                tree=extract(archive,workspace,args.pass_file);result=verify(tree);restore_test(tree)
-                print(json.dumps({'status':'OK','manifest':name,'isolated':True,**result}))
-                command(['logger','-t','dojirapp-full-restore-test','OK: '+name])
+        phase = 'full-restore' if args.action == 'restore-test' else 'full-backup'
+        try:
+            for file in [args.pass_file,args.token_file]:
+                if not file.is_file() or not file.stat().st_size or file.stat().st_mode & 0o077: raise BackupError('La frase y el token deben existir con permisos privados')
+            manifest = None
+            if args.action != 'restore-test':
+                args.out.mkdir(parents=True, exist_ok=True)
+                manifest = run_backup(args)
+            if args.action != 'backup':
+                phase = 'full-restore'
+                run_restore(args, manifest)
+        except BACKUP_FAILURES:
+            record_result(phase, 'FAILED')
+            command(['logger', '-t', 'dojirapp-full-restore-test' if phase == 'full-restore' else 'dojirapp-full-backup', 'FAILED: ver estado persistente'])
+            raise
 
 if __name__=='__main__':
     try: main()
-    except (BackupError,OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError,tarfile.TarError) as error:
+    except BACKUP_FAILURES as error:
         # Deliberately omit exception bodies/paths that could contain credentials or data.
         print(json.dumps({'status':'FAILED','reason':str(error) if isinstance(error,BackupError) else 'La operación no pudo completarse; no se considera un respaldo o ensayo válido'}))
         raise SystemExit(1)

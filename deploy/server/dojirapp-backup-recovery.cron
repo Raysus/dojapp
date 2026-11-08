@@ -1,0 +1,9 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+CRON_TZ=America/Santiago
+MAILTO=""
+
+# Retry encrypted SQL snapshots. The daily backup keeps its own schedule.
+23 * * * * root /usr/local/sbin/dojirapp-db-backup.sh --retry
+# Capture a complete archive and restore that same archive from Cloudflare.
+15 5 2 * * root /usr/local/sbin/dojirapp-full-backup.py backup-and-restore

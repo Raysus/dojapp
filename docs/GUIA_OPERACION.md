@@ -793,20 +793,29 @@ firma Apple y `npm --prefix frontend run sync:ios`; no se compila en este Linux.
 La programación verificada en el VPS, zona `America/Santiago`, es:
 
 - **Diario 03:30:** `/usr/local/sbin/dojirapp-db-backup.sh`.
+- **Cada hora, minuto 23:** reenvío de copias SQL pendientes.
 - **Día 1 de cada mes 04:30:** `/usr/local/sbin/dojirapp-restore-test.sh`.
+- **Día 2 de cada mes 05:15:** copia completa y ensayo de esa misma copia.
 - **Cada cinco minutos:** telemetría mediante `mantenedor-status.py`.
 
 El respaldo hace `pg_dump`, comprime SQL, cifra con GPG/AES-256, guarda en
 `/root/backups/` y sube al worker externo. Conserva copias locales 60 días y
-externas 90 días. El domingo envía una copia cifrada por correo; un fallo genera
-aviso. Las horas dependen de la zona del servidor, no de tu ordenador.
+externas 90 días. El domingo envía una copia cifrada por correo. Si falla ese
+envío, se registra como `MAIL` por separado del resultado del respaldo. Las horas
+se rigen por la zona del servidor.
+
+Si falla la conexión al Worker por su ruta habitual, el cliente usa otra entrada
+de Cloudflare resuelta por DNS y sigue validando TLS para el nombre original del
+Worker. La alternativa se aplica solo al destino predeterminado.
 
 El worker de respaldos admite archivos de hasta **25 MiB**. El crecimiento de
 documentos puede alcanzar ese límite. El rechazo HTTP 413 exige revisar capacidad
 y almacenamiento externo, no reducir el respaldo hasta omitir tablas.
-Un archivo externo con el mismo nombre devuelve 409: no se sobrescribe. Repetir
-el backup en un día puede renovar la copia local, pero **no renueva la copia
-externa de ese día**. No asumas que eso certifica el estado recién generado.
+La repetición reutiliza el archivo cifrado del día. Si el almacén ya tiene ese
+nombre, el script descarga y coteja el contenido antes de confirmar el éxito.
+El reenvío procesa hasta diez copias faltantes por hora, empezando por la más
+reciente. El monitor usa la fecha del archivo y exige la copia del día a partir
+de las 10:00 de Chile, al terminar el margen para la captura de las 03:30.
 
 VPS, lectura de evidencia:
 
@@ -831,8 +840,11 @@ RESTORE_TEST_NO_MAIL=1 /usr/local/sbin/dojirapp-restore-test.sh
 
 Se espera `OK: ... restaurado en contenedor aislado`. Es un ensayo con lectura
 de datos reales: los temporales están protegidos y el script los elimina.
-Para una copia manual, el script diario se puede ejecutar a propósito; recuerda
-la regla de no sobrescritura externa y que puede enviar el correo dominical.
+Los últimos 15 resultados por operación se conservan en
+`/var/lib/dojirapp-backup/` y se incluyen en la telemetría del mantenedor.
+Para una copia manual sin correo, usa `BACKUP_NO_MAIL=1
+/usr/local/sbin/dojirapp-db-backup.sh` y recuerda la regla de no sobrescritura
+externa.
 
 La frecuencia diaria implica una pérdida posible de cambios desde el último
 respaldo sano, potencialmente cercana a 24 horas y mayor si las copias fallaron.

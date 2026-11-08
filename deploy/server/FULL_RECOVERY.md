@@ -43,7 +43,11 @@ Comprueba nueve tablas de negocio y la carga del RDB. No escribe en la base
 activa ni envía correos. Elimina solamente sus propios contenedores y temporales.
 Los archivos cifrados locales permanecen en `/root/backups/full/`.
 
-No se activa un cron hasta comprobar una ejecución real de copia y restauración.
+La programación se instala desde `dojirapp-backup-recovery.cron` después de
+comprobar una ejecución real. El día 2 de cada mes a las 05:15 de Chile se
+ejecuta `backup-and-restore`, que ensaya el manifiesto recién publicado. La copia
+y el ensayo requieren al menos 3 GiB libres. Los últimos 15 resultados de cada
+fase se guardan en `/var/lib/dojirapp-backup/`.
 El éxito imprime únicamente metadatos; no muestra valores de configuración,
 contenido de documentos ni filas de usuarios. Los registros usan los tags
 `dojirapp-full-backup` y `dojirapp-full-restore-test`.
@@ -70,7 +74,6 @@ integridad SQLite y carga de PostgreSQL/Redis en contenedores sin red. No se
 restauró producción, no se detuvo ningún servicio ni se enviaron correos.
 
 El endpoint separado de archivos completos quedó en la versión del worker
-`3f4b09ac-3a04-4ef5-b693-1a7e2c48249f`. No se instaló un cron nuevo: las copias
-completas se ejecutan deliberadamente después de cambios de infraestructura y
-deben incorporarse a una programación acordada y compatible con cuota/disco.
-El tamaño observado permite estimar el espacio antes de programarlas.
+`3f4b09ac-3a04-4ef5-b693-1a7e2c48249f`. En ese primer ensayo las copias completas
+eran manuales. La frecuencia mensual se basa en el tamaño observado y la
+retención externa de 90 días.
