@@ -1,32 +1,33 @@
-import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=11'
+import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=12'
 import { mountSites } from './sites.js?v=9'
-import { createWorkspace } from './workspace.js?v=11'
+import { createWorkspace } from './workspace.js?v=12'
 
 const TABS = [
-  { id: 'inicio', label: 'Inicio', group: 'Operación' },
-  { id: 'modulos', label: 'Todas las funciones', group: 'Operación' },
+  { id: 'inicio', label: 'Inicio', group: 'Inicio' },
+  { id: 'modulos', label: 'Todas las funciones', group: 'Inicio', hiddenInNav: true },
+  { id: 'buscar', label: 'Resultados de búsqueda', group: 'Inicio', hiddenInNav: true },
   { id: 'atencion', label: 'Atención', group: 'Operación' },
-  { id: 'afiliaciones-oikka', label: 'Afiliaciones OIKKA', group: 'Operación' },
   { id: 'monitoreo', label: 'Monitoreo', group: 'Operación' },
   { id: 'errores', label: 'Errores', group: 'Operación' },
   { id: 'respaldos', label: 'Respaldos', group: 'Operación' },
-  { id: 'usuarios', label: 'Usuarios', group: 'Registros' },
-  { id: 'sedes', label: 'Sedes', group: 'Registros' },
-  { id: 'estilos', label: 'Estilos y grados', group: 'Registros' },
-  { id: 'calidad', label: 'Calidad de datos', group: 'Registros' },
-  { id: 'privacidad', label: 'Privacidad', group: 'Registros' },
-  { id: 'planes', label: 'Planes', group: 'Finanzas y sitios' },
-  { id: 'finanzas', label: 'Pagos y comisiones', group: 'Finanzas y sitios' },
-  { id: 'sitios', label: 'Sitios', group: 'Finanzas y sitios' },
-  { id: 'contenidos', label: 'Contenidos', group: 'Finanzas y sitios' },
-  { id: 'seguridad', label: 'Seguridad', group: 'Control' },
-  { id: 'permisos', label: 'Permisos y alcances', group: 'Control' },
-  { id: 'auditoria', label: 'Auditoría de la aplicación', group: 'Control' },
-  { id: 'perfiles', label: 'Perfiles', group: 'Control' },
-  { id: 'historial', label: 'Historial', group: 'Control' },
-  { id: 'integraciones', label: 'Integraciones', group: 'Control' },
-  { id: 'versiones', label: 'Versiones', group: 'Control' },
-  { id: 'informes', label: 'Informes', group: 'Control' },
+  { id: 'integraciones', label: 'Integraciones', group: 'Operación' },
+  { id: 'versiones', label: 'Versiones', group: 'Operación' },
+  { id: 'informes', label: 'Informes', group: 'Operación' },
+  { id: 'usuarios', label: 'Usuarios', group: 'Personas y sedes' },
+  { id: 'sedes', label: 'Sedes', group: 'Personas y sedes' },
+  { id: 'estilos', label: 'Estilos y grados', group: 'Personas y sedes' },
+  { id: 'calidad', label: 'Calidad de datos', group: 'Personas y sedes' },
+  { id: 'seguridad', label: 'Seguridad', group: 'Acceso y auditoría' },
+  { id: 'permisos', label: 'Permisos y alcances', group: 'Acceso y auditoría' },
+  { id: 'perfiles', label: 'Perfiles', group: 'Acceso y auditoría' },
+  { id: 'privacidad', label: 'Privacidad', group: 'Acceso y auditoría' },
+  { id: 'auditoria', label: 'Auditoría de la aplicación', navLabel: 'Auditoría', group: 'Acceso y auditoría' },
+  { id: 'historial', label: 'Historial', group: 'Acceso y auditoría', hiddenInNav: true },
+  { id: 'planes', label: 'Planes', group: 'Finanzas' },
+  { id: 'finanzas', label: 'Pagos y comisiones', group: 'Finanzas' },
+  { id: 'sitios', label: 'Sitios', group: 'Sitios y contenidos' },
+  { id: 'contenidos', label: 'Contenidos', group: 'Sitios y contenidos' },
+  { id: 'afiliaciones-oikka', label: 'Afiliaciones OIKKA', group: 'Sitios y contenidos' },
 ]
 
 const ROLE_LABEL = {
@@ -52,14 +53,15 @@ let cache = {
   orgs: [],
   meta: null,
 }
-const workspace = createWorkspace({ view, ops, readSession, flash, run, loadBase, cache: () => cache, navigate, sections: TABS, isCurrent: id => tab === id, getNavigation: () => navigationRequest })
-function navigate(next) {
+const workspace = createWorkspace({ view, ops, readSession, flash, run, loadBase, cache: () => cache, navigate, sections: TABS, auditNav, isCurrent: id => tab === id, getNavigation: () => navigationRequest })
+function navigate(next, filters = {}, state = {}) {
   if (!TABS.some(item => item.id === next)) return
   tab = next
-  history.pushState({}, '', `/app?tab=${tab}`)
+  history.pushState(state, '', `/app?${new URLSearchParams({ tab, ...filters })}`)
   document.body.classList.remove('menu-open')
   document.querySelector('#menu-toggle')?.setAttribute('aria-expanded', 'false')
   void show()
+  document.querySelector('#section-title').focus()
 }
 
 function el(tag, className, text) {
@@ -159,15 +161,26 @@ function renderLogin() {
 function renderNav() {
   const session = readSession()
   nav.replaceChildren()
-  let group
-  if (session?.role === 'ADMIN') TABS.forEach((item) => {
-    if (group !== item.group) { nav.append(el('p', 'nav-group', item.group)); group = item.group }
-    const btn = el('button', '', item.label)
-    btn.type = 'button'
-    if (item.id === tab) btn.setAttribute('aria-current', 'page')
-    btn.addEventListener('click', () => navigate(item.id))
-    nav.append(btn)
-  })
+  if (session?.role === 'ADMIN') {
+    const activeTab = tab === 'historial' ? 'auditoria' : tab
+    const groups = new Map()
+    for (const item of TABS.filter(item => !item.hiddenInNav)) {
+      const btn = el('button', '', item.navLabel || item.label)
+      btn.type = 'button'
+      if (item.id === activeTab) btn.setAttribute('aria-current', 'page')
+      btn.addEventListener('click', () => navigate(item.id))
+      if (item.id === 'inicio') { nav.append(btn); continue }
+      if (!groups.has(item.group)) {
+        const group = el('details', 'nav-area')
+        group.append(el('summary', '', item.group))
+        groups.set(item.group, group)
+        nav.append(group)
+      }
+      const group = groups.get(item.group)
+      group.append(btn)
+      if (item.id === activeTab) group.open = true
+    }
+  }
   if (session) {
     sessionEl.textContent = `${session.name || session.email} · admin`
     logoutBtn.hidden = false
@@ -175,6 +188,23 @@ function renderNav() {
     sessionEl.textContent = 'Entrá con un admin de Dojirapp para operar el sistema'
     logoutBtn.hidden = true
   }
+}
+
+function auditNav(current) {
+  const routes = el('nav', 'section-tabs')
+  routes.setAttribute('aria-label', 'Origen de auditoría')
+  for (const [id, label] of [['auditoria', 'Dojirapp y permisos'], ['historial', 'Mantenedor y portales']]) {
+    const link = el('a', '', label)
+    link.href = `/app?tab=${id}`
+    if (id === current) link.setAttribute('aria-current', 'page')
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      navigate(id)
+    })
+    routes.append(link)
+  }
+  return routes
 }
 
 async function viewSitios() {
@@ -859,11 +889,16 @@ async function viewPlanes() {
 }
 
 async function viewPrivacidad() {
-  const rows = await ops.privacyRequests()
+  const openOnly = new URLSearchParams(location.search).get('estado') === 'abierta'
+  const requests = await ops.privacyRequests()
+  const rows = openOnly ? requests.filter(request => request.status === 'OPEN') : requests
   const panel = el('section', 'panel')
+  const filter = select('status', [{ value: '', label: 'Todas' }, { value: 'abierta', label: 'Abiertas' }], openOnly ? 'abierta' : '')
+  filter.addEventListener('change', () => navigate('privacidad', filter.value ? { estado: filter.value } : {}))
   panel.append(
     el('h2', '', 'Solicitudes ARCO+'),
     el('p', 'muted', 'Pedidos de acceso, rectificación, cancelación y otros derechos (Ley 21.719).'),
+    field('Estado', filter),
   )
   if (!rows.length) {
     panel.append(el('p', 'muted', 'No hay solicitudes.'))
@@ -927,7 +962,7 @@ async function viewHistory() {
   more.type = 'button'; more.hidden = true
   const count = el('p', 'muted')
   panel.append(filters, el('p', 'muted', 'Si una operación figura «Sin confirmar», revisa el recurso antes de repetirla.'), count, results, more)
-  view.replaceChildren(panel)
+  view.replaceChildren(auditNav('historial'), panel)
   let items = [], next, requestNumber = 0
   const render = () => {
     count.textContent = `${items.length} ${items.length === 1 ? 'operación mostrada' : 'operaciones mostradas'} · Hora de Chile`
@@ -979,6 +1014,7 @@ let navigationRequest
 const sectionDescriptions = {
   inicio: 'Pendientes, registros y estado de los servicios en un mismo lugar.',
   modulos: 'Todas las funciones disponibles del centro de operación.',
+  buscar: 'Encuentra cuentas, sedes y pantallas del mantenedor.',
   permisos: 'Permisos académicos por ámbito; sin acceso implícito a gestión.',
   auditoria: 'Cambios de permisos y actividad registrada dentro de Dojirapp.',
   atencion: 'Incidencias y solicitudes con responsables, plazos y evidencia de cierre.',
@@ -1016,7 +1052,7 @@ async function show() {
   view.setAttribute('aria-busy', 'true')
   view.replaceChildren(el('p', 'loading-state', 'Cargando información…'))
   try {
-    const render = { modulos: workspace.modules, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, 'afiliaciones-oikka': workspace.oikkaAffiliations, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
+    const render = { modulos: workspace.modules, buscar: workspace.search, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, 'afiliaciones-oikka': workspace.oikkaAffiliations, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
     await render()
   } catch (error) {
     if (currentRequest.signal.aborted) return
@@ -1047,7 +1083,12 @@ document.querySelector('#module-launcher')?.addEventListener('click', () => navi
 menuToggle?.addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); menuToggle.setAttribute('aria-expanded', String(open)) })
 document.querySelector('#menu-backdrop')?.addEventListener('click', () => { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') })
 document.addEventListener('keydown', event => { if (event.key === 'Escape') { document.body.classList.remove('menu-open'); menuToggle?.setAttribute('aria-expanded', 'false') } })
-document.querySelector('#global-search')?.addEventListener('submit', event => { event.preventDefault(); if (saving) return; const q = event.target.elements.q.value.trim(); tab = 'usuarios'; history.pushState({}, '', '/app?tab=usuarios&q=' + encodeURIComponent(q)); void show() })
+document.querySelector('#global-search')?.addEventListener('submit', event => {
+  event.preventDefault()
+  if (saving) return
+  const query = event.target.elements.q.value.trim()
+  if (query) navigate('buscar', {}, { query })
+})
 
 await loadSession()
 if (readSession()) void show()

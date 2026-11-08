@@ -54,10 +54,17 @@ if(process.env.QA_PHASE==='advanced-access'){
  const f=JSON.parse(process.env.QA_ADVANCED_FIXTURE),token=(await request('/auth/login',{direct:true,method:'POST',body:{email:f.email,password}})).data.access_token;
  const actor=(path,expected=200,method='GET',body)=>request('/authorization/dojos/'+f.dojo+path,{direct:true,bearer:token,expected,method,body});
  const create=async(permissions,extra={})=>(await request('/api/admin/access/grants',{method:'POST',expected:201,body:{userId:f.actor,profile:'CUSTOM',dojoId:f.dojo,permissions,reason:'QA granular access',...extra}})).data;
+ const pendingGrants=async()=>(await request('/api/admin/access/grants?pending=1')).data;
+ const pendingCount=async()=>(await request('/api/admin/registry/summary')).data.pendingApprovals;
+ const initialPending=await pendingCount();
  const finance=await create(['dojo.directory.read','finance.read']);assert.equal(finance.approvalStatus,'PENDING');
+ assert.ok((await pendingGrants()).some(grant=>grant.id===finance.id));
+ assert.equal(await pendingCount(),initialPending+1);
  await actor('/management/finance?month=2026-10',403);
  await request('/api/admin/access/grants/'+finance.id+'/approve',{method:'POST',expected:403,body:{reason:'Self approval rejected'}});
  await approve(finance);const ledger=(await actor('/management/finance?month=2026-10')).data;assert.equal(ledger.items[0].amountCents,12345);assert.doesNotMatch(JSON.stringify(ledger),/password|token|PRIVATE-MANAGEMENT-NOTE/);
+ assert.ok(!(await pendingGrants()).some(grant=>grant.id===finance.id));
+ assert.equal(await pendingCount(),initialPending);
  await actor('/management/documents',403);await actor('/management/users',403);
  await request('/authorization/dojos/'+f.other+'/management/finance?month=2026-10',{direct:true,bearer:token,expected:403});
  await request('/api/admin/access/grants/'+finance.id+'/revoke',{method:'PATCH',body:{}});await actor('/management/finance?month=2026-10',403);

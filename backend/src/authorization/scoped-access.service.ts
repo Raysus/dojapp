@@ -10,6 +10,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { assertFunctionAccount } from '../school-functions/function-access';
 import { isDemoEmail } from '../demo/demo.catalog';
 
+export const pendingAccessGrantWhere =
+  (): Prisma.ScopedAccessGrantWhereInput => ({
+    approvalStatus: 'PENDING',
+    revokedAt: null,
+    OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+  });
+
 const reservedAccount = (email?: string) =>
   isDemoEmail(email) ||
   /^demo\.[a-z0-9._-]+@dojirapp\.cl$/i.test(email || '') ||
@@ -263,9 +270,12 @@ export class ScopedAccessService {
     });
     return schools.map((d) => ({ ...d, academicOnly: true }));
   }
-  async list(userId?: string) {
+  async list(userId?: string, pending = false) {
     return this.prisma.scopedAccessGrant.findMany({
-      where: userId ? { userId } : {},
+      where: {
+        ...(userId ? { userId } : {}),
+        ...(pending ? pendingAccessGrantWhere() : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 200,
       include: {

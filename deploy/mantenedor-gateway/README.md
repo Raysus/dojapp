@@ -101,12 +101,13 @@ informes. Las operaciones anteriores conservan sus rutas y validaciones.
 
 ### Evidencia del servidor
 
-Instalar `deploy/server/mantenedor-status.py` en
-`/usr/local/sbin/mantenedor-status.py`, propiedad de root, y ejecutarlo cada cinco
-minutos desde `/etc/cron.d/mantenedor-status`. Solo lee estado: programación
-existente, metadatos y checksum de copias cifradas, resultados estructurados del
-journal, versión, contenedores, disco y memoria. No modifica respaldos ni accede a
-la frase de cifrado, al token externo o a las variables de entorno.
+Instalar `deploy/server/mantenedor-status.py` y su módulo
+`deploy/server/dojirapp_backup_status.py` en `/usr/local/sbin/`, ambos propiedad
+de root. Ejecutar `mantenedor-status.py` cada cinco minutos desde
+`/etc/cron.d/mantenedor-status`. El recopilador lee los horarios de cron, los
+metadatos de las copias cifradas y los resultados persistentes de restauración,
+además de versión, contenedores, disco y memoria. La próxima ejecución se
+calcula para horarios diarios y mensuales simples.
 
 Escribe atómicamente `/opt/dozai/operations-status/status.json`, que el gateway
 monta solo lectura en `/run/operations`. No se publica como archivo estático;
