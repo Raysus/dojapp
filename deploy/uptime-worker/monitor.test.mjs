@@ -46,7 +46,7 @@ test('probes validate JSON shape and never retain network errors or bodies',asyn
  assert.equal(await probe({kind:'health',url:'https://qa.invalid'},async()=>{throw Error('private credential')}),'error de conexión')
 })
 test('a recent backup on a later KV page prevents a false alert',async()=>{
- const f=fixture();const calls=[];f.env.BACKUPS={list:async options=>{calls.push(options);return options.cursor?{keys:[{metadata:{uploadedAt:new Date(start-HOUR).toISOString()}}],list_complete:true}:{keys:[{metadata:{uploadedAt:'invalid'}}],list_complete:false,cursor:'second'}}}
+ const f=fixture();const calls=[];f.env.BACKUPS={list:async options=>{calls.push(options);return options.cursor?{keys:[{name:'dojirapp-2026-10-23.sql.gz.gpg'}],list_complete:true}:{keys:[{name:'dojirapp-invalid'}],list_complete:false,cursor:'second'}}}
  await checkBackups(f.env,f.options);assert.equal(calls.length,2);assert.equal(f.mails.length,0)
 })
 test('missing backups alert at most daily; failed delivery is retried',async()=>{
@@ -55,9 +55,16 @@ test('missing backups alert at most daily; failed delivery is retried',async()=>
  f.mailStatus(200);await checkBackups(f.env,f.options);await checkBackups(f.env,f.options);assert.equal(f.mails.length,2)
  f.advance(24*HOUR);await checkBackups(f.env,f.options);assert.equal(f.mails.length,3)
 })
-test('stale and future backup metadata do not mask a missed backup',async()=>{
- for(const uploadedAt of [new Date(start-31*HOUR).toISOString(),new Date(start+24*HOUR).toISOString()]){
-  const f=fixture();f.env.BACKUPS={list:async()=>({keys:[{metadata:{uploadedAt}}],list_complete:true})};await checkBackups(f.env,f.options);assert.equal(f.mails.length,1)
+test('recent uploads of stale, future or malformed snapshots do not mask a missed backup',async()=>{
+ for(const day of ['2026-10-22','2026-10-25','2026-09-31']){
+  const f=fixture();f.env.BACKUPS={list:async()=>({keys:[{name:`dojirapp-${day}.sql.gz.gpg`,metadata:{uploadedAt:new Date(start).toISOString()}}],list_complete:true})};await checkBackups(f.env,f.options);assert.equal(f.mails.length,1)
+ }
+})
+test('the morning grace period follows Chilean time in both UTC offsets',async()=>{
+ for(const [before, day] of [['2026-10-24T12:00:00Z','2026-10-23'],['2026-07-24T13:00:00Z','2026-07-23']]){
+  const f=fixture();f.advance(Date.parse(before)-start);f.env.BACKUPS={list:async()=>({keys:[{name:`dojirapp-${day}.sql.gz.gpg`}],list_complete:true})}
+  await checkBackups(f.env,f.options);assert.equal(f.mails.length,0)
+  f.advance(HOUR);await checkBackups(f.env,f.options);assert.equal(f.mails.length,1)
  }
 })
 test('invalid pagination fails without inventing a missing backup',async()=>{

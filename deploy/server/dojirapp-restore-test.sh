@@ -18,6 +18,7 @@ cleanup() { docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$work"; }
 trap cleanup EXIT
 
 fail() {
+  python3 /usr/local/sbin/dojirapp_backup_status.py sql-restore FAILED || true
   logger -t dojirapp-restore-test "FAILED: $1"
   notify "FALLÓ la prueba de restauración de Dojirapp ($stamp)" "La prueba mensual de restauración del respaldo falló.
 
@@ -72,6 +73,7 @@ for table in "${TABLES[@]}"; do
 done
 [ "$(restored User)" -gt 0 ] || fail "el respaldo restaurado no tiene usuarios"
 
+python3 /usr/local/sbin/dojirapp_backup_status.py sql-restore SUCCESS
 logger -t dojirapp-restore-test "OK: $latest restored"
 notify "Prueba de restauración de Dojirapp: OK ($stamp)" "El respaldo más reciente de la copia externa se descargó, descifró y cargó sin errores en una base de prueba.
 

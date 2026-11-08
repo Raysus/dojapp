@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from dojirapp_backup_status import HISTORY, read_events, record_result
+
 spec=importlib.util.spec_from_file_location('full_backup',Path(__file__).with_name('dojirapp-full-backup.py'))
 backup=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
@@ -60,13 +62,31 @@ class FullBackupTests(unittest.TestCase):
             meta=backup.upload(archive,'https://fixture.invalid',token);self.assertEqual(len(meta['parts']),3)
             dest=self.root/'download';dest.mkdir();result,_=backup.download_latest('https://fixture.invalid',token,dest)
             self.assertEqual(result.read_bytes(),archive.read_bytes())
+            stored['archive-dojirapp-20261027T120000Z-aabbccdd.manifest.json'] = b'{}'
+            manifest=archive.name.removesuffix('.tar.gz.gpg')+'.manifest.json'
+            restored,name=backup.download_latest('https://fixture.invalid',token,dest,manifest=manifest)
+            self.assertEqual(name,manifest)
+            self.assertEqual(restored.read_bytes(),archive.read_bytes())
             stored[meta['parts'][0]['name']]=b'tampered'
-            with self.assertRaises(backup.BackupError):backup.download_latest('https://fixture.invalid',token,dest)
+            with self.assertRaises(backup.BackupError):backup.download_latest('https://fixture.invalid',token,dest,manifest=manifest)
     def test_manifest_paths_are_confined_to_the_selected_archive(self):
         listing=[{'name':'archive-dojirapp-20261026T120000Z-aabbccdd.manifest.json'}]
         meta={'schema':1,'parts':[{'name':'../secrets'}]}
         def request(url,*args,**kwargs):return json.dumps(listing if url.endswith('/archives') else meta).encode()
         with patch.object(backup,'request',request):
             with self.assertRaises(backup.BackupError):backup.download_latest('https://fixture.invalid',self.root/'token',self.root)
+
+    def test_restore_evidence_is_durable_private_and_bounded(self):
+        directory=self.root/'status'
+        for _ in range(HISTORY+3):
+            record_result('sql-restore','SUCCESS',directory)
+        record_result('sql-restore','FAILED',directory)
+        record_result('full-restore','SUCCESS',directory)
+        events=read_events('sql-restore',directory)
+        self.assertEqual(len(events),HISTORY)
+        self.assertEqual(events[-1]['status'],'FAILED')
+        self.assertEqual(set(events[-1]),{'at','status'})
+        self.assertEqual(read_events('full-restore',directory)[-1]['status'],'SUCCESS')
+        self.assertEqual((directory/'sql-restore.json').stat().st_mode & 0o077,0)
 
 if __name__=='__main__':unittest.main()

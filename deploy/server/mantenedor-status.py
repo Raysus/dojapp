@@ -8,6 +8,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from dojirapp_backup_status import read_events
+
 ROOT = Path('/opt/dozai')
 OUT = ROOT / 'operations-status'
 
@@ -72,7 +74,9 @@ def main():
     version = release.read_text().strip()[:80] if release.is_file() else None
     data = {'schema': 1, 'available': True, 'generatedAt': now,
             'backup': {'scheduled': 'dojirapp-db-backup.sh' in schedule, 'files': backups, 'events': journal('dojirapp-db-backup'), 'scope': 'Base de datos de Dojirapp; copias locales cifradas y resultado de subida externa según el registro del proceso.'},
-            'restore': {'scheduled': 'dojirapp-restore-test.sh' in schedule, 'events': journal('dojirapp-restore-test')},
+            'restore': {'scheduled': 'dojirapp-restore-test.sh' in schedule, 'events': read_events('sql-restore') or journal('dojirapp-restore-test')},
+            'fullRecovery': {'scheduled': 'dojirapp-full-backup.py backup-and-restore' in schedule,
+                             'backup': read_events('full-backup'), 'restore': read_events('full-restore')},
             'infrastructure': {'diskUsedBytes': disk.used, 'diskTotalBytes': disk.total, 'memoryTotalBytes': memory.get('MemTotal'), 'memoryAvailableBytes': memory.get('MemAvailable'), 'containers': containers},
             'release': {'api': version, 'collectedAt': now}}
     OUT.mkdir(mode=0o755, parents=True, exist_ok=True)

@@ -106,31 +106,41 @@ export async function run(env, { clock = Date.now, request = fetch, pause = ms =
   await env.STATE.put(STATE_KEY, JSON.stringify({ down, fails, lastAlert, lastRunAt: now }))
 }
 
-const BACKUP_MAX_AGE_MS = 30 * 60 * 60 * 1000
 const BACKUP_ALERT_KEY = 'backupAlert'
+const backupCalendar = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+})
 
 /** Hourly: the server uploads one backup a day; warn once a day while none is recent. */
 export async function checkBackups(env, { clock = Date.now, request = fetch } = {}) {
   const now = clock()
   if (!env.BACKUPS || new Date(now).getUTCMinutes() >= 5) return
+  const { year, month, day, hour } = Object.fromEntries(backupCalendar.formatToParts(now).map(({ type, value }) => [type, value]))
+  const today = `${year}-${month}-${day}`
+  const yesterday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) - 1)).toISOString().slice(0, 10)
+  // Allow the previous day's 03:30 capture until 09:30 in Chile. The hourly
+  // check first enforces today's capture at 10:00 local time.
+  const required = Number(hour) < 10 ? yesterday : today
   let cursor, newest = null
   const seen = new Set()
   do {
     const page = await env.BACKUPS.list({ prefix: 'dojirapp-', ...(cursor ? { cursor } : {}) })
     for (const key of page.keys) {
-      const at = Date.parse(key.metadata?.uploadedAt)
-      if (Number.isFinite(at) && at <= now + 5 * 60 * 1000 && (newest === null || at > newest)) newest = at
+      const capture = /^dojirapp-(\d{4}-\d{2}-\d{2})\.sql\.gz\.gpg$/.exec(key.name)?.[1]
+      if (!capture || capture > today || (newest && capture <= newest)) continue
+      const at = Date.parse(capture)
+      if (Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === capture) newest = capture
     }
     if (page.list_complete !== false) break
     if (!page.cursor || seen.has(page.cursor)) throw new Error('Paginación de respaldos inválida')
     cursor = page.cursor
     seen.add(cursor)
   } while (cursor)
-  if (newest !== null && now - newest < BACKUP_MAX_AGE_MS) return
+  if (newest && newest >= required) return
 
   const lastAlert = await env.STATE.get(BACKUP_ALERT_KEY)
   if (lastAlert && now - Date.parse(lastAlert) < 24 * 60 * 60 * 1000) return
-  const since = newest ? `El último llegó el ${fmt(newest)}.` : 'No hay ninguno guardado.'
+  const since = newest ? `La última copia se capturó el ${newest}.` : 'No hay ninguno guardado.'
   await sendMail(
     env,
     'Respaldo de Dojirapp atrasado',
