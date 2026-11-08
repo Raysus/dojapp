@@ -6,9 +6,9 @@ const require = createRequire(new URL('../../frontend/package.json', import.meta
 const { JSDOM } = require('jsdom')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
-async function setup(t, overrides = {}) {
+async function setup(t, overrides = {}, path = '/app') {
   const html = await readFile(new URL('../mantenedor/index.html', import.meta.url), 'utf8')
-  const dom = new JSDOM(html, { url: 'https://mantenedor.dojirapp.cl/app', runScripts: 'outside-only', pretendToBeVisual: true })
+  const dom = new JSDOM(html, { url: 'https://mantenedor.dojirapp.cl' + path, runScripts: 'outside-only', pretendToBeVisual: true })
   t.after(() => dom.window.close())
   const w = dom.window
   w.HTMLElement.prototype.scrollIntoView = () => {}
@@ -49,7 +49,13 @@ async function setup(t, overrides = {}) {
   const workspace = (await readFile(new URL('../mantenedor/workspace.js', import.meta.url), 'utf8')).replace('export function createWorkspace', 'function createWorkspace')
   await w.eval(`(async()=>{ ${bootstrap}\nconst createWorkspace=(()=>{${workspace};return createWorkspace})();\n${source}\n})()`)
   const clickTab = async label => {
-    [...w.document.querySelectorAll('#nav button')].find(button => button.textContent === label).click()
+    const navLabel = ['Auditoría de la aplicación', 'Historial'].includes(label) ? 'Auditoría' : label
+    const button = label === 'Todas las funciones' ? w.document.querySelector('#module-launcher') : [...w.document.querySelectorAll('#nav button')].find(button => button.textContent === navLabel)
+    const area = button.closest('details')
+    if (area && !area.open) area.querySelector('summary').click()
+    button.click()
+    await tick(); await tick()
+    if (label === 'Historial') w.document.querySelector('.section-tabs a[href$="tab=historial"]').click()
     await tick(); await tick()
   }
   return { w, ops, clickTab, doc: w.document }
@@ -57,6 +63,8 @@ async function setup(t, overrides = {}) {
 
 test('all operations center sections render and navigation preserves the URL', async t => {
   const f = await setup(t)
+  assert.deepEqual([...f.doc.querySelectorAll('#nav > .nav-area > summary')].map(item => item.textContent), ['Operación', 'Personas y sedes', 'Acceso y auditoría', 'Finanzas', 'Sitios y contenidos'])
+  assert.equal(f.doc.querySelectorAll('#nav details[open]').length, 0)
   for (const label of ['Inicio', 'Afiliaciones OIKKA', 'Todas las funciones', 'Permisos y alcances', 'Auditoría de la aplicación', 'Atención', 'Monitoreo', 'Errores', 'Respaldos', 'Usuarios', 'Perfiles', 'Sedes', 'Estilos y grados', 'Planes', 'Pagos y comisiones', 'Privacidad', 'Historial', 'Sitios', 'Calidad de datos', 'Seguridad', 'Integraciones', 'Versiones', 'Informes', 'Contenidos']) {
     await f.clickTab(label)
     assert.equal(f.doc.querySelector('#section-title').textContent, label)
@@ -64,6 +72,82 @@ test('all operations center sections render and navigation preserves the URL', a
     assert.equal(f.doc.querySelector('.error-state'), null, label)
     assert.ok(f.w.location.search.includes('tab='))
   }
+})
+
+test('old history links open the correct audit source and its navigation area', async t => {
+  const f = await setup(t, {}, '/app?tab=historial')
+  await tick()
+  assert.equal(f.doc.querySelector('#nav details[open] summary').textContent, 'Acceso y auditoría')
+  assert.equal(f.doc.querySelector('.section-tabs a[aria-current]').textContent, 'Mantenedor y portales')
+  f.doc.querySelector('.section-tabs a[href$="tab=auditoria"]').click()
+  await tick()
+  assert.equal(f.w.location.search, '?tab=auditoria')
+  assert.equal(f.doc.querySelector('.section-tabs a[aria-current]').textContent, 'Dojirapp y permisos')
+})
+
+test('home puts urgent items before totals and opens the exact filtered workflows', async t => {
+  const now = new Date().toISOString(), nextAt = new Date(Date.now() + 86400000).toISOString(), ticketCalls = [], grantCalls = []
+  const events = [{ status: 'SUCCESS', at: now }]
+  const service = { id: 'api', name: 'API de Dojirapp', state: 'DOWN', recent: [] }
+  const f = await setup(t, {
+    registrySummary: async () => ({ users: 2, dojos: 1, pendingApprovals: 1, unresolvedErrors: 1 }),
+    operationSummary: async () => ({ tickets: { open: 2, overdue: 1 }, monitor: { services: [service] } }),
+    monitor: async () => ({ generatedAt: now, services: [service, { id: 'web', name: 'Sitio web', state: 'UP', recent: [] }] }),
+    telemetry: async () => ({ available: true, generatedAt: now, backup: { scheduled: true, files: [{ at: now }], events }, restore: { scheduled: true, events }, fullRecovery: { scheduled: true, nextAt, backup: events, restore: [...events, { status: 'FAILED', at: now }] } }),
+    tickets: async params => { ticketCalls.push(params); return { items: [], total: 0, pageSize: 30 } },
+    accessGrants: async options => { grantCalls.push(options); return [] },
+  })
+  await tick()
+  const alerts = () => [...f.doc.querySelectorAll('.attention-item')]
+  assert.equal(f.doc.querySelector('#view').children[1].className, 'dashboard-columns')
+  assert.match(alerts()[0].textContent, /Urgente.*API de Dojirapp/)
+  assert.match(alerts()[1].textContent, /Urgente.*Ensayo completo/)
+  const filter = f.doc.querySelector('[name="attentionPriority"]')
+  filter.value = '0'; filter.dispatchEvent(new f.w.Event('change'))
+  assert.equal(alerts().length, 2)
+  alerts()[0].click(); await tick()
+  assert.equal(f.doc.querySelector('[name="service"]').value, 'api')
+  assert.doesNotMatch(f.doc.querySelector('.monitor-grid').textContent, /Sitio web/)
+  await f.clickTab('Inicio')
+  alerts()[1].click(); await tick()
+  assert.equal(f.doc.querySelector('[name="backupType"]').value, 'completo')
+  assert.equal(f.doc.querySelectorAll('.recovery-grid > .panel').length, 1)
+  assert.match(f.doc.querySelector('.recovery-grid').textContent, /Ensayo completo.*Falló.*Último éxito.*Próxima ejecución/)
+  assert.doesNotMatch(f.doc.querySelector('.recovery-grid').textContent, /Sin fecha confirmada/)
+  await f.clickTab('Inicio')
+  alerts().find(item => item.textContent.includes('1 registro de atención vencido')).click(); await tick()
+  assert.equal(ticketCalls.at(-1).overdue, '1')
+  await f.clickTab('Inicio')
+  alerts().find(item => item.textContent.includes('1 solicitud pendiente de decisión')).click(); await tick()
+  assert.equal(grantCalls.at(-1).pending, true)
+  assert.match(f.doc.querySelector('#view').firstElementChild.textContent, /Asignaciones, aprobaciones y revocaciones/)
+})
+
+test('backup view handles legacy telemetry without certifying the complete copy', async t => {
+  const now = new Date().toISOString(), events = [{ at: now, status: 'SUCCESS' }]
+  const f = await setup(t, { telemetry: async () => ({ available: true, generatedAt: now, backup: { files: [], events }, restore: { events } }) }, '/app?tab=respaldos')
+  await tick()
+  const [sql, full] = f.doc.querySelectorAll('.recovery-grid > .panel')
+  assert.match(sql.textContent, /SQL diario.*Correcto/)
+  assert.match(full.textContent, /Copia completa.*Sin evidencia/)
+  assert.equal(full.querySelector('.state-SUCCESS'), null)
+})
+
+test('global search finds screens, schools and accounts and opens a matching record', async t => {
+  const f = await setup(t, {
+    users: async () => [{ id: 'admin', name: 'Acceso Sedes', email: 'admin@test.cl', role: 'ADMIN' }],
+    dojos: async () => [{ id: 'dojo', name: 'Sedes Norte', slug: 'sedes-norte' }],
+  })
+  const form = f.doc.querySelector('#global-search')
+  form.elements.q.value = 'Sedes'
+  form.dispatchEvent(new f.w.Event('submit', { cancelable: true })); await tick()
+  assert.equal(f.w.location.search, '?tab=buscar')
+  const [screens, schools, accounts] = f.doc.querySelectorAll('#view > .panel')
+  assert.match(screens.textContent, /Sedes/)
+  assert.match(schools.textContent, /Sedes Norte/)
+  assert.match(accounts.textContent, /Acceso Sedes/)
+  schools.querySelector('button').click(); await tick()
+  assert.match(f.doc.querySelector('dialog[open]').textContent, /Ficha de sede.*Sedes Norte/)
 })
 
 test('search empty state, Guardian role and usable initial grade', async t => {

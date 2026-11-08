@@ -43,7 +43,7 @@ export const ops = {
   acknowledgeAccessAlert: id => api(`/admin/access/alerts/${id}/acknowledge`, {method:'POST',body:'{}'}),
   accessExamCalls: id => api(`/admin/access/exam-calls/${id}`),
   accessCatalog: () => api('/admin/access/catalog'),
-  accessGrants: () => api('/admin/access/grants'),
+  accessGrants: ({ pending = false } = {}) => api('/admin/access/grants' + (pending ? '?pending=1' : '')),
   createAccessGrant: body => api('/admin/access/grants', { method: 'POST', body: JSON.stringify(body) }),
   revokeAccessGrant: id => api(`/admin/access/grants/${id}/revoke`, { method: 'PATCH', body: '{}' }),
   accessCheck: (userId, dojoId) => api(`/admin/access/check/${userId}/${dojoId}`),

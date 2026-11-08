@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { DojoRole, UserRole, Prisma } from '@prisma/client';
 import { RegistryUsersQueryDto } from './dto/admin.dto';
 import { APP_PROFILES, CONTENT_TYPES, DOJO_PROFILES } from './ops.catalog';
+import { pendingAccessGrantWhere } from '../authorization/scoped-access.service';
 
 // Keep public demonstration accounts out of operational totals and search.
 const operationalUsers: Prisma.UserWhereInput = {
@@ -123,6 +124,7 @@ export class AdminService {
       dojos,
       unresolvedErrors,
       privacy,
+      pendingApprovals,
     ] = await this.prisma.$transaction([
       this.prisma.user.count({ where: operationalUsers }),
       this.prisma.user.count({
@@ -153,6 +155,9 @@ export class AdminService {
       }),
       this.prisma.appError.count({ where: { resolvedAt: null } }),
       this.prisma.privacyRequest.count({ where: { status: 'OPEN' } }),
+      this.prisma.scopedAccessGrant.count({
+        where: pendingAccessGrantWhere(),
+      }),
     ]);
     return {
       users,
@@ -160,6 +165,7 @@ export class AdminService {
       adminsWithoutMfa,
       unresolvedErrors,
       privacy,
+      pendingApprovals,
       dojos: dojos.length,
       schools: dojos.map((d) => ({
         id: d.id,

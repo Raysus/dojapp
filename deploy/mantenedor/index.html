@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow" />
   <title>Mantenedor · Centro de operación</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg" />
-  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
 </head>
 <body class="ops-page">
   <a class="skip-link" href="#main-content">Ir al contenido</a>
@@ -21,16 +21,16 @@
       <header class="workspace-topbar">
         <button id="module-launcher" type="button" class="btn ghost">Todas las funciones</button>
         <button id="menu-toggle" type="button" class="btn ghost menu-toggle" aria-controls="sidebar" aria-expanded="false">Menú</button>
-        <form id="global-search" class="global-search" role="search"><label class="sr-only" for="global-query">Buscar cuentas</label><input id="global-query" type="search" name="q" placeholder="Buscar cuentas por nombre o correo" maxlength="120" /><button class="btn ghost" type="submit">Buscar</button></form>
+        <form id="global-search" class="global-search" role="search"><label class="sr-only" for="global-query">Buscar cuentas, sedes o pantallas</label><input id="global-query" type="search" name="q" placeholder="Buscar cuentas, sedes o pantallas" maxlength="120" required /><button class="btn ghost" type="submit">Buscar</button></form>
         <div class="session-actions"><p id="session" class="session"></p><button class="btn ghost" id="logout" type="button" hidden>Salir</button></div>
       </header>
       <main id="main-content" tabindex="-1">
-        <header class="section-heading"><p class="kicker">Centro de operación</p><h1 id="section-title"></h1><p id="section-description" class="muted"></p></header>
+        <header class="section-heading"><p class="kicker">Centro de operación</p><h1 id="section-title" tabindex="-1"></h1><p id="section-description" class="muted"></p></header>
         <p id="flash" class="flash" role="status" aria-live="polite" hidden></p>
         <div id="view"></div>
       </main>
     </div>
   </div>
-  <script type="module" src="./ops.js?v=11"></script>
+  <script type="module" src="./ops.js?v=12"></script>
 </body>
 </html>

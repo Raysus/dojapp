@@ -5,13 +5,21 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dojirapp_backup_status import read_events
 
 ROOT = Path('/opt/dozai')
 OUT = ROOT / 'operations-status'
+BACKUP_JOBS = {
+    ('dojirapp-db-backup.sh',): 'backup',
+    ('dojirapp-db-backup.sh', 'daily'): 'backup',
+    ('dojirapp-restore-test.sh',): 'restore',
+    ('dojirapp-full-backup.py', 'backup-and-restore'): 'fullRecovery',
+}
 
 def command(args):
     try:
@@ -34,16 +42,72 @@ def journal(tag):
             continue
     return events[-15:]
 
+def next_run(fields, now, timezone):
+    minute, hour, day, month, weekday = fields
+    if month != '*' or weekday != '*' or not minute.isdecimal() or not hour.isdecimal() or max(len(minute), len(hour), len(day)) > 2:
+        return None
+    if day != '*' and (not day.isdecimal() or not 1 <= int(day) <= 31):
+        return None
+    if not 0 <= int(minute) < 60 or not 0 <= int(hour) < 24:
+        return None
+    try:
+        zone = ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+    today = now.astimezone(zone).date()
+    for offset in range(63):
+        candidate = today + datetime.timedelta(days=offset)
+        if day != '*' and candidate.day != int(day):
+            continue
+        wall_time = datetime.datetime.combine(candidate, datetime.time(int(hour), int(minute)), zone)
+        utc = wall_time.astimezone(datetime.timezone.utc)
+        if utc > now:
+            return utc.isoformat()
+    return None
+
+
+def backup_schedule(sources, now):
+    jobs = {name: {'scheduled': False, 'nextAt': None} for name in BACKUP_JOBS.values()}
+    for source, system_cron in sources:
+        timezone = 'America/Santiago'
+        for raw in source.splitlines():
+            line = raw.strip()
+            if not line or line.startswith('#'):
+                continue
+            name, _, value = line.partition('=')
+            if name.strip() == 'CRON_TZ':
+                timezone = value.strip().strip("\"'")
+                continue
+            schedule_fields = 1 if line.startswith('@') else 5
+            command_index = schedule_fields + int(system_cron)
+            fields = line.split(maxsplit=command_index)
+            if len(fields) != command_index + 1:
+                continue
+            try:
+                args = shlex.split(fields[-1], comments=True)
+            except ValueError:
+                continue
+            name = BACKUP_JOBS.get((Path(args[0]).name, *args[1:])) if args else None
+            if not name:
+                continue
+            job = jobs[name]
+            job['scheduled'] = True
+            at = next_run(fields[:5], now, timezone) if schedule_fields == 5 else None
+            if at and (job['nextAt'] is None or at < job['nextAt']):
+                job['nextAt'] = at
+    return jobs
+
+
 def main():
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    schedule = command(['crontab', '-l'])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    sources = [(command(['crontab', '-l']), False)]
     for file in Path('/etc/cron.d').glob('*'):
         if file.is_file():
             try:
-                schedule += '\n' + file.read_text()
+                sources.append((file.read_text(), True))
             except (OSError, UnicodeError):
                 pass
-    schedule = '\n'.join(line for line in schedule.splitlines() if not line.lstrip().startswith('#'))
+    schedule = backup_schedule(sources, now)
     backups = []
     for file in sorted(Path('/root/backups').glob('dojirapp-*.sql.gz.gpg'), key=lambda p: p.stat().st_mtime, reverse=True)[:10]:
         stat = file.stat()
@@ -72,13 +136,13 @@ def main():
         pass
     release = ROOT / 'dojirapp/backend/RELEASE'
     version = release.read_text().strip()[:80] if release.is_file() else None
-    data = {'schema': 1, 'available': True, 'generatedAt': now,
-            'backup': {'scheduled': 'dojirapp-db-backup.sh' in schedule, 'files': backups, 'events': journal('dojirapp-db-backup'), 'scope': 'Base de datos de Dojirapp; copias locales cifradas y resultado de subida externa según el registro del proceso.'},
-            'restore': {'scheduled': 'dojirapp-restore-test.sh' in schedule, 'events': read_events('sql-restore') or journal('dojirapp-restore-test')},
-            'fullRecovery': {'scheduled': 'dojirapp-full-backup.py backup-and-restore' in schedule,
+    data = {'schema': 1, 'available': True, 'generatedAt': now.isoformat(),
+            'backup': {**schedule['backup'], 'files': backups, 'events': journal('dojirapp-db-backup'), 'scope': 'Base de datos de Dojirapp; copias locales cifradas y resultado de subida externa según el registro del proceso.'},
+            'restore': {**schedule['restore'], 'events': read_events('sql-restore') or journal('dojirapp-restore-test')},
+            'fullRecovery': {**schedule['fullRecovery'],
                              'backup': read_events('full-backup'), 'restore': read_events('full-restore')},
             'infrastructure': {'diskUsedBytes': disk.used, 'diskTotalBytes': disk.total, 'memoryTotalBytes': memory.get('MemTotal'), 'memoryAvailableBytes': memory.get('MemAvailable'), 'containers': containers},
-            'release': {'api': version, 'collectedAt': now}}
+            'release': {'api': version, 'collectedAt': now.isoformat()}}
     OUT.mkdir(mode=0o755, parents=True, exist_ok=True)
     os.chmod(OUT, 0o755)
     temporary = OUT / 'status.next.json'

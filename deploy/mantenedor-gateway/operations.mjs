@@ -87,12 +87,16 @@ export class OperationsStore {
     this.db.prepare('UPDATE oikka_affiliations SET status=?,assignedTo=?,forwardedAt=?,updatedAt=? WHERE id=?').run(status, assignedTo, forwardedAt, at, id)
     return this.oikkaAffiliation(id)
   }
-  tickets({ status, kind, q = '', page = '1' } = {}) {
+  tickets({ status, kind, overdue, q = '', page = '1' } = {}) {
     if (!/^\d+$/.test(String(page)) || Number(page) < 1 || Number(page) > 100000) throw invalid('Página inválida')
     if (String(q).length > 120) throw invalid('Búsqueda demasiado larga')
     const clauses = [], args = []
     if (status) { clauses.push('status=?'); args.push(enumValue(status, statuses)) }
     if (kind) { clauses.push('kind=?'); args.push(enumValue(kind, ['INCIDENT', 'SUPPORT', 'PRIVACY', 'TASK'])) }
+    if (overdue === '1') {
+      clauses.push("status!='RESOLVED' AND dueAt<?")
+      args.push(new Date(this.clock()).toISOString())
+    }
     if (q) { clauses.push('(title LIKE ? OR owner LIKE ? OR reference LIKE ?)'); const query = '%' + String(q).replace(/[\\%_]/g, '\\$&') + '%'; args.push(query, query, query); clauses[clauses.length - 1] = "(title LIKE ? ESCAPE '\\' OR owner LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\')" }
     const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : ''
     const total = this.db.prepare(`SELECT count(*) total FROM tickets ${where}`).get(...args).total

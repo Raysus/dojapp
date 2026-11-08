@@ -1,4 +1,5 @@
 import importlib.util
+import datetime as dt
 import json
 from pathlib import Path
 import shutil
@@ -12,6 +13,9 @@ from dojirapp_backup_status import HISTORY, read_events, record_result
 spec=importlib.util.spec_from_file_location('full_backup',Path(__file__).with_name('dojirapp-full-backup.py'))
 backup=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
+status_spec=importlib.util.spec_from_file_location('maintainer_status',Path(__file__).with_name('mantenedor-status.py'))
+status=importlib.util.module_from_spec(status_spec)
+status_spec.loader.exec_module(status)
 
 class FullBackupTests(unittest.TestCase):
     def setUp(self):
@@ -88,5 +92,17 @@ class FullBackupTests(unittest.TestCase):
         self.assertEqual(set(events[-1]),{'at','status'})
         self.assertEqual(read_events('full-restore',directory)[-1]['status'],'SUCCESS')
         self.assertEqual((directory/'sql-restore.json').stat().st_mode & 0o077,0)
+
+    def test_maintainer_schedule_reads_daily_and_monthly_jobs_in_chile(self):
+        now=dt.datetime(2026,11,8,19,tzinfo=dt.timezone.utc)
+        jobs=status.backup_schedule([
+            ('30 3 * * * /usr/local/sbin/dojirapp-db-backup.sh\n30 4 1 * * /usr/local/sbin/dojirapp-restore-test.sh', False),
+            ('CRON_TZ=America/Santiago\n23 * * * * root /usr/local/sbin/dojirapp-db-backup.sh --retry\n15 5 2 * * root /usr/local/sbin/dojirapp-full-backup.py backup-and-restore', True),
+        ],now)
+        self.assertEqual(jobs['backup'],{'scheduled':True,'nextAt':'2026-11-09T06:30:00+00:00'})
+        self.assertEqual(jobs['restore']['nextAt'],'2026-12-01T07:30:00+00:00')
+        self.assertEqual(jobs['fullRecovery']['nextAt'],'2026-12-02T08:15:00+00:00')
+        legacy=status.backup_schedule([('@daily /usr/local/sbin/dojirapp-db-backup.sh', False)],now)
+        self.assertEqual(legacy['backup'],{'scheduled':True,'nextAt':None})
 
 if __name__=='__main__':unittest.main()

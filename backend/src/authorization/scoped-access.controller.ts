@@ -71,8 +71,11 @@ export class ScopedAccessAdminController {
   @Get('catalog') catalog() {
     return this.access.catalog();
   }
-  @Get('grants') list(@Query('userId') userId?: string) {
-    return this.access.list(userId);
+  @Get('grants') list(
+    @Query('userId') userId?: string,
+    @Query('pending') pending?: string,
+  ) {
+    return this.access.list(userId, pending === '1');
   }
   @Post('grants') create(
     @Req() req: AuthenticatedRequest,
