@@ -356,7 +356,7 @@ jobs:
           mkdir -p frontend/public/descargas
           cp mobile-artifact/dojirapp.apk frontend/public/descargas/dojirapp.apk
           cp mobile-artifact/mobile-version.json frontend/mobile-version.json
-      - uses: webfactory/ssh-agent@v0.9.1
+      - uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Trust VPS host key
