@@ -123,6 +123,23 @@ test('home puts urgent items before totals and opens the exact filtered workflow
   assert.match(f.doc.querySelector('#view').firstElementChild.textContent, /Asignaciones, aprobaciones y revocaciones/)
 })
 
+test('public probes without an HTTP response appear as a diagnostic in Inicio and Monitoreo', async t => {
+  const now = new Date().toISOString()
+  const service = { id: 'public-dojirapp', name: 'Dojirapp · sitio público', public: true, state: 'UNVERIFIED', noResponse: 3, recent: [{ at: now, ok: 0, status: 0, ms: 25 }] }
+  const f = await setup(t, {
+    operationSummary: async () => ({ tickets: {}, monitor: { services: [service] } }),
+    monitor: async () => ({ generatedAt: now, services: [service] }),
+  })
+  await tick()
+  const alert = [...f.doc.querySelectorAll('.attention-item')].find(item => item.textContent.includes(service.name))
+  assert.match(alert.textContent, /Para revisar.*Sondeo sin respuesta desde el VPS/)
+  assert.doesNotMatch(f.doc.querySelector('#view').textContent, /Caída confirmada/)
+  alert.click(); await tick()
+  const grid = f.doc.querySelector('.monitor-grid')
+  assert.match(grid.textContent, /Sin muestras concluyentes.*Sondeos sin respuesta HTTP/)
+  assert.match(grid.querySelector('.check-unverified').title, /Sin respuesta HTTP/)
+})
+
 test('backup view handles legacy telemetry without certifying the complete copy', async t => {
   const now = new Date().toISOString(), events = [{ at: now, status: 'SUCCESS' }]
   const f = await setup(t, { telemetry: async () => ({ available: true, generatedAt: now, backup: { files: [], events }, restore: { events } }) }, '/app?tab=respaldos')

@@ -1,6 +1,6 @@
 import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=12'
 import { mountSites } from './sites.js?v=9'
-import { createWorkspace } from './workspace.js?v=12'
+import { createWorkspace } from './workspace.js?v=13'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', group: 'Inicio' },
