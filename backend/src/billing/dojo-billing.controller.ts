@@ -45,6 +45,7 @@ export class DojoBillingController {
       req.user.sub,
       dto.planSlug,
       dto.payerEmail,
+      dto.expectedPriceCents,
     );
   }
 

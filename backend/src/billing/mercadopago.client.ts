@@ -7,6 +7,8 @@ import {
 
 const API_URL = 'https://api.mercadopago.com';
 
+export class MercadoPagoRejectedRequest extends BadGatewayException {}
+
 export type MpPreapproval = {
   id: string;
   status: string;
@@ -14,7 +16,10 @@ export type MpPreapproval = {
   payer_email?: string | null;
   init_point?: string;
   next_payment_date?: string | null;
-  auto_recurring?: { transaction_amount?: number; currency_id?: string };
+  auto_recurring?: {
+    transaction_amount?: number | string;
+    currency_id?: string;
+  };
 };
 
 export type MpAuthorizedPayment = {
@@ -320,7 +325,10 @@ export class MercadoPagoClient {
       this.logger.warn(
         `Mercado Pago ${method} ${path.split('?')[0]} -> ${res.status} ${reason.slice(0, 200)}`,
       );
-      throw new BadGatewayException(
+      const Rejection = [400, 401, 403, 404, 422].includes(res.status)
+        ? MercadoPagoRejectedRequest
+        : BadGatewayException;
+      throw new Rejection(
         'Mercado Pago rechazó la solicitud. Intenta de nuevo en unos minutos.',
       );
     }

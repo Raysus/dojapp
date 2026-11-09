@@ -19,6 +19,12 @@ import {
   type PlanCapability,
 } from './plans.catalog';
 import { isMercadoPagoEnabled } from './mercadopago.client';
+import {
+  MARKETPLACE_FEE_SETTING_ID,
+  readMarketplaceFeePercent,
+} from '../fee-payments/fee-payment-settings';
+
+const EDITABLE_PRICE_SLUGS = new Set(['escuela', 'honbu']);
 
 export type BillingUsage = {
   dojoId: string;
@@ -26,6 +32,7 @@ export type BillingUsage = {
   planSlug: string;
   planName: string;
   priceCents: number;
+  agreedAmountCents: number | null;
   currency: string;
   requiresQuote: boolean;
   used: number;
@@ -68,6 +75,43 @@ export class BillingService {
     }));
   }
 
+  async listAdminPlans() {
+    const plans = await this.listPublicPlans();
+    return plans.map((plan) => ({
+      ...plan,
+      priceEditable: EDITABLE_PRICE_SLUGS.has(plan.slug),
+    }));
+  }
+
+  async updatePlanPrice(slug: string, priceCents: number) {
+    if (!EDITABLE_PRICE_SLUGS.has(slug)) {
+      throw new BadRequestException(
+        'Este plan no tiene un precio mensual editable',
+      );
+    }
+    const updated = await this.prisma.billingPlan.updateMany({
+      where: { slug, active: true, requiresQuote: false },
+      data: { priceCents },
+    });
+    if (updated.count !== 1) {
+      throw new NotFoundException('Plan no disponible');
+    }
+    return { slug, priceCents };
+  }
+
+  async getMarketplaceFee() {
+    return { feePercent: await readMarketplaceFeePercent(this.prisma) };
+  }
+
+  async updateMarketplaceFee(feeBasisPoints: number) {
+    const setting = await this.prisma.marketplaceFeeSetting.upsert({
+      where: { id: MARKETPLACE_FEE_SETTING_ID },
+      create: { id: MARKETPLACE_FEE_SETTING_ID, feeBasisPoints },
+      update: { feeBasisPoints },
+    });
+    return { feePercent: setting.feeBasisPoints / 100 };
+  }
+
   async ensureDefaultSubscription(
     dojoId: string,
     db: Prisma.TransactionClient = this.prisma,
@@ -94,6 +138,7 @@ export class BillingService {
           provider: PaymentProvider.NONE,
           externalId: null,
           payerEmail: null,
+          agreedAmountCents: null,
           nextChargeAt: null,
           endsAt: null,
         },
@@ -132,6 +177,7 @@ export class BillingService {
       planSlug: subscription.plan.slug,
       planName: subscription.plan.name,
       priceCents: subscription.plan.priceCents,
+      agreedAmountCents: subscription.agreedAmountCents ?? null,
       currency: subscription.plan.currency,
       requiresQuote: subscription.plan.requiresQuote,
       used,

@@ -16,7 +16,7 @@ import { AuditService } from '../audit/audit.service';
 import { createOAuthState, readOAuthState } from './oauth-state';
 import {
   appUrl,
-  marketplaceFeePercent,
+  readMarketplaceFeePercent,
   oauthRedirectUri,
   MFA_REQUIRED_FOR_PAYMENTS,
 } from './fee-payment-settings';
@@ -34,13 +34,16 @@ export class FeePaymentAccounts {
     private readonly cancelMandates: (dojoId: string) => Promise<void>,
   ) {}
   async account(dojoId: string) {
-    const account = await this.prisma.dojoPaymentAccount.findUnique({
-      where: { dojoId },
-      select: { nickname: true, createdAt: true },
-    });
+    const [account, feePercent] = await Promise.all([
+      this.prisma.dojoPaymentAccount.findUnique({
+        where: { dojoId },
+        select: { nickname: true, createdAt: true },
+      }),
+      readMarketplaceFeePercent(this.prisma),
+    ]);
     return {
       enabled: isMarketplaceEnabled(),
-      feePercent: marketplaceFeePercent(),
+      feePercent,
       account: account
         ? { nickname: account.nickname, connectedAt: account.createdAt }
         : null,

@@ -5,6 +5,7 @@ import { APP_NAME, APP_TAGLINE, formatPlanPrice, formatSeatCap, planCta, planHre
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { listPublicPlans, type PublicBillingPlan } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
+import PublicPaymentFee from '../components/PublicPaymentFee'
 import { DemoButton } from '../components/DemoAccess'
 import { LEGAL } from '../legal/constants'
 import { IconCheck, IconDojo, IconUser } from '../components/icons'
@@ -21,7 +22,7 @@ const QUESTIONS = [
   { q: '¿Sirve para mi arte marcial?', a: 'Puedes organizar los grados como los usa tu escuela, con cintas o niveles. Comparte el material que corresponde a cada alumno.' },
   { q: '¿Los niños necesitan celular o correo propio?', a: 'No. Su apoderado puede usar su propia cuenta para ver la información de uno o varios hijos, gestionar sus pagos y responder las autorizaciones.' },
   { q: 'Soy apoderado, ¿cómo inscribo a mi hijo?', a: 'Solicita a la escuela su enlace o código QR de inscripción. Completa los datos y las autorizaciones y confirma tu correo. Desde ese enlace podrás adjuntar los documentos solicitados y reservar una clase de prueba si la escuela habilita horarios. El profesor revisa la solicitud y confirma la matrícula.' },
-  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede distribuir una transferencia entre hermanos, registrar abonos y aplicar descuentos. Los apoderados responsables pueden seleccionar cobros de sus hijos y pagarlos juntos. Al pagar en línea, Mercado Pago descuenta su propia comisión y Dojirapp el 1% del pago. Por ejemplo, de $30.000, la comisión de Dojirapp es $300; además se descuenta la de Mercado Pago, que depende de las condiciones de la cuenta. El profesor puede revisar el monto bruto, las comisiones y el neto informado en Mensualidades. Los valores sin detalle del proveedor se muestran sin confirmar. Los pagos por internet requieren conexión.' },
+  { id: 'cobros', q: '¿Cómo recibe los pagos la escuela?', a: 'El profesor puede conectar su cuenta de Mercado Pago. También puede distribuir una transferencia entre hermanos, registrar abonos y aplicar descuentos. Los apoderados responsables pueden seleccionar cobros de sus hijos y pagarlos juntos. El profesor puede revisar el monto bruto, las comisiones y el neto informado en Mensualidades. Los pagos por internet requieren conexión.' },
   { id: 'datos', q: '¿Qué autorizaciones se piden?', a: 'Hay dos obligatorias: aceptar las condiciones para participar en la escuela y conocer los riesgos de lesiones de la práctica. Sin ambas, el alumno no puede participar. El permiso para fotografías y uso de imagen es opcional y puede cambiarse en cualquier momento.' },
 ]
 const PLAN_COPY: Record<string, string> = {
@@ -58,7 +59,7 @@ const FALLBACK_PLANS: PublicBillingPlan[] = [
     name: 'Honbu',
     description: 'Para escuelas grandes, con seguimiento de alumnos preparados para rendir examen.',
     maxActiveStudents: 100,
-    priceCents: 41_900,
+    priceCents: 32_900,
     currency: 'CLP',
     requiresQuote: false,
     highlighted: false,
@@ -215,7 +216,7 @@ export default function LandingPage() {
         <section className="landingSection landingSection--soft" id="planes" aria-labelledby="plans-title">
           <div className="landingInner">
             <h2 id="plans-title">Empieza con el espacio que necesitas</h2>
-            <p className="landingIntro">Elige según el tamaño de tu escuela. Consulta el detalle si necesitas comparar las herramientas.</p>
+            <p className="landingIntro">Importa alumnos e historial desde Excel, registra asistencia aunque se corte la señal y permite que cada apoderado pague los cobros de sus hijos en una sola operación.</p>
             <div className="landingPlanFinder">
               <div><label htmlFor="landing-students">¿Cuántos alumnos tiene tu escuela?</label><div className="landingPlanFinder-input"><input id="landing-students" type="range" min={5} max={150} step={5} value={students} onChange={e=>setStudents(Number(e.target.value))}/><output htmlFor="landing-students">{students}</output></div></div>
               <p role="status">{suggested ? <>Por cupo, puedes empezar con <strong>{suggested.name}</strong>.</> : <>Conversemos sobre un plan <strong>Red</strong> para tu escuela.</>}<span>Compara las herramientas antes de elegir.</span></p>
@@ -236,7 +237,18 @@ export default function LandingPage() {
         <section className="landingSection" id="faq" aria-labelledby="questions-title">
           <div className="landingInner landingReading">
             <h2 id="questions-title">¿Tienes dudas?</h2>
-            <div className="landingDetails">{QUESTIONS.map(item => <details key={item.q} id={item.id} name="landing-faq"><summary>{item.q}</summary><div className="landingDetail-body"><p>{item.a}</p>{item.id === 'datos' ? <Link className="landingTextLink" to="/autorizaciones">Leer las autorizaciones completas</Link> : null}</div></details>)}</div>
+            <div className="landingDetails">
+              {QUESTIONS.map(item => (
+                <details key={item.q} id={item.id} name="landing-faq">
+                  <summary>{item.q}</summary>
+                  <div className="landingDetail-body">
+                    <p>{item.a}</p>
+                    {item.id === 'cobros' && <PublicPaymentFee />}
+                    {item.id === 'datos' && <Link className="landingTextLink" to="/autorizaciones">Leer las autorizaciones completas</Link>}
+                  </div>
+                </details>
+              ))}
+            </div>
             <p className="landingSmall landingHelp">¿Necesitas más información? <Link to="/soporte">Contáctanos</Link>.</p>
           </div>
         </section>

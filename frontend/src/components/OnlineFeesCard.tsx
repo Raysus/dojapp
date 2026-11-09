@@ -77,6 +77,7 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
       </header>
       {returned ? <div className={`alert ${returned.tone}`}>{returned.text}</div> : null}
       {error ? <div className="alert error">{error}</div> : null}
+      <p className="muted">Mercado Pago aplica su propia tarifa. La comisión de Dojirapp para nuevos cobros en línea es de {percent} %. Puedes mantener los cobros por transferencia sin vincular una cuenta.</p>
       {state.account ? (
         <>
           <p>
@@ -109,12 +110,11 @@ export default function OnlineFeesCard({ dojoId }: { dojoId: string }) {
           </button>
         </>
       )}
-      <p className="muted">Mercado Pago descuenta su comisión y Dojirapp el {percent}% de cada pago. Puedes mantener los cobros por transferencia sin vincular una cuenta.</p>
       <details className="paymentHelp">
         <summary>Comisiones y confirmación de pagos</summary>
         <div className="stack">
           <p>El «Resumen de pagos y comisiones» muestra el monto bruto, las comisiones y el monto neto informado por Mercado Pago. Los montos pendientes de confirmación se identifican en el resumen.</p>
-          <p>El cobro automático solo se activa cuando permite incluir la comisión de Dojirapp. En caso contrario, las familias pueden pagar manualmente en línea.</p>
+          <p>Mercado Pago confirma la activación del cobro automático. Si el cobro automático falla, las familias pueden pagar manualmente en línea.</p>
         </div>
       </details>
     </section>

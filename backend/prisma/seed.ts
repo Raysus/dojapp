@@ -251,7 +251,6 @@ async function seedBilling() {
         name: plan.name,
         description: plan.description,
         maxActiveStudents: plan.maxActiveStudents,
-        priceCents: plan.priceCents,
         requiresQuote: plan.requiresQuote,
         highlighted: plan.highlighted,
         sortOrder: plan.sortOrder,

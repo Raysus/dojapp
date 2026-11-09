@@ -1168,6 +1168,11 @@ model BillingPlan {
   checkouts     BillingCheckout[]
 }
 
+model MarketplaceFeeSetting {
+  id             String @id
+  feeBasisPoints Int
+}
+
 model DojoSubscription {
   id     String             @id @default(uuid())
   status SubscriptionStatus @default(ACTIVE)
@@ -1180,12 +1185,13 @@ model DojoSubscription {
   plan   BillingPlan @relation(fields: [planId], references: [id])
 
   /// Set while the plan is paid through a Mercado Pago subscription (preapproval).
-  provider     PaymentProvider @default(NONE)
-  externalId   String?         @unique
-  payerEmail   String?
-  nextChargeAt DateTime?
+  provider          PaymentProvider @default(NONE)
+  externalId        String?         @unique
+  payerEmail        String?
+  nextChargeAt      DateTime?
+  agreedAmountCents Int?
   /// The paid plan stays until this moment, then the school drops to the free plan.
-  endsAt       DateTime?
+  endsAt            DateTime?
 
   startedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1208,6 +1214,7 @@ model BillingCheckout {
   createdBy   User?                 @relation("BillingCheckoutCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
+  activatedAt DateTime?
 
   @@index([dojoId, createdAt])
 }

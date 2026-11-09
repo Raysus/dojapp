@@ -9,22 +9,29 @@ import {
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillingService } from './billing.service';
-import { MercadoPagoClient } from './mercadopago.client';
+import {
+  MercadoPagoClient,
+  MercadoPagoRejectedRequest,
+} from './mercadopago.client';
 import { PlanSubscriptionService } from './plan-subscription.service';
 
 describe('PlanSubscriptionService', () => {
   let service: PlanSubscriptionService;
   const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     billingPlan: { findUnique: jest.fn() },
     dojo: { findUnique: jest.fn() },
     dojoSubscription: {
       findUnique: jest.fn(),
       upsert: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     billingCheckout: {
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -58,6 +65,10 @@ describe('PlanSubscriptionService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(
+      (run: (tx: typeof prisma) => unknown) => run(prisma),
+    );
+    prisma.billingCheckout.updateMany.mockResolvedValue({ count: 1 });
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
     process.env.APP_PUBLIC_URL = 'https://dojirapp.cl';
     const module = await Test.createTestingModule({
@@ -82,7 +93,12 @@ describe('PlanSubscriptionService', () => {
       prisma.dojo.findUnique.mockResolvedValue({ name: 'Isshin Akira' });
       billing.getUsage.mockResolvedValue({ used: 20 });
       prisma.dojoSubscription.findUnique.mockResolvedValue(null);
-      prisma.billingCheckout.create.mockResolvedValue({ id: 'chk-1' });
+      prisma.billingCheckout.create.mockImplementation(
+        ({ data }: { data: Record<string, unknown> }) => ({
+          id: 'chk-1',
+          ...data,
+        }),
+      );
     });
 
     it('is unavailable until Mercado Pago credentials are configured', async () => {
@@ -98,6 +114,20 @@ describe('PlanSubscriptionService', () => {
       await expect(
         service.startCheckout('dojo-1', 'user-1', 'escuela', 'sensei@x.cl'),
       ).rejects.toThrow('Tienes 40 alumnos y el plan Escuela admite hasta 35.');
+    });
+
+    it('requires confirmation of the new price before contacting Mercado Pago', async () => {
+      await expect(
+        service.startCheckout(
+          'dojo-1',
+          'user-1',
+          'escuela',
+          'sensei@x.cl',
+          19900,
+        ),
+      ).rejects.toThrow('El precio del plan cambió');
+      expect(prisma.billingCheckout.create).not.toHaveBeenCalled();
+      expect(mp.createPreapproval).not.toHaveBeenCalled();
     });
 
     it('refuses free and quoted plans', async () => {
@@ -141,15 +171,139 @@ describe('PlanSubscriptionService', () => {
       });
     });
 
-    it('marks the checkout cancelled when Mercado Pago fails', async () => {
-      mp.createPreapproval.mockRejectedValue(new Error('down'));
+    it('releases a reservation only after an explicit rejection', async () => {
+      mp.createPreapproval.mockRejectedValue(
+        new MercadoPagoRejectedRequest('rejected'),
+      );
       await expect(
         service.startCheckout('dojo-1', 'user-1', 'escuela', 'sensei@x.cl'),
-      ).rejects.toThrow('down');
-      expect(prisma.billingCheckout.update).toHaveBeenCalledWith({
-        where: { id: 'chk-1' },
+      ).rejects.toThrow('rejected');
+      expect(prisma.billingCheckout.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'chk-1',
+          status: BillingCheckoutStatus.PENDING,
+          externalId: null,
+        },
         data: { status: BillingCheckoutStatus.CANCELLED },
       });
+    });
+
+    it('holds the reservation after a transport failure with an unknown result', async () => {
+      mp.createPreapproval.mockRejectedValue(new Error('timeout'));
+      await expect(
+        service.startCheckout('dojo-1', 'user-1', 'escuela', 'sensei@x.cl'),
+      ).rejects.toThrow('timeout');
+      expect(prisma.billingCheckout.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a concurrent request and reuses the link once it exists', async () => {
+      let signalStarted!: () => void;
+      let completeRequest!: (value: { id: string; init_point: string }) => void;
+      const started = new Promise<void>((resolve) => {
+        signalStarted = resolve;
+      });
+      mp.createPreapproval.mockImplementation(() => {
+        signalStarted();
+        return new Promise((resolve) => {
+          completeRequest = resolve;
+        });
+      });
+      const checkout = {
+        id: 'chk-1',
+        planId: escuela.id,
+        payerEmail: 'sensei@x.cl',
+        amountCents: escuela.priceCents,
+        externalId: null,
+        status: BillingCheckoutStatus.PENDING,
+      };
+      const pay = () =>
+        service.startCheckout('dojo-1', 'user-1', 'escuela', 'sensei@x.cl');
+      const first = pay();
+      await started;
+      prisma.billingCheckout.findFirst.mockResolvedValue(checkout);
+      await expect(pay()).rejects.toThrow('intento en verificación');
+      completeRequest({ id: 'pre-1', init_point: 'https://mp.test/pre-1' });
+      await expect(first).resolves.toEqual({ url: 'https://mp.test/pre-1' });
+
+      prisma.billingCheckout.findFirst.mockResolvedValue({
+        ...checkout,
+        externalId: 'pre-1',
+      });
+      mp.getPreapproval.mockResolvedValue({
+        id: 'pre-1',
+        status: 'pending',
+        init_point: 'https://mp.test/pre-1',
+      });
+      await expect(pay()).resolves.toEqual({ url: 'https://mp.test/pre-1' });
+      expect(mp.createPreapproval).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the unapproved Honbu link at the former price before creating a new one', async () => {
+      const honbu = {
+        ...escuela,
+        id: 'plan-honbu',
+        name: 'Honbu',
+        slug: 'honbu',
+        priceCents: 32900,
+      };
+      const old = {
+        id: 'old',
+        dojoId: 'dojo-1',
+        planId: honbu.id,
+        payerEmail: 'sensei@x.cl',
+        amountCents: 41900,
+        externalId: 'pre-old',
+        status: BillingCheckoutStatus.PENDING,
+      };
+      prisma.billingPlan.findUnique.mockResolvedValue(honbu);
+      prisma.billingCheckout.findFirst
+        .mockResolvedValueOnce(old)
+        .mockResolvedValueOnce(old)
+        .mockResolvedValueOnce(null);
+      mp.getPreapproval.mockResolvedValue({ id: 'pre-old', status: 'pending' });
+      mp.cancelPreapproval.mockResolvedValue({
+        id: 'pre-old',
+        status: 'cancelled',
+      });
+      mp.createPreapproval.mockResolvedValue({
+        id: 'pre-new',
+        init_point: 'https://mp.test/pre-new',
+      });
+      await expect(
+        service.startCheckout('dojo-1', 'user-1', 'honbu', 'sensei@x.cl'),
+      ).resolves.toEqual({ url: 'https://mp.test/pre-new' });
+      expect(mp.cancelPreapproval).toHaveBeenCalledWith('pre-old');
+      expect(mp.createPreapproval).toHaveBeenCalledWith(
+        matching.objectContaining({
+          auto_recurring: matching.objectContaining({
+            transaction_amount: 32900,
+          }),
+        }),
+      );
+    });
+  });
+
+  it('reads the agreed amount of a legacy subscription that has no local checkout', async () => {
+    prisma.billingCheckout.findMany.mockResolvedValue([]);
+    prisma.billingCheckout.findFirst.mockResolvedValue(null);
+    prisma.dojoSubscription.findUnique.mockResolvedValue({
+      provider: PaymentProvider.MERCADOPAGO,
+      externalId: 'pre-legacy',
+    });
+    mp.getPreapproval.mockResolvedValue({
+      id: 'pre-legacy',
+      status: 'authorized',
+      auto_recurring: { transaction_amount: 41900, currency_id: 'CLP' },
+    });
+    await service.sync('dojo-1');
+    expect(prisma.dojoSubscription.updateMany).toHaveBeenCalledWith({
+      where: {
+        dojoId: 'dojo-1',
+        provider: PaymentProvider.MERCADOPAGO,
+        externalId: 'pre-legacy',
+        endsAt: null,
+      },
+      data: { agreedAmountCents: 41900 },
     });
   });
 
@@ -160,6 +314,7 @@ describe('PlanSubscriptionService', () => {
       planId: 'plan-escuela',
       payerEmail: 'sensei@x.cl',
       status: BillingCheckoutStatus.PENDING,
+      amountCents: 20900,
       externalId: 'pre-2',
     };
 
@@ -185,8 +340,8 @@ describe('PlanSubscriptionService', () => {
         external_reference: 'chk-1',
       });
 
-      expect(prisma.billingCheckout.update).toHaveBeenCalledWith({
-        where: { id: 'chk-1' },
+      expect(prisma.billingCheckout.updateMany).toHaveBeenCalledWith({
+        where: { id: 'chk-1', status: BillingCheckoutStatus.PENDING },
         data: { status: BillingCheckoutStatus.AUTHORIZED, externalId: 'pre-2' },
       });
       expect(prisma.billingCharge.upsert).toHaveBeenCalledWith(
@@ -231,6 +386,7 @@ describe('PlanSubscriptionService', () => {
         external_reference: 'chk-1',
         payer_email: 'Pago@X.cl',
         next_payment_date: '2026-11-09T10:00:00.000-03:00',
+        auto_recurring: { transaction_amount: 23900, currency_id: 'CLP' },
       });
 
       expect(prisma.dojoSubscription.upsert).toHaveBeenCalledWith(
@@ -242,6 +398,7 @@ describe('PlanSubscriptionService', () => {
             provider: PaymentProvider.MERCADOPAGO,
             externalId: 'pre-2',
             payerEmail: 'pago@x.cl',
+            agreedAmountCents: 23900,
             nextChargeAt: new Date('2026-11-09T13:00:00.000Z'),
             endsAt: null,
           }),

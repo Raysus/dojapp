@@ -40,6 +40,7 @@ async function setup(t, overrides = {}, path = '/app') {
     organizations: async () => [], meta: async () => ({ appProfiles: [], dojoProfiles: [] }),
     grades: async () => [{ id: 'grade', name: 'Inicial', order: 1 }],
     plans: async () => [], billingDojos: async () => [], inquiries: async () => [], privacyRequests: async () => [],
+    paymentFee: async () => ({ feePercent: 0 }),
     ...overrides,
   }
   w.__ops = ops
@@ -83,6 +84,30 @@ test('old history links open the correct audit source and its navigation area', 
   await tick()
   assert.equal(f.w.location.search, '?tab=auditoria')
   assert.equal(f.doc.querySelector('.section-tabs a[aria-current]').textContent, 'Dojirapp y permisos')
+})
+
+test('billing shows editable prices and saves the commission in hundredths of a percent', async t => {
+  const edits = []
+  const f = await setup(t, {
+    plans: async () => [
+      { slug: 'dojo', name: 'Hajime', priceCents: 0, maxActiveStudents: 10, priceEditable: false },
+      { slug: 'honbu', name: 'Honbu', priceCents: 32900, maxActiveStudents: 100, priceEditable: true },
+    ],
+    updatePlanPrice: async (slug, priceCents) => { edits.push([slug, priceCents]); return { priceCents } },
+    updatePaymentFee: async feeBasisPoints => { edits.push(feeBasisPoints); return { feePercent: feeBasisPoints / 100 } },
+  })
+  await f.clickTab('Planes')
+  const [price, commission] = f.doc.querySelectorAll('#view input[type="number"]')
+  assert.equal(price.value, '32900')
+  assert.equal(commission.value, '0')
+  price.value = '31900'
+  price.form.requestSubmit(price.form.querySelector('button'))
+  await tick()
+  commission.value = '1.25'
+  commission.form.requestSubmit(commission.form.querySelector('button'))
+  await tick()
+  assert.deepEqual(edits, [['honbu', 31900], 125])
+  assert.equal(f.doc.querySelector('#flash').textContent, 'Valor actualizado')
 })
 
 test('home puts urgent items before totals and opens the exact filtered workflows', async t => {

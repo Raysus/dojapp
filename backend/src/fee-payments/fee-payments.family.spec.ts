@@ -65,6 +65,7 @@ describe('Family fee payments and reconciliation', () => {
   const prisma = {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
+    marketplaceFeeSetting: { findUnique: jest.fn() },
     ledgerEntry: {
       findFirst: jest.fn(),
       findUniqueOrThrow: jest.fn(),
@@ -224,6 +225,7 @@ describe('Family fee payments and reconciliation', () => {
       },
     );
     it('allocates one exact total and marketplace commission in stable entry order', async () => {
+      process.env.MP_MARKETPLACE_FEE_PERCENT = '1';
       await expect(
         service.startFamilyCheckout('dojo', 'adult', ['entry-b', 'entry-a']),
       ).resolves.toEqual({ url: 'https://www.mercadopago.cl/checkout/qa' });
@@ -247,6 +249,20 @@ describe('Family fee payments and reconciliation', () => {
             matching.objectContaining({ id: 'entry-b', unit_price: 20000 }),
           ]),
         }),
+      );
+    });
+    it('creates a grouped payment at the default zero platform commission', async () => {
+      await service.startFamilyCheckout('dojo', 'adult', [
+        'entry-b',
+        'entry-a',
+      ]);
+      const rows = prisma.feeCheckout.create.mock.calls.map(
+        ([arg]: [{ data: Partial<FeeCheckout> }]) => arg.data,
+      );
+      expect(rows.map((row) => row.feeCents)).toEqual([0, 0]);
+      expect(mp.createPreference).toHaveBeenCalledWith(
+        'qa-seller',
+        matching.objectContaining({ marketplace_fee: 0 }),
       );
     });
     it.each([

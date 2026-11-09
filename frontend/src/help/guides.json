@@ -117,7 +117,7 @@
         "title": "Cómo funciona",
         "notes": [
           "Los alumnos y apoderados ven un botón «Pagar» en cada mensualidad pendiente.",
-          "El dinero llega directo a tu cuenta de Mercado Pago. De cada pago, Mercado Pago descuenta su comisión y Dojirapp el 1%.",
+          "El dinero llega directo a tu cuenta de Mercado Pago, que aplica su propia tarifa. Puedes consultar la comisión vigente de Dojirapp en Mensualidades antes de conectar la cuenta.",
           "La mensualidad se registra automáticamente como pagada en la Caja, con la nota «Pagada con Mercado Pago». Si el pago se devuelve, vuelve a quedar pendiente.",
           "Las familias pueden seguir pagando por transferencia o en efectivo. Registra esos pagos manualmente en la Caja."
         ]

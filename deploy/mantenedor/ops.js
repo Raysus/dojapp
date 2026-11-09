@@ -1,4 +1,4 @@
-import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=12'
+import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=14'
 import { mountSites } from './sites.js?v=9'
 import { createWorkspace } from './workspace.js?v=13'
 
@@ -805,10 +805,40 @@ async function viewEstilos() {
   view.replaceChildren(split)
 }
 
+function billingValueForm({ label, value, min, max, step, confirmation, save }) {
+  const form = el('form', 'form')
+  const amount = input('number', 'amount', value, true)
+  amount.min = min
+  amount.max = max
+  amount.step = step
+  const submit = el('button', '', 'Guardar')
+  submit.type = 'submit'
+  form.append(field(label, amount), submit)
+  let saved = value
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    const next = amount.valueAsNumber
+    if (!amount.reportValidity() || next === saved || !window.confirm(confirmation(next))) return
+    void run(async () => {
+      amount.disabled = submit.disabled = true
+      try {
+        saved = await save(next)
+        amount.value = saved
+        flash('Valor actualizado')
+      } finally {
+        amount.disabled = submit.disabled = false
+      }
+    })
+  })
+  return form
+}
+
 async function viewPlanes() {
-  const [plans, dojos, inquiries] = await Promise.all([ops.plans(), ops.billingDojos(), ops.inquiries()])
+  const [plans, dojos, inquiries, paymentFee] = await Promise.all([
+    ops.plans(), ops.billingDojos(), ops.inquiries(), ops.paymentFee(),
+  ])
   const planPanel = el('div', 'panel')
-  planPanel.append(el('h2', '', 'Planes'), el('p', 'muted', 'Cupos y tarifas vigentes por sede. Revisa las condiciones del plan antes de asignarlo.'))
+  planPanel.append(el('h2', '', 'Planes'), el('p', 'muted', 'El precio publicado se aplica a nuevas suscripciones. Los acuerdos vigentes conservan su monto.'))
   const ptable = document.createElement('table')
   ptable.innerHTML = '<thead><tr><th>Plan</th><th>Cupo</th><th>Precio</th></tr></thead>'
   const pb = document.createElement('tbody')
@@ -817,13 +847,31 @@ async function viewPlanes() {
     tr.append(
       el('td', '', p.name),
       el('td', '', p.maxActiveStudents == null ? 'A medida' : String(p.maxActiveStudents)),
-      el('td', '', p.requiresQuote ? 'A convenir' : `$${p.priceCents.toLocaleString('es-CL')}`),
+      el('td', '', p.priceEditable ? null : p.requiresQuote ? 'A convenir' : 'Gratis'),
     )
+    if (p.priceEditable) tr.lastChild.append(billingValueForm({
+      label: `Precio mensual de ${p.name} (CLP)`,
+      value: p.priceCents, min: 1, max: 10000000, step: 1,
+      confirmation: value => `¿Publicar ${p.name} a $${value.toLocaleString('es-CL')} al mes?`,
+      save: async value => (await ops.updatePlanPrice(p.slug, value)).priceCents,
+    }))
     pb.append(tr)
   })
   ptable.append(pb)
   planPanel.append(el('div', 'table-wrap'))
   planPanel.lastChild.append(ptable)
+
+  const commissionPanel = el('div', 'panel')
+  commissionPanel.append(
+    el('h2', '', 'Comisión de Dojirapp'),
+    el('p', 'muted', 'Se aplica a nuevos intentos de pago de mensualidades y a nuevas autorizaciones de cobro automático. Mercado Pago aplica su propia tarifa.'),
+    billingValueForm({
+      label: 'Comisión de Dojirapp (%)',
+      value: paymentFee.feePercent, min: 0, max: 19.99, step: 0.01,
+      confirmation: value => `¿Aplicar una comisión de ${value.toLocaleString('es-CL')} % a los nuevos pagos?`,
+      save: async value => (await ops.updatePaymentFee(Math.round(value * 100))).feePercent,
+    }),
+  )
 
   const assignPanel = el('div', 'panel')
   assignPanel.append(el('h2', '', 'Plan de cada sede'))
@@ -884,8 +932,8 @@ async function viewPlanes() {
   }
 
   const split = el('div', 'split')
-  split.append(assignPanel, planPanel)
-  view.replaceChildren(split, inq)
+  split.append(planPanel, commissionPanel)
+  view.replaceChildren(split, assignPanel, inq)
 }
 
 async function viewPrivacidad() {
