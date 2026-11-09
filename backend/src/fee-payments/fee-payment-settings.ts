@@ -31,14 +31,12 @@ function marketplaceFeePercent() {
     : DEFAULT_FEE_PERCENT;
 }
 
-export async function readMarketplaceFeePercent(
-  db: {
-    marketplaceFeeSetting: Pick<
-      Prisma.TransactionClient['marketplaceFeeSetting'],
-      'findUnique'
-    >;
-  },
-) {
+export async function readMarketplaceFeePercent(db: {
+  marketplaceFeeSetting: Pick<
+    Prisma.TransactionClient['marketplaceFeeSetting'],
+    'findUnique'
+  >;
+}) {
   const setting = await db.marketplaceFeeSetting.findUnique({
     where: { id: MARKETPLACE_FEE_SETTING_ID },
     select: { feeBasisPoints: true },
