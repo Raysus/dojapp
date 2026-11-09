@@ -104,7 +104,7 @@ describe('DojoPlanPage', () => {
     await userEvent.type(email, 'pagos@dojo.cl')
     await userEvent.click(screen.getByRole('button', { name: 'Ir a Mercado Pago' }))
 
-    expect(billing.startPlanCheckout).toHaveBeenCalledWith('d1', 'escuela', 'pagos@dojo.cl')
+    expect(billing.startPlanCheckout).toHaveBeenCalledWith('d1', 'escuela', 'pagos@dojo.cl', plans[1].priceCents)
   })
 
   it('opens the checkout of the plan picked at signup', async () => {

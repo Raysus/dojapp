@@ -104,16 +104,17 @@ export default function DojoPlanPage() {
     return () => window.clearTimeout(timer)
   }, [returning, dojoId, usage, confirmed, setParams])
 
-  const pay = async (e: FormEvent) => {
+  const pay = async (e: FormEvent, plan: PublicBillingPlan) => {
     e.preventDefault()
-    if (!dojoId || !choosing) return
+    if (!dojoId) return
     setBusy(true)
     setError(null)
     try {
-      const { url } = await startPlanCheckout(dojoId, choosing, payerEmail.trim())
+      const { url } = await startPlanCheckout(dojoId, plan.slug, payerEmail.trim(), plan.priceCents)
       window.location.assign(url)
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? apiErrorMessage(err) ?? 'No se pudo abrir Mercado Pago.')
+      await listPublicPlans().then(setPlans).catch(() => undefined)
       setBusy(false)
     }
   }
@@ -305,7 +306,7 @@ export default function DojoPlanPage() {
       </div>
 
       {checkoutPlan ? (
-        <form className="card stack plan-checkout" id="plan-checkout" onSubmit={pay}>
+        <form className="card stack plan-checkout" id="plan-checkout" onSubmit={event => void pay(event, checkoutPlan)}>
           <h3>Pagar el plan {checkoutPlan.name}</h3>
           <label className="fieldLabel">
             Correo de tu cuenta de Mercado Pago

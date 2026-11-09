@@ -116,6 +116,20 @@ describe('PlanSubscriptionService', () => {
       ).rejects.toThrow('Tienes 40 alumnos y el plan Escuela admite hasta 35.');
     });
 
+    it('requires confirmation of the new price before contacting Mercado Pago', async () => {
+      await expect(
+        service.startCheckout(
+          'dojo-1',
+          'user-1',
+          'escuela',
+          'sensei@x.cl',
+          19900,
+        ),
+      ).rejects.toThrow('El precio del plan cambió');
+      expect(prisma.billingCheckout.create).not.toHaveBeenCalled();
+      expect(mp.createPreapproval).not.toHaveBeenCalled();
+    });
+
     it('refuses free and quoted plans', async () => {
       prisma.billingPlan.findUnique.mockResolvedValue({
         ...escuela,

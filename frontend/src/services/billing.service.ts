@@ -94,8 +94,8 @@ export async function getDojoBilling(dojoId: string) {
   return res.data as BillingUsage
 }
 
-export async function startPlanCheckout(dojoId: string, planSlug: string, payerEmail: string) {
-  const res = await api.post(`/dojos/${dojoId}/billing/checkout`, { planSlug, payerEmail })
+export async function startPlanCheckout(dojoId: string, planSlug: string, payerEmail: string, expectedPriceCents: number) {
+  const res = await api.post(`/dojos/${dojoId}/billing/checkout`, { planSlug, payerEmail, expectedPriceCents })
   return res.data as { url: string }
 }
 

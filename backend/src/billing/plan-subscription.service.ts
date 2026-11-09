@@ -79,6 +79,7 @@ export class PlanSubscriptionService {
     userId: string,
     planSlug: string,
     payerEmail: string,
+    expectedPriceCents?: number,
   ) {
     if (!isMercadoPagoEnabled()) {
       throw new BadRequestException(
@@ -93,6 +94,7 @@ export class PlanSubscriptionService {
         userId,
         planSlug,
         email,
+        expectedPriceCents,
       );
       if (created) return this.createCheckoutLink(checkout, plan, dojo.name);
 
@@ -154,6 +156,7 @@ export class PlanSubscriptionService {
     userId: string,
     planSlug: string,
     email: string,
+    expectedPriceCents?: number,
   ) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`;
@@ -167,6 +170,14 @@ export class PlanSubscriptionService {
       });
       if (!plan || !plan.active || plan.requiresQuote || plan.priceCents <= 0) {
         throw new BadRequestException('Ese plan no se paga en línea');
+      }
+      if (
+        expectedPriceCents != null &&
+        plan.priceCents !== expectedPriceCents
+      ) {
+        throw new ConflictException(
+          'El precio del plan cambió. Revisa el precio actualizado antes de pagar.',
+        );
       }
       const usage = await this.billing.getUsage(dojoId, tx);
       if (

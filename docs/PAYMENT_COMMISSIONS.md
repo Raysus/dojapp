@@ -13,7 +13,7 @@ Se conservan JWT, permisos de profesor por escuela y permisos globales de admini
 
 La comisión de Dojirapp empieza en 0 %. El valor guardado desde el Mantenedor se aplica de inmediato a nuevos intentos y autorizaciones. Antes del primer cambio, la API usa `MP_MARKETPLACE_FEE_PERCENT` como valor inicial. Verifica el porcentaje publicado con `GET /billing/payment-fee`. Mercado Pago aplica la tarifa de la cuenta de la escuela.
 
-Un cambio de precio de Escuela u Honbu se refleja en el catálogo público y las nuevas suscripciones. Los acuerdos vigentes y los intentos ya iniciados conservan su monto.
+Un cambio de precio de Escuela u Honbu se refleja en el catálogo público y las nuevas suscripciones. Los acuerdos vigentes conservan su monto. Si el precio cambió con la página de pago abierta, la aplicación pide revisar el monto actualizado antes de continuar.
 
 Cada mandato guarda el monto de comisión al crearse. Cuando es cero, la solicitud de autorización se envía sin el campo de reparto. Un rechazo del proveedor se informa a la familia para que pueda revisar el intento. Los mandatos antiguos que carecen de un monto registrado muestran una estimación del 1 % histórico hasta consultar el detalle del proveedor.
 
