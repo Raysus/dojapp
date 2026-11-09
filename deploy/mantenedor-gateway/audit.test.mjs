@@ -42,5 +42,7 @@ test('filters, cursor pages, failures and invalid cursors are handled safely', (
 test('route descriptions never record arbitrary URI values or query secrets', () => {
   assert.deepEqual(describeMutation('/api/admin/users/secret-password/assign', 'POST'), { resource: 'Usuarios', action: 'Asignar a sede', entityId: null })
   assert.equal(describeMutation('/api/admin/billing/dojos/0c774497-e30e-4be6-b883-62d6426f6260', 'PATCH').resource, 'Planes')
+  assert.deepEqual(describeMutation('/api/admin/billing/plans/honbu/price', 'PATCH'), { resource: 'Planes', action: 'Editar precio', entityId: 'honbu' })
+  assert.equal(describeMutation('/api/admin/billing/plans/secret-password/price', 'PATCH').entityId, null)
   assert.equal(describeMutation('/api/privacy/requests/0c774497-e30e-4be6-b883-62d6426f6260/resolve', 'PATCH').action, 'Resolver solicitud')
 })

@@ -11,7 +11,10 @@ export function describeMutation(path, method) {
   if (root === 'users' && parts[4] === 'assign') action = 'Asignar a sede'
   if (root === 'users' && parts[4] === 'dojos') action = 'Quitar de sede'
   if (root === 'billing') {
-    if (parts[3] === 'plans' && parts[5] === 'price') return { resource: 'Planes', action: 'Editar precio', entityId: parts[4] }
+    if (parts[3] === 'plans' && parts[5] === 'price') {
+      const plan = ['escuela', 'honbu'].includes(parts[4]) ? parts[4] : null
+      return { resource: 'Planes', action: 'Editar precio', entityId: plan }
+    }
     if (parts[3] === 'payment-fee') return { resource: 'Finanzas', action: 'Editar comisión', entityId: null }
     action = 'Cambiar plan'
   }
