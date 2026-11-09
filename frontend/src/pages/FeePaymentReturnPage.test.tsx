@@ -44,7 +44,7 @@ describe('FeePaymentReturnPage', () => {
     { testMode: true, paymentStatus: 'approved', title: 'Simulación completada' },
     { testMode: false, paymentStatus: 'completed_requires_review', title: 'Pago en revisión' },
   ])('hides the receipt when the result shows $title', async ({ testMode, paymentStatus, title }) => {
-    vi.mocked(fees.syncFeeCheckout).mockResolvedValue({ status: 'PAID', testMode, paymentStatus, amountCents: 30000 })
+    vi.mocked(fees.syncFeeCheckout).mockResolvedValue({ status: 'PAID', testMode, paymentStatus, amountCents: 30000, period: 'octubre 2026' })
     renderAt('/pago-mensualidad?pago=chk-1')
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Imprimir comprobante' })).not.toBeInTheDocument()
