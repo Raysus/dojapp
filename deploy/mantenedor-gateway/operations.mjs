@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, chmodSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
+import { lookup } from 'node:dns'
+import { request as httpsRequest } from 'node:https'
 
 const invalid = message => Object.assign(new Error(message), { status: 400 })
 const text = (value, max, required = false) => {
@@ -34,11 +36,24 @@ export class OperationsStore {
     const since = this.clock() - 86400000
     return { generatedAt: new Date(this.clock()).toISOString(), intervalSeconds: 60, retentionDays: 30, services: services.map(s => {
       const latest = this.db.prepare('SELECT at,ok,status,ms FROM checks WHERE service=? ORDER BY at DESC,id DESC LIMIT 3').all(s.id)
-      const aggregate = this.db.prepare('SELECT count(*) samples,sum(ok) passed,avg(ms) meanMs FROM checks WHERE service=? AND at>=?').get(s.id, since)
+      const aggregate = this.db.prepare(`SELECT count(*) samples, sum(ok) passed, avg(ms) meanMs,
+        count(CASE WHEN status=0 THEN 1 END) noResponse, avg(CASE WHEN status>0 THEN ms END) meanResponseMs
+        FROM checks WHERE service=? AND at>=?`).get(s.id, since)
       const recent = this.db.prepare('SELECT at,ok,status,ms FROM checks WHERE service=? AND at>=? ORDER BY at DESC,id DESC LIMIT 120').all(s.id, since).reverse()
       const last = latest[0]
-      const state = !last || last.at < this.clock() - 180000 ? 'UNKNOWN' : last.ok ? 'UP' : latest.length >= 3 && latest.every(x => !x.ok) ? 'DOWN' : 'DEGRADED'
-      return { id: s.id, name: s.name, scope: s.scope, state, last: last || null, samples: aggregate.samples, uptime: aggregate.samples ? Math.round(10000 * aggregate.passed / aggregate.samples) / 100 : null, meanMs: aggregate.samples ? Math.round(aggregate.meanMs) : null, recent }
+      const hasEvidence = check => !s.public || check.status > 0
+      let state = 'UNKNOWN'
+      if (last && last.at >= this.clock() - 180000) {
+        if (last.ok) state = 'UP'
+        else if (!hasEvidence(last)) state = 'UNVERIFIED'
+        else state = latest.length === 3 && latest.every(check => !check.ok && hasEvidence(check)) ? 'DOWN' : 'DEGRADED'
+      }
+      const observed = aggregate.samples - (s.public ? aggregate.noResponse : 0)
+      const meanMs = s.public ? aggregate.meanResponseMs : aggregate.meanMs
+      return { id: s.id, name: s.name, scope: s.scope, state, last: last || null, samples: aggregate.samples,
+        ...(s.public ? { public: true, noResponse: aggregate.noResponse } : {}),
+        uptime: observed ? Math.round(10000 * aggregate.passed / observed) / 100 : null,
+        meanMs: meanMs == null ? null : Math.round(meanMs), recent }
     }) }
   }
   prune() {
@@ -154,7 +169,20 @@ export class OperationsStore {
   close() { this.db.close() }
 }
 
-export function createMonitor({ store, services, request = fetch, clock = Date.now, interval = 60000 }) {
+function requestAlternateEdge(url, alternateDns, signal) {
+  // Change only address resolution. The original URL still determines Host, SNI and certificate validation.
+  return new Promise((resolve, reject) => {
+    const request = httpsRequest(url, { signal, agent: false, lookup: (_, options, callback) => lookup(alternateDns, options, callback) }, response => {
+      const status = response.statusCode
+      resolve({ status, ok: status >= 200 && status < 300 })
+      response.destroy()
+    })
+    request.on('error', reject)
+    request.end()
+  })
+}
+
+export function createMonitor({ store, services, request = fetch, alternateRequest = requestAlternateEdge, clock = Date.now, interval = 60000 }) {
   let busy = false, timer, closed = false
   const run = async () => {
     if (busy || closed) return
@@ -163,15 +191,23 @@ export function createMonitor({ store, services, request = fetch, clock = Date.n
       await Promise.all(services.map(async s => {
         const start = clock()
         let ok = false, status = 0
+        const deadline = AbortSignal.timeout(10000)
+        const signal = s.alternateDns ? AbortSignal.any([deadline, AbortSignal.timeout(4000)]) : deadline
         try {
-          const r = await request(s.url, { headers: s.headers || {}, redirect: 'manual', signal: AbortSignal.timeout(10000) })
+          const r = await request(s.url, { headers: s.headers || {}, redirect: 'manual', signal })
           status = r.status; ok = r.ok
           // An HTTP 200 with an unhealthy payload is not a successful health check.
           if (ok && s.json) {
             const body = await r.json()
             ok = s.json === 'db' ? body.db === 'connected' : body.status === 'ok' || body.ok === true || body.status === 'healthy'
-          } else await r.body?.cancel()
-        } catch { ok = false }
+          } else await r.body?.cancel().catch(() => {})
+        } catch {
+          ok = false
+          if (s.alternateDns && !status && !deadline.aborted) {
+            const retry = await alternateRequest(s.url, s.alternateDns, deadline).catch(() => null)
+            if (retry) { status = retry.status; ok = retry.ok }
+          }
+        }
         if (!closed) store.check(s.id, ok, status, Math.max(0, clock() - start))
       }))
       if (!closed) store.prune()

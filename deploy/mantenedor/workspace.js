@@ -1,5 +1,6 @@
 const ROLE = { ADMIN: 'Administrador', PROFESSOR: 'Sensei', INSTRUCTOR: 'Instructor', STUDENT: 'Alumno', GUARDIAN: 'Apoderado' }
-const STATE = { OPEN: 'Abierta', IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', NEW: 'Nueva', FORWARDED: 'Derivada', CLOSED: 'Cerrada', UP: 'Disponible', DOWN: 'Caída confirmada', DEGRADED: 'Fallo reciente', UNKNOWN: 'Sin datos recientes', SUCCESS: 'Correcto', FAILED: 'Falló' }
+const STATE = { OPEN: 'Abierta', IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', NEW: 'Nueva', FORWARDED: 'Derivada', CLOSED: 'Cerrada', UP: 'Disponible', DOWN: 'Caída confirmada', DEGRADED: 'Fallo reciente', UNVERIFIED: 'Sondeo sin respuesta desde el VPS', UNKNOWN: 'Sin datos recientes', SUCCESS: 'Correcto', FAILED: 'Falló' }
+const serviceState = service => service.public && service.state === 'DOWN' ? 'Fallo HTTP repetido desde el VPS' : STATE[service.state]
 const KIND = { INCIDENT: 'Incidencia', SUPPORT: 'Soporte', PRIVACY: 'Privacidad', TASK: 'Tarea' }
 const PRIORITY = { HIGH: 'Alta', NORMAL: 'Normal', LOW: 'Baja' }
 const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'medium', timeStyle: 'short' }) : 'Sin registro'
@@ -85,7 +86,7 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     const add = (rank, kind, message, tab, filters) => pending.push({ rank, kind, message, tab, filters })
     const countLabel = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`
     for (const service of operation?.monitor?.services || []) {
-      if (['DOWN', 'DEGRADED'].includes(service.state)) add(service.state === 'DOWN' ? 0 : 2, 'Disponibilidad', `${service.name} · ${STATE[service.state]}`, 'monitoreo', { servicio: service.id })
+      if (['DOWN', 'DEGRADED', 'UNVERIFIED'].includes(service.state)) add(service.state === 'DOWN' ? 0 : 2, 'Disponibilidad', `${service.name} · ${serviceState(service)}`, 'monitoreo', { servicio: service.id })
     }
     if (telemetry?.available && !telemetry.stale) {
       for (const group of recoveryGroups(telemetry)) {
@@ -126,7 +127,7 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     }
     if (!pending.length && results.every(r => r.status === 'fulfilled')) list.append(empty('No se detectaron pendientes con la información disponible.'))
     attention.append(list)
-    const services = panel('Servicios', 'Comprobaciones automáticas cada minuto.'); for (const s of operation?.monitor?.services || []) { const row = node('div', 'service-line'); row.append(node('span', '', s.name), status(s.state)); services.append(row) }
+    const services = panel('Servicios', 'Comprobaciones automáticas cada minuto.'); for (const s of operation?.monitor?.services || []) { const row = node('div', 'service-line'); row.append(node('span', '', s.name), status(s.state, serviceState(s))); services.append(row) }
     if (!operation) services.append(empty('No se pudo consultar el monitor.'))
     services.append(button('Ver monitoreo', () => navigate('monitoreo'))); columns.append(attention, services)
     const activity = panel('Actividad reciente', 'Actividad del mantenedor y de las rutas instrumentadas de OIKKA e Isshin.'); const entries = history?.items?.slice(0, 5) || []
@@ -144,12 +145,25 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     const toolbar = node('div', 'view-toolbar'); toolbar.append(node('p', 'muted', `Última consulta: ${date(data.generatedAt)} · ${data.services.length} comprobaciones`), field('Servicio', filter), reload(monitor))
     const grid = node('div', 'monitor-grid')
     for (const s of data.services.filter(item => !selected || item.id === selected)) {
-      const p = panel(s.name), heading = node('div', 'view-toolbar'); heading.append(status(s.state), node('small', 'muted', s.scope)); p.append(heading)
-      p.append(details([['Última muestra', s.last ? date(s.last.at) : 'Aún no se ha registrado'], ['Disponibilidad observada · 24 h', s.uptime == null ? 'Sin muestras' : s.uptime + '%'], ['Tiempo medio · 24 h', s.meanMs == null ? 'Sin muestras' : s.meanMs + ' ms'], ['Muestras · 24 h', s.samples]]))
-      if (s.recent.length) { const timeline = node('div', 'check-timeline'); timeline.setAttribute('aria-label', 'Últimas ' + s.recent.length + ' comprobaciones, de más antigua a más reciente'); for (const r of s.recent) { const bar = node('span', r.ok ? 'check-up' : 'check-down'); bar.title = `${date(r.at)} · ${r.ok ? 'Correcta' : 'Falló'} · ${r.ms} ms`; timeline.append(bar) } p.append(node('p', 'muted small', 'Últimas comprobaciones · izquierda: más antigua'), timeline) }
+      const p = panel(s.name), heading = node('div', 'view-toolbar'); heading.append(status(s.state, serviceState(s)), node('small', 'muted', s.scope)); p.append(heading)
+      const metrics = [['Última muestra', s.last ? date(s.last.at) : 'Aún no se ha registrado'], ['Disponibilidad observada · 24 h', s.uptime == null ? 'Sin muestras concluyentes' : s.uptime + '%'], ['Tiempo medio · 24 h', s.meanMs == null ? 'Sin muestras concluyentes' : s.meanMs + ' ms'], ['Muestras · 24 h', s.samples]]
+      if (s.public) metrics.push(['Sondeos sin respuesta HTTP · 24 h', s.noResponse])
+      p.append(details(metrics))
+      if (s.recent.length) {
+        const timeline = node('div', 'check-timeline')
+        timeline.setAttribute('aria-label', 'Últimas ' + s.recent.length + ' comprobaciones, de más antigua a más reciente')
+        for (const r of s.recent) {
+          const unverified = s.public && r.status === 0
+          const bar = node('span', unverified ? 'check-unverified' : r.ok ? 'check-up' : 'check-down')
+          const outcome = unverified ? 'Sin respuesta HTTP' : r.ok ? 'Correcta' : 'Falló'
+          bar.title = `${date(r.at)} · ${outcome} · ${r.ms} ms`
+          timeline.append(bar)
+        }
+        p.append(node('p', 'muted small', 'Últimas comprobaciones · izquierda: más antigua'), timeline)
+      }
       p.append(button('Registrar incidencia', () => ticketForm({ kind: 'INCIDENT', title: `Revisar ${s.name}`, reference: s.id }))); grid.append(p)
     }
-    view.replaceChildren(toolbar, node('p', 'notice', 'Una caída se confirma tras tres fallos consecutivos. Sin muestras recientes se muestra «Sin datos». Los sondeos públicos parten de este VPS; no sustituyen un monitor externo independiente. El historial comienza al activar esta versión y se conserva 30 días.'), grid)
+    view.replaceChildren(toolbar, node('p', 'notice', 'Los sondeos públicos miden la respuesta desde este VPS. Los intentos sin respuesta HTTP aparecen en gris y se excluyen del porcentaje de disponibilidad. Se alerta como urgente tras tres fallos consecutivos con evidencia. El historial se conserva 30 días.'), grid)
   }
   function annotationForm(resource, values = {}) {
     const form = node('form', 'form'), owner = input('text', 'owner', values.owner || ''), note = input('textarea', 'note', values.note || ''); owner.maxLength = 100; note.maxLength = 2000
@@ -340,7 +354,7 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
   async function reports() {
     const p = panel('Informes y exportaciones', 'Las descargas usan los filtros y las columnas visibles. Cada exportación queda registrada en el historial.'), rows = [['Cuentas', 'Exportar la página filtrada de cuentas operativas', 'usuarios'], ['Sedes', 'Sedes, estilo, organización y cantidad de integrantes', 'sedes'], ['Comisiones', 'Pagos reales del período seleccionado', 'finanzas'], ['Atención', 'Página filtrada de incidencias, soporte y tareas', 'atencion'], ['Disponibilidad', 'Resultados de los servicios de las últimas 24 horas', 'monitoreo']]
     p.append(table(['Informe', 'Alcance', 'Abrir'], rows.map(([name, desc, tab]) => [name, desc, button('Abrir módulo', () => navigate(tab))])))
-    p.append(button('Exportar disponibilidad', safe(async () => { const data = await ops.monitor(); await csv('monitor', ['Servicio', 'Estado', 'Muestras 24h', 'Disponibilidad observada % 24h', 'Tiempo medio ms 24h', 'Última muestra'], data.services.map(s => [s.name, STATE[s.state], s.samples, s.uptime, s.meanMs, s.last ? new Date(s.last.at).toISOString() : ''])) }))); view.replaceChildren(p)
+    p.append(button('Exportar disponibilidad', safe(async () => { const data = await ops.monitor(); await csv('monitor', ['Servicio', 'Estado', 'Muestras 24h', 'Sondeos sin respuesta HTTP 24h', 'Disponibilidad observada % 24h', 'Tiempo medio ms 24h', 'Última muestra'], data.services.map(s => [s.name, serviceState(s), s.samples, s.noResponse, s.uptime, s.meanMs, s.last ? new Date(s.last.at).toISOString() : ''])) }))); view.replaceChildren(p)
   }
   async function contents() {
     await loadBase(); const base = cache(), p = panel('Contenidos de Dojirapp', 'Material de las sedes; los portales de noticias de OIKKA e Isshin conservan sus paneles con acceso SSO.'), records = await ops.contents(), search = input('search', 'q'), results = node('div'); search.placeholder = 'Buscar título, tipo o sede'; search.setAttribute('aria-label', 'Buscar contenidos'); p.append(search, results)

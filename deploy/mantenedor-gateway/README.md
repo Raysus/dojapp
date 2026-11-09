@@ -67,17 +67,20 @@ informes. Las operaciones anteriores conservan sus rutas y validaciones.
 
 - `operations.mjs` guarda muestras durante 30 días y registros de atención con
   cronología en `OPERATIONS_DB=/data/audit/operations.sqlite`, dentro del volumen
-  persistente existente. Confirmar una caída exige tres fallos seguidos; muestras
-  con más de tres minutos de antigüedad se muestran como desconocidas. La
-  disponibilidad y el tiempo medio corresponden a las muestras de 24 horas.
+  persistente existente. El fallo repetido exige tres resultados fallidos
+  consecutivos. Para un sitio público se cuentan las respuestas HTTP recibidas y
+  los intentos sin respuesta se muestran por separado. La disponibilidad y el
+  tiempo medio usan las muestras concluyentes de las últimas 24 horas. Las
+  muestras de más de tres minutos dejan el estado actual como desconocido.
 - Las solicitudes de afiliación OIKKA comparten esa base y cifran sus datos con
   AES-256-GCM y una clave derivada del secreto interno. Solo administradores del
   Mantenedor pueden verlas; se purgan a los 180 días. Las derivaciones a Carlos o
   Chase quedan en auditoría sin copiar datos personales al historial.
-- Los sondeos corren en el gateway aunque no haya un navegador abierto. Las
-  comprobaciones públicas salen del mismo VPS: una pérdida completa del servidor
-  necesita un monitor independiente. Este módulo muestra pendientes; no envía
-  nuevas notificaciones externas ni configura proveedores de aviso.
+- Los sondeos corren en el gateway. Los tres dominios públicos de Cloudflare
+  se comprueban desde el VPS. Si la primera conexión falla antes de recibir una
+  respuesta HTTP, el gateway intenta otra ruta mediante DNS de `workers.dev`,
+  conservando el dominio original y su validación TLS. El Worker de monitoreo
+  independiente aporta una comprobación desde fuera del VPS.
 - Los registros de atención tienen tipo, prioridad, responsable, vencimiento,
   referencia y evidencia de cierre. No tienen eliminación desde la interfaz.
   El historial de cambios de esos registros se conserva dentro de la ficha.

@@ -23,6 +23,23 @@ test('monitor requires three consecutive failures and distinguishes stale data',
   store.close()
 })
 
+test('public transport failures are inconclusive while repeated HTTP errors are evidence', () => {
+  let now = 1900000000000
+  const store = new OperationsStore(':memory:', () => now), services = [{ id: 'site', public: true }]
+  const sample = (status, ms = 50) => { now += 60000; store.check('site', status === 200, status, ms) }
+  const result = () => store.monitor(services).services[0]
+  for (let i = 0; i < 3; i++) sample(0, 10000)
+  assert.deepEqual([result().state, result().uptime, result().meanMs, result().noResponse], ['UNVERIFIED', null, null, 3])
+  sample(200)
+  assert.deepEqual([result().state, result().uptime, result().meanMs], ['UP', 100, 50])
+  sample(503); sample(0); sample(503)
+  assert.equal(result().state, 'DEGRADED')
+  sample(503); sample(503)
+  assert.equal(result().state, 'DOWN')
+  assert.equal(result().uptime, 20)
+  store.close()
+})
+
 test('tickets persist, require resolution evidence and preserve their chronology', () => {
   const dir = mkdtempSync(join(tmpdir(), 'maint-ops-')), file = join(dir, 'operations.sqlite')
   try {
@@ -61,5 +78,28 @@ test('monitor validates health payloads, records timeouts and never exposes resp
   const result = store.monitor([{ id: 'api' }, { id: 'db' }])
   assert.equal(result.services[0].state, 'DEGRADED'); assert.equal(result.services[1].last.status, 0)
   assert.doesNotMatch(JSON.stringify(result), /private-secret|broken|http:/)
+  monitor.stop(); store.close()
+})
+
+test('monitor retries public transport errors through alternate DNS but preserves real HTTP failures', async () => {
+  const store = new OperationsStore()
+  const services = [
+    { id: 'available', url: 'https://available.invalid', public: true, alternateDns: 'workers.dev' },
+    { id: 'http-error', url: 'https://http-error.invalid', public: true, alternateDns: 'workers.dev' },
+    { id: 'unverified', url: 'https://unverified.invalid', public: true, alternateDns: 'workers.dev' },
+    { id: 'internal', url: 'http://internal/health' },
+  ]
+  const attempts = []
+  const monitor = createMonitor({ store, services,
+    request: async url => { if (url.includes('http-error')) return new Response('', { status: 503 }); throw Error('transport failure') },
+    alternateRequest: async (url, host, signal) => {
+      attempts.push([url, host]); assert.equal(signal.aborted, false)
+      if (url.includes('unverified')) throw Error('alternate transport failure')
+      return { ok: true, status: 200 }
+    },
+  })
+  await monitor.run()
+  assert.deepEqual(attempts.sort(), [['https://available.invalid', 'workers.dev'], ['https://unverified.invalid', 'workers.dev']])
+  assert.deepEqual(store.monitor(services).services.map(service => [service.state, service.last.status]), [['UP', 200], ['DEGRADED', 503], ['UNVERIFIED', 0], ['DEGRADED', 0]])
   monitor.stop(); store.close()
 })

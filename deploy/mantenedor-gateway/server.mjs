@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 const COOKIE = '__Host-mantenedor'
 const IDLE = 15 * 60 * 1000
 const MAX = 2 * 60 * 60 * 1000
+const publicSiteProbe = { public: true, scope: 'Desde el VPS', alternateDns: 'workers.dev' }
 const random = () => randomBytes(32).toString('base64url')
 const same = (a, b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 
@@ -23,9 +24,9 @@ export function createGateway({ audit = new AuditStore(process.env.AUDIT_DB || '
     { id: 'database', name: 'Base de datos', scope: 'Interna', url: apiOrigin + '/health/db', headers: { 'X-Health-Token': healthToken || '' }, json: 'db' },
     { id: 'oikka', name: 'OIKKA · aplicación', scope: 'Interna', url: sites.oikka + '/api/health' },
     { id: 'isshin', name: 'Isshin · aplicación', scope: 'Interna', url: sites.isshin + '/api/health' },
-    { id: 'public-dojirapp', name: 'Dojirapp · sitio público', scope: 'Desde el VPS', url: 'https://dojirapp.cl' },
-    { id: 'public-oikka', name: 'OIKKA · sitio público', scope: 'Desde el VPS', url: 'https://oikkaisshinryuchile.com' },
-    { id: 'public-isshin', name: 'Isshin · sitio público', scope: 'Desde el VPS', url: 'https://isshinryutemuco.cl' },
+    { ...publicSiteProbe, id: 'public-dojirapp', name: 'Dojirapp · sitio público', url: 'https://dojirapp.cl' },
+    { ...publicSiteProbe, id: 'public-oikka', name: 'OIKKA · sitio público', url: 'https://oikkaisshinryuchile.com' },
+    { ...publicSiteProbe, id: 'public-isshin', name: 'Isshin · sitio público', url: 'https://isshinryutemuco.cl' },
   ]
   const monitor = createMonitor({ store: operations, services, request, clock })
   const getSession = id => {
