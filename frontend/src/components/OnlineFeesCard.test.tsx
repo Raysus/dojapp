@@ -42,14 +42,14 @@ describe('OnlineFeesCard', () => {
   })
 
   it('explains the fee and asks the sensei to connect', async () => {
-    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: true, feePercent: 1, account: null })
+    vi.mocked(fees.getPaymentAccount).mockResolvedValue({ enabled: true, feePercent: 0, account: null })
     vi.mocked(fees.connectPaymentAccount).mockRejectedValue(new Error('stop'))
     render(
       <MemoryRouter>
         <OnlineFeesCard dojoId="d1" />
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/Dojirapp el 1%/)).toBeInTheDocument()
+    expect(await screen.findByText(/comisión de Dojirapp para nuevos cobros en línea es de 0 %/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'verificación en dos pasos' })).toHaveAttribute('href', '/account?seccion=seguridad')
     await userEvent.click(screen.getByRole('button', { name: 'Conectar Mercado Pago' }))
     expect(fees.connectPaymentAccount).toHaveBeenCalledWith('d1')

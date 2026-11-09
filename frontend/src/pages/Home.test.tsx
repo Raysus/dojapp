@@ -9,6 +9,7 @@ vi.mock('../platform/native', () => ({
 }))
 
 vi.mock('../services/billing.service', () => ({
+  getPublicPaymentFee: vi.fn().mockResolvedValue(0),
   listPublicPlans: vi.fn().mockResolvedValue([
     {
       slug: 'escuela',
@@ -44,6 +45,8 @@ describe('Home', () => {
     fireEvent.click(screen.getByText('Evaluar y acompañar el avance de cada alumno'))
     expect(screen.getByText(/Define qué evaluar en cada grado/i)).toBeVisible()
     expect(screen.getByText(/¿Sirve para mi arte marcial/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('¿Cómo recibe los pagos la escuela?'))
+    expect(await screen.findByText(/comisión de Dojirapp para nuevos cobros en línea es de 0 %/)).toBeVisible()
   })
 
   it('sends professors to their panel', async () => {

@@ -10,7 +10,11 @@ export function describeMutation(path, method) {
   let action = { POST: 'Crear', PATCH: 'Actualizar', DELETE: 'Eliminar' }[method] || 'Operación'
   if (root === 'users' && parts[4] === 'assign') action = 'Asignar a sede'
   if (root === 'users' && parts[4] === 'dojos') action = 'Quitar de sede'
-  if (root === 'billing') action = 'Cambiar plan'
+  if (root === 'billing') {
+    if (parts[3] === 'plans' && parts[5] === 'price') return { resource: 'Planes', action: 'Editar precio', entityId: parts[4] }
+    if (parts[3] === 'payment-fee') return { resource: 'Finanzas', action: 'Editar comisión', entityId: null }
+    action = 'Cambiar plan'
+  }
   if (root === 'privacy') action = 'Resolver solicitud'
   if (root === 'errors') action = 'Resolver error'
   if (root === 'payment-commissions') action = 'Consultar proveedor'

@@ -1,10 +1,13 @@
 import { FeePaymentReconciliation } from './fee-payment-reconciliation';
 import { IN_PROGRESS_STATUSES } from './fee-payment-status';
 import { FeePaymentAccounts } from './fee-payment-accounts';
-import { appUrl, apiUrl, marketplaceFee } from './fee-payment-settings';
-export {
-  marketplaceFeePercent,
+import {
+  appUrl,
+  apiUrl,
   marketplaceFee,
+  readMarketplaceFeePercent,
+} from './fee-payment-settings';
+export {
   oauthRedirectUri,
   MFA_REQUIRED_FOR_PAYMENTS,
 } from './fee-payment-settings';
@@ -238,7 +241,7 @@ export class FeePaymentsService {
             (c) => c.groupId === first.groupId && c.status === 'PENDING',
           )
         )
-          return { entries, root: first, reused: true };
+          return { root: first, reused: true } as const;
         throw new BadRequestException(
           'Hay un intento de pago por confirmar. Revisa su resultado antes de iniciar otro.',
         );
@@ -248,8 +251,10 @@ export class FeePaymentsService {
         throw new BadRequestException(
           'El total supera el máximo permitido por operación',
         );
-      let root: FeeCheckout | undefined;
-      const groupFee = marketplaceFee(total);
+      const groupFee = marketplaceFee(
+        total,
+        await readMarketplaceFeePercent(tx),
+      );
       let feeRemaining = groupFee;
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
@@ -258,7 +263,7 @@ export class FeePaymentsService {
             ? feeRemaining
             : Math.floor((groupFee * entry.amountCents) / total);
         feeRemaining -= fee;
-        const checkout = await tx.feeCheckout.create({
+        await tx.feeCheckout.create({
           data: {
             ...(i === 0 ? { id: rootId } : {}),
             groupId: rootId,
@@ -270,9 +275,8 @@ export class FeePaymentsService {
             feeCents: fee,
           },
         });
-        if (i === 0) root = checkout;
       }
-      return { entries, root: root!, reused: false };
+      return { entries, groupFee, reused: false } as const;
     });
     if (result.reused) return { url: result.root.checkoutUrl! };
     const back = `${appUrl()}/pago-mensualidad?pago=${rootId}`;
@@ -291,7 +295,7 @@ export class FeePaymentsService {
         })),
         ...(payer?.email ? { payer: { email: payer.email } } : {}),
         external_reference: rootId,
-        marketplace_fee: marketplaceFee(result.root.groupTotalCents!),
+        marketplace_fee: result.groupFee,
         notification_url: `${apiUrl()}/payments/mercadopago/notifications?pago=${rootId}`,
         back_urls: { success: back, pending: back, failure: back },
         auto_return: 'approved',
@@ -505,7 +509,6 @@ export class FeePaymentsService {
       where: { id: payerId },
       select: { email: true },
     });
-    const feeCents = marketplaceFee(entry.amountCents);
     const checkout = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${entry.dojoId} FOR NO KEY UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "LedgerEntry" WHERE "id" = ${entryId} FOR UPDATE`;
@@ -571,7 +574,10 @@ export class FeePaymentsService {
           dojoId: entry.dojoId,
           payerId,
           amountCents: entry.amountCents,
-          feeCents,
+          feeCents: marketplaceFee(
+            entry.amountCents,
+            await readMarketplaceFeePercent(tx),
+          ),
         },
       });
     });
@@ -595,7 +601,7 @@ export class FeePaymentsService {
         ],
         ...(payer?.email ? { payer: { email: payer.email } } : {}),
         external_reference: checkout.id,
-        marketplace_fee: feeCents,
+        marketplace_fee: checkout.feeCents,
         notification_url: `${apiUrl()}/payments/mercadopago/notifications?pago=${checkout.id}`,
         back_urls: { success: back, pending: back, failure: back },
         auto_return: 'approved',
@@ -919,7 +925,10 @@ export class FeePaymentsService {
           studentId,
           payerId,
           amountCents: fee.amount!,
-          requestedFeeCents: marketplaceFee(fee.amount!),
+          requestedFeeCents: marketplaceFee(
+            fee.amount!,
+            await readMarketplaceFeePercent(tx),
+          ),
           currency: fee.currency,
         },
       });
@@ -940,7 +949,9 @@ export class FeePaymentsService {
         ...(start ? { start_date: start.toISOString() } : {}),
       },
       status: 'pending' as const,
-      marketplace_fee: marketplaceFee(fee.amount),
+      ...(mandate.requestedFeeCents
+        ? { marketplace_fee: mandate.requestedFeeCents }
+        : {}),
     };
     try {
       const preapproval = await this.createSellerPreapproval(token, body);
@@ -1110,9 +1121,10 @@ export class FeePaymentsService {
       return;
     }
 
+    // Older mandates without a saved commission predate the zero-fee policy.
     const feeCents =
       mandate.requestedFeeCents == null
-        ? marketplaceFee(amount)
+        ? Math.round(amount / 100)
         : Math.round(
             (amount * mandate.requestedFeeCents) / mandate.amountCents,
           );
@@ -1260,8 +1272,9 @@ export class FeePaymentsService {
     try {
       return await this.mp.createPreapproval(body, token);
     } catch {
+      const detail = body.marketplace_fee ? ' con la comisión de Dojirapp' : '';
       throw new BadRequestException(
-        'No se pudo activar el cobro automático con la comisión de Dojirapp. No se reintentará sin comisión. Usa el pago manual en línea y revisa el estado antes de volver a intentarlo.',
+        `No se pudo activar el cobro automático${detail}. Usa el pago manual en línea y revisa el estado antes de volver a intentarlo.`,
       );
     }
   }

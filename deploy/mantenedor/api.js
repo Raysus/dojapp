@@ -94,6 +94,13 @@ export const ops = {
   createContent: (dojoId, body) =>
     api(`/admin/dojos/${dojoId}/contents`, { method: 'POST', body: JSON.stringify(body) }),
   plans: () => api('/admin/billing/plans'),
+  updatePlanPrice: (slug, priceCents) => api(`/admin/billing/plans/${encodeURIComponent(slug)}/price`, {
+    method: 'PATCH', body: JSON.stringify({ priceCents }),
+  }),
+  paymentFee: () => api('/admin/billing/payment-fee'),
+  updatePaymentFee: (feeBasisPoints) => api('/admin/billing/payment-fee', {
+    method: 'PATCH', body: JSON.stringify({ feeBasisPoints }),
+  }),
   billingDojos: () => api('/admin/billing/dojos'),
   inquiries: () => api('/admin/billing/inquiries'),
   assignPlan: (dojoId, planId) =>

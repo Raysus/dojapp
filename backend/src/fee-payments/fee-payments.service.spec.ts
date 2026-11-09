@@ -15,7 +15,8 @@ import { MercadoPagoClient } from '../billing/mercadopago.client';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { FeePaymentsService, marketplaceFee } from './fee-payments.service';
+import { FeePaymentsService } from './fee-payments.service';
+import { readMarketplaceFeePercent } from './fee-payment-settings';
 import { createOAuthState, readOAuthState } from './oauth-state';
 
 describe('FeePaymentsService', () => {
@@ -23,8 +24,14 @@ describe('FeePaymentsService', () => {
   const prisma = {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
+    marketplaceFeeSetting: { findUnique: jest.fn() },
     auditEvent: { create: jest.fn() },
-    ledgerEntry: { findUnique: jest.fn(), update: jest.fn() },
+    ledgerEntry: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+    familyLedgerAdjustment: { count: jest.fn() },
     guardianLink: { findUnique: jest.fn() },
     dojoMembership: { findUnique: jest.fn(), findMany: jest.fn() },
     dojo: { findUnique: jest.fn() },
@@ -62,6 +69,7 @@ describe('FeePaymentsService', () => {
     refreshOAuthToken: jest.fn(),
     getAccount: jest.fn(),
     createPreference: jest.fn(),
+    createPreapproval: jest.fn(),
     getPayment: jest.fn(),
     findPayments: jest.fn(),
   };
@@ -157,11 +165,61 @@ describe('FeePaymentsService', () => {
     delete process.env.MP_CLIENT_SECRET;
   });
 
-  it('keeps 1% of the fee for Dojirapp unless configured', () => {
-    expect(marketplaceFee(30000)).toBe(300);
+  it('uses the saved platform commission and falls back to zero or the environment', async () => {
+    expect(await readMarketplaceFeePercent(prisma)).toBe(0);
     process.env.MP_MARKETPLACE_FEE_PERCENT = '2';
-    expect(marketplaceFee(30000)).toBe(600);
+    expect(await readMarketplaceFeePercent(prisma)).toBe(2);
+    prisma.marketplaceFeeSetting.findUnique.mockResolvedValue({
+      feeBasisPoints: 0,
+    });
+    expect(await readMarketplaceFeePercent(prisma)).toBe(0);
   });
+
+  it.each([0, 1])(
+    'starts an automatic monthly payment at a %i percent platform fee',
+    async (percent) => {
+      process.env.MP_MARKETPLACE_FEE_PERCENT = String(percent);
+      prisma.guardianLink.findUnique.mockResolvedValue({
+        paymentResponsible: true,
+        guardian: { birthDate: new Date('1990-01-01') },
+      });
+      prisma.dojoMembership.findUnique.mockResolvedValue({
+        role: DojoRole.STUDENT,
+        user: { name: 'Martina' },
+        dojo: { name: 'Isshin Akira Kan' },
+      });
+      prisma.feePlan.findFirst.mockResolvedValue({ amountCents: 30000 });
+      prisma.dojoPaymentAccount.findUnique.mockResolvedValue(
+        connectedAccount(),
+      );
+      prisma.user.findUnique.mockResolvedValue({ email: 'mama@correo.cl' });
+      prisma.feeMandate.findMany.mockResolvedValue([]);
+      prisma.familyLedgerAdjustment.count.mockResolvedValue(0);
+      prisma.feeMandate.create.mockResolvedValue({
+        id: 'mandate',
+        requestedFeeCents: percent * 300,
+      });
+      mp.createPreapproval.mockResolvedValue({
+        id: 'pre',
+        init_point: 'https://www.mercadopago.cl/subscriptions/checkout',
+      });
+
+      await service.startMandate('dojo-1', 'kid', 'mom');
+      expect(prisma.feeMandate.create).toHaveBeenCalledWith(
+        matching.objectContaining({
+          data: matching.objectContaining({ requestedFeeCents: percent * 300 }),
+        }),
+      );
+      const [body, token] = mp.createPreapproval.mock.calls[0] as [
+        Record<string, unknown>,
+        string,
+      ];
+      expect(token).toBe('APP_USR-seller');
+      expect(body.auto_recurring).toMatchObject({ transaction_amount: 30000 });
+      if (percent === 0) expect(body).not.toHaveProperty('marketplace_fee');
+      else expect(body).toHaveProperty('marketplace_fee', 300);
+    },
+  );
 
   describe('oauth state', () => {
     it('round-trips and rejects tampering or expiry', () => {
@@ -339,7 +397,9 @@ describe('FeePaymentsService', () => {
         connectedAccount(),
       );
       prisma.user.findUnique.mockResolvedValue({ email: 'mama@correo.cl' });
-      prisma.feeCheckout.create.mockResolvedValue(checkout);
+      prisma.feeCheckout.create.mockImplementation(({ data }) =>
+        Promise.resolve({ ...checkout, ...data }),
+      );
       mp.createPreference.mockResolvedValue({
         id: 'pref-1',
         init_point: 'https://www.mercadopago.cl/checkout/v1/x',
@@ -356,7 +416,7 @@ describe('FeePaymentsService', () => {
           dojoId: 'dojo-1',
           payerId: 'mom',
           amountCents: 30000,
-          feeCents: 300,
+          feeCents: 0,
         },
       });
       const [token, body] = mp.createPreference.mock.calls[0] as [
@@ -366,7 +426,7 @@ describe('FeePaymentsService', () => {
       expect(token).toBe('APP_USR-seller');
       expect(body).toMatchObject({
         external_reference: 'chk-1',
-        marketplace_fee: 300,
+        marketplace_fee: 0,
         notification_url:
           'https://dojirapp.cl/api/payments/mercadopago/notifications?pago=chk-1',
         payer: { email: 'mama@correo.cl' },

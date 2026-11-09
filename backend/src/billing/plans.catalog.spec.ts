@@ -16,7 +16,13 @@ describe('plan seat caps', () => {
     const honbu = BILLING_PLANS.find((plan) => plan.slug === 'honbu');
     expect(escuela?.name).toBe('Escuela');
     expect(escuela?.priceCents).toBe(24_900);
-    expect(honbu?.priceCents).toBe(41_900);
+    expect(honbu?.priceCents).toBe(32_900);
+    expect(BILLING_PLANS.map((plan) => plan.maxActiveStudents)).toEqual([
+      10,
+      35,
+      100,
+      null,
+    ]);
     expect(priceWithIva(INFRA_FLOOR_CLP)).toBe(24_900);
     expect(INFRA_FLOOR_CLP).toBeGreaterThanOrEqual(
       SERVER_COST_CLP + Math.ceil(NIC_DOMAIN_YEAR_CLP / 12),

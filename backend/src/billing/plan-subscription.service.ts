@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BillingService } from './billing.service';
 import {
   MercadoPagoClient,
+  MercadoPagoRejectedRequest,
   type MpAuthorizedPayment,
   type MpPreapproval,
   isMercadoPagoEnabled,
@@ -33,6 +35,9 @@ type Checkout = {
   dojoId: string;
   planId: string;
   payerEmail: string;
+  amountCents: number;
+  externalId: string | null;
+  activatedAt: Date | null;
   status: BillingCheckoutStatus;
 };
 
@@ -47,6 +52,15 @@ function toDate(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function mandateAmount(preapproval: MpPreapproval): number | undefined {
+  const amount = Number(preapproval.auto_recurring?.transaction_amount);
+  return preapproval.auto_recurring?.currency_id === 'CLP' &&
+    Number.isSafeInteger(amount) &&
+    amount > 0
+    ? amount
+    : undefined;
 }
 
 @Injectable()
@@ -72,63 +86,167 @@ export class PlanSubscriptionService {
       );
     }
 
-    const [plan, dojo, usage, subscription] = await Promise.all([
-      this.prisma.billingPlan.findUnique({ where: { slug: planSlug } }),
-      this.prisma.dojo.findUnique({
-        where: { id: dojoId },
-        select: { name: true },
-      }),
-      this.billing.getUsage(dojoId),
-      this.prisma.dojoSubscription.findUnique({ where: { dojoId } }),
-    ]);
-    if (!dojo) throw new NotFoundException('La escuela no existe');
-    if (!plan || !plan.active || plan.requiresQuote || plan.priceCents <= 0) {
-      throw new BadRequestException('Ese plan no se paga en línea');
-    }
-    if (plan.maxActiveStudents != null && usage.used > plan.maxActiveStudents) {
-      throw new BadRequestException(
-        `Tienes ${usage.used} alumnos y el plan ${plan.name} admite hasta ${plan.maxActiveStudents}.`,
+    const email = payerEmail.trim().toLowerCase();
+    while (true) {
+      const { dojo, plan, checkout, created } = await this.reserveCheckout(
+        dojoId,
+        userId,
+        planSlug,
+        email,
+      );
+      if (created) return this.createCheckoutLink(checkout, plan, dojo.name);
+
+      if (!checkout.externalId) {
+        throw new ConflictException(
+          'Hay un intento en verificación con Mercado Pago. Revisa el plan en unos minutos. Si el aviso continúa, contacta a soporte.',
+        );
+      }
+      const remote = await this.mp.getPreapproval(checkout.externalId);
+      if (remote.id !== checkout.externalId) {
+        throw new ConflictException(
+          'Mercado Pago devolvió un intento distinto. Contacta a soporte.',
+        );
+      }
+      if (remote.status === 'cancelled') {
+        await this.applyPreapproval(remote);
+        continue;
+      }
+      if (remote.status === 'paused') {
+        throw new ConflictException(
+          'Hay un intento pausado en Mercado Pago. Contacta a soporte para revisarlo.',
+        );
+      }
+      if (
+        remote.status !== 'pending' ||
+        checkout.status !== BillingCheckoutStatus.PENDING
+      ) {
+        await this.applyPreapproval(remote);
+        throw new ConflictException(
+          'Mercado Pago está confirmando un intento anterior. Actualiza el estado de tu plan antes de volver a pagar.',
+        );
+      }
+
+      if (checkout.planId === plan.id && checkout.payerEmail === email) {
+        if (
+          checkout.amountCents === plan.priceCents &&
+          (mandateAmount(remote) ?? checkout.amountCents) === plan.priceCents
+        ) {
+          return this.checkoutLink(remote);
+        }
+        // An unapproved link from an earlier catalog price must close before issuing a new one.
+        const cancelled = await this.mp.cancelPreapproval(checkout.externalId);
+        if (
+          cancelled.id === checkout.externalId &&
+          cancelled.status === 'cancelled'
+        ) {
+          await this.applyPreapproval(cancelled);
+          continue;
+        }
+      }
+      throw new ConflictException(
+        'Hay un enlace pendiente con otras condiciones. Finaliza ese intento o contacta a soporte para cancelarlo.',
       );
     }
-    if (
-      subscription?.provider === PaymentProvider.MERCADOPAGO &&
-      subscription.planId === plan.id &&
-      !subscription.endsAt
-    ) {
-      throw new BadRequestException(`Tu escuela ya paga el plan ${plan.name}.`);
-    }
+  }
 
-    const email = payerEmail.trim().toLowerCase();
-    const checkout = await this.prisma.billingCheckout.create({
-      data: {
-        dojoId,
-        planId: plan.id,
-        payerEmail: email,
-        amountCents: plan.priceCents,
-        createdById: userId,
-      },
+  private reserveCheckout(
+    dojoId: string,
+    userId: string,
+    planSlug: string,
+    email: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`;
+      const dojo = await tx.dojo.findUnique({
+        where: { id: dojoId },
+        select: { name: true },
+      });
+      if (!dojo) throw new NotFoundException('La escuela no existe');
+      const plan = await tx.billingPlan.findUnique({
+        where: { slug: planSlug },
+      });
+      if (!plan || !plan.active || plan.requiresQuote || plan.priceCents <= 0) {
+        throw new BadRequestException('Ese plan no se paga en línea');
+      }
+      const usage = await this.billing.getUsage(dojoId, tx);
+      if (
+        plan.maxActiveStudents != null &&
+        usage.used > plan.maxActiveStudents
+      ) {
+        throw new BadRequestException(
+          `Tienes ${usage.used} alumnos y el plan ${plan.name} admite hasta ${plan.maxActiveStudents}.`,
+        );
+      }
+      const subscription = await tx.dojoSubscription.findUnique({
+        where: { dojoId },
+      });
+      if (
+        subscription?.provider === PaymentProvider.MERCADOPAGO &&
+        subscription.planId === plan.id &&
+        !subscription.endsAt
+      ) {
+        throw new BadRequestException(
+          `Tu escuela ya paga el plan ${plan.name}.`,
+        );
+      }
+      const existing = await tx.billingCheckout.findFirst({
+        where: {
+          dojoId,
+          activatedAt: null,
+          status: {
+            in: [
+              BillingCheckoutStatus.PENDING,
+              BillingCheckoutStatus.AUTHORIZED,
+            ],
+          },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      if (existing) return { dojo, plan, checkout: existing, created: false };
+      const checkout = await tx.billingCheckout.create({
+        data: {
+          dojoId,
+          planId: plan.id,
+          payerEmail: email,
+          amountCents: plan.priceCents,
+          createdById: userId,
+        },
+      });
+      return { dojo, plan, checkout, created: true };
     });
+  }
 
+  private async createCheckoutLink(
+    checkout: Checkout,
+    plan: { name: string; slug: string; currency: string },
+    dojoName: string,
+  ) {
     let preapproval: MpPreapproval;
     try {
       preapproval = await this.mp.createPreapproval({
-        reason: `Dojirapp · Plan ${plan.name} · ${dojo.name}`.slice(0, 120),
+        reason: `Dojirapp · Plan ${plan.name} · ${dojoName}`.slice(0, 120),
         external_reference: checkout.id,
-        payer_email: email,
-        back_url: `${appUrl()}/dojos/${dojoId}/plan?pago=listo&plan=${encodeURIComponent(plan.slug)}`,
+        payer_email: checkout.payerEmail,
+        back_url: `${appUrl()}/dojos/${checkout.dojoId}/plan?pago=listo&plan=${encodeURIComponent(plan.slug)}`,
         auto_recurring: {
           frequency: 1,
           frequency_type: 'months',
-          transaction_amount: plan.priceCents,
+          transaction_amount: checkout.amountCents,
           currency_id: plan.currency,
         },
         status: 'pending',
       });
     } catch (error) {
-      await this.prisma.billingCheckout.update({
-        where: { id: checkout.id },
-        data: { status: BillingCheckoutStatus.CANCELLED },
-      });
+      if (error instanceof MercadoPagoRejectedRequest) {
+        await this.prisma.billingCheckout.updateMany({
+          where: {
+            id: checkout.id,
+            status: BillingCheckoutStatus.PENDING,
+            externalId: null,
+          },
+          data: { status: BillingCheckoutStatus.CANCELLED },
+        });
+      }
       throw error;
     }
 
@@ -136,6 +254,10 @@ export class PlanSubscriptionService {
       where: { id: checkout.id },
       data: { externalId: preapproval.id },
     });
+    return this.checkoutLink(preapproval);
+  }
+
+  private checkoutLink(preapproval: MpPreapproval) {
     if (!preapproval.init_point) {
       throw new BadRequestException(
         'Mercado Pago no entregó el enlace de pago. Intenta de nuevo.',
@@ -205,7 +327,27 @@ export class PlanSubscriptionService {
         ids.add(subscription.externalId);
       }
       for (const id of ids) {
-        await this.applyPreapproval(await this.mp.getPreapproval(id));
+        const preapproval = await this.mp.getPreapproval(id);
+        const handled = await this.applyPreapproval(preapproval);
+        if (
+          !handled &&
+          id === subscription?.externalId &&
+          preapproval.id === id &&
+          preapproval.status === 'authorized'
+        ) {
+          const amount = mandateAmount(preapproval);
+          if (amount !== undefined) {
+            await this.prisma.dojoSubscription.updateMany({
+              where: {
+                dojoId,
+                provider: PaymentProvider.MERCADOPAGO,
+                externalId: id,
+                endsAt: null,
+              },
+              data: { agreedAmountCents: amount },
+            });
+          }
+        }
       }
     }
     return this.billing.getUsage(dojoId);
@@ -269,7 +411,20 @@ export class PlanSubscriptionService {
       return false;
     }
 
+    if (preapproval.status === 'pending' && !checkout.externalId) {
+      await this.prisma.billingCheckout.updateMany({
+        where: {
+          id: checkout.id,
+          externalId: null,
+          status: BillingCheckoutStatus.PENDING,
+        },
+        data: { externalId: preapproval.id },
+      });
+      return true;
+    }
+
     if (preapproval.status === 'authorized') {
+      if (checkout.status === BillingCheckoutStatus.CANCELLED) return true;
       await this.markAuthorized(checkout, preapproval.id);
       const current = await this.prisma.dojoSubscription.findUnique({
         where: { dojoId: checkout.dojoId },
@@ -278,7 +433,8 @@ export class PlanSubscriptionService {
       // Authorizing the card is not paying: the plan changes once the first charge is approved.
       if (
         current?.externalId === preapproval.id ||
-        (await this.firstChargeApproved(checkout.dojoId, preapproval.id))
+        (!checkout.activatedAt &&
+          (await this.firstChargeApproved(checkout.dojoId, preapproval.id)))
       ) {
         await this.activate(
           { ...checkout, status: BillingCheckoutStatus.AUTHORIZED },
@@ -332,6 +488,7 @@ export class PlanSubscriptionService {
     if (!subscription) {
       if (
         payment.payment?.status === 'approved' &&
+        !checkout.activatedAt &&
         checkout.status !== BillingCheckoutStatus.CANCELLED
       ) {
         const preapproval = await this.mp.getPreapproval(
@@ -352,6 +509,7 @@ export class PlanSubscriptionService {
           status: SubscriptionStatus.ACTIVE,
           nextChargeAt:
             toDate(preapproval.next_payment_date) ?? subscription.nextChargeAt,
+          agreedAmountCents: mandateAmount(preapproval),
         },
       });
     } else if (payment.payment?.status === 'rejected') {
@@ -398,8 +556,8 @@ export class PlanSubscriptionService {
 
   private async markAuthorized(checkout: Checkout, preapprovalId: string) {
     if (checkout.status === BillingCheckoutStatus.AUTHORIZED) return;
-    await this.prisma.billingCheckout.update({
-      where: { id: checkout.id },
+    await this.prisma.billingCheckout.updateMany({
+      where: { id: checkout.id, status: BillingCheckoutStatus.PENDING },
       data: {
         status: BillingCheckoutStatus.AUTHORIZED,
         externalId: preapprovalId,
@@ -408,31 +566,49 @@ export class PlanSubscriptionService {
   }
 
   private async activate(checkout: Checkout, preapproval: MpPreapproval) {
-    await this.markAuthorized(checkout, preapproval.id);
-
-    const current = await this.prisma.dojoSubscription.findUnique({
-      where: { dojoId: checkout.dojoId },
-    });
-    const replaced =
-      current?.provider === PaymentProvider.MERCADOPAGO &&
-      current.externalId &&
-      current.externalId !== preapproval.id
+    const { dojoId } = checkout;
+    const replaced = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id" = ${dojoId} FOR UPDATE`;
+      const current = await tx.dojoSubscription.findUnique({
+        where: { dojoId },
+      });
+      const sameMandate = current?.externalId === preapproval.id;
+      if (sameMandate && current.endsAt) return null;
+      const activated = await tx.billingCheckout.updateMany({
+        where: {
+          id: checkout.id,
+          activatedAt: null,
+          status: { not: BillingCheckoutStatus.CANCELLED },
+        },
+        data: {
+          activatedAt: new Date(),
+          status: BillingCheckoutStatus.AUTHORIZED,
+          externalId: preapproval.id,
+        },
+      });
+      if (!sameMandate && !activated.count) return null;
+      const data = {
+        planId: checkout.planId,
+        status: sameMandate ? current.status : SubscriptionStatus.ACTIVE,
+        provider: PaymentProvider.MERCADOPAGO,
+        externalId: preapproval.id,
+        payerEmail:
+          preapproval.payer_email?.toLowerCase() || checkout.payerEmail,
+        nextChargeAt: toDate(preapproval.next_payment_date),
+        agreedAmountCents:
+          mandateAmount(preapproval) ??
+          (sameMandate ? current.agreedAmountCents : null) ??
+          checkout.amountCents,
+        endsAt: null,
+      };
+      await tx.dojoSubscription.upsert({
+        where: { dojoId },
+        update: data,
+        create: { dojoId, ...data },
+      });
+      return !sameMandate && current?.provider === PaymentProvider.MERCADOPAGO
         ? current.externalId
         : null;
-
-    const data = {
-      planId: checkout.planId,
-      status: SubscriptionStatus.ACTIVE,
-      provider: PaymentProvider.MERCADOPAGO,
-      externalId: preapproval.id,
-      payerEmail: preapproval.payer_email?.toLowerCase() || checkout.payerEmail,
-      nextChargeAt: toDate(preapproval.next_payment_date),
-      endsAt: null,
-    };
-    await this.prisma.dojoSubscription.upsert({
-      where: { dojoId: checkout.dojoId },
-      update: data,
-      create: { dojoId: checkout.dojoId, ...data },
     });
 
     if (replaced) {

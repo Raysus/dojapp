@@ -35,7 +35,7 @@ const plans: billing.PublicBillingPlan[] = [
     name: 'Escuela',
     description: null,
     maxActiveStudents: 35,
-    priceCents: 20900,
+    priceCents: 24900,
     currency: 'CLP',
     requiresQuote: false,
     highlighted: true,
@@ -46,7 +46,7 @@ const plans: billing.PublicBillingPlan[] = [
     name: 'Honbu',
     description: null,
     maxActiveStudents: 100,
-    priceCents: 34900,
+    priceCents: 32900,
     currency: 'CLP',
     requiresQuote: false,
     highlighted: false,
@@ -113,7 +113,7 @@ describe('DojoPlanPage', () => {
 
     expect(await screen.findByText(/Para activar el plan Honbu, completa el pago con Mercado Pago/)).toBeInTheDocument()
     expect(screen.getByLabelText('Correo de tu cuenta de Mercado Pago')).toHaveValue('sensei@dojo.cl')
-    expect(screen.getByText(/Se cobran\s+\$34\.900 hoy/)).toBeInTheDocument()
+    expect(screen.getByText(/monto mensual de esta alta es\s+\$32\.900/)).toBeInTheDocument()
   })
 
   it('hides plans too small for the roster and points to contact while online payment is off', async () => {
@@ -126,19 +126,24 @@ describe('DojoPlanPage', () => {
   })
 
   it('shows the next charge and lets the sensei stop paying', async () => {
-    vi.mocked(billing.getDojoBilling).mockResolvedValue({
+    const usage: billing.BillingUsage = {
       ...freeUsage,
-      planSlug: 'escuela',
-      planName: 'Escuela',
-      priceCents: 20900,
-      cap: 35,
+      planSlug: 'honbu',
+      planName: 'Honbu',
+      priceCents: 32900,
+      agreedAmountCents: 41900,
+      cap: 100,
       provider: 'MERCADOPAGO',
       payerEmail: 'pagos@dojo.cl',
       nextChargeAt: '2026-11-09T13:00:00.000Z',
-    })
+    }
+    vi.mocked(billing.getDojoBilling).mockResolvedValue(usage)
+    vi.mocked(billing.syncDojoBilling).mockResolvedValue(usage)
     renderPage()
 
     expect(await screen.findByText('Pago automático')).toBeInTheDocument()
+    expect(screen.getByText(/Monto mensual pactado \$41\.900/)).toBeInTheDocument()
+    expect(screen.getByText(/Precio público para nuevas altas de este plan \$32\.900/)).toBeInTheDocument()
     expect(screen.getByText(/Próximo cobro: 9 de noviembre de 2026/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dejar de pagar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cambiar a este plan' })).toBeInTheDocument()

@@ -19,6 +19,7 @@ export type BillingUsage = {
   planSlug: string
   planName: string
   priceCents: number
+  agreedAmountCents?: number | null
   currency: string
   requiresQuote: boolean
   used: number
@@ -76,6 +77,11 @@ export type AdminDojoBilling = {
 export async function listPublicPlans() {
   const res = await api.get('/billing/plans')
   return res.data as PublicBillingPlan[]
+}
+
+export async function getPublicPaymentFee() {
+  const res = await api.get<{ feePercent: number }>('/billing/payment-fee')
+  return res.data.feePercent
 }
 
 export async function submitBillingInquiry(body: BillingInquiryInput) {

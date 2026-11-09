@@ -9,6 +9,7 @@ import {
   type PublicBillingPlan,
 } from '../services/billing.service'
 import PublicShell from '../components/PublicShell'
+import PublicPaymentFee from '../components/PublicPaymentFee'
 import LoadingCard from '../components/ui/LoadingCard'
 import { LEGAL } from '../legal/constants'
 
@@ -90,6 +91,17 @@ export default function PlansPage() {
           Lista, asistencia, examen, familias y mensualidades vienen en todos los planes. Eliges según
           cuántos alumnos tienes, y Hajime es gratis para probar. Valores mensuales.
         </p>
+      </section>
+
+      <section className="card stack" aria-labelledby="school-plan-workflow">
+        <h2 id="school-plan-workflow">De tu planilla a la primera clase</h2>
+        <ol className="plan-features">
+          <li><strong>Importa tu escuela.</strong> Carga la lista de alumnos y el historial de asistencia y pagos desde Excel o CSV. Revisa los datos antes de confirmar.</li>
+          <li><strong>Pasa lista en clase.</strong> Registra asistencia aunque se corte la señal y sincroniza cuando vuelva la conexión.</li>
+          <li><strong>Da acceso a las familias.</strong> Cada apoderado puede consultar la información de sus hijos y reunir sus cobros en un solo pago si la escuela conecta Mercado Pago.</li>
+        </ol>
+        <PublicPaymentFee />
+        <div><Link className="button" to="/crear-escuela">Crear mi escuela gratis</Link></div>
       </section>
 
       {error ? (

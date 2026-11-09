@@ -49,6 +49,7 @@ describe('BillingService', () => {
         provider: 'NONE',
         externalId: null,
         payerEmail: null,
+        agreedAmountCents: null,
         nextChargeAt: null,
         endsAt: null,
       },

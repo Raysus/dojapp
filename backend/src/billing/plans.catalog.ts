@@ -76,7 +76,7 @@ export const BILLING_PLANS = [
     description:
       'Para escuelas grandes. Suma quién está listo para rendir examen.',
     maxActiveStudents: 100,
-    priceCents: priceWithIva(34_900),
+    priceCents: 32_900,
     requiresQuote: false,
     highlighted: false,
     sortOrder: 3,

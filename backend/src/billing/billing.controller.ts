@@ -37,6 +37,12 @@ export class BillingController {
   }
 
   @Public()
+  @Get('payment-fee')
+  paymentFee() {
+    return this.billing.getMarketplaceFee();
+  }
+
+  @Public()
   @Post('inquiries')
   createInquiry(@Body() dto: CreateBillingInquiryDto) {
     return this.billing.createInquiry(dto);

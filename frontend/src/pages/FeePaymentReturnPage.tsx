@@ -137,12 +137,14 @@ export default function FeePaymentReturnPage() {
 
   const what = result.title || `la mensualidad${result.period ? ` de ${result.period}` : ''}`
   const provider = result.provider === 'TUU' ? 'Pago en línea' : 'Mercado Pago'
+  const inReview = result.paymentStatus === 'completed_requires_review'
+  const canPrintReceipt = result.status === 'PAID' && !result.testMode && !inReview
 
   return (
     <div className="stack">
       {header}
       <section className="card stack">
-        {result.paymentStatus === 'completed_requires_review' ? (<><h3>Pago en revisión</h3><p>Hay una diferencia, una devolución o una confirmación adicional que la escuela debe conciliar. Conserva la referencia y evita repetir el pago.</p></>) : result.testMode && result.status === 'PAID' ? (<><h3>Simulación completada</h3><p>Este intento era de prueba. No se abonó dinero a la escuela ni se marcó la deuda como pagada.</p></>) : result.status === 'PAID' ? (
+        {inReview ? (<><h3>Pago en revisión</h3><p>Hay una diferencia, una devolución o una confirmación adicional que la escuela debe conciliar. Conserva la referencia y evita repetir el pago.</p></>) : result.testMode && result.status === 'PAID' ? (<><h3>Simulación completada</h3><p>Este intento era de prueba. No se abonó dinero a la escuela ni se marcó la deuda como pagada.</p></>) : result.status === 'PAID' ? (
           <>
             <h3>¡Pago recibido!</h3>
             <p>
@@ -162,8 +164,12 @@ export default function FeePaymentReturnPage() {
         )}
         {result.reference ? <p className="muted">Referencia {provider}: {result.reference}</p> : null}
         {result.testMode ? <p className="muted">Ambiente de prueba · sin abono en Caja.</p> : null}
-        {result.status === 'PAID' && !result.testMode ? <p className="muted">Registro del pago en Dojirapp. Este comprobante no reemplaza una boleta o factura tributaria.</p> : null}
-        {result.status === 'PAID' ? <button className="button secondary" onClick={() => window.print()}>Imprimir comprobante</button> : null}
+        {canPrintReceipt ? (
+          <>
+            <p className="muted">Comprobante informativo del pago registrado en Dojirapp. Para el documento tributario, consulta a tu escuela.</p>
+            <button className="button secondary" onClick={() => window.print()}>Imprimir comprobante</button>
+          </>
+        ) : null}
         {back}
       </section>
     </div>

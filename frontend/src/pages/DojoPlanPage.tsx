@@ -55,7 +55,9 @@ export default function DojoPlanPage() {
         listPublicPlans(),
         listPlanCharges(dojoId),
       ])
-      setUsage(current)
+      setUsage(!returning && current.provider === 'MERCADOPAGO' && !current.endsAt
+        ? await syncDojoBilling(dojoId).catch(() => current)
+        : current)
       setPlans(list)
       setCharges(history)
       setError(null)
@@ -225,10 +227,15 @@ export default function DojoPlanPage() {
         {paidOnline ? (
           <>
             <p className="muted">
-              Se cobra {formatClp(usage.priceCents)} cada mes con Mercado Pago
+              {usage.agreedAmountCents != null
+                ? `Monto mensual pactado ${formatClp(usage.agreedAmountCents)} con Mercado Pago`
+                : 'Monto mensual pactado pendiente de confirmar en Mercado Pago'}
               {usage.payerEmail ? ` (cuenta ${usage.payerEmail})` : ''}.
               {usage.nextChargeAt ? ` Próximo cobro: ${longDate(usage.nextChargeAt)}.` : ''}
             </p>
+            {usage.agreedAmountCents !== usage.priceCents && (
+              <p className="muted">Precio público para nuevas altas de este plan {formatClp(usage.priceCents)} al mes.</p>
+            )}
             <div className="formActions">
               <button
                 className="button secondary small"
@@ -312,9 +319,9 @@ export default function DojoPlanPage() {
             />
           </label>
           <p className="muted" style={{ fontSize: 13 }}>
-            Tiene que ser el mismo con el que entras a Mercado Pago, o el pago no pasa. Se cobran{' '}
-            {formatClp(checkoutPlan.priceCents)} hoy y luego cada mes; puedes dejar de pagar cuando quieras.
-            {paidOnline ? ' El plan actual deja de cobrarse.' : ''}
+            Usa el correo con el que entras a Mercado Pago. El monto mensual de esta alta es{' '}
+            {formatClp(checkoutPlan.priceCents)}. El plan se activa cuando se confirma el primer cobro.
+            {paidOnline ? ' Al activarse el nuevo plan, se solicita la cancelación del cobro anterior.' : ''}
           </p>
           <div className="formActions">
             <button className="button" type="submit" disabled={busy}>
