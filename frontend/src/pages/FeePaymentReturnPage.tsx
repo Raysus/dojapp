@@ -74,7 +74,9 @@ export default function FeePaymentReturnPage() {
     }
   }, [mandateId])
 
-  const home = familyReturn
+  const home = result?.familySummaryDojoId
+    ? `/familia?${new URLSearchParams({ dojo: result.familySummaryDojoId, ver: 'pagos', resumen: '1' })}`
+    : familyReturn
     ? `/familia?hijo=${familyReturn.studentId}&dojo=${familyReturn.dojoId}&ver=pagos`
     : user?.role === "GUARDIAN"
       ? "/familia?ver=pagos"
@@ -82,7 +84,7 @@ export default function FeePaymentReturnPage() {
   const returnsToPayments = Boolean(familyReturn) || user?.role === 'GUARDIAN' || user?.role === 'STUDENT';
   const back = (
     <Link className="button" to={home}>
-      {returnsToPayments ? 'Volver a pagos' : 'Volver al inicio'}
+      {result?.familySummaryDojoId ? 'Volver a pagos de la familia' : returnsToPayments ? 'Volver a pagos' : 'Volver al inicio'}
     </Link>
   )
   const header = <PageHeader title="Resultado del pago" back={{ to: home, label: returnsToPayments ? 'Pagos' : 'Inicio' }} />
@@ -166,6 +168,12 @@ export default function FeePaymentReturnPage() {
         {result.testMode ? <p className="muted">Ambiente de prueba · sin abono en Caja.</p> : null}
         {canPrintReceipt ? (
           <>
+            {!!result.allocations?.length && <section aria-label="Detalle por alumno">
+              <h4>Detalle por alumno</h4>
+              <ul className="content-list">{result.allocations.map(item => <li key={item.id}>
+                <strong>{item.studentName}</strong> · {item.title} · {formatClp(item.amountCents)}
+              </li>)}</ul>
+            </section>}
             <p className="muted">Comprobante informativo del pago registrado en Dojirapp. Para el documento tributario, consulta a tu escuela.</p>
             <button className="button secondary" onClick={() => window.print()}>Imprimir comprobante</button>
           </>

@@ -207,6 +207,37 @@ describe('Family fee payments and reconciliation', () => {
     }
   });
 
+  it('returns the paid allocations scoped to the family operation and payer', async () => {
+    prisma.feeCheckout.findUnique.mockResolvedValue({
+      ...checkout({ status: PaymentStatus.PAID, paymentStatus: 'approved' }),
+      entry: { studentId: 'student', title: 'Cuota QA', period: null },
+    });
+    prisma.feeCheckout.findMany.mockResolvedValue([
+      {
+        id: 'root',
+        amountCents: 10000,
+        entry: { title: 'Cuota QA', student: { name: 'Ana' } },
+      },
+      {
+        id: 'child',
+        amountCents: 20000,
+        entry: { title: 'Cuota QA', student: { name: 'Tomás' } },
+      },
+    ]);
+    const result = await service.sync('root', 'adult');
+    expect(result).toMatchObject({
+      familySummaryDojoId: 'dojo',
+      allocations: [
+        { studentName: 'Ana', amountCents: 10000 },
+        { studentName: 'Tomás', amountCents: 20000 },
+      ],
+    });
+    expect(prisma.feeCheckout.findMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: { groupId: 'root', payerId: 'adult', dojoId: 'dojo' },
+      }),
+    );
+  });
   describe('family checkout', () => {
     it.each(
       [

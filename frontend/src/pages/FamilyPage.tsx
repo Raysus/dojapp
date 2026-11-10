@@ -34,6 +34,7 @@ import {
 } from "../services/guardians.service";
 import type { MyConsentBlock } from "../services/consents.service";
 import { apiErrorMessage } from "../utils/apiError";
+import { getMyFunctions } from '../services/schoolFunctions.service';
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 const VIEWS = {
@@ -61,6 +62,22 @@ export default function FamilyPage() {
   const { user } = useAuth();
   const [revision, setRevision] = useState(0);
   return <FamilyContent key={`${user?.sub}:${revision}`} onRetry={() => setRevision(v => v + 1)} />;
+}
+function FamilyEntry() {
+  const [assigned, setAssigned] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getMyFunctions().then(result => {
+      if (active) setAssigned(result.assignments.length > 0 || (result.academicAssignments ?? 0) > 0);
+    }).catch(() => { if (active) setAssigned(false); });
+    return () => { active = false; };
+  }, []);
+  if (assigned === null) return <LoadingCard message="Consultando tus funciones…" />;
+  return <EmptyState icon={<IconFamily />}
+    title={assigned ? 'Tienes funciones asignadas' : 'Aún no hay alumnos vinculados'}
+    description={assigned ? 'Consulta las escuelas y las tareas que tienes asignadas.' : 'Pide a la escuela su enlace de inscripción o que te vincule como apoderado desde la ficha del alumno.'}
+    action={assigned ? <Link className="button" to="/funciones">Abrir Mis funciones</Link> : undefined}
+  />;
 }
 function FamilyContent({ onRetry }: { onRetry: () => void }) {
   const { user } = useAuth();
@@ -93,8 +110,12 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
       alive = false;
     };
   }, []);
-  const selected =
-    children.find((c) => c.studentId === params.get("hijo")) ?? children[0];
+  const familyPaymentSummary = view === 'pagos' && params.get('resumen') === '1';
+  const requestedSchool = params.get('dojo');
+  const childInSchool = children.find(c => c.dojos.some(d => d.dojoId === requestedSchool));
+  const selected = familyPaymentSummary && requestedSchool
+    ? childInSchool
+    : children.find(c => c.studentId === params.get('hijo')) ?? childInSchool ?? children[0];
   const dojo =
     selected?.dojos.find((d) => d.dojoId === params.get("dojo")) ??
     selected?.dojos[0];
@@ -103,7 +124,7 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
   const choose = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     next.set(key, value);
-    if (key === "hijo") next.delete("dojo");
+    if (key === "hijo") { next.delete("dojo"); next.delete("resumen"); }
     setParams(next);
   };
   const replaceConsents = (studentId: string, block: MyConsentBlock) => {
@@ -161,11 +182,9 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
         </div>
       ) : null}
       {!error && !selected ? (
-        <EmptyState
-          icon={<IconFamily />}
-          title="Aún no hay alumnos vinculados"
-          description="Pide a la escuela su enlace de inscripción o que te vincule como apoderado desde la ficha del alumno."
-        />
+        familyPaymentSummary && children.length
+          ? <EmptyState icon={<IconFamily />} title="Escuela fuera de esta cuenta" action={<Link to="/familia?ver=pagos">Ver pagos disponibles</Link>} />
+          : <FamilyEntry />
       ) : null}
       {selected && dojo ? (
         <>
@@ -304,9 +323,10 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
             {view === "documentos" ? <StudentDocuments key={`${dojo.dojoId}:${selected.studentId}`} dojoId={dojo.dojoId} studentId={selected.studentId} /> : null}
             {view === "clases" ? (
               <>
-                <MyTournamentCalls
-                  studentId={selected.studentId}
+                <ClassRequestsCard
                   dojoId={dojo.dojoId}
+                  studentId={selected.studentId}
+                  slots={dojo.schedule?.slots ?? []}
                 />
                 {dojo.schedule ? (
                   <ScheduleCard block={dojo.schedule} showDojo={false} />
@@ -314,11 +334,7 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
                   <p>No hay horario publicado.</p>
                 )}
                 <GroupChangeCard key={`${dojo.dojoId}:${selected.studentId}`} dojoId={dojo.dojoId} studentId={selected.studentId} />
-                <ClassRequestsCard
-                  dojoId={dojo.dojoId}
-                  studentId={selected.studentId}
-                  slots={dojo.schedule?.slots ?? []}
-                />
+                <MyTournamentCalls studentId={selected.studentId} dojoId={dojo.dojoId} />
                 <UpcomingEventsCard
                   events={dojo.events}
                   title="Próximas actividades"
@@ -345,7 +361,9 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
             </> : null}
             {view === 'informes' ? <FamilyReports dojoId={dojo.dojoId} studentId={selected.studentId} /> : null}
             {view === "pagos" ? (
-              <><FamilyPayments dojoId={dojo.dojoId}/>{dojo.fee ? (
+              <><FamilyPayments dojoId={dojo.dojoId}/>{familyPaymentSummary ? (
+                <Link className="button secondary" to={familyUrl('pagos')}>Ver pagos de {firstName(selected.name)}</Link>
+              ) : dojo.fee ? (
                 <MyFeeCard
                   fee={dojo.fee}
                   studentId={selected.studentId}

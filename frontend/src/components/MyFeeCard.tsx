@@ -12,7 +12,11 @@ function formatDay(value: string) {
   });
 }
 
-export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title: string; studentId?: string }) {
+type Props = { fee: MyFee; title: string; studentId?: string };
+export default function MyFeeCard(props: Props) {
+  return <FeeContent key={`${props.studentId}:${props.fee.dojoId}:${props.fee.autoPay?.id}:${props.fee.autoPay?.status}`} {...props} />;
+}
+function FeeContent({ fee, title, studentId }: Props) {
   const amount = fee.amountCents ?? 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +53,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
   return (
     <div className="card stack">
       <h3>{title}</h3>
+      {fee.canPay === false && <p className="muted">Pagos de solo consulta. Los gestiona el apoderado responsable.</p>}
       <div className="cashMove-main">
         <span className="cashMove-title">{amount ? `${formatClp(amount)} al mes` : fee.dues.length ? 'Cobros de la escuela' : 'Sin cobro'}</span>
         <span className="muted cashMove-meta">
@@ -60,7 +65,9 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
       </div>
       {fee.dues.length ? (
         <ul className="cashMoves">
-          {fee.dues.map(due => (
+          {fee.dues.map(due => {
+            const automatic = Boolean(due.period && autoPay && due.status === 'PENDING');
+            return (
             <li key={due.id} className="cashMove">
               <div className="cashMove-main">
                 <span className="cashMove-title">{due.label.replace(/^./, c => c.toUpperCase())}</span>
@@ -79,7 +86,7 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
                 )}
               </div>
               {due.receipt ? <p className="muted" style={{ fontSize: 12 }}>Comprobante {due.receipt.provider === 'TUU' ? 'Pago en línea' : 'Mercado Pago'} · {due.receipt.reference} · {new Date(due.receipt.paidAt).toLocaleDateString('es-CL')}</p> : null}
-              {fee.onlinePayment &&
+              {automatic ? <p className="muted">{autoPay?.status === 'AUTHORIZED' ? 'Se cobrará automáticamente.' : 'El cobro automático está en autorización.'}</p> : fee.onlinePayment &&
               fee.canPay !== false &&
               due.status === "PENDING" ? (
                 <div className="cashMove-actions">
@@ -87,14 +94,8 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
                 </div>
               ) : null}
             </li>
-          ))}
+          )})}
         </ul>
-      ) : null}
-      {fee.canPay === false ? (
-        <p className="muted">
-          Los pagos los gestiona el apoderado responsable. Puedes consultar aquí
-          el estado de las mensualidades.
-        </p>
       ) : null}
       {error ? <div className="alert error">{error}</div> : null}
       {(fee.autoPayAvailable ?? fee.onlinePayment) &&
@@ -123,11 +124,11 @@ export default function MyFeeCard({ fee, title, studentId }: { fee: MyFee; title
           </button>
         )
       ) : null}
-      <p className="muted" style={{ fontSize: 13 }}>
+      {fee.canPay !== false && <p className="muted" style={{ fontSize: 13 }}>
         {fee.onlinePayment
           ? 'Puedes pagar mediante los proveedores habilitados o directamente a la escuela. Conserva la referencia del pago y consulta con tu profesor si detectas diferencias.'
           : 'El pago se realiza directamente a la escuela. Consulta con tu profesor si detectas diferencias en el cobro.'}
-      </p>
+      </p>}
     </div>
   );
 }

@@ -691,6 +691,28 @@ export class FeePaymentsService {
       if (payment)
         current = (await this.applyPayment(checkout, payment)) ?? checkout;
     }
+    const showFamilyReceipt = checkout.groupId && checkout.payerId === userId;
+    const allocations =
+      showFamilyReceipt &&
+      current.status === PaymentStatus.PAID &&
+      current.paymentStatus !== 'completed_requires_review' &&
+      !checkout.testMode
+        ? await this.prisma.feeCheckout.findMany({
+            where: {
+              groupId: checkout.groupId,
+              payerId: userId,
+              dojoId: checkout.dojoId,
+            },
+            select: {
+              id: true,
+              amountCents: true,
+              entry: {
+                select: { title: true, student: { select: { name: true } } },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
+          })
+        : [];
     return {
       status: current.status,
       provider: checkout.provider,
@@ -702,6 +724,17 @@ export class FeePaymentsService {
       paymentStatus: current.paymentStatus,
       amountCents: current.groupTotalCents ?? current.amountCents,
       period: checkout.entry.period ? periodLabel(checkout.entry.period) : null,
+      ...(showFamilyReceipt
+        ? {
+            familySummaryDojoId: checkout.dojoId,
+            allocations: allocations.map((row) => ({
+              id: row.id,
+              studentName: row.entry.student?.name ?? 'Alumno',
+              title: row.entry.title,
+              amountCents: row.amountCents,
+            })),
+          }
+        : {}),
       familyReturn:
         checkout.entry.studentId && checkout.entry.studentId !== userId
           ? { studentId: checkout.entry.studentId, dojoId: checkout.dojoId }
