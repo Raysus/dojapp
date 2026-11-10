@@ -19,6 +19,7 @@ type Props = {
   definitions?: readonly ConsentDefinition[];
   expanded?: boolean;
   disabled?: boolean;
+  readOnly?: boolean;
 };
 
 export default function ConsentChoiceList({
@@ -27,6 +28,7 @@ export default function ConsentChoiceList({
   selection,
   onChange,
   disabled,
+  readOnly,
   expanded,
   definitions = CONSENT_CATALOG,
 }: Props) {
@@ -62,7 +64,7 @@ export default function ConsentChoiceList({
                 <p key={p.slice(0, 40)}>{p}</p>
               ))}
             </details>
-            <div className="consentChoice" role="radiogroup" aria-label={def.title}>
+            {!readOnly && <div className="consentChoice" role="radiogroup" aria-label={def.title}>
               <label className={chosen === true ? 'is-yes' : undefined}>
                 <input
                   type="radio"
@@ -83,7 +85,7 @@ export default function ConsentChoiceList({
                 />
                 No acepto
               </label>
-            </div>
+            </div>}
           </li>
         )
       })}

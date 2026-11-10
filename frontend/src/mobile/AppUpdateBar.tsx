@@ -37,5 +37,11 @@ export default function AppUpdateBar() {
     )
   }
 
+  if (mobile.installSuggested) return <aside className="appUpdateBar" aria-label="Instalación opcional">
+    <p>Agrega Dojirapp al inicio de tu teléfono cuando quieras.</p>
+    <button className="button secondary small" type="button" onClick={mobile.openInstallGuide}>Ver cómo instalar</button>
+    <button className="button ghost small" type="button" onClick={mobile.dismissInstallSuggestion}>Seguir en el navegador</button>
+  </aside>
+
   return null
 }

@@ -11,6 +11,8 @@ export type ShellUpdate = {
 
 export type MobileAppValue = {
   openInstallGuide: () => void
+  installSuggested?: boolean
+  dismissInstallSuggestion?: () => void
   shellVersion: string | null
   shellUpdate: ShellUpdate | null
   checkingUpdate: boolean

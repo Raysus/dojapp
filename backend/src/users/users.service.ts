@@ -147,6 +147,7 @@ export class UsersService {
         emailVerifiedAt: true,
         phone: true,
         birthDate: true,
+        accessMode: true,
         commune: true,
         emergencyName: true,
         emergencyPhone: true,
@@ -187,6 +188,7 @@ export class UsersService {
       emailVerified: user.emailVerifiedAt !== null,
       rut: user.rut,
       profile: profileOf(user),
+      canEditBirthDate: !guardianManaged(user),
       avatarUpdatedAt: user.avatar?.updatedAt ?? null,
       dojos: user.dojoMemberships.map((m) => ({
         id: m.dojo.id,
@@ -248,10 +250,13 @@ export class UsersService {
       where: { id: userId },
       select: { birthDate: true, accessMode: true },
     });
-    if (guardianManaged(access) && dto.birthDate !== undefined)
-      throw new BadRequestException(
-        'La fecha de nacimiento de un perfil gestionado la revisa la escuela con su apoderado.',
-      );
+    if (guardianManaged(access) && dto.birthDate !== undefined) {
+      if (personal.birthDate?.getTime() !== access.birthDate?.getTime())
+        throw new BadRequestException(
+          'Pide a tu apoderado que contacte a la escuela para corregir la fecha de nacimiento.',
+        );
+      delete personal.birthDate;
+    }
 
     if (
       name === undefined &&
@@ -354,7 +359,17 @@ export class UsersService {
       emergencyPhone,
     });
     const tokens = await this.authService.issueTokensForUser(userId);
-    return { user: { ...user, profile }, ...tokens };
+    return {
+      user: {
+        ...user,
+        profile,
+        canEditBirthDate: !guardianManaged({
+          accessMode: access.accessMode,
+          birthDate,
+        }),
+      },
+      ...tokens,
+    };
   }
 
   async getAvatar(userId: string) {

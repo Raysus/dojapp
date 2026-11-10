@@ -89,6 +89,7 @@ export default function AccountPage() {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -116,7 +117,7 @@ export default function AccountPage() {
       try {
         setLoading(true);
         setError(null);
-        const me = await getMyProfile();
+        const me = await getMyProfile(profileAttempt > 0);
         if (!mounted) return;
         setProfile(me);
         setName(me.name);
@@ -124,7 +125,12 @@ export default function AccountPage() {
         setPersonal(personalForm(me.profile));
       } catch (e) {
         if (!mounted) return;
-        setError(getNetworkErrorMessage(e) ?? 'No se pudo cargar el perfil.');
+        const response = (e as { response?: { status?: number; headers?: Record<string, string> } }).response;
+        const retry = response?.headers?.['retry-after'];
+        const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : NaN;
+        setError(response?.status === 429
+          ? `Hay demasiadas consultas al perfil. ${Number.isFinite(seconds) ? `Inténtalo en ${seconds} segundos.` : 'Espera un momento y vuelve a intentar.'}`
+          : getNetworkErrorMessage(e) ?? 'No se pudo cargar el perfil.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -133,7 +139,7 @@ export default function AccountPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [profileAttempt]);
 
   const handleLogout = () => {
     logout();
@@ -184,7 +190,7 @@ export default function AccountPage() {
     try {
       const result = await updateMyProfile({
         phone: personal.phone.trim(),
-        birthDate: personal.birthDate,
+        ...(profile?.canEditBirthDate !== false && personal.birthDate !== (profile?.profile?.birthDate ?? '') ? { birthDate: personal.birthDate } : {}),
         commune: personal.commune.trim(),
         ...(showEmergencyContact ? {
           emergencyName: personal.emergencyName.trim(),
@@ -193,7 +199,11 @@ export default function AccountPage() {
       });
       login(result);
       if (result.user.profile) setPersonal(personalForm(result.user.profile));
-      setProfile(prev => (prev ? { ...prev, profile: result.user.profile ?? prev.profile } : prev));
+      setProfile(prev => prev ? {
+        ...prev,
+        profile: result.user.profile ?? prev.profile,
+        canEditBirthDate: result.user.canEditBirthDate ?? prev.canEditBirthDate,
+      } : prev);
       setSuccess('Datos personales guardados.');
     } catch (err) {
       setError(apiErrorMessage(err, 'No se pudieron guardar tus datos.'));
@@ -318,7 +328,7 @@ export default function AccountPage() {
       <div className="stack">
         <PageHeader title="Mi cuenta" subtitle="No se pudo cargar tu perfil." />
         {error ? <div className="alert error">{error}</div> : null}
-        <button className="button" type="button" onClick={() => window.location.reload()}>
+        <button className="button" type="button" onClick={() => setProfileAttempt(value => value + 1)}>
           Reintentar
         </button>
       </div>
@@ -575,9 +585,11 @@ export default function AccountPage() {
                     type="date"
                     value={personal.birthDate}
                     onChange={setPersonalField('birthDate')}
+                    readOnly={profile?.canEditBirthDate === false}
                     max={new Date().toISOString().slice(0, 10)}
                     autoComplete="bday"
                   />
+                  {profile?.canEditBirthDate === false && <small className="muted">Para corregirla, pide a tu apoderado que contacte a la escuela.</small>}
                 </label>
                 <label className="fieldLabel">
                   Comuna

@@ -1,5 +1,6 @@
 import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { isDemoEmail } from '../platform/demo'
 import { needsWebShellCache } from '../platform/offlineShell'
@@ -62,7 +63,9 @@ function takeReloadedMessage(): string | null {
 
 export default function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
+  const { pathname } = useLocation()
   const [guideOpen, setGuideOpen] = useState(false)
+  const [suggestionDismissed, setSuggestionDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === '1')
   const [shellVersion, setShellVersion] = useState<string | null>(null)
   const [shellUpdate, setShellUpdate] = useState<ShellUpdate | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
@@ -140,18 +143,7 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
     })
   }, [])
 
-  useSelectionReset([user?.sub], () => {
-    setGuideOpen(
-      Boolean(
-        user &&
-        !isDemoEmail(user.email) &&
-        !isNativeApp() &&
-        !isStandalone() &&
-        isPhone() &&
-        localStorage.getItem(DISMISS_KEY) !== '1',
-      ),
-    );
-  });
+  useSelectionReset([user?.sub], () => setGuideOpen(false))
 
   const applyWebUpdate = useCallback(() => {
     const waiting = navigator.serviceWorker?.controller
@@ -167,9 +159,17 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
     }
   }, [])
 
+  const dismissSuggestion = useCallback(() => {
+    localStorage.setItem(DISMISS_KEY, '1')
+    setSuggestionDismissed(true)
+  }, [])
+  const suggest = Boolean(user && !isDemoEmail(user.email) && !isNativeApp() && !isStandalone() && isPhone() &&
+    !suggestionDismissed && /^\/(?:dojos|professor\/dojos|student|familia)(?:\/|$)/.test(pathname))
   const value = useMemo<MobileAppValue>(
     () => ({
       openInstallGuide: () => setGuideOpen(true),
+      installSuggested: suggest,
+      dismissInstallSuggestion: dismissSuggestion,
       shellVersion,
       shellUpdate,
       checkingUpdate,
@@ -190,13 +190,15 @@ export default function MobileAppProvider({ children }: { children: React.ReactN
       checkForUpdate,
       webUpdateReady,
       applyWebUpdate,
+      dismissSuggestion,
+      suggest,
     ],
   )
 
   const closeGuide = useCallback(() => {
-    localStorage.setItem(DISMISS_KEY, '1')
+    dismissSuggestion()
     setGuideOpen(false)
-  }, [])
+  }, [dismissSuggestion])
 
   return (
     <MobileAppContext.Provider value={value}>
