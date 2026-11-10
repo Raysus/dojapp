@@ -95,8 +95,8 @@ for (const width of [390, 1280]) {
     const screens = [
       { path: '/funciones', title: 'Mis funciones', action: 'Actualizar funciones', ready: 'Responsable de escuela' },
       { path: '/dojos/' + school + '/funciones', title: 'Asignación de funciones', action: 'Actualizar lista', ready: 'Sin funciones adicionales registradas.' },
-      { path: '/funciones/escuelas/' + school + '/revision', title: 'Revisión de caja y actividad', action: 'Consultar revisión', ready: 'Movimientos de caja' },
-      { path: '/funciones/escuelas/' + school + '/calendario', title: 'Calendario y equipo', action: 'Actualizar calendario', ready: 'Horario habitual' },
+      { path: '/funciones/escuelas/' + school + '/revision', title: 'Revisión de caja y actividad · Escuela QA participation', action: 'Consultar revisión', ready: 'Movimientos de caja' },
+      { path: '/funciones/escuelas/' + school + '/calendario', title: 'Calendario y equipo · Escuela QA participation', action: 'Actualizar calendario', ready: 'Horario habitual' },
       { path: '/dojos/' + school + '/historial/importar', title: 'Importar historial', action: 'Actualizar lotes', ready: 'No hay importaciones confirmadas.' },
       { path: '/funciones/escuelas/' + school + '/torneos/' + tournament.id, title: tournamentTitle, action: 'Actualizar mesa', ready: 'Sin combates dentro del alcance asignado.' },
       { path: '/dojos/' + school + '/conciliacion-bancaria', title: 'Conciliación bancaria', action: 'Descargar plantilla de cartola', ready: '1. Cargar abonos bancarios' },

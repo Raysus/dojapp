@@ -43,6 +43,7 @@ export type GrantDraft = {
 };
 export type FunctionList = { owner: boolean; grants: FunctionGrant[] };
 export type FunctionCalendar = {
+  dojoName?: string;
   slots: {
     id: string;
     name: string | null;
@@ -64,6 +65,7 @@ export type FunctionCalendar = {
   team: { id: string; name: string; role: string }[];
 };
 export type FunctionAudit = {
+  dojoName?: string;
   from: string;
   until: string;
   truncated: boolean;
@@ -79,6 +81,7 @@ export type FunctionAudit = {
   }[];
   activity: {
     id: string;
+    actorName?: string | null;
     entity: string;
     action: string;
     summary: string;

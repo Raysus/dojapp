@@ -66,6 +66,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       path: safeUrl,
       timestamp: new Date().toISOString(),
       message,
+      ...((exceptionResponse as { code?: string } | null)?.code ===
+      'PROCESSOR_AGREEMENT_REQUIRED'
+        ? { code: 'PROCESSOR_AGREEMENT_REQUIRED' }
+        : {}),
     });
   }
 }
