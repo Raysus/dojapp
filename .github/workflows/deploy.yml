@@ -111,7 +111,9 @@ jobs:
       - name: Verify panel installer safety
         run: python3 ../deploy/sso/test_install_panel_sso.py
       - name: Test maintainer and panel SSO
-        run: node --test ../deploy/mantenedor-gateway/*.test.mjs ../deploy/sso/panel-sso.test.mjs
+        run: |
+          node --test ../deploy/mantenedor-gateway/*.test.mjs ../deploy/sso/panel-sso.test.mjs
+          python3 ../deploy/server/test_dojirapp_traffic.py
       - name: Test independent uptime monitor
         run: node --test ../deploy/uptime-worker/*.test.mjs
       - name: Test encrypted backup and recovery tooling

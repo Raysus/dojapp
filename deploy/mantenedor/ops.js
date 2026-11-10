@@ -1,6 +1,6 @@
 import { clearTokens, logout, ops, readSession, loadSession, setViewSignal } from './api.js?v=14'
 import { mountSites } from './sites.js?v=9'
-import { createWorkspace } from './workspace.js?v=13'
+import { createWorkspace } from './workspace.js?v=15'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', group: 'Inicio' },
@@ -13,6 +13,7 @@ const TABS = [
   { id: 'integraciones', label: 'Integraciones', group: 'Operación' },
   { id: 'versiones', label: 'Versiones', group: 'Operación' },
   { id: 'informes', label: 'Informes', group: 'Operación' },
+  { id: 'visitas', label: 'Visitas', group: 'Operación', hiddenInNav: true },
   { id: 'usuarios', label: 'Usuarios', group: 'Personas y sedes' },
   { id: 'sedes', label: 'Sedes', group: 'Personas y sedes' },
   { id: 'estilos', label: 'Estilos y grados', group: 'Personas y sedes' },
@@ -1075,6 +1076,7 @@ const sectionDescriptions = {
   integraciones: 'Infraestructura e instrumentación de servicios conectados.',
   versiones: 'Versión desplegada y seguimiento de mantenimiento.',
   informes: 'Descargas con filtros, alcance explícito y trazabilidad.',
+  visitas: 'Visitas estimadas y páginas vistas del sitio público de Dojirapp.',
   contenidos: 'Consulta y crea materiales de las sedes de Dojirapp.',
   sitios: 'Estado de los servicios y acceso directo a cada panel.',
   usuarios: 'Administra cuentas y asigna personas a sus sedes.',
@@ -1100,7 +1102,7 @@ async function show() {
   view.setAttribute('aria-busy', 'true')
   view.replaceChildren(el('p', 'loading-state', 'Cargando información…'))
   try {
-    const render = { modulos: workspace.modules, buscar: workspace.search, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, 'afiliaciones-oikka': workspace.oikkaAffiliations, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
+    const render = { modulos: workspace.modules, buscar: workspace.search, permisos: workspace.permissions, auditoria: workspace.applicationAudit, inicio: workspace.overview, atencion: workspace.tickets, 'afiliaciones-oikka': workspace.oikkaAffiliations, monitoreo: workspace.monitor, errores: workspace.errors, respaldos: workspace.backups, finanzas: workspace.finance, seguridad: workspace.security, calidad: workspace.quality, integraciones: workspace.integrations, versiones: workspace.releases, informes: workspace.reports, visitas: workspace.traffic, contenidos: workspace.contents, sitios: viewSitios, usuarios: viewUsers, perfiles: viewProfiles, sedes: viewSedes, estilos: viewEstilos, planes: viewPlanes, privacidad: viewPrivacidad, historial: viewHistory }[tab]
     await render()
   } catch (error) {
     if (currentRequest.signal.aborted) return

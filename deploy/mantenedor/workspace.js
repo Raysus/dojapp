@@ -352,9 +352,39 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     const data = await ops.telemetry(), p = panel('Versión observada', 'Metadatos de lectura del servicio desplegado.'); p.append(details([['API de Dojirapp', data.release?.api || 'Sin versión informada'], ['Recopilación', date(data.generatedAt)], ['Vigencia de la instrumentación', data.stale ? 'Revisar: no reciente' : 'Reciente']])); const tasks = panel('Mantenimiento y cambios', 'Registra una intervención con responsable, fecha y evidencia.'); tasks.append(button('Registrar mantenimiento', () => ticketForm({ kind: 'TASK', title: 'Mantenimiento de servicio', reference: 'release:' + (data.release?.api || 'sin-version') }), 'btn'), button('Consultar cronología', () => navigate('atencion')), node('p', 'notice', 'El panel no ejecuta despliegues, reinicios ni restauraciones productivas. Las tareas registran su seguimiento y no sustituyen las herramientas de despliegue.')); view.replaceChildren(p, tasks)
   }
   async function reports() {
-    const p = panel('Informes y exportaciones', 'Las descargas usan los filtros y las columnas visibles. Cada exportación queda registrada en el historial.'), rows = [['Cuentas', 'Exportar la página filtrada de cuentas operativas', 'usuarios'], ['Sedes', 'Sedes, estilo, organización y cantidad de integrantes', 'sedes'], ['Comisiones', 'Pagos reales del período seleccionado', 'finanzas'], ['Atención', 'Página filtrada de incidencias, soporte y tareas', 'atencion'], ['Disponibilidad', 'Resultados de los servicios de las últimas 24 horas', 'monitoreo']]
+    const p = panel('Informes y exportaciones', 'Las descargas usan los filtros y las columnas visibles. Cada exportación queda registrada en el historial.'), rows = [['Visitas', 'Tráfico del sitio público de Dojirapp', 'visitas'], ['Cuentas', 'Exportar la página filtrada de cuentas operativas', 'usuarios'], ['Sedes', 'Sedes, estilo, organización y cantidad de integrantes', 'sedes'], ['Comisiones', 'Pagos reales del período seleccionado', 'finanzas'], ['Atención', 'Página filtrada de incidencias, soporte y tareas', 'atencion'], ['Disponibilidad', 'Resultados de los servicios de las últimas 24 horas', 'monitoreo']]
     p.append(table(['Informe', 'Alcance', 'Abrir'], rows.map(([name, desc, tab]) => [name, desc, button('Abrir módulo', () => navigate(tab))])))
     p.append(button('Exportar disponibilidad', safe(async () => { const data = await ops.monitor(); await csv('monitor', ['Servicio', 'Estado', 'Muestras 24h', 'Sondeos sin respuesta HTTP 24h', 'Disponibilidad observada % 24h', 'Tiempo medio ms 24h', 'Última muestra'], data.services.map(s => [s.name, serviceState(s), s.samples, s.noResponse, s.uptime, s.meanMs, s.last ? new Date(s.last.at).toISOString() : ''])) }))); view.replaceChildren(p)
+  }
+  async function traffic() {
+    const navigation = getNavigation()
+    const days = params().get('dias') === '30' ? '30' : '7'
+    const data = await ops.telemetry()
+    if (navigation !== getNavigation()) return
+    const report = data.traffic, period = report?.periods?.[days]
+    const p = panel('Visitas al sitio público', 'Cuenta las cargas de páginas públicas que llegan al servidor. Una visita agrupa cargas del mismo navegador hasta que pasan 30 minutos sin actividad.')
+    const filter = select('dias', [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días']], days)
+    filter.addEventListener('change', () => navigate('visitas', { dias: filter.value }))
+    const toolbar = node('div', 'view-toolbar')
+    toolbar.append(button('Volver a informes', () => navigate('informes')), field('Período', filter), reload(traffic))
+    p.append(toolbar)
+    if (period) {
+      const asNumber = value => new Intl.NumberFormat('es-CL').format(value)
+      const collected = Date.parse(report.generatedAt)
+      p.append(node('p', 'muted', `Última recopilación · ${date(report.generatedAt)}`))
+      if (data.stale || Date.now() - collected > 75 * 60000) {
+        p.append(node('p', 'notice', 'La recopilación está atrasada. Se muestra el último recuento disponible.'))
+      }
+      if (Date.parse(report.availableSince) > collected - Number(days) * 24 * HOUR) {
+        p.append(node('p', 'notice', `Período parcial. Hay registros disponibles desde el ${date(report.availableSince)}.`))
+      }
+      p.append(details([['Visitas estimadas', asNumber(period.visits)], ['Páginas vistas', asNumber(period.pageViews)]]))
+      p.append(node('h4', '', 'Páginas más vistas'), period.pages.length
+        ? table(['Página', 'Vistas'], period.pages.map(row => [row.name, asNumber(row.views)]))
+        : empty('No se registraron cargas de páginas públicas en este período.'))
+      p.append(node('p', 'muted', 'Fuente: registros del servidor. Se filtran robots conocidos. El recuento se limita a cargas registradas por el servidor, por lo que puede omitir navegaciones dentro de la aplicación.'))
+    } else p.append(empty('La recopilación de visitas aún no tiene datos disponibles.'))
+    view.replaceChildren(p)
   }
   async function contents() {
     await loadBase(); const base = cache(), p = panel('Contenidos de Dojirapp', 'Material de las sedes; los portales de noticias de OIKKA e Isshin conservan sus paneles con acceso SSO.'), records = await ops.contents(), search = input('search', 'q'), results = node('div'); search.placeholder = 'Buscar título, tipo o sede'; search.setAttribute('aria-label', 'Buscar contenidos'); p.append(search, results)
@@ -454,5 +484,5 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
     async function load(append = false) { const current = ++generation, response = await ops.accessAudit(append && next ? { before: next } : {}); if (current !== generation || !p.isConnected) return; items = append ? [...items,...response.items] : response.items; next = response.next; more.hidden = !next; results.replaceChildren(items.length ? table(['Fecha · Chile', 'Origen', 'Actor / referencia', 'Acción', 'Ámbito / recurso'], items.map(e => [date(e.createdAt),e.source,e.actorId,e.action,e.scope || `${e.dojoId} · ${e.entity}`])) : empty('No hay eventos registrados en estas fuentes.')) }
     await load()
   }
-  return { modules, search, permissions, applicationAudit, overview, monitor, errors, tickets, oikkaAffiliations, backups, finance, security, quality, integrations, releases, reports, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
+  return { modules, search, permissions, applicationAudit, overview, monitor, errors, tickets, oikkaAffiliations, backups, finance, security, quality, integrations, releases, reports, traffic, contents, userRecord, dojoRecord, privacyRecord, annotationForm, exportButton, close }
 }
