@@ -1,0 +1,1 @@
+*/30 * * * * root /usr/bin/flock -n /run/lock/dojirapp-traffic.lock /usr/bin/timeout 180s /usr/local/sbin/dojirapp-traffic.py

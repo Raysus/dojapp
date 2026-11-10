@@ -143,6 +143,12 @@ def main():
                              'backup': read_events('full-backup'), 'restore': read_events('full-restore')},
             'infrastructure': {'diskUsedBytes': disk.used, 'diskTotalBytes': disk.total, 'memoryTotalBytes': memory.get('MemTotal'), 'memoryAvailableBytes': memory.get('MemAvailable'), 'containers': containers},
             'release': {'api': version, 'collectedAt': now.isoformat()}}
+    traffic_file = OUT / 'traffic.json'
+    try:
+        if traffic_file.stat().st_size < 8192:
+            data['traffic'] = json.loads(traffic_file.read_text())
+    except (OSError, ValueError):
+        pass
     OUT.mkdir(mode=0o755, parents=True, exist_ok=True)
     os.chmod(OUT, 0o755)
     temporary = OUT / 'status.next.json'

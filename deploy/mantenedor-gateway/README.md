@@ -102,6 +102,26 @@ informes. Las operaciones anteriores conservan sus rutas y validaciones.
   registrar la exportación antes de generar la descarga local. No se exportan
   contraseñas, cookies, tokens ni archivos de respaldo.
 
+### Visitas al sitio público
+
+En **Informes → Visitas** se muestran los últimos 7 o 30 días de cargas de páginas
+públicas registradas por Caddy para `dojirapp.cl`. Se agrupan cargas del mismo
+navegador en visitas estimadas con 30 minutos de inactividad como límite. Se
+filtran las precargas y los robots reconocibles. Las rutas con datos dinámicos
+permitidas en el informe se agrupan por tipo de página. La salida contiene
+únicamente totales, categorías y fechas.
+
+El recuento se limita a los registros conservados y a las cargas que llegan al
+servidor. El informe indica si los registros cubren solo parte del período y
+advierte cuando la última recopilación tiene más de 75 minutos.
+
+Instalar `deploy/server/dojirapp-traffic.py` en `/usr/local/sbin/` con modo
+755 y `deploy/server/dojirapp-traffic.cron` como `/etc/cron.d/dojirapp-traffic`
+con modo 644. Ejecutar el recopilador una vez para publicar
+`operations-status/traffic.json`. La versión actual de `mantenedor-status.py`
+incorpora el resumen a la telemetría que ya lee el Mantenedor. El cron de visitas
+actualiza los totales cada 30 minutos.
+
 ### Evidencia del servidor
 
 Instalar `deploy/server/mantenedor-status.py` y su módulo

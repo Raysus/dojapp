@@ -110,6 +110,33 @@ test('billing shows editable prices and saves the commission in hundredths of a 
   assert.equal(f.doc.querySelector('#flash').textContent, 'Valor actualizado')
 })
 
+test('reports links to public traffic and switches between seven and thirty days', async t => {
+  const f = await setup(t, {
+    telemetry: async () => ({ traffic: {
+      generatedAt: new Date().toISOString(),
+      availableSince: new Date(Date.now() - 15 * 86400000).toISOString(),
+      periods: {
+        7: { visits: 31, pageViews: 44, pages: [{ name: 'Inicio', views: 25 }] },
+        30: { visits: 61, pageViews: 88, pages: [{ name: 'Planes', views: 50 }] },
+      },
+    } }),
+  })
+  await f.clickTab('Informes')
+  const row = [...f.doc.querySelectorAll('#view tr')].find(tr => tr.textContent.includes('Visitas'))
+  row.querySelector('button').click()
+  await tick()
+  assert.equal(f.w.location.search, '?tab=visitas')
+  assert.match(f.doc.querySelector('#view').textContent, /Visitas estimadas31Páginas vistas44/)
+  assert.match(f.doc.querySelector('#view tbody').textContent, /Inicio25/)
+  const period = f.doc.querySelector('select[name="dias"]')
+  period.value = '30'
+  period.dispatchEvent(new f.w.Event('change'))
+  await tick()
+  assert.equal(f.w.location.search, '?tab=visitas&dias=30')
+  assert.match(f.doc.querySelector('#view').textContent, /Período parcial/)
+  assert.match(f.doc.querySelector('#view tbody').textContent, /Planes50/)
+})
+
 test('home puts urgent items before totals and opens the exact filtered workflows', async t => {
   const now = new Date().toISOString(), nextAt = new Date(Date.now() + 86400000).toISOString(), ticketCalls = [], grantCalls = []
   const events = [{ status: 'SUCCESS', at: now }]
