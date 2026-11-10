@@ -382,7 +382,7 @@ export function createWorkspace({ view, ops, flash, run, navigate, loadBase, cac
       p.append(node('h4', '', 'Páginas más vistas'), period.pages.length
         ? table(['Página', 'Vistas'], period.pages.map(row => [row.name, asNumber(row.views)]))
         : empty('No se registraron cargas de páginas públicas en este período.'))
-      p.append(node('p', 'muted', 'Fuente: registros del servidor. Se filtran robots conocidos. El recuento se limita a cargas registradas por el servidor, por lo que puede omitir navegaciones dentro de la aplicación.'))
+      p.append(node('p', 'muted', 'El informe usa registros del servidor y filtra robots conocidos. Los cambios de página que se resuelven dentro de la aplicación pueden quedar fuera del recuento.'))
     } else p.append(empty('La recopilación de visitas aún no tiene datos disponibles.'))
     view.replaceChildren(p)
   }
