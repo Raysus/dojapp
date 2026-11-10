@@ -45,7 +45,7 @@ describe('BracketView', () => {
     expect(screen.getByText('Semifinal')).toBeInTheDocument()
     expect(screen.getByText('Final')).toBeInTheDocument()
     expect(screen.getByText('pasa directo')).toBeInTheDocument()
-    const link = screen.getByRole('link', { name: 'Abrir marcador' })
+    const link = screen.getByRole('link', { name: 'Abrir marcador en otra pantalla' })
     expect(link.getAttribute('href')).toContain('marcador-kumite.html#')
     expect(decodeURIComponent(link.getAttribute('href')!.replace(/\+/g, ' '))).toContain('ao=Cami (Club Norte)')
   })

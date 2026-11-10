@@ -10,6 +10,7 @@ import SchoolAnnouncements from './SchoolAnnouncements';
 import QuickRecordsCard from './QuickRecordsCard';
 import MonthlyOverview from './MonthlyOverview';
 import ClassPreparation from './ClassPreparation';
+import { useAuth } from '../auth/AuthContext';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -167,6 +168,8 @@ export default function ProfessorDashboard() {
   const selectedDojoRow = dojos.find(d => d.id === selectedDojo) ?? null;
   const selectedDojoName = selectedDojoRow?.name;
   const selectedBilling = selectedDojoRow?.billing ?? null;
+  const { user } = useAuth();
+  const instructorId = selectedDojoRow?.myRole === 'INSTRUCTOR' ? user?.sub : undefined;
   const leadsSchool = selectedDojoRow?.myRole !== 'INSTRUCTOR';
   const inactiveCount = roster.filter(m => m.inactive).length;
   const readyCount = roster.filter(m => m.readyForExam && !m.examCalled).length;
@@ -250,9 +253,6 @@ export default function ProfessorDashboard() {
     getFeesStatus(selectedDojo)
       .then(status => mounted && setFeesMissing(!status.configured))
       .catch(() => undefined);
-    getSchoolPage(selectedDojo)
-      .then(page => mounted && setNewTrials(page.newTrials))
-      .catch(() => undefined);
     getDojoConsents(selectedDojo)
       .then(overview => {
         if (!mounted) return;
@@ -304,6 +304,14 @@ export default function ProfessorDashboard() {
       mounted = false;
     };
   }, [selectedDojo]);
+  useEffect(() => {
+    if (!selectedDojo || selectedDojoRow?.myRole !== 'PROFESSOR') return;
+    let mounted = true;
+    getSchoolPage(selectedDojo)
+      .then(page => { if (mounted) setNewTrials(page.newTrials); })
+      .catch(() => undefined);
+    return () => { mounted = false; };
+  }, [selectedDojo, selectedDojoRow?.myRole]);
 
   const groupedContents = useMemo(() => {
     const globals = (contents ?? []).filter(c => !c.gradeId);
@@ -731,7 +739,7 @@ export default function ProfessorDashboard() {
       {leadsSchool ? <EmailVerifyNotice /> : null}
       {leadsSchool && !loadingDojoData ? <SchoolSetupEntry dojoId={selectedDojo} /> : null}
       <div className="senseiDayGrid">
-        <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
+        <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} instructorId={instructorId} />
         {schoolAlerts}
       </div>
       <WorkflowFavorites key={`favorites-${selectedDojo}`} dojoId={selectedDojo} canManage={leadsSchool} />
@@ -748,7 +756,7 @@ export default function ProfessorDashboard() {
   const classesSection = (
     <>
       <div className="senseiSectionIntro"><h2>Clases y enseñanza</h2><p className="muted">Prepara el entrenamiento y encuentra lo necesario para la jornada.</p></div>
-      <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} />
+      <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} instructorId={instructorId} />
       <TileGroup title="Organizar las clases">
         <Tile to={`${dojoBase}/attendance`} icon={<IconCheck />} label="Asistencia" hint="Lista y cierre de clase" tone="gold" />
         <Tile to={`${dojoBase}/horario`} icon={<IconCalendar />} label="Horario y grupos" hint="Días, horas y cupos" />
@@ -1017,7 +1025,7 @@ export default function ProfessorDashboard() {
       </details> : null}
       <section className="senseiUtilities" aria-label="Ayuda y preferencias de la escuela">
         <Link className="button secondary" to="/sincronizacion">Centro de sincronización</Link>
-        <Link className="button secondary" to="/avisos">Avisos de asistencia</Link>
+        <Link className="button secondary" to={`${dojoBase}/attendance?ver=avisos`}>Avisos de asistencia</Link>
         <Link className="button secondary" to="/ayuda"><IconBook /> Ayuda</Link>
         {canSwitch ? <Link className="button secondary" to="/professor"><IconSwap /> Cambiar escuela</Link> : null}
         <button className="button ghost" type="button" disabled={loadingDojoData} onClick={() => void refreshDojo()}><IconRefresh /> {loadingDojoData ? 'Actualizando…' : 'Actualizar escuela'}</button>

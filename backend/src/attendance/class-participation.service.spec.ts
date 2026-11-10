@@ -22,7 +22,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
     dojoMembership: { findUnique: jest.fn() },
-    guardianLink: { findUnique: jest.fn() },
+    guardianLink: { findUnique: jest.fn(), findMany: jest.fn() },
     consentRecord: { findMany: jest.fn() },
     classSlot: { findFirst: jest.fn(), findMany: jest.fn() },
     classException: { findMany: jest.fn() },
@@ -79,6 +79,7 @@ describe('ClassParticipationService authorization and deadlines', () => {
         ),
     );
     db.guardianLink.findUnique.mockResolvedValue(null);
+    db.guardianLink.findMany.mockResolvedValue([]);
     db.consentRecord.findMany.mockResolvedValue(
       REQUIRED_CONSENTS.map((kind) => ({
         userId: 'student',
@@ -279,12 +280,44 @@ describe('ClassParticipationService authorization and deadlines', () => {
   it('includes an assigned recovery only on its confirmed date', async () => {
     db.classSlot.findMany.mockResolvedValue([{ ...slot, studentIds: [] }]);
     db.absenceNotice.findMany.mockResolvedValue([
-      { makeupDate: new Date('2026-11-02'), makeupSlotId: 'slot' },
+      {
+        date: new Date('2026-10-26'),
+        slotId: 'slot',
+        makeupDate: new Date('2026-11-02'),
+        makeupSlotId: 'slot',
+        makeupStatus: 'CONFIRMED',
+      },
     ]);
     const result = await service.upcoming('dojo', 'student', 'student');
     expect(result.sessions.map((session) => session.date)).toEqual([
       '2026-11-02',
     ]);
+  });
+  it('keeps the original guardian confirmation as history when the class is justified', async () => {
+    const date = new Date('2026-10-26');
+    db.dojoMembership.findUnique.mockResolvedValue({
+      role: 'STUDENT',
+      user: { birthDate: new Date('2010-01-01'), accessMode: 'SHARED' },
+    });
+    db.absenceNotice.findMany.mockResolvedValue([{ date, slotId: '' }]);
+    db.guardianLink.findMany.mockResolvedValue([{ guardianId: 'guardian' }]);
+    db.classConfirmation.findMany.mockResolvedValue([
+      {
+        actorId: 'guardian',
+        slotId: 'slot',
+        date,
+        startTime: '18:00',
+        attending: true,
+        version: 2,
+      },
+    ]);
+    const result = await service.upcoming('dojo', 'student', 'student');
+    expect(result.sessions[0]).toMatchObject({
+      absenceJustified: true,
+      open: false,
+      confirmation: { byGuardian: true, attending: true, version: 2 },
+    });
+    expect(result.sessions[1].absenceJustified).toBe(false);
   });
   it('applies cancellations and changed schedules before presenting a deadline', async () => {
     db.classException.findMany.mockResolvedValue([

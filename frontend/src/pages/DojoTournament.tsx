@@ -7,6 +7,7 @@ import TournamentLivePanel from '../components/tournament/TournamentLivePanel';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
+import { useSchoolManager } from '../hooks/useSchoolManager';
 import { categoryRuleText, DISCIPLINE_LABEL, medalTable } from '../platform/tournament';
 import { getDojoGrades } from '../services/dojos.service';
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service';
@@ -29,6 +30,7 @@ type Tab = 'entries' | 'categories' | 'medals' | 'live';
 
 export default function DojoTournament() {
   const { dojoId = '', tournamentId = '' } = useParams();
+  const canManage = useSchoolManager(dojoId);
   const navigate = useNavigate();
   const [detail, setDetail] = useState<TournamentDetail | null>(null);
   const [students, setStudents] = useState<DojoStudentListItem[]>([]);
@@ -250,11 +252,11 @@ export default function DojoTournament() {
         </div>
       ) : null}
 
-      <div className="actionBar">
+      {canManage && <div className="actionBar">
         <button className="button ghost" type="button" onClick={() => void onDelete()}>
           Borrar torneo
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

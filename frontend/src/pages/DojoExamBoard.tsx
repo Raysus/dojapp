@@ -11,6 +11,7 @@ import {
 } from "../services/professor.service";
 import { refreshOperationSchools } from "../services/operationSchools.service";
 import { getMyDojos } from "../services/dojos.service";
+import { getStudentsByDojo, type DojoStudentListItem } from "../services/students.service";
 import {
   currentOperationActor,
   operationToken,
@@ -71,6 +72,9 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
   const [preparedAt, setPreparedAt] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [professor, setProfessor] = useState(false);
+  const [candidates, setCandidates] = useState<DojoStudentListItem[] | null>(null);
+  const [candidate, setCandidate] = useState('');
+  const [candidateLoading, setCandidateLoading] = useState(false);
   const [passed, setPassed] = useState<
     Array<{ id: string; name: string; code: string | null }>
   >([]);
@@ -282,6 +286,21 @@ function ExamBoard({ dojoId, actorId }: { dojoId: string; actorId: string }) {
         subtitle="Evalúa por criterio, guarda borradores y confirma los resultados con conexión."
         back={schoolBack(dojoId)}
       />
+      <section className="card stack">
+        <h2>Convocar a examen</h2>
+        {candidates ? <>
+          <label>Alumno<select className="input" value={candidate} onChange={event => setCandidate(event.target.value)}>
+            <option value="">Selecciona un alumno</option>
+            {candidates.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>
+          {candidate && <Link className="button" to={`/dojos/${dojoId}/students/${candidate}#exam-call`}>Abrir convocatoria del alumno</Link>}
+        </> : <button className="button secondary" type="button" disabled={!online || candidateLoading} onClick={() => {
+          setCandidateLoading(true);
+          void getStudentsByDojo(dojoId).then(setCandidates)
+            .catch(err => setError(apiErrorMessage(err) ?? 'No se pudo cargar la lista de alumnos.'))
+            .finally(() => setCandidateLoading(false));
+        }}>{candidateLoading ? 'Cargando alumnos…' : 'Elegir alumno para convocar'}</button>}
+      </section>
       {error ? (
         <div className="alert error" role="alert">
           {error}

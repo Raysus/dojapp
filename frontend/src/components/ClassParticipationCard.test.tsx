@@ -59,6 +59,17 @@ describe('class intentions and QR review', () => {
     expect(await screen.findByText('Tu apoderado adulto puede confirmar desde su cuenta.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Asistiré' })).not.toBeInTheDocument();
   });
+  it('shows a justified absence as the current state and keeps the guardian confirmation in history', async () => {
+    vi.mocked(listClassIntentions).mockResolvedValue({ canAct: false, sessions: [{
+      ...session, open: false, absenceJustified: true,
+      confirmation: { attending: true, version: 2, stale: false, byGuardian: true },
+    }] });
+    render(<ClassParticipationCard dojoId="school" studentId="child" />);
+    expect(await screen.findByText('Ausencia justificada')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Asistiré' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText('Confirmación anterior'));
+    expect(screen.getByText('Tu apoderado indicó que asistirías.')).toBeVisible();
+  });
   it('requires teacher incorporation before a QR arrival is recorded as attendance', async () => {
     vi.mocked(reviewClassSession).mockResolvedValue({
       closesAt: session.closesAt,

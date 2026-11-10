@@ -190,12 +190,6 @@ export default function ContentViewer() {
                 </div>
               ) : (
                 <>
-                  <iframe
-                    title="pdf"
-                    src={pdfViewerSrc}
-                    className="content-embed"
-                    referrerPolicy="no-referrer"
-                  />
                   <button
                     className="button secondary"
                     type="button"
@@ -205,6 +199,12 @@ export default function ContentViewer() {
                   >
                     {opening ? 'Abriendo…' : 'Abrir PDF en nueva pestaña'}
                   </button>
+                  <iframe
+                    title="pdf"
+                    src={pdfViewerSrc}
+                    className="content-embed"
+                    referrerPolicy="no-referrer"
+                  />
                 </>
               )
             ) : (

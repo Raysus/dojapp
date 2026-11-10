@@ -17,6 +17,7 @@ export function ClassParticipationCard({ dojoId, studentId }: { dojoId: string; 
 }
 function Content({ dojoId, studentId }: { dojoId: string; studentId: string }) {
   const online = useNetworkStatus();
+  const [loadedAt, setLoadedAt] = useState(Date.now);
   const [data, setData] = useState<ClassIntentions | null>(null),
     [error, setError] = useState(''),
     [message, setMessage] = useState(''),
@@ -31,6 +32,7 @@ function Content({ dojoId, studentId }: { dojoId: string; studentId: string }) {
       .then((value) => {
         if (mounted) {
           setData(value);
+          setLoadedAt(Date.now());
           setError('');
         }
       })
@@ -53,7 +55,7 @@ function Content({ dojoId, studentId }: { dojoId: string; studentId: string }) {
       } else if (token) {
         const result = await checkinClass(studentId, token);
         setMessage(result.message);
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       }
       setRevision((v) => v + 1);
     } catch (e) {
@@ -62,13 +64,35 @@ function Content({ dojoId, studentId }: { dojoId: string; studentId: string }) {
       setBusy(false);
     }
   };
+  const sessions = data?.sessions ?? [];
+  const next = sessions.find(session => Date.parse(session.closesAt) + 30 * 60000 > loadedAt) ?? sessions[0];
+  const renderSession = (session: ClassIntention) => {
+    const confirmation = session.confirmation;
+    const decision = confirmation
+      ? confirmation.byGuardian
+        ? confirmation.attending ? 'Tu apoderado indicó que asistirías.' : 'Tu apoderado indicó que no asistirías.'
+        : confirmation.attending ? 'Confirmación registrada: asistirá.' : 'Confirmación registrada: no asistirá.'
+      : null;
+    return <div className="stack" key={`${session.date}:${session.slotId}`}>
+      <strong>{session.date} · {session.startTime} · {session.name}</strong>
+      {session.absenceJustified ? <>
+        <span className="pill">Ausencia justificada</span>
+        {decision && <details><summary>Confirmación anterior</summary><p>{decision}</p></details>}
+      </> : <>
+        <span>{confirmation?.stale ? 'El horario cambió. Revisa y confirma de nuevo.' : decision ?? 'Sin confirmar.'}</span>
+        {session.open ? <>
+          <span>Confirma hasta {stamp(session.closesAt)}.</span>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="button" type="button" disabled={!online || busy} onClick={() => void act(session, true)}>Asistiré</button>
+            <button className="button secondary" type="button" disabled={!online || busy} onClick={() => void act(session, false)}>No asistiré</button>
+          </div>
+        </> : data?.canAct && <span className="muted">Plazo cerrado.</span>}
+      </>}
+    </div>;
+  };
   return (
     <section className="card stack">
       <h2>Confirmar asistencia a clase</h2>
-      <p>
-        Indica si asistirás. El plazo cierra 30 minutos antes del inicio, en horario de Chile. No reserva cupos ni
-        reemplaza un aviso de ausencia o la asistencia que registra el profesor.
-      </p>
       {!online && (
         <p role="status">
           Necesitas conexión para consultar y confirmar. No se enviarán confirmaciones fuera de plazo.
@@ -76,66 +100,29 @@ function Content({ dojoId, studentId }: { dojoId: string; studentId: string }) {
       )}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <button type="button" className="button" disabled={!online || busy} onClick={() => setRevision((v) => v + 1)}>
-        Actualizar clases
-      </button>
       {token && (
         <div className="stack">
-          <p>
-            Hay un código QR de llegada. Confirma que estás en la clase y que seleccionaste al alumno correcto. El
-            profesor revisará el registro.
-          </p>
-          <button
+          <p>{data?.canAct === false
+            ? 'Tu apoderado puede registrar tu llegada con este QR desde su cuenta.'
+            : 'Usa el QR al llegar a la clase. El profesor revisará el registro de llegada.'}</p>
+          {data?.canAct && <button
             type="button"
             className="button primary"
             disabled={!online || busy || !data?.canAct}
             onClick={() => void act()}
           >
             Registrar llegada con QR para este alumno
-          </button>
+          </button>}
         </div>
       )}
-      {data && !data.canAct && <p>Tu apoderado adulto puede confirmar desde su cuenta.</p>}
+      {data?.canAct === false && <p>Tu apoderado adulto puede confirmar desde su cuenta.</p>}
       {data?.sessions.length === 0 && <p>No hay clases asignadas en los próximos 14 días.</p>}
-      {data?.sessions.map((session) => (
-        <div className="stack" key={`${session.date}:${session.slotId}`}>
-          <strong>
-            {session.date} · {session.startTime} · {session.name}
-          </strong>
-          <span>Confirma hasta {stamp(session.closesAt)}.</span>
-          <span>
-            {session.confirmation?.stale
-              ? 'El horario cambió: revisa y confirma de nuevo.'
-              : session.confirmation
-                ? session.confirmation.attending
-                  ? 'Confirmaste que asistirás.'
-                  : 'Indicaste que no asistirás.'
-                : 'Sin confirmar.'}
-          </span>
-          {session.open ? (
-            <div className="row" style={{ flexWrap: 'wrap' }}>
-              <button
-                className="button"
-                type="button"
-                disabled={!online || busy}
-                onClick={() => void act(session, true)}
-              >
-                Asistiré
-              </button>
-              <button
-                className="button secondary"
-                type="button"
-                disabled={!online || busy}
-                onClick={() => void act(session, false)}
-              >
-                No asistiré
-              </button>
-            </div>
-          ) : (
-            <span className="muted">{data.canAct ? 'Plazo cerrado.' : 'Confirmación a cargo del apoderado.'}</span>
-          )}
-        </div>
-      ))}
+      {next && renderSession(next)}
+      {sessions.length > 1 && <details><summary>Ver otras clases</summary>{sessions.filter(session => session !== next).map(renderSession)}</details>}
+      <p className="muted">El plazo de confirmación cierra 30 minutos antes del inicio. El profesor registra la asistencia al pasar lista.</p>
+      <button type="button" className="button ghost" disabled={!online || busy} onClick={() => setRevision((v) => v + 1)}>
+        Actualizar clases
+      </button>
     </section>
   );
 }

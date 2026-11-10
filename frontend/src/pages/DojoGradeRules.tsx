@@ -8,6 +8,7 @@ import { getNetworkErrorMessage } from '../hooks/useNetworkStatus';
 import { schoolBack } from '../platform/routes';
 import { getGradeRules, saveGradeRules, type GradeRule } from '../services/gradeRules.service';
 import { apiErrorMessage } from '../utils/apiError';
+import { useSchoolManager } from '../hooks/useSchoolManager';
 
 type Field = 'minMonths' | 'minClasses' | 'minAge' | 'stripes';
 type Row = { gradeId: string; name: string } & Record<Field, string>;
@@ -41,6 +42,7 @@ function toNumber(raw: string, max: number): number | null | 'invalid' {
 
 export default function DojoGradeRules() {
   const { dojoId } = useParams();
+  const canManage = useSchoolManager(dojoId);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -66,7 +68,7 @@ export default function DojoGradeRules() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!dojoId) return;
+    if (!dojoId || !canManage) return;
     const items = [];
     for (const row of rows) {
       const item: Record<string, number | null | string> = { gradeId: row.gradeId };
@@ -97,7 +99,7 @@ export default function DojoGradeRules() {
     <div className="stack">
       <PageHeader
         title="Grados"
-        subtitle="Define el tiempo de permanencia, las clases, la edad mínima y las tiras requeridas para rendir cada grado. Deja en blanco los requisitos que no correspondan."
+        subtitle={canManage ? 'Define los requisitos de cada grado.' : 'Consulta los requisitos de cada grado. El profesor responsable puede editarlos.'}
         back={schoolBack(dojoId)}
       />
 
@@ -146,6 +148,7 @@ export default function DojoGradeRules() {
                       placeholder="—"
                       aria-label={`${f.label} para ${row.name}`}
                       value={row[f.key]}
+                      readOnly={!canManage}
                       disabled={saving || (index === 0 && f.key !== 'stripes')}
                       onChange={e => update(row.gradeId, f.key, e.target.value)}
                     />
@@ -154,11 +157,11 @@ export default function DojoGradeRules() {
               </div>
             ))}
           </div>
-          <div className="actionBar" style={{ marginTop: 16 }}>
+          {canManage && <div className="actionBar" style={{ marginTop: 16 }}>
             <button className="button" type="submit" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar requisitos'}
             </button>
-          </div>
+          </div>}
         </form>
       )}
     </div>

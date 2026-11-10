@@ -3,7 +3,7 @@ import { ExamTheoryPanel } from '../components/ExamTheoryPanel';
 import { FamilyReportEditor } from '../components/FamilyReports';
 import StudentAccessCard from "../components/StudentAccessCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   getStudentDetail,
   getStudentVisibleContents,
@@ -34,6 +34,7 @@ import { CONSENT_BY_KIND, CONSENT_STATE_LABEL } from '../legal/consents';
 export default function StudentDetail() {
   const { dojoId, studentId } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
 
   const goBack = () => {
     if (dojoId) navigate(`${professorDojoPath(dojoId)}/alumnos`);
@@ -43,6 +44,9 @@ export default function StudentDetail() {
   const [student, setStudent] = useState<Student | null>(null);
   const [visible, setVisible] = useState<VisibleContentsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!loading && hash) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'center' });
+  }, [loading, hash, studentId]);
   const [attendancePct, setAttendancePct] = useState<number | null>(null);
   const [attendanceMeta, setAttendanceMeta] = useState<{ attended: number; total: number } | null>(null);
   const [grades, setGrades] = useState<Array<{ id: string; name: string; order: number }>>([]);
@@ -278,8 +282,14 @@ export default function StudentDetail() {
           dojoId ? { to: `${professorDojoPath(dojoId)}/alumnos`, label: 'Alumnos' } : undefined
         }
       />
+      <nav className="actionBar" aria-label="Secciones de la ficha">
+        <a className="link" href="#student-profile">Datos del alumno</a>
+        <a className="link" href="#student-grade">Grado</a>
+        <a className="link" href="#exam-call">Convocatoria</a>
+        <a className="link" href="#exam-theory">Evaluación teórica</a>
+      </nav>
 
-      <div className="card">
+      <div className="card" id="student-profile">
         <div className="formGrid">
           <div>
             <div className="muted">Correo</div>
@@ -410,7 +420,7 @@ export default function StudentDetail() {
         </div>
       ) : null}
 
-      <div className="card">
+      <div className="card" id="student-grade">
         <h3>Editar grado del alumno</h3>
         <p className="muted" style={{ marginTop: 6 }}>
           Cambiar el grado actualiza qué contenidos puede ver el alumno.
@@ -444,7 +454,7 @@ export default function StudentDetail() {
 
       {dojoId && studentId ? <><PickupCard dojoId={dojoId} studentId={studentId}/><LearningGoals dojoId={dojoId} studentId={studentId}/><div id="exam-preparation"><ExamReadiness dojoId={dojoId} studentId={studentId}/></div></> : null}
 
-      <div className="card">
+      <div className="card" id="exam-call">
         <h3>Llamado a examen</h3>
         <p className="muted" style={{ marginTop: 6 }}>
           {examCall?.called

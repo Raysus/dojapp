@@ -49,7 +49,7 @@ export default function TournamentLivePanel({ dojoId, tournamentId, detail, busy
         <span className="muted">{match.tatami ? `Tatami ${match.tatami}` : 'Sin tatami'} · {match.scheduledTime ?? 'Sin hora'} · {match.durationMinutes ?? 5} min</span>
         <span className="pill">{STATUS[status] ?? status}</span>
         <div className="actionBar">
-          {aka && ao && match.discipline==='KUMITE' ? <button className="button secondary small" disabled={busy} onClick={()=>setDeskId(deskId===match.id?null:match.id)}>{deskId===match.id?'Cerrar marcador':'Abrir marcador'}</button> : null}
+          {aka && ao && match.discipline==='KUMITE' ? <button className="button secondary small" disabled={busy} onClick={()=>setDeskId(deskId===match.id?null:match.id)}>{deskId===match.id?'Cerrar control de combate':'Abrir control de combate'}</button> : null}
           <button className="button ghost small" type="button" disabled={busy} onClick={() => edit(match)}>Programar</button>
           {status === 'PENDING' ? <button className="button secondary small" type="button" disabled={busy || !ready} onClick={() => void onOperate(match.id, { operationStatus: 'CALLED' })}>Llamar competidores</button> : null}
           {status === 'CALLED' ? <button className="button small" type="button" disabled={busy || !ready} onClick={() => void onOperate(match.id, { operationStatus: 'IN_PROGRESS' })}>Iniciar combate</button> : null}
@@ -58,6 +58,7 @@ export default function TournamentLivePanel({ dojoId, tournamentId, detail, busy
             if (window.confirm(`¿Confirmar a ${entry.name} como ganador de este combate?`)) void onWinner(match.id, entry.id);
           }}>Ganó {entry.name}</button>) : null}
         </div>
+        {status === 'PENDING' && aka && ao && !match.tatami && <p className="muted">Programa el tatami para poder llamar a los competidores.</p>}
         {deskId===match.id && aka && ao ? <RefereeDesk dojoId={dojoId} tournamentId={tournamentId} match={match} serverTime={detail.serverTime} aka={aka.name} ao={ao.name} onRefresh={onRefresh}/> : null}
       </li>;
     })}</ul>

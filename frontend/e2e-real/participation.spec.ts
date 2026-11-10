@@ -57,6 +57,7 @@ test('class intentions, QR rotation and teacher review use real authorization an
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL('/avisos' + url.hash);
   await page.getByLabel('Alumno y escuela').selectOption(`${school}:${f.studentId}`);
+  await expect(page).toHaveURL(current => current.searchParams.get('dojo') === school && current.hash === url.hash);
   await page.getByRole('button', { name: 'Registrar llegada con QR para este alumno', exact: true }).click();
   await expect(
     page.getByText('Registro recibido. El docente confirmará la asistencia real.', { exact: true }),
