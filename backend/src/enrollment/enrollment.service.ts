@@ -342,10 +342,10 @@ export class EnrollmentService {
     });
     return this.settings(dojoId, actorId);
   }
-  async list(dojoId: string, actorId: string) {
+  async list(dojoId: string, actorId: string, id?: string) {
     await this.authz.assertProfessorInDojo(actorId, dojoId);
     return this.prisma.enrollmentRequest.findMany({
-      where: { dojoId },
+      where: { dojoId, ...(id ? { id } : {}) },
       omit: { tokenHash: true, tokenExpiresAt: true },
       orderBy: { createdAt: 'desc' },
       take: 200,

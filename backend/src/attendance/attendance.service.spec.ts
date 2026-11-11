@@ -39,12 +39,15 @@ describe('AttendanceService', () => {
     studentContinuityRecord: { findMany: jest.fn() },
     classVacation: { findMany: jest.fn(), findFirst: jest.fn() },
     classSlot: { count: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
+    classPass: { findMany: jest.fn() },
+    classPassUse: { create: jest.fn(), deleteMany: jest.fn() },
     studentProfile: { findMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.classPass.findMany.mockResolvedValue([]);
     prisma.attendance.findFirst.mockResolvedValue(null);
     prisma.classException.findMany.mockResolvedValue([]);
     prisma.classVacation.findMany.mockResolvedValue([]);

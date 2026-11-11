@@ -552,12 +552,19 @@ export class EnrollmentExtrasService {
           'La clase está completa. Elige otra sesión.',
         );
       const previous = r.trialSlotId;
+      const reservedAt = new Date();
       await tx.enrollmentRequest.update({
         where: { id },
         data: {
           trialDate: date,
           trialSlotId: slot.id,
-          trialReservedAt: new Date(),
+          trialReservedAt: reservedAt,
+          firstTrialReservedAt:
+            r.firstTrialReservedAt ?? r.trialReservedAt ?? reservedAt,
+          ...(r.trialAttendance === 'MISSED' &&
+          r.trialAttendanceOn?.getTime() !== date.getTime()
+            ? { trialAttendance: null, trialAttendanceOn: null }
+            : {}),
           reviewStage: 'TRIAL',
           stageUpdatedAt: new Date(),
         },

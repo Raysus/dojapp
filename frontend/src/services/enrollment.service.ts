@@ -31,6 +31,8 @@ export type EnrollmentRow = Omit<
   trialDate?: string | null;
   trialSlotId?: string | null;
   trialReservedAt?: string | null;
+  trialAttendance?: 'ATTENDED' | 'MISSED' | null;
+  trialAttendanceOn?: string | null;
   stageNote?: string | null;
   status: "PENDING_EMAIL" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
   verifiedAt: string | null;
@@ -83,8 +85,8 @@ export const setEnrollmentOpen = async (dojoId: string, open: boolean) =>
       { open },
     )
   ).data;
-export const listEnrollments = async (dojoId: string) =>
-  (await api.get<EnrollmentRow[]>(`/dojos/${dojoId}/enrollments`)).data;
+export const listEnrollments = async (dojoId: string, id?: string) =>
+  (await api.get<EnrollmentRow[]>(`/dojos/${dojoId}/enrollments`, { params: { id } })).data;
 export const reviewEnrollment = async (
   dojoId: string,
   id: string,

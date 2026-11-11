@@ -252,6 +252,8 @@ model User {
   tournamentEntries        TournamentEntry[]
   budoRecords              BudoRecord[]              @relation("BudoRecordStudent")
   budoRecordsMade          BudoRecord[]              @relation("BudoRecordBy")
+  eventRegistrations EventRegistration[]
+  classPasses ClassPass[]
   transfers                StudentTransfer[]         @relation("TransferStudent")
   transfersMade            StudentTransfer[]         @relation("TransferBy")
   guardianOf               GuardianLink[]            @relation("GuardianLinkGuardian")
@@ -409,6 +411,7 @@ model InstructorCredentialEvent {
 
 model Dojo {
   setupProgress SchoolSetupProgress?
+  classPasses ClassPass[]
 
   scopedAccessGrants ScopedAccessGrant[]
   trainingSpaces TrainingSpace[]
@@ -524,6 +527,9 @@ model EnrollmentRequest {
   documents EnrollmentDocument[]
   trialSlotId String?
   trialReservedAt DateTime?
+  firstTrialReservedAt DateTime?
+  trialAttendance String?
+  trialAttendanceOn DateTime? @db.Date
   reviewStage String @default("NEW")
   trialDate DateTime? @db.Date
   stageNote String?
@@ -555,6 +561,7 @@ model EnrollmentRequest {
   reviewNote String?
   createdAt DateTime @default(now())
   @@index([dojoId, status, createdAt])
+  @@index([dojoId, createdAt])
   @@index([contactEmail, createdAt])
   @@index([trialSlotId, trialDate])
 }
@@ -770,6 +777,7 @@ model Attendance {
   user User @relation("AttendanceStudent", fields: [userId], references: [id])
 
   takenBy User @relation("AttendanceTakenBy", fields: [takenById], references: [id])
+  passUse ClassPassUse?
 
   @@unique([dojoId, userId, date, slotId])
   @@index([dojoId, date])
@@ -1127,6 +1135,10 @@ model LedgerEntry {
  */
 model DojoEvent {
   resourcePlans ClassResourcePlan[]
+  registrations EventRegistration[]
+  budoRecords BudoRecord[]
+  registrationCapacity Int?
+  registrationClosedAt DateTime?
   id    String   @id @default(uuid())
   title String
   body  String   @default("")
@@ -1144,6 +1156,45 @@ model DojoEvent {
   updatedAt DateTime @updatedAt
 
   @@index([dojoId, date])
+}
+
+model EventRegistration {
+  id String @id @default(uuid())
+  eventId String
+  studentId String
+  status String
+  queuedAt DateTime @default(now())
+  attendedAt DateTime?
+  event DojoEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, studentId])
+  @@index([eventId, status, queuedAt])
+}
+
+model ClassPass {
+  id String @id @default(uuid())
+  dojoId String
+  studentId String
+  sessions Int
+  startsOn DateTime @db.Date
+  endsOn DateTime @db.Date
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  dojo Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  uses ClassPassUse[]
+
+  @@index([dojoId, studentId, startsOn, endsOn])
+}
+
+model ClassPassUse {
+  attendanceId String @id
+  passId String
+  attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  pass ClassPass @relation(fields: [passId], references: [id], onDelete: Cascade)
+
+  @@index([passId])
 }
 
 /**
@@ -1489,11 +1540,14 @@ model BudoRecord {
   notes       String?
   createdById String
   createdAt   DateTime @default(now())
+  eventId String?
 
   user      User @relation("BudoRecordStudent", fields: [userId], references: [id], onDelete: Cascade)
   dojo      Dojo @relation(fields: [dojoId], references: [id], onDelete: Cascade)
   createdBy User @relation("BudoRecordBy", fields: [createdById], references: [id], onDelete: Restrict)
+  event DojoEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
+  @@unique([eventId, userId])
   @@index([userId, date])
   @@index([dojoId, date])
 }

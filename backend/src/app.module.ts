@@ -1,6 +1,7 @@
 import { DelegatedManagementModule } from './delegated-management/delegated-management.module';
 import { RequestAuditModule } from './request-audit/request-audit.module';
 import { WorkflowModule } from './workflow/workflow.module';
+import { SchoolDayModule } from './school-day/school-day.module';
 import { SchoolRecordsModule } from './school-records/school-records.module';
 import { SchoolFunctionsModule } from './school-functions/school-functions.module';
 import { RecordImportsModule } from './record-imports/record-imports.module';
@@ -66,6 +67,7 @@ const redisStorage = redisUrl ? new RedisThrottleStorage(redisUrl) : null;
 @Module({
   imports: [
     WorkflowModule,
+    SchoolDayModule,
     RequestAuditModule,
     DelegatedManagementModule,
     ConfigModule.forRoot({

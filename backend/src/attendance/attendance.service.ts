@@ -15,6 +15,7 @@ import { DojoRole, Prisma } from '@prisma/client';
 import { schoolInactivity } from '../common/school-inactivity';
 import { summarizeAttendance } from '../common/attendance-stats';
 import { calendarChanges } from '../school-operations/class-calendar';
+import { updateClassPassUse } from './class-pass-usage';
 import {
   attendanceDate,
   attendanceCalendarKey,
@@ -187,11 +188,16 @@ export class AttendanceService {
               throw conflict();
             }
             if (!current) {
-              saved.push(
-                await tx.attendance.create({
-                  data: { ...key, ...data, version: 1 },
-                }),
+              const created = await tx.attendance.create({
+                data: { ...key, ...data, version: 1 },
+              });
+              await updateClassPassUse(
+                tx,
+                null,
+                created,
+                attendanceCalendarKey(item.date),
               );
+              saved.push(created);
               continue;
             }
             const result = await tx.attendance.updateMany({
@@ -207,6 +213,13 @@ export class AttendanceService {
               throw conflict();
             }
             const updated = await tx.attendance.findUnique({ where });
+            if (updated)
+              await updateClassPassUse(
+                tx,
+                current,
+                updated,
+                attendanceCalendarKey(item.date),
+              );
             await this.auditCorrection(tx, current, updated, takenById);
             saved.push(updated);
           }
@@ -276,6 +289,12 @@ export class AttendanceService {
             slotId,
           },
         });
+        await updateClassPassUse(
+          tx,
+          previous,
+          updated,
+          attendanceCalendarKey(item.date),
+        );
         await this.auditCorrection(tx, previous, updated, takenById);
         saved.push(updated);
       }
@@ -312,7 +331,7 @@ export class AttendanceService {
   ) {
     // Recheck under the school lock: a recess published while a device syncs wins
     // according to transaction order, without deleting any saved attendance.
-    await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR SHARE`;
+    await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
     const dates = items.map((item) => attendanceCalendarKey(item.date)).sort();
     if (!dates.length) return;
     const continuity = await loadContinuityEvents(tx, dojoId, [

@@ -27,8 +27,9 @@ async function start() {
   const suffix = randomUUID().slice(0, 8);
   const password = 'Browser-QA-Only-2026!';
   const hashed = await bcrypt.hash(password, 4);
-  const makeUser = (role, name) => db.user.create({ data: {
-    role, name, email: `${role.toLowerCase()}-${suffix}@example.test`, password: hashed,
+  const fixtureAccounts = [];
+  const makeUser = (role, name, prefix = role.toLowerCase()) => db.user.create({ data: {
+    role, name, email: `${prefix}-${suffix}@example.test`, password: hashed,
     emailVerifiedAt: new Date(), birthDate: new Date('1990-01-01'),
     processorAgreementAcceptedAt: new Date(), processorAgreementVersion: '2026-09-30',
   } });
@@ -81,12 +82,55 @@ async function start() {
       await db.dojoMembership.create({ data: { dojoId: school.id, userId: teacher.id, role: 'PROFESSOR' } });
       wizardSchools.push(school.id);
     }
+    const operationsTeacher = await makeUser('PROFESSOR', 'Docente de jornada QA', 'day-teacher');
+    const operationsGuardian = await makeUser('GUARDIAN', 'Familia de jornada QA', 'day-guardian');
+    const operationsStudents = await Promise.all([
+      makeUser('STUDENT', 'Alumno de pase QA', 'day-student'),
+      makeUser('STUDENT', 'Alumno en espera QA', 'day-waitlisted'),
+    ]);
+    fixtureAccounts.push(teacher, student, guardian, outsider, operationsTeacher, operationsGuardian, ...operationsStudents);
+    const operationsSchool = await db.dojo.create({
+      data: { name: 'Escuela de jornada QA', slug: `qa-school-day-${suffix}`, styleId: style.id },
+    });
+    for (const learner of operationsStudents) {
+      await db.dojoMembership.create({ data: { dojoId: operationsSchool.id, userId: learner.id, role: 'STUDENT' } });
+      await db.consentRecord.createMany({ data: CONSENT_KINDS.map(kind => ({
+        userId: learner.id, dojoId: operationsSchool.id, kind, granted: true, version: CONSENT_VERSIONS[kind],
+        source: 'SELF', recordedById: learner.id, signerName: learner.name,
+      })) });
+    }
+    await db.dojoMembership.create({ data: { dojoId: operationsSchool.id, userId: operationsTeacher.id, role: 'PROFESSOR' } });
+    await db.guardianLink.create({ data: {
+      dojoId: operationsSchool.id, guardianId: operationsGuardian.id, studentId: operationsStudents[0].id,
+      relation: 'Madre', createdById: operationsTeacher.id,
+    } });
+    const currentSlot = await db.classSlot.create({ data: {
+      dojoId: operationsSchool.id, weekday: new Date(classDate).getUTCDay() || 7, startTime: '00:00',
+      name: 'Clase de jornada QA', rosterConfigured: true, studentIds: [operationsStudents[0].id],
+    } });
+    const nextSlot = await db.classSlot.create({ data: {
+      dojoId: operationsSchool.id, weekday: new Date(tomorrow).getUTCDay() || 7, startTime: '18:00',
+      name: 'Próxima clase QA',
+    } });
+    const enrollment = await db.enrollmentRequest.create({ data: {
+      dojoId: operationsSchool.id, studentName: 'Postulante jornada QA', studentRut: '22.222.222-2',
+      birthDate: new Date('1990-01-01'), accessMode: 'INDEPENDENT', contactName: 'Postulante jornada QA',
+      contactEmail: `applicant-${suffix}@example.test`, contactPhone: '912345678',
+      forChild: false, emergencyName: 'Contacto QA', emergencyPhone: '987654321',
+      decisions: CONSENT_KINDS.map(kind => ({ kind, version: CONSENT_VERSIONS[kind], granted: true })),
+      status: 'PENDING_REVIEW', reviewStage: 'TRIAL', verifiedAt: new Date(), trialDate: new Date(classDate),
+    } });
     const out = path.resolve(__dirname, '../../frontend/.tmp');
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
       wizardSchools, teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
       participationSlotId:participationSlot.id, qrSlotId:qrSlot.id, classDate, tomorrow, theoryExamId:theoryExam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
+      operations: {
+        teacher: operationsTeacher.email, guardian: operationsGuardian.email,
+        students: operationsStudents.map(({ id, email }) => ({ id, email })),
+        school: operationsSchool.id, currentSlot: currentSlot.id, nextSlot: nextSlot.id, enrollment: enrollment.id,
+      },
     }));
   } finally {
     await db.$disconnect();
@@ -95,6 +139,7 @@ async function start() {
   const { Test } = require('@nestjs/testing');
   const { AppModule } = require('../dist/src/app.module');
   const { configureApp } = require('../dist/src/bootstrap');
+  const { AuthService } = require('../dist/src/auth/auth.service');
   const { MailService } = require('../dist/src/mail/mail.service');
   const { MercadoPagoClient } = require('../dist/src/billing/mercadopago.client');
   const out = path.resolve(__dirname, '../../frontend/.tmp');
@@ -122,6 +167,14 @@ async function start() {
       findPayments: async (_token, reference) => providerPayments.get(reference) || [],
     })
     .compile();
+  // API permission tests use signed sessions for the disposable fixtures. Tests
+  // that exercise the browser login still submit passwords through the real UI.
+  const auth = module.get(AuthService);
+  const apiSessions = await Promise.all(fixtureAccounts.map(async ({ id, email }) => {
+    const { access_token } = await auth.issueTokensForUser(id);
+    return [email, access_token];
+  }));
+  writeFileSync(path.join(out, 'browser-api-tokens.json'), JSON.stringify(Object.fromEntries(apiSessions)), { mode: 0o600 });
   const app = configureApp(module.createNestApplication({ logger: false }));
   await app.listen(3309, '127.0.0.1');
 }

@@ -37,6 +37,11 @@ const Unauthorized = lazy(() => import('./pages/Unauthorized'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const EnrollmentPage = lazy(() => import('./pages/EnrollmentPage'));
 const EnrollmentVerifyPage = lazy(() => import('./pages/EnrollmentVerifyPage'));
+const EnrollmentConversionPage = lazy(() => import('./pages/EnrollmentConversionPage'));
+const SchoolDayPage = lazy(() => import('./pages/SchoolDayPage'));
+const ClassPassesPage = lazy(() => import('./pages/ClassPassesPage'));
+const EventRegistrationPage = lazy(() => import('./pages/EventRegistrationPage'));
+const ManageEventRegistrationPage = lazy(() => import('./pages/ManageEventRegistrationPage'));
 const DojoEnrollments = lazy(() => import('./pages/DojoEnrollments'));
 const ContentViewer = lazy(() => import('./pages/ContentViewer'));
 const DojoStats = lazy(() => import('./pages/DojoStats'));
@@ -92,6 +97,7 @@ export default function App() {
       <PrivacyNotice />
       <Routes>
       <Route path="/torneo/pantalla/:token" element={<LazyPage><TournamentScreenPage /></LazyPage>} />
+      <Route path="/eventos/:eventId/inscripcion" element={<LazyPage><EventRegistrationPage /></LazyPage>} />
       <Route path="/login" element={<Login />} />
       <Route
         path="/recuperar"
@@ -355,6 +361,10 @@ export default function App() {
         <Route path="/familia/hijos/:studentId/dojos/:dojoId/contents/:contentId" element={<AuthGuard><RoleGuard role={['GUARDIAN', 'STUDENT', 'PROFESSOR']}><LazyPage><ContentViewer /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/gestion/:tool" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><SchoolManagementPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><DojoEnrollments /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/inscripciones/conversion" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><EnrollmentConversionPage /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/cierre-jornada" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><SchoolDayPage /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/pases" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><ClassPassesPage /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/eventos/:eventId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><ManageEventRegistrationPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route
           path="/familia"
           element={

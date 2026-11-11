@@ -759,6 +759,7 @@ export default function ProfessorDashboard() {
       <ClassPreparation key={selectedDojo} dojoId={selectedDojo} slots={slots} students={students} materials={contents} materialsReady={!loadingDojoData && !formError} instructorId={instructorId} />
       <TileGroup title="Organizar las clases">
         <Tile to={`${dojoBase}/attendance`} icon={<IconCheck />} label="Asistencia" hint="Lista y cierre de clase" tone="gold" />
+        <Tile to={`${dojoBase}/cierre-jornada`} icon={<IconClipboard />} label="Cierre de jornada" hint="Listas y borradores del día" />
         <Tile to={`${dojoBase}/horario`} icon={<IconCalendar />} label="Horario y grupos" hint="Días, horas y cupos" />
         <Tile to={`${dojoBase}/planes-de-clase`} icon={<IconClipboard />} label="Planes de clase" hint="Preparar cada sesión" />
         <Tile to={`${dojoBase}/gestion/ciclos`} icon={<IconCalendar />} label="Ciclos de entrenamiento" hint="Planificar varias semanas" />
@@ -777,6 +778,7 @@ export default function ProfessorDashboard() {
       <div className="senseiSectionIntro"><h2>Finanzas de la escuela</h2><p className="muted">Consulta cobros, registra movimientos y revisa el presupuesto.</p></div>
       <div className="actionList">
         <ActionRow to={`${dojoBase}/mensualidades`} icon={<IconWallet />} title="Mensualidades y pagos" detail="Saldos, convenios y pagos de las familias." />
+        {leadsSchool && <ActionRow to={`${dojoBase}/pases`} icon={<IconCheck />} title="Pases de clases" detail="Asignar pases de 4 u 8 clases." />}
         <ActionRow to={`${dojoBase}/finance`} icon={<IconClipboard />} title="Caja" detail="Ingresos, gastos y movimientos registrados." />
         <ActionRow to={`${dojoBase}/gestion/presupuestos`} icon={<IconWallet />} title="Presupuestos" detail="Comparar lo planificado con lo realizado." />
         {leadsSchool ? <ActionRow to={`${dojoBase}/gestion/sedes`} icon={<IconDojo />} title="Comparar escuelas" detail="Matrícula, asistencia y cifras de tus escuelas." /> : null}
@@ -962,6 +964,9 @@ export default function ProfessorDashboard() {
           ) : null}
         </span>
         <span className="event-actions">
+          <Link className="button ghost small" to={`${dojoBase}/eventos/${event.id}/inscripciones`}>
+            Inscripciones
+          </Link>
           <button className="button ghost small" type="button" onClick={() => openEventForm(event)}>
             Editar
           </button>
