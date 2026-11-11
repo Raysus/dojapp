@@ -41,6 +41,8 @@ export type ResourceData = {
   events: { id: string; title: string; date: string; time: string | null }[];
   plans: ResourcePlan[];
   sessions: {
+    slotId: string | null;
+    instructorId: string | null;
     date: string;
     startTime: string;
     endTime: string;

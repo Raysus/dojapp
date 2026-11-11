@@ -66,6 +66,7 @@ describe('school function assignments and isolated workspace', () => {
     tournament: { findFirst: jest.fn() },
     classSlot: { findMany: jest.fn(), findFirst: jest.fn() },
     ledgerEntry: { findMany: jest.fn() },
+    dojo: { findUniqueOrThrow: jest.fn() },
     auditEvent: { create: jest.fn(), findMany: jest.fn() },
     schoolQuickRecord: {
       findUnique: jest.fn(),
@@ -102,6 +103,7 @@ describe('school function assignments and isolated workspace', () => {
       hosted: true,
     });
     db.ledgerEntry.findMany.mockResolvedValue([]);
+    db.dojo.findUniqueOrThrow.mockResolvedValue({ name: 'Escuela de prueba' });
     db.auditEvent.findMany.mockResolvedValue([]);
     db.schoolQuickRecord.findUnique.mockResolvedValue(null);
     db.schoolQuickRecord.create.mockResolvedValue({ id: 'request' });
@@ -278,7 +280,26 @@ describe('school function assignments and isolated workspace', () => {
   it('lets an auditor consult a bounded report without exposing student health or family data', async () => {
     db.dojoMembership.findUnique.mockResolvedValue(null);
     db.schoolFunctionGrant.findMany.mockResolvedValue([grant()]);
-    await service.audit('school', 'auditor', '2026-10-01', '2026-10-27');
+    db.auditEvent.findMany.mockResolvedValue([
+      {
+        id: 'visible',
+        actor: {
+          id: 'instructor',
+          name: 'Docente',
+          dojoMemberships: [{ id: 'member' }],
+        },
+      },
+      {
+        id: 'private',
+        actor: { id: 'outside', name: 'Cuenta privada', dojoMemberships: [] },
+      },
+    ]);
+    const result = await service.audit(
+      'school',
+      'auditor',
+      '2026-10-01',
+      '2026-10-27',
+    );
     expect(db.ledgerEntry.findMany).toHaveBeenCalledWith(
       matching.objectContaining({
         where: {
@@ -291,7 +312,23 @@ describe('school function assignments and isolated workspace', () => {
         take: 2001,
       }),
     );
-    expect(db.auditEvent.findMany).toHaveBeenCalled();
+    expect(db.auditEvent.findMany).toHaveBeenCalledWith(
+      matching.objectContaining({
+        where: matching.objectContaining({
+          createdAt: {
+            gte: new Date('2026-10-01T03:00:00Z'),
+            lt: new Date('2026-10-28T03:00:00Z'),
+          },
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      dojoName: 'Escuela de prueba',
+      activity: [
+        { id: 'visible', actorName: 'Docente' },
+        { id: 'private', actorName: null },
+      ],
+    });
     await expect(
       service.note('school', 'auditor', {
         requestId: 'r',

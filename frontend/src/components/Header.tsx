@@ -102,7 +102,9 @@ export default function Header() {
                   <Link to="/account">Mi cuenta</Link>
                   <Link to="/funciones">Mis funciones</Link>
                   <Link to="/buscar">Buscar en Dojirapp</Link>
-                  {user.role !== 'ADMIN' ? <Link to="/avisos">Avisos y solicitudes</Link> : null}
+                  {user.role !== 'ADMIN' ? <Link to={navigationRole === 'PROFESSOR'
+                    ? currentDojo?.id ? `/dojos/${currentDojo.id}/attendance?ver=avisos` : '/professor'
+                    : '/avisos'}>Avisos y solicitudes</Link> : null}
                   <Link to="/ayuda">Ayuda</Link>
                   <div className="shellAccountTheme"><span>Apariencia</span><ThemeToggle /></div>
                   <button type="button" onClick={handleLogout}>Cerrar sesión</button>

@@ -97,6 +97,7 @@ type DashboardData = {
   fees: MyFee[];
   hasMembership: boolean;
   consentPending: number;
+  guardianConsentsPending?: boolean;
   childCount: number;
   firstName: string;
   statsWarning: string | null;
@@ -295,7 +296,7 @@ function HomeSection({ data }: { data: DashboardData }) {
                 to="/student/autorizaciones"
                 icon={<IconSignature />}
                 tone="strike"
-                title={`Tienes ${data.consentPending} ${
+                title={data.guardianConsentsPending ? 'Tu apoderado tiene autorizaciones por responder' : `Tienes ${data.consentPending} ${
                   data.consentPending === 1 ? 'autorización' : 'autorizaciones'
                 } por responder`}
                 detail="Participación, lesiones y uso de imagen."
@@ -320,7 +321,7 @@ function HomeSection({ data }: { data: DashboardData }) {
                 icon={<IconWallet />}
                 tone={feeDue.overdue ? 'strike' : undefined}
                 title={`${feeDue.label} · ${feeDue.overdue ? 'vencido' : 'por pagar'}`}
-                detail={`${formatClp(feeDue.amountCents)}${feeWithDue?.onlinePayment ? ' · revisa las opciones de pago' : ''}`}
+                detail={`${formatClp(feeDue.amountCents)}${feeWithDue?.canPay === false ? ' · paga tu apoderado responsable' : feeWithDue?.onlinePayment ? ' · revisa las opciones de pago' : ''}`}
               />
             ) : null}
             {data.childCount ? (
@@ -425,7 +426,7 @@ export function MaterialSection({
     <>
       <p className="muted" style={{ fontSize: 14 }}>
         El material de tu grado. Lo de más adelante aparece cuando tu profesor lo habilite o
-        apruebes el examen.
+        apruebes el examen. La escuela registra la marca «Visto» al revisar tu avance.
       </p>
       {blocks.map(block => (
         <section key={block.dojoId} className="stack" style={{ gap: 10 }}>
@@ -458,15 +459,15 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
   }
   return (
     <>
-      <MyTournamentCalls />
       {withSlots.length ? (
         withSlots.map(block => <div className="stack" key={block.dojoId}>
-          <ScheduleCard block={block} showDojo={multi} />
           <ClassRequestsCard dojoId={block.dojoId} studentId={studentId} slots={block.slots} />
+          <ScheduleCard block={block} showDojo={multi} />
         </div>)
       ) : (
         <p className="emptyHint">Tu escuela aún no publica el horario semanal.</p>
       )}
+      <MyTournamentCalls />
       {events.map(block => (
         <UpcomingEventsCard
           key={block.dojoId}
@@ -632,6 +633,7 @@ export default function StudentDashboard() {
           schedule: mySchedule,
           fees,
           consentPending: consents.reduce((acc, b) => acc + b.pendingCount, 0),
+          guardianConsentsPending: consents.some(block => block.requiresGuardian && block.pendingCount > 0),
           childCount: profile?.children ?? 0,
           firstName: firstNameOf(profile?.name),
           hasMembership:
@@ -722,7 +724,7 @@ export default function StudentDashboard() {
               to="/student/autorizaciones"
               icon={<IconSignature />}
               tone="strike"
-              title={`Tienes ${data.consentPending} ${
+              title={data.guardianConsentsPending ? 'Tu apoderado tiene autorizaciones por responder' : `Tienes ${data.consentPending} ${
                 data.consentPending === 1 ? 'autorización' : 'autorizaciones'
               } por responder`}
             />

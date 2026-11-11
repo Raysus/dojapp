@@ -88,6 +88,8 @@ describe("Pago conjunto familiar", () => {
     });
     render(<FamilyPayments dojoId="dojo" />);
     await screen.findByText(/Otro adulto gestiona/);
+    expect(screen.getByText(/Pagos de solo consulta/)).toBeInTheDocument();
+    expect(screen.queryByText(/Selecciona los cobros disponibles/)).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Pagar selección/ }),

@@ -189,7 +189,7 @@ export class ClassParticipationService
     const canAct = await this.access(this.prisma, dojoId, studentId, actorId);
     const today = nowInChile().date;
     const until = new Date(classDate(today).getTime() + 14 * 86400000);
-    const [slots, changes, confirmations, makeups] = await Promise.all([
+    const [slots, changes, confirmations, notices] = await Promise.all([
       this.prisma.classSlot.findMany({
         where: { dojoId, archivedAt: null },
         orderBy: { startTime: 'asc' },
@@ -212,14 +212,36 @@ export class ClassParticipationService
           dojoId,
           studentId,
           status: 'JUSTIFIED',
-          makeupStatus: 'CONFIRMED',
-          makeupDate: { gte: classDate(today), lte: until },
+          OR: [
+            { date: { gte: classDate(today), lte: until } },
+            {
+              makeupStatus: 'CONFIRMED',
+              makeupDate: { gte: classDate(today), lte: until },
+            },
+          ],
         },
       }),
     ]);
     const continuity = await loadContinuityEvents(this.prisma, dojoId, [
       studentId,
     ]);
+    const otherActors = [
+      ...new Set(
+        confirmations
+          .map((row) => row.actorId)
+          .filter((id) => id && id !== studentId),
+      ),
+    ];
+    const guardianActors = new Set(
+      actorId === studentId && !canAct && otherActors.length
+        ? (
+            await this.prisma.guardianLink.findMany({
+              where: { dojoId, studentId, guardianId: { in: otherActors } },
+              select: { guardianId: true },
+            })
+          ).map((link) => link.guardianId)
+        : [],
+    );
     const sessions: Array<{
       slotId: string;
       date: string;
@@ -227,10 +249,12 @@ export class ClassParticipationService
       startTime: string;
       closesAt: Date;
       open: boolean;
+      absenceJustified: boolean;
       confirmation: {
         attending: boolean;
         version: number;
         stale: boolean;
+        byGuardian: boolean;
       } | null;
     }> = [];
     for (let day = 0; day < 14; day++) {
@@ -244,8 +268,9 @@ export class ClassParticipationService
         if (
           slot.rosterConfigured &&
           !slot.studentIds.includes(studentId) &&
-          !makeups.some(
+          !notices.some(
             (m) =>
+              m.makeupStatus === 'CONFIRMED' &&
               m.makeupSlotId === slot.id &&
               m.makeupDate?.getTime() === date.getTime(),
           )
@@ -262,23 +287,31 @@ export class ClassParticipationService
         const confirmation = confirmations.find(
           (c) => c.slotId === slot.id && c.date.getTime() === date.getTime(),
         );
+        const absenceJustified = notices.some(
+          (notice) =>
+            notice.date.getTime() === date.getTime() &&
+            (notice.slotId === '' || notice.slotId === slot.id),
+        );
         sessions.push({
           slotId: slot.id,
           date: key,
           name: slot.name,
           startTime: current.startTime,
           closesAt,
-          open: canAct && Date.now() < closesAt.getTime(),
+          open: canAct && !absenceJustified && Date.now() < closesAt.getTime(),
+          absenceJustified,
           confirmation: confirmation
             ? {
                 attending: confirmation.attending,
                 version: confirmation.version,
                 stale: confirmation.startTime !== current.startTime,
+                byGuardian: guardianActors.has(confirmation.actorId),
               }
             : null,
         });
       }
     }
+    sessions.sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
     return { canAct, sessions };
   }
   async confirm(dojoId: string, actorId: string, input: ConfirmClassDto) {

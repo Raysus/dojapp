@@ -12,6 +12,7 @@ import {
 import { type ClassSlot } from "../services/schedule.service";
 import { todayInChile, timeInChile } from "../utils/eventFormat";
 import { professorDojoPath } from "../platform/routes";
+import { getResources } from '../services/resources.service';
 type Student = {
   id: string;
   name: string | null;
@@ -53,12 +54,14 @@ export default function ClassPreparation({
   students,
   materials,
   materialsReady = true,
+  instructorId,
 }: {
   dojoId: string;
   slots: ClassSlot[];
   students: Student[];
   materials: Material[];
   materialsReady?: boolean;
+  instructorId?: string;
 }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -73,7 +76,21 @@ export default function ClassPreparation({
     window.addEventListener(CALENDAR_CHANGED, refresh);
     return () => window.removeEventListener(CALENDAR_CHANGED, refresh);
   }, []);
-  const next = useMemo(() => calendar ? nextSession(slots, calendar) : null, [slots, calendar]);
+  const loadAssignments = useCallback(() => getResources(dojoId), [dojoId]);
+  const { data: assignments, error: assignmentsError } = useAsyncResource(loadAssignments, !!instructorId);
+  const next = useMemo(() => {
+    if (!calendar) return null;
+    if (!instructorId) return nextSession(slots, calendar);
+    const today = todayInChile(), time = timeInChile();
+    const match = assignments?.sessions.filter(session =>
+      session.slotId && session.instructorId === instructorId &&
+      (session.date > today || (session.date === today && session.startTime > time)),
+    ).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))[0];
+    const slot = slots.find(item => item.id === match?.slotId);
+    if (!match || !slot) return null;
+    const effective = effectiveClass(slot, match.date, calendar);
+    return effective ? { date: match.date, slot: { ...effective, startTime: match.startTime, endTime: match.endTime } } : null;
+  }, [slots, calendar, assignments, instructorId]);
   const date = next?.date, slotId = next?.slot.id;
   const [retry, setRetry] = useState(0);
   const loadPreparation = useCallback(async (): Promise<{ roster: Roster[] | null; plan: ClassPlan | null; closure: ClosureView | null; errors: string[] }> => {
@@ -100,6 +117,11 @@ export default function ClassPreparation({
   );
   const useful = materials.filter((m) => !m.gradeId || gradeIds.has(m.gradeId));
   if (calendarError || !calendar) return <section className="card stack"><h3>Prepara tu próxima clase</h3><p role={calendarError ? 'alert' : 'status'}>{calendarError || 'Consultando el calendario…'}</p>{calendarError && <button className="button secondary small" type="button" onClick={() => setTick(n => n + 1)}>Reintentar calendario</button>}</section>;
+  if (!next && instructorId) return <section className="card stack">
+    <h3>Mi próxima clase</h3>
+    <p>{assignmentsError || assignments?.warning ? 'No se pudieron comprobar tus asignaciones.' : assignments ? 'No tienes clases próximas asignadas.' : 'Consultando tus asignaciones…'}</p>
+    <Link className="link" to={`/dojos/${dojoId}/horario`}>Ver horario general</Link>
+  </section>;
   if (!next)
     return (
       <section className="card stack">
@@ -117,7 +139,8 @@ export default function ClassPreparation({
       className="card stack"
       aria-label="Preparación de la próxima clase"
     >
-      <h3>Prepara tu próxima clase</h3>
+      <h3>{instructorId ? 'Mi próxima clase' : 'Prepara tu próxima clase'}</h3>
+      {instructorId && <Link className="link" to={`/dojos/${dojoId}/horario`}>Ver horario general</Link>}
       <p>
         <strong>{next.slot.name}</strong> ·{" "}
         {new Intl.DateTimeFormat("es-CL", {

@@ -65,6 +65,7 @@ export default function StudentConsentsPage() {
 
   const onSubmit = async (e: FormEvent, block: MyConsentBlock) => {
     e.preventDefault()
+    if (block.requiresGuardian) return
     const form = forms[block.dojoId]
     const decisions = changedDecisions(block.consents, form.selection)
     if (!decisions.length) {
@@ -147,6 +148,7 @@ export default function StudentConsentsPage() {
               )}
             </div>
 
+            {block.requiresGuardian && <p className="alert">Tu apoderado responde desde su cuenta en Mi familia → Gestiones → Autorizaciones.</p>}
             <ConsentChoiceList
               idPrefix={block.dojoId}
               current={block.consents}
@@ -157,10 +159,11 @@ export default function StudentConsentsPage() {
                   success: null,
                 })
               }
-              disabled={form.saving || block.requiresGuardian}
+              disabled={form.saving}
+              readOnly={block.requiresGuardian}
             />
 
-            {block.requiresGuardian ? <p className="alert">Las autorizaciones de este alumno las responde su apoderado desde su propia cuenta, en Mi familia → Gestiones → Autorizaciones.</p> : <p className="muted">Respondes a tu nombre. Retirar una autorización obligatoria suspende la participación en el dojo.</p>}
+            {!block.requiresGuardian && <p className="muted">Respondes a tu nombre. Retirar una autorización obligatoria suspende la participación en el dojo.</p>}
 
             {form.error ? <div className="alert error">{form.error}</div> : null}
             {form.success ? <div className="alert success">{form.success}</div> : null}
@@ -169,9 +172,9 @@ export default function StudentConsentsPage() {
               <span className="muted">
                 {answered} de {CONSENT_CATALOG.length} respondidas
               </span>
-              <button className="button" type="submit" disabled={form.saving || !changes || block.requiresGuardian}>
+              {!block.requiresGuardian && <button className="button" type="submit" disabled={form.saving || !changes}>
                 {form.saving ? 'Guardando…' : 'Guardar respuestas'}
-              </button>
+              </button>}
             </div>
           </form>
         )

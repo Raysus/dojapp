@@ -56,6 +56,20 @@ export function nowInChile(now = new Date()) {
   };
 }
 
+/** First instant of a Chilean civil day, including days that start after midnight. */
+export function startOfChileDay(day: Date) {
+  const date = day.toISOString().slice(0, 10);
+  const utcMinute = Math.floor(day.getTime() / 60000);
+  let lower = utcMinute - 1440;
+  let upper = utcMinute + 1440;
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (nowInChile(new Date(middle * 60000)).date < date) lower = middle + 1;
+    else upper = middle;
+  }
+  return new Date(lower * 60000);
+}
+
 type SlotLike = { weekday: number; startTime: string };
 
 /** Next class from now (today's classes that have not started yet count). */

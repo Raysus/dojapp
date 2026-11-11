@@ -6,7 +6,8 @@ export type ClassIntention = {
   startTime: string;
   closesAt: string;
   open: boolean;
-  confirmation: { attending: boolean; version: number; stale: boolean } | null;
+  absenceJustified?: boolean;
+  confirmation: { attending: boolean; version: number; stale: boolean; byGuardian?: boolean } | null;
 };
 export type ClassIntentions = { canAct: boolean; sessions: ClassIntention[] };
 export type ClassSessionReview = {

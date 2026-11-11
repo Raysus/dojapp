@@ -9,6 +9,7 @@ import OnlineFeesCard from '../components/OnlineFeesCard'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
 import { getNetworkErrorMessage } from '../hooks/useNetworkStatus'
+import { useSchoolManager } from '../hooks/useSchoolManager'
 import { schoolBack } from '../platform/routes'
 import {
   assignStudentFee,
@@ -67,6 +68,7 @@ function toAmount(value: string) {
 
 export default function DojoFees() {
   const { dojoId } = useParams()
+  const canManage = useSchoolManager(dojoId)
   const [data, setData] = useState<FeesOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -243,8 +245,10 @@ export default function DojoFees() {
       {header}
       {error && !planForm && !agreementForm ? <div className="alert error">{error}</div> : null}
       {notice ? <div className="alert success">{notice}</div> : null}
+      {notice && notice.startsWith('Se registr') && <Link className="button secondary" to={`/dojos/${dojoId}/finance?mes=${data.period}`}>Ver los cobros de {data.periodLabel} en Caja</Link>}
+      {!canManage && <p className="muted">Puedes consultar los valores, asignar planes existentes y generar cobros. El profesor responsable configura precios, convenios y pagos en línea.</p>}
 
-      {!data.configured ? (
+      {!data.configured && canManage ? (
         <form className="card stack" onSubmit={onCreateGeneral}>
           <h3>¿Cuánto cuesta la mensualidad?</h3>
           <p className="muted">
@@ -275,9 +279,9 @@ export default function DojoFees() {
         <section className="stack">
           <div className="cashMovesHead">
             <h3>Planes y precios</h3>
-            <button className="button secondary small" type="button" onClick={() => setPlanForm(emptyPlan)}>
+            {canManage && <button className="button secondary small" type="button" onClick={() => setPlanForm(emptyPlan)}>
               + Plan
-            </button>
+            </button>}
           </div>
           <ul className="cashMoves">
             {data.plans.map(plan => (
@@ -290,7 +294,7 @@ export default function DojoFees() {
                   <span className="cashAmount">{formatClp(plan.amountCents)}</span>
                   {plan.isDefault ? <span className="pill pill-ready">General</span> : null}
                 </div>
-                <div className="cashMove-actions">
+                {canManage && <div className="cashMove-actions">
                   <button
                     className="button secondary small"
                     type="button"
@@ -309,7 +313,7 @@ export default function DojoFees() {
                   <button className="cashDelete" type="button" onClick={() => removePlan(plan)}>
                     Borrar
                   </button>
-                </div>
+                </div>}
               </li>
             ))}
           </ul>
@@ -320,13 +324,13 @@ export default function DojoFees() {
         <section className="stack">
           <div className="cashMovesHead">
             <h3>Convenios</h3>
-            <button
+            {canManage && <button
               className="button secondary small"
               type="button"
               onClick={() => setAgreementForm(emptyAgreement)}
             >
               + Convenio
-            </button>
+            </button>}
           </div>
           {data.agreements.length ? (
             <ul className="cashMoves">
@@ -341,7 +345,7 @@ export default function DojoFees() {
                   <div className="cashMove-side">
                     <span className="pill">{agreement.label}</span>
                   </div>
-                  <div className="cashMove-actions">
+                  {canManage && <div className="cashMove-actions">
                     <button
                       className="button secondary small"
                       type="button"
@@ -360,7 +364,7 @@ export default function DojoFees() {
                     <button className="cashDelete" type="button" onClick={() => removeAgreement(agreement)}>
                       Borrar
                     </button>
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>
@@ -388,6 +392,7 @@ export default function DojoFees() {
                 value={dueDay}
                 onChange={e => setDueDay(e.target.value)}
                 onBlur={saveDueDay}
+                readOnly={!canManage}
               />
             </label>
           </div>
@@ -396,7 +401,7 @@ export default function DojoFees() {
               type="checkbox"
               checked={data.settings.autoDues}
               onChange={e => toggleAuto(e.target.checked)}
-              disabled={saving}
+              disabled={saving || !canManage}
             />
             <span>Registrar automáticamente las mensualidades en la Caja el día 1 de cada mes</span>
           </label>
@@ -411,14 +416,14 @@ export default function DojoFees() {
           </p>
           {withoutDue ? (
             <button className="button secondary" type="button" onClick={createThisMonth} disabled={saving}>
-              Anotar las de {data.periodLabel}
+              Generar cobros de {data.periodLabel}
             </button>
           ) : null}
         </section>
       ) : null}
 
       {dojoId && data ? <FamilyPaymentManager dojoId={dojoId} agreements={data.agreements} /> : null}
-      {dojoId ? <><OnlineFeesCard dojoId={dojoId} /><PaymentReconciliation dojoId={dojoId} /><PaymentFinanceReport dojoId={dojoId} /></> : null}
+      {dojoId && canManage ? <><OnlineFeesCard dojoId={dojoId} /><PaymentReconciliation dojoId={dojoId} /><PaymentFinanceReport dojoId={dojoId} /></> : null}
 
       {data.configured && data.students.length ? (
         <section className="stack">

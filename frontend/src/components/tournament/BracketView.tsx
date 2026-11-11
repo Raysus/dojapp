@@ -105,7 +105,7 @@ export default function BracketView({ category, entries, busy, onDraw, onPick }:
                           target="_blank"
                           rel="noopener"
                         >
-                          Abrir marcador
+                          Abrir marcador en otra pantalla
                         </a>
                       ) : null}
                     </div>

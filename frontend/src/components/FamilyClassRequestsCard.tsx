@@ -98,7 +98,7 @@ function FamilyClassRequestsForm({ dojoId, studentId: selectedStudent, slots = [
     {!online ? <p role="status">Sin conexión: puedes guardar avisos en este dispositivo. Aún no se enviarán al instructor.</p> : null}
     {open ? <>
       <p className="muted">El instructor revisa la justificación y el cupo de recuperación. Este aviso no marca asistencia ni cambia el avance técnico.</p>
-      {!standalone ? <Link className="link" to="/avisos">Preparar y abrir mis avisos sin conexión</Link> : null}
+      {!standalone ? <Link className="link" to={`/avisos?${new URLSearchParams({ dojo: dojoId, alumno: studentId })}`}>Preparar y abrir mis avisos sin conexión</Link> : null}
       <form onSubmit={event => void submit(event)} className="stack">
         <label>Fecha de ausencia<input className="input" type="date" required value={form.date} onChange={e => setForm(prev => ({ ...prev, date: e.target.value, slotId: '' }))} /></label>
         <label>Clase de ausencia<select className="input" value={form.slotId} onChange={e => setForm(prev => ({ ...prev, slotId: e.target.value }))}>

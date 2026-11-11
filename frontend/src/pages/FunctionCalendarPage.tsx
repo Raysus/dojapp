@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../components/ui/PageHeader';
 import {
   getFunctionCalendar,
   type FunctionCalendar,
 } from '../services/schoolFunctions.service';
-import { apiErrorMessage } from '../utils/apiError';
+import { apiErrorMessage, requiresProcessorAgreement } from '../utils/apiError';
 const weekdays = [
   '',
   'Lunes',
@@ -17,9 +17,13 @@ const weekdays = [
   'Domingo',
 ];
 export default function FunctionCalendarPage() {
-  const { dojoId = '' } = useParams(),
-    [data, setData] = useState<FunctionCalendar | null>(null),
+  const { dojoId = '' } = useParams();
+  return <CalendarContent key={dojoId} dojoId={dojoId} />;
+}
+function CalendarContent({ dojoId }: { dojoId: string }) {
+  const [data, setData] = useState<FunctionCalendar | null>(null),
     [error, setError] = useState(''),
+    [agreement, setAgreement] = useState(false),
     [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;
@@ -28,11 +32,15 @@ export default function FunctionCalendarPage() {
         if (live) {
           setData(result);
           setError('');
+          setAgreement(false);
         }
       })
       .catch((e) => {
-        if (live)
+        if (live) {
           setError(apiErrorMessage(e) ?? 'No se pudo consultar el calendario.');
+          setAgreement(requiresProcessorAgreement(e));
+          setData(null);
+        }
       });
     return () => {
       live = false;
@@ -41,13 +49,14 @@ export default function FunctionCalendarPage() {
   return (
     <div className="stack">
       <PageHeader
-        title="Calendario y equipo"
+        title={data?.dojoName ? `Calendario y equipo · ${data.dojoName}` : 'Calendario y equipo'}
         subtitle="Consulta de horarios, cambios y equipo de la escuela asignada."
         back={{ to: '/funciones', label: 'Mis funciones' }}
       />
       {error ? (
         <p role="alert" className="alert error">
           {error}
+          {agreement && <> <Link className="link" to="/acuerdo-dojo">Revisar acuerdo</Link></>}
         </p>
       ) : null}
       <button
@@ -84,19 +93,23 @@ export default function FunctionCalendarPage() {
             </p>
             {data.changes.length ? (
               <ul className="content-list">
-                {data.changes.map((row) => (
+                {data.changes.map((row) => {
+                  const slot = data.slots.find(item => item.id === row.slotId);
+                  const start = row.startTime ?? slot?.startTime;
+                  const end = row.endTime ?? slot?.endTime;
+                  return (
                   <li key={row.id}>
                     <strong>{row.date}</strong> ·{' '}
-                    {data.slots.find((slot) => slot.id === row.slotId)?.name ??
-                      'Toda la escuela'}{' '}
+                    {slot?.name ?? 'Toda la escuela'}{' '}
                     ·{' '}
                     {row.status === 'CANCELLED'
                       ? 'Suspendida'
                       : 'Cambio de clase'}
-                    {row.startTime ? ` · ${row.startTime}` : ''}
+                    {row.status !== 'CANCELLED' && start ? ` · ${start}${end ? ` a ${end}` : ''}` : ''}
+                    {row.status !== 'CANCELLED' && row.replacementName ? ` · Reemplazo: ${row.replacementName}` : ''}
                     <p>{row.note}</p>
                   </li>
-                ))}
+                )})}
               </ul>
             ) : (
               <p>Sin cambios programados.</p>

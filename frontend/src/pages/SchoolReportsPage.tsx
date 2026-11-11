@@ -8,7 +8,7 @@ import {
   type SchoolReport,
 } from '../services/schoolRecords.service';
 import { todayInChile } from '../utils/eventFormat';
-import { apiErrorMessage } from '../utils/apiError';
+import { apiErrorMessage, requiresProcessorAgreement } from '../utils/apiError';
 import {
   downloadReport,
   reportCsv,
@@ -26,8 +26,11 @@ const state = {
   WITHDRAWN: 'Retiro confirmado',
 };
 export default function SchoolReportsPage() {
-  const { dojoId = '' } = useParams(),
-    online = useNetworkStatus(),
+  const { dojoId = '' } = useParams();
+  return <ReportContent key={dojoId} dojoId={dojoId} />;
+}
+function ReportContent({ dojoId }: { dojoId: string }) {
+  const online = useNetworkStatus(),
     today = todayInChile();
   const [from, setFrom] = useState(today.slice(0, 7) + '-01'),
     [until, setUntil] = useState(today),
@@ -36,23 +39,28 @@ export default function SchoolReportsPage() {
   const [data, setData] = useState<SchoolReport | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
+    [agreement, setAgreement] = useState(false),
+    [studentOptions, setStudentOptions] = useState<SchoolReport['students']>([]),
     [selected, setSelected] = useState('');
   const load = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!online || busy) return;
     setBusy(true);
     setError('');
+    setAgreement(false);
     try {
-      setData(
-        await readSchoolReport(dojoId, {
+      const result = await readSchoolReport(dojoId, {
           from,
           until,
           ...(studentId ? { studentId } : {}),
           ...(slotId ? { slotId } : {}),
-        }),
-      );
+      });
+      setData(result);
+      if (!studentId && !slotId) setStudentOptions(result.students);
     } catch (e) {
       setError(apiErrorMessage(e) ?? 'No se pudo consultar el informe.');
+      setAgreement(requiresProcessorAgreement(e));
+      setData(null);
     } finally {
       setBusy(false);
     }
@@ -65,11 +73,19 @@ export default function SchoolReportsPage() {
         until: today,
       })
         .then((result) => {
-          if (live) setData(result);
+          if (live) {
+            setData(result);
+            setStudentOptions(result.students);
+            setError('');
+            setAgreement(false);
+          }
         })
         .catch((e) => {
-          if (live)
+          if (live) {
             setError(apiErrorMessage(e) ?? 'No se pudo consultar el informe.');
+            setAgreement(requiresProcessorAgreement(e));
+            setData(null);
+          }
         });
     return () => {
       live = false;
@@ -170,6 +186,7 @@ export default function SchoolReportsPage() {
       {error ? (
         <p role="alert" className="alert error">
           {error}
+          {agreement && <> <Link className="link" to="/acuerdo-dojo">Revisar acuerdo</Link></>}
         </p>
       ) : null}
       <form className="card stack" onSubmit={(event) => void load(event)}>
@@ -207,7 +224,7 @@ export default function SchoolReportsPage() {
             onChange={(e) => setStudentId(e.target.value)}
           >
             <option value="">Todos los alumnos</option>
-            {data?.students.map((row) => (
+            {studentOptions.map((row) => (
               <option key={row.studentId} value={row.studentId}>
                 {row.name}
               </option>

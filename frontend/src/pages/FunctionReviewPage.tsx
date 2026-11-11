@@ -1,34 +1,48 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../components/ui/PageHeader';
 import {
   getFunctionAudit,
   type FunctionAudit,
 } from '../services/schoolFunctions.service';
 import { todayInChile } from '../utils/eventFormat';
-import { apiErrorMessage } from '../utils/apiError';
+import { apiErrorMessage, requiresProcessorAgreement } from '../utils/apiError';
 import { money } from '../services/family-operations.service';
 import { downloadReport, reportXlsx } from '../utils/reportExport';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+const activityDate = (value: string) => new Date(value).toLocaleString('es-CL', {
+  timeZone: 'America/Santiago',
+});
 export default function FunctionReviewPage() {
-  const { dojoId = '' } = useParams(),
-    today = todayInChile(),
+  const { dojoId = '' } = useParams();
+  return <ReviewContent key={dojoId} dojoId={dojoId} />;
+}
+function ReviewContent({ dojoId }: { dojoId: string }) {
+  const today = todayInChile(),
     online = useNetworkStatus();
   const [from, setFrom] = useState(today.slice(0, 7) + '-01'),
     [until, setUntil] = useState(today),
     [data, setData] = useState<FunctionAudit | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [agreement, setAgreement] = useState(false);
   useEffect(() => {
     let live = true;
     if (online)
       getFunctionAudit(dojoId, today.slice(0, 7) + '-01', today)
         .then((result) => {
-          if (live) setData(result);
+          if (live) {
+            setData(result);
+            setError('');
+            setAgreement(false);
+          }
         })
         .catch((e) => {
-          if (live)
+          if (live) {
             setError(apiErrorMessage(e) ?? 'No se pudo consultar la revisión.');
+            setAgreement(requiresProcessorAgreement(e));
+            setData(null);
+          }
         });
     return () => {
       live = false;
@@ -39,21 +53,28 @@ export default function FunctionReviewPage() {
     if (busy || !online) return;
     setBusy(true);
     setError('');
+    setAgreement(false);
     try {
       setData(await getFunctionAudit(dojoId, from, until));
     } catch (e) {
       setError(apiErrorMessage(e) ?? 'No se pudo consultar la revisión.');
+      setAgreement(requiresProcessorAgreement(e));
+      setData(null);
     } finally {
       setBusy(false);
     }
   };
   const exportFile = () => {
-    if (data)
+    if (data) {
+      const school = data.dojoName ?? 'Escuela';
+      const fileSchool = school.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'escuela';
       downloadReport(
         reportXlsx([
           {
             name: 'Caja',
             rows: [
+              ['Escuela', school],
               ['Fecha', 'Concepto', 'Tipo', 'Categoría', 'Estado', 'Monto CLP'],
               ...data.movements.map((row) => [
                 row.occurredOn.slice(0, 10),
@@ -68,9 +89,11 @@ export default function FunctionReviewPage() {
           {
             name: 'Actividad',
             rows: [
-              ['Fecha', 'Registro', 'Acción', 'Detalle'],
+              ['Escuela', school],
+              ['Fecha (Chile)', 'Autor', 'Registro', 'Acción', 'Detalle'],
               ...data.activity.map((row) => [
-                row.createdAt,
+                activityDate(row.createdAt),
+                row.actorName ?? '—',
                 row.entity,
                 row.action,
                 row.summary,
@@ -78,20 +101,22 @@ export default function FunctionReviewPage() {
             ],
           },
         ]),
-        `revision-${data.from}-${data.until}.xlsx`,
+        `revision-${fileSchool}-${data.from}-${data.until}.xlsx`,
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
+    }
   };
   return (
     <div className="stack">
       <PageHeader
-        title="Revisión de caja y actividad"
+        title={data?.dojoName ? `Revisión de caja y actividad · ${data.dojoName}` : 'Revisión de caja y actividad'}
         subtitle="Consulta administrativa de la escuela. Los movimientos no acreditan por sí solos un depósito bancario."
         back={{ to: '/funciones', label: 'Mis funciones' }}
       />
       {error ? (
         <p role="alert" className="alert error">
           {error}
+          {agreement && <> <Link className="link" to="/acuerdo-dojo">Revisar acuerdo</Link></>}
         </p>
       ) : null}
       {!online ? (
@@ -196,10 +221,9 @@ export default function FunctionReviewPage() {
                 {data.activity.map((row) => (
                   <li key={row.id}>
                     <time>
-                      {new Date(row.createdAt).toLocaleString('es-CL', {
-                        timeZone: 'America/Santiago',
-                      })}
+                      {activityDate(row.createdAt)}
                     </time>
+                    {row.actorName && <p className="muted">Autor · {row.actorName}</p>}
                     <p>{row.summary}</p>
                   </li>
                 ))}

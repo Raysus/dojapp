@@ -50,6 +50,21 @@ describe('FeePaymentReturnPage', () => {
     expect(screen.queryByRole('button', { name: 'Imprimir comprobante' })).not.toBeInTheDocument()
   })
 
+  it('shows the combined payment allocations and returns to the same school’s family summary', async () => {
+    vi.mocked(fees.syncFeeCheckout).mockResolvedValue({
+      status: 'PAID', paymentStatus: 'approved', amountCents: 54000, period: null,
+      title: 'Pago conjunto de la familia', familySummaryDojoId: 'dojo-2',
+      allocations: [
+        { id: 'a', studentName: 'Irene', title: 'Mensualidad', amountCents: 31000 },
+        { id: 'b', studentName: 'Matías', title: 'Mensualidad', amountCents: 23000 },
+      ],
+    })
+    renderAt('/pago-mensualidad?pago=grupo')
+    const details = await screen.findByRole('region', { name: 'Detalle por alumno' })
+    expect(details).toHaveTextContent(/Irene.*31\.000.*Matías.*23\.000/)
+    expect(screen.getByRole('link', { name: 'Volver a pagos de la familia' })).toHaveAttribute('href', '/familia?dojo=dojo-2&ver=pagos&resumen=1')
+  })
+
   it('tells the family nothing was charged when the payment failed', async () => {
     vi.mocked(fees.syncFeeCheckout).mockResolvedValue({
       status: 'FAILED',

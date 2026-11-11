@@ -77,6 +77,25 @@ describe('UsersService', () => {
     service = module.get<UsersService>(UsersService);
   });
 
+  it('saves a shared student’s commune while preserving the protected date', async () => {
+    const birthDate = new Date('2014-04-05');
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      accessMode: 'SHARED',
+      birthDate,
+    });
+    const result = await service.updateMe('u1', {
+      birthDate: '2014-04-05',
+      commune: 'Temuco',
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      matching.objectContaining({ data: { commune: 'Temuco' } }),
+    );
+    expect(result.user.canEditBirthDate).toBe(false);
+    await expect(
+      service.updateMe('u1', { birthDate: '2015-04-05' }),
+    ).rejects.toThrow('contacte a la escuela');
+  });
+
   it('saves personal data and clears empty fields', async () => {
     const result = await service.updateMe('u1', {
       phone: ' +56 9 1234 5678 ',

@@ -563,6 +563,12 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
     />
   ) : null;
 
+  const showStaffNotices = searchParams.get('ver') === 'avisos';
+  const staffNotices = dojoId ? (
+    <ClassRequestsCard key={`${dojoId}:${showStaffNotices}`} dojoId={dojoId} slots={slots} staff
+      initiallyOpen={showStaffNotices} onChanged={() => setCacheRevision(value => value + 1)} />
+  ) : null;
+
   if (tatami) {
     return (
       <>
@@ -697,15 +703,84 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
         ) : null}
       </div>
 
+      {dojoId && searchParams.get('ver') === 'avisos' ? staffNotices : null}
+      {loading ? (
+        <LoadingCard message="Cargando alumnos…" />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={<IconDojo />}
+          title="Sin alumnos"
+          description="Esta escuela no tiene alumnos registrados todavía."
+          action={
+            dojoId ? (
+              <Link className="button" to={`/professor/dojos/${dojoId}/alumnos`}>
+                Agregar alumnos
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="card">
+          <h3>{currentSlot ? `${currentSlot.name} · ${slotTimeLabel(currentSlot)}` : 'Lista de alumnos'}</h3>
+          {currentSlot ? (
+            <p className="muted">
+              {!currentSlot.rosterConfigured
+                ? 'Aún no se configuró un grupo para este horario: aparecen todos los alumnos de la escuela.'
+                : 'Esta lista muestra únicamente a los alumnos asignados a este horario.'}
+              {!currentSlot.rosterConfigured && items.some(i => i.present) ? ' Los presentes recientes aparecen primero.' : ''}
+            </p>
+          ) : null}
+          <ul className="content-list attendanceGrid">
+            {items.map(i => (
+              <li key={i.userId} className={rowClass(i)}>
+                <button
+                  type="button"
+                  className="attendanceRow"
+                  onClick={() => cycle(i.userId)}
+                  disabled={
+                    demoReadOnly ||
+                    Boolean(conflictReview) ||
+                    (i.participation != null &&
+                      i.participation !== "ACTIVE" &&
+                      !i.present)
+                  }
+                >
+                  <span className="attendanceRow-name">
+                    <IconUser aria-hidden /> {i.name}
+                    {i.participation && i.participation !== "ACTIVE" ? (
+                      <span className="pill">
+                        {i.participation === "SUSPENDED"
+                          ? "Participación suspendida"
+                          : "Faltan autorizaciones"}
+                      </span>
+                    ) : null}
+                    {i.justified ? (
+                      <span className="pill">Ausencia justificada</span>
+                    ) : null}
+                    {i.makeup ? (
+                      <span className="pill">Recuperación</span>
+                    ) : null}
+                    {i.medicalNotes ? (
+                      <span className="pill healthPill" title={i.medicalNotes}>
+                        Salud
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={`pill attendance-status ${i.late ? 'late' : i.present ? 'present' : ''}`}>
+                    {attendanceStatusLabel(i)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {dojoId && searchParams.get('ver') !== 'avisos' ? staffNotices : null}
       {dojoId && !demoReadOnly && <ClassSessionStaffCard dojoId={dojoId} date={date} slotId={slotId} onIncorporate={id => {
         if (!items.some(item => item.userId === id)) { setError('Este alumno no está en la lista actual. Actualiza la sesión antes de incorporarlo.'); return; }
         mark(id, "present");
       }} />}
       <Link className="link" to="/sincronizacion">Abrir centro de sincronización</Link>
-
-      {dojoId ? (
-        <ClassRequestsCard key={dojoId} dojoId={dojoId} slots={slots} staff onChanged={() => setCacheRevision(value => value + 1)} />
-      ) : null}
 
       {dojoId ? (
         <AttendanceOfflinePreparation
@@ -791,77 +866,6 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
         />
       ) : null}
 
-      {loading ? (
-        <LoadingCard message="Cargando alumnos…" />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={<IconDojo />}
-          title="Sin alumnos"
-          description="Esta escuela no tiene alumnos registrados todavía."
-          action={
-            dojoId ? (
-              <Link className="button" to={`/professor/dojos/${dojoId}/alumnos`}>
-                Agregar alumnos
-              </Link>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="card">
-          <h3>{currentSlot ? `${currentSlot.name} · ${slotTimeLabel(currentSlot)}` : 'Lista de alumnos'}</h3>
-          {currentSlot ? (
-            <p className="muted">
-              {!currentSlot.rosterConfigured
-                ? 'Aún no se configuró un grupo para este horario: aparecen todos los alumnos de la escuela.'
-                : 'Esta lista muestra únicamente a los alumnos asignados a este horario.'}
-              {!currentSlot.rosterConfigured && items.some(i => i.present) ? ' Los presentes recientes aparecen primero.' : ''}
-            </p>
-          ) : null}
-          <ul className="content-list attendanceGrid">
-            {items.map(i => (
-              <li key={i.userId} className={rowClass(i)}>
-                <button
-                  type="button"
-                  className="attendanceRow"
-                  onClick={() => cycle(i.userId)}
-                  disabled={
-                    demoReadOnly ||
-                    Boolean(conflictReview) ||
-                    (i.participation != null &&
-                      i.participation !== "ACTIVE" &&
-                      !i.present)
-                  }
-                >
-                  <span className="attendanceRow-name">
-                    <IconUser aria-hidden /> {i.name}
-                    {i.participation && i.participation !== "ACTIVE" ? (
-                      <span className="pill">
-                        {i.participation === "SUSPENDED"
-                          ? "Participación suspendida"
-                          : "Faltan autorizaciones"}
-                      </span>
-                    ) : null}
-                    {i.justified ? (
-                      <span className="pill">Ausencia justificada</span>
-                    ) : null}
-                    {i.makeup ? (
-                      <span className="pill">Recuperación</span>
-                    ) : null}
-                    {i.medicalNotes ? (
-                      <span className="pill healthPill" title={i.medicalNotes}>
-                        Salud
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className={`pill attendance-status ${i.late ? 'late' : i.present ? 'present' : ''}`}>
-                    {attendanceStatusLabel(i)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {dojoId && scheduleReady && !loading ? <ClassClosurePanel
         dojoId={dojoId} date={date} slotId={slotId} online={online}
         pendingAttendance={pendingSync || pendingDrafts.some(draft => draft.date === date && (draft.slotId ?? '') === slotId)}

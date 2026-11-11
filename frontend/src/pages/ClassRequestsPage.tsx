@@ -1,5 +1,6 @@
 import { useSelectionReset } from '../hooks/useSelectionReset';
 import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import FamilyClassRequestsCard from '../components/FamilyClassRequestsCard';
 import PageHeader from '../components/ui/PageHeader';
@@ -17,7 +18,9 @@ export default function ClassRequestsPage() {
   const actorId = user?.sub ?? '';
   const online = useNetworkStatus();
   const [targets, setTargets] = useState<ClassRequestTarget[]>([]);
-  const [selected, setSelected] = useState('');
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const selected = `${params.get('dojo') ?? ''}:${params.get('alumno') ?? ''}`;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [preparedAt, setPreparedAt] = useState<string | null>(null);
@@ -26,7 +29,6 @@ export default function ClassRequestsPage() {
   const [message, setMessage] = useState<string | null>(null);
   useSelectionReset([actorId, user?.role, user?.name, online], () => {
     setTargets([]);
-    setSelected('');
     setSavedAt(null);
     setPreparedAt(null);
     setLoading(true);
@@ -54,7 +56,8 @@ export default function ClassRequestsPage() {
     return () => { alive = false; };
   }, [actorId, user?.role, user?.name, online]);
   const key = (item: ClassRequestTarget) => `${item.dojoId}:${item.studentId}`;
-  const target = targets.find(item => key(item) === selected) ?? targets[0];
+  const requested = params.has('dojo') && params.has('alumno');
+  const target = targets.find(item => key(item) === selected) ?? (requested ? undefined : targets[0]);
   const prepare = async () => {
     setBusy(true); setError(null); setMessage(null);
     try {
@@ -70,6 +73,15 @@ export default function ClassRequestsPage() {
   };
   return <div className="stack">
     <PageHeader title="Avisos y recuperaciones" subtitle="Guarda avisos sin conexión y consulta los registros recibidos por tu escuela." />
+    {targets.length > 1 || (requested && targets.length > 0) ? <label>Alumno y escuela<select className="input" value={target ? key(target) : ''} onChange={e => {
+      const next = targets.find(item => key(item) === e.target.value);
+      if (next) {
+        navigate({
+          search: `?${new URLSearchParams({ dojo: next.dojoId, alumno: next.studentId })}`,
+          hash: window.location.hash,
+        }, { replace: true });
+      }
+    }}><option value="" disabled>Selecciona un alumno y una escuela</option>{targets.map(item => <option key={key(item)} value={key(item)}>{item.name} · {item.dojoName}</option>)}</select></label> : null}
     <section className="card stack"><h3>Preparar avisos sin conexión</h3>
       <p className="muted">Descarga las escuelas, horarios y avisos de tu cuenta. Los nuevos avisos se enviarán al volver la conexión con esta misma cuenta abierta.</p>
       {savedAt ? <p>Datos guardados: {new Date(savedAt).toLocaleString('es-CL')}. Prepara la pantalla para poder reabrirla sin señal.</p> : null}
@@ -78,8 +90,7 @@ export default function ClassRequestsPage() {
       {!online ? <p role="status">Sin conexión. Trabajando con la copia de esta cuenta.</p> : null}
     </section>
     {loading ? <p role="status">Cargando escuelas…</p> : null}
-    {targets.length > 1 ? <label>Alumno y escuela<select className="input" value={target ? key(target) : ''} onChange={e => setSelected(e.target.value)}>{targets.map(item => <option key={key(item)} value={key(item)}>{item.name} · {item.dojoName}</option>)}</select></label> : null}
-    {target ? <div className="stack"><h2>{target.name} · {target.dojoName}</h2><FamilyClassRequestsCard key={`${actorId}:${key(target)}`} dojoId={target.dojoId} studentId={target.studentId} slots={target.slots} standalone /></div> : !loading ? <p>No hay escuelas guardadas para esta cuenta. Abre esta pantalla con conexión para prepararla.</p> : null}
+    {target ? <div className="stack"><h2>{target.name} · {target.dojoName}</h2><FamilyClassRequestsCard key={`${actorId}:${key(target)}`} dojoId={target.dojoId} studentId={target.studentId} slots={target.slots} standalone /></div> : !loading ? <p>{targets.length ? 'Selecciona el alumno y la escuela para abrir el formulario.' : 'No hay escuelas guardadas para esta cuenta. Abre esta pantalla con conexión para prepararla.'}</p> : null}
     {error ? <p className="alert error" role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
   </div>;
 }

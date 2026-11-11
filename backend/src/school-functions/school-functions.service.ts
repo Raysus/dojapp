@@ -9,7 +9,7 @@ import { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authorization/authorization.service';
-import { nowInChile } from '../schedule/schedule.util';
+import { nowInChile, startOfChileDay } from '../schedule/schedule.util';
 import {
   schoolLock,
   validDay,
@@ -144,7 +144,7 @@ export class SchoolFunctionsService {
       until = new Date(Date.parse(today) + 366 * 86400000)
         .toISOString()
         .slice(0, 10);
-    const [slots, changes, team] = await Promise.all([
+    const [slots, changes, team, dojo] = await Promise.all([
       this.prisma.classSlot.findMany({
         where: { dojoId, archivedAt: null },
         select: {
@@ -161,9 +161,14 @@ export class SchoolFunctionsService {
         where: { dojoId, role: { in: ['PROFESSOR', 'INSTRUCTOR'] } },
         select: { role: true, user: { select: { id: true, name: true } } },
       }),
+      this.prisma.dojo.findUniqueOrThrow({
+        where: { id: dojoId },
+        select: { name: true },
+      }),
     ]);
     await assertCalendarAccess(this.prisma, dojoId, actorId);
     return {
+      dojoName: dojo.name,
       slots,
       changes: changes.map((row) => ({
         id: row.id,
@@ -327,7 +332,9 @@ export class SchoolFunctionsService {
       end = validDay(until);
     if (end < start || end.getTime() - start.getTime() > 366 * 86400000)
       throw new BadRequestException('Selecciona un rango de hasta 366 días.');
-    const [movements, activity] = await Promise.all([
+    const activityStart = startOfChileDay(start);
+    const activityEnd = startOfChileDay(new Date(end.getTime() + 86400000));
+    const [movements, activity, dojo] = await Promise.all([
       this.prisma.ledgerEntry.findMany({
         where: { dojoId, occurredOn: { gte: start, lte: end } },
         select: {
@@ -358,7 +365,7 @@ export class SchoolFunctionsService {
               'family_payment',
             ],
           },
-          createdAt: { gte: start, lt: new Date(end.getTime() + 86400000) },
+          createdAt: { gte: activityStart, lt: activityEnd },
         },
         select: {
           id: true,
@@ -366,17 +373,39 @@ export class SchoolFunctionsService {
           action: true,
           summary: true,
           createdAt: true,
+          actor: {
+            select: {
+              id: true,
+              name: true,
+              dojoMemberships: {
+                where: { dojoId, role: { in: ['PROFESSOR', 'INSTRUCTOR'] } },
+                select: { id: true },
+                take: 1,
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         take: 1001,
       }),
+      this.prisma.dojo.findUniqueOrThrow({
+        where: { id: dojoId },
+        select: { name: true },
+      }),
     ]);
     await assertReportAccess(this.prisma, dojoId, actorId);
     return {
+      dojoName: dojo.name,
       from,
       until,
       movements: movements.slice(0, 2000),
-      activity: activity.slice(0, 1000),
+      activity: activity.slice(0, 1000).map(({ actor, ...row }) => ({
+        ...row,
+        actorName:
+          actor && (actor.id === actorId || actor.dojoMemberships.length)
+            ? actor.name
+            : null,
+      })),
       truncated: movements.length > 2000 || activity.length > 1000,
     };
   }

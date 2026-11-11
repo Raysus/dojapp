@@ -2,7 +2,7 @@ import { useSelectionReset } from '../hooks/useSelectionReset';
 import { Link as ManagementLink } from 'react-router-dom'
 import { getStudentsByDojo, type DojoStudentListItem } from '../services/students.service'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatClp } from '../brand'
 import { Sheet } from '../components/AppUi'
 import EmptyState from '../components/ui/EmptyState'
@@ -54,6 +54,8 @@ function formatDay(value: string) {
 
 export default function DojoFinance() {
   const { dojoId } = useParams()
+  const [params] = useSearchParams()
+  const requestedMonth = params.get('mes') ?? ''
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +64,7 @@ export default function DojoFinance() {
   const [incomeCats, setIncomeCats] = useState<LedgerCategory[]>([])
   const [expenseCats, setExpenseCats] = useState<LedgerCategory[]>([])
   const [scope, setScope] = useState<FinanceScope>('dojo')
-  const [month, setMonth] = useState(currentMonth())
+  const [month, setMonth] = useState(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : currentMonth())
   const [kindFilter, setKindFilter] = useState<'' | LedgerKind>('')
   const [form, setForm] = useState(emptyForm)
   const [students, setStudents] = useState<DojoStudentListItem[]>([])

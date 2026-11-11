@@ -1,5 +1,5 @@
 import { allocateRoster } from './schedule.util';
-import { nextClass, nowInChile } from './schedule.util';
+import { nextClass, nowInChile, startOfChileDay } from './schedule.util';
 
 describe('schedule utils', () => {
   // Tuesday 2026-09-29 18:30 in Santiago (UTC-3 in September)
@@ -11,6 +11,17 @@ describe('schedule utils', () => {
       time: '18:30',
       date: '2026-09-29',
     });
+  });
+
+  it('starts the Chilean calendar day correctly when midnight is skipped', () => {
+    const start = startOfChileDay(new Date('2026-09-06'));
+    expect(nowInChile(start)).toMatchObject({
+      date: '2026-09-06',
+      time: '01:00',
+    });
+    expect(nowInChile(new Date(start.getTime() - 60000)).date).toBe(
+      '2026-09-05',
+    );
   });
 
   it('picks a later class today', () => {

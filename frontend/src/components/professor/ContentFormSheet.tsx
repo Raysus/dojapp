@@ -88,6 +88,7 @@ export default function ContentFormSheet({
                 setContentForm({ ...contentForm, url: e.target.value })
               }
             />
+            {contentForm.type === 'PDF' && <small className="muted">Pega un enlace al archivo PDF que puedan abrir tus alumnos.</small>}
           </label>
           <label className="fieldLabel" style={{ gridColumn: '1 / -1' }}>
             Texto (opcional)

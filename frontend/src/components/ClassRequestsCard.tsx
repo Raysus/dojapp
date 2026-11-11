@@ -1,5 +1,5 @@
 import FamilyClassRequestsCard from './FamilyClassRequestsCard';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { slotsForDate, slotTimeLabel } from '../platform/schedule';
 import type { CachedClassSlot } from '../platform/attendanceDraft';
@@ -10,17 +10,25 @@ const STATUS = { PENDING: 'Por revisar', JUSTIFIED: 'Justificada', REJECTED: 'Re
 const MAKEUP = { NONE: '', REQUESTED: 'Recuperación solicitada', CONFIRMED: 'Recuperación confirmada', WAITLISTED: 'Recuperación en espera de cupo', CANCELLED: 'Recuperación cancelada' };
 const dateLabel = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CL');
 
-function OnlineClassRequestsCard({ dojoId, studentId, slots = [], staff = false, onChanged }: {
-  dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void;
+function OnlineClassRequestsCard({ dojoId, studentId, slots = [], staff = false, onChanged, initiallyOpen = false }: {
+  dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void; initiallyOpen?: boolean;
 }) {
   const online = useNetworkStatus();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [requests, setRequests] = useState<ClassRequest[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [form, setForm] = useState({ date: '', slotId: '', reason: '', makeupDate: '', makeupSlotId: '' });
   const [notes, setNotes] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!initiallyOpen || !online) return;
+    let active = true;
+    listClassRequests(dojoId, studentId, staff)
+      .then(rows => { if (active) setRequests(rows); })
+      .catch(err => { if (active) setError(apiErrorMessage(err) ?? 'No se pudieron consultar los avisos.'); });
+    return () => { active = false; };
+  }, [dojoId, studentId, staff, initiallyOpen, online]);
   const run = async (action?: () => Promise<unknown>) => {
     if (!online) return;
     setBusy(true); setError(null); setMessage(null);
@@ -84,6 +92,6 @@ function OnlineClassRequestsCard({ dojoId, studentId, slots = [], staff = false,
   );
 }
 
-export default function ClassRequestsCard(props: { dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void }) {
+export default function ClassRequestsCard(props: { dojoId: string; studentId?: string; slots?: CachedClassSlot[]; staff?: boolean; onChanged?: () => void; initiallyOpen?: boolean }) {
   return props.staff ? <OnlineClassRequestsCard {...props} /> : <FamilyClassRequestsCard {...props} />;
 }

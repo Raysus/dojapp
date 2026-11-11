@@ -152,6 +152,122 @@ export default function DojoEnrollments() {
       {!settings && !error ? (
         <LoadingCard message="Cargando inscripciones…" />
       ) : null}
+      <section className="stack">
+        <h2>Solicitudes</h2>
+        <p className="muted">Hasta 200 solicitudes más recientes. El correo y las autorizaciones siguen siendo obligatorios antes de matricular.</p>
+        <label className="fieldLabel">Buscar estudiante o responsable<input className="input" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label className="fieldLabel">Filtrar por etapa<select className="input" value={stageFilter} onChange={e => setStageFilter(e.target.value)}><option value="">Todas las solicitudes cargadas</option><option value="PENDING_EMAIL">Falta confirmar correo</option>{Object.entries(ENROLLMENT_STAGES).map(([value, label]) => <option key={value} value={value}>{label} ({rows.filter(r => r.status === 'PENDING_REVIEW' && (r.reviewStage ?? 'NEW') === value).length})</option>)}<option value="APPROVED">Matriculadas</option><option value="REJECTED">Rechazadas</option></select></label>
+        {!rows.length && settings ? <p>No hay solicitudes todavía.</p> : null}
+        {rows.filter(row => (!stageFilter || (row.status === 'PENDING_REVIEW' ? (row.reviewStage ?? 'NEW') : row.status) === stageFilter) && `${row.studentName} ${row.contactName}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))).map((row) => (
+          <article className="card stack" key={row.id}>
+            <div>
+              <h3>{row.studentName}</h3>
+              <span className="pill">{row.status === 'PENDING_REVIEW' ? ENROLLMENT_STAGES[row.reviewStage ?? 'NEW'] : LABEL[row.status]}</span>
+              <p className="muted">
+                {new Date(row.createdAt).toLocaleString("es-CL")}
+              </p>
+            </div>
+            <p>
+              RUT: {row.studentRut} · Nacimiento:{" "}
+              {String(row.birthDate).slice(0, 10)}
+            </p>
+            <p>
+              Responsable: {row.contactName} · {row.contactEmail} ·{" "}
+              {row.contactPhone}
+              {row.relation ? ` · ${row.relation}` : ""}
+            </p>
+            <p>
+              Acceso:{" "}
+              {row.accessMode === "MANAGED"
+                ? "Gestionado por apoderado"
+                : row.accessMode === "SHARED"
+                  ? "Compartido"
+                  : "Propio del alumno adulto"}
+            </p>
+            <p>
+              Emergencia: {row.emergencyName} · {row.emergencyPhone}
+            </p>
+            {row.medicalNotes ? (
+              <details>
+                <summary>Restricciones para entrenar</summary>
+                <p>{row.medicalNotes}</p>
+              </details>
+            ) : null}
+            <p>
+              Participación: aceptada · Lesiones: aceptada · Imagen:{" "}
+              {row.decisions.find((d) => d.kind === "IMAGE_USE")?.granted
+                ? "Autorizada"
+                : "No autorizada"}
+            </p>
+            {row.trialDate && <p>Prueba coordinada: {new Date(row.trialDate).toLocaleDateString('es-CL', { timeZone: 'UTC' })}.</p>}
+            {row.status === "PENDING_REVIEW" ? (
+              <>
+                <EnrollmentStage dojoId={dojoId} row={row} onUpdated={load} />
+                <label className="fieldLabel">
+                  Grado de ingreso
+                  <select
+                    className="input"
+                    value={choices[row.id] ?? ""}
+                    onChange={(e) =>
+                      setChoices((c) => ({ ...c, [row.id]: e.target.value }))
+                    }
+                  >
+                    <option value="">Seleccionar grado</option>
+                    {grades.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fieldLabel">
+                  Nota de revisión (opcional)
+                  <textarea
+                    className="input"
+                    maxLength={500}
+                    value={notes[row.id] ?? ""}
+                    onChange={(e) =>
+                      setNotes((n) => ({ ...n, [row.id]: e.target.value }))
+                    }
+                  />
+                </label>
+                {row.reviewStage !== 'READY' && <p className="muted">Guarda primero la etapa «Lista para matricular» cuando hayas revisado los pendientes.</p>}
+                <div className="actionBar">
+                  <button
+                    className="button"
+                    disabled={busy || !choices[row.id] || row.reviewStage !== "READY"}
+                    onClick={() => void review(row, "APPROVED")}
+                  >
+                    Aprobar matrícula
+                  </button>
+                  <button
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => void review(row, "REJECTED")}
+                  >
+                    Rechazar solicitud
+                  </button>
+                </div>
+              </>
+            ) : null}
+            {row.verifiedAt ? <EnrollmentAttachments dojoId={dojoId} enrollmentId={row.id} editable={row.status === "PENDING_REVIEW"} onUpdated={load}/> : null}
+            <TrialBooking dojoId={dojoId} row={row} onUpdated={load}/>
+            {row.status === "PENDING_EMAIL" ? (
+              <p>
+                El responsable debe confirmar el enlace recibido por correo
+                antes de aprobar.
+              </p>
+            ) : null}
+            {row.status === "APPROVED" && row.studentId ? (
+              <Link to={`/dojos/${dojoId}/students/${row.studentId}`}>
+                Abrir ficha del alumno
+              </Link>
+            ) : null}
+            {row.reviewNote ? <p>Revisión: {row.reviewNote}</p> : null}
+          </article>
+        ))}
+      </section>
+      {settings && <details className="card stack"><summary>Configurar y compartir el formulario de inscripción</summary>
       {settings ? <EnrollmentConfiguration dojoId={dojoId}/> : null}
       {settings ? (
         <section className="card stack">
@@ -225,121 +341,7 @@ export default function DojoEnrollments() {
           ) : null}
         </section>
       ) : null}
-      <section className="stack">
-        <h2>Solicitudes</h2>
-        <p className="muted">Hasta 200 solicitudes más recientes. El correo y las autorizaciones siguen siendo obligatorios antes de matricular.</p>
-        <label className="fieldLabel">Buscar estudiante o responsable<input className="input" value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <label className="fieldLabel">Filtrar por etapa<select className="input" value={stageFilter} onChange={e => setStageFilter(e.target.value)}><option value="">Todas las solicitudes cargadas</option><option value="PENDING_EMAIL">Falta confirmar correo</option>{Object.entries(ENROLLMENT_STAGES).map(([value, label]) => <option key={value} value={value}>{label} ({rows.filter(r => r.status === 'PENDING_REVIEW' && (r.reviewStage ?? 'NEW') === value).length})</option>)}<option value="APPROVED">Matriculadas</option><option value="REJECTED">Rechazadas</option></select></label>
-        {!rows.length && settings ? <p>No hay solicitudes todavía.</p> : null}
-        {rows.filter(row => (!stageFilter || (row.status === 'PENDING_REVIEW' ? (row.reviewStage ?? 'NEW') : row.status) === stageFilter) && `${row.studentName} ${row.contactName}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))).map((row) => (
-          <article className="card stack" key={row.id}>
-            <div>
-              <h3>{row.studentName}</h3>
-              <span className="pill">{row.status === 'PENDING_REVIEW' ? ENROLLMENT_STAGES[row.reviewStage ?? 'NEW'] : LABEL[row.status]}</span>
-              <p className="muted">
-                {new Date(row.createdAt).toLocaleString("es-CL")}
-              </p>
-            </div>
-            <p>
-              RUT: {row.studentRut} · Nacimiento:{" "}
-              {String(row.birthDate).slice(0, 10)}
-            </p>
-            <p>
-              Responsable: {row.contactName} · {row.contactEmail} ·{" "}
-              {row.contactPhone}
-              {row.relation ? ` · ${row.relation}` : ""}
-            </p>
-            <p>
-              Acceso:{" "}
-              {row.accessMode === "MANAGED"
-                ? "Gestionado por apoderado"
-                : row.accessMode === "SHARED"
-                  ? "Compartido"
-                  : "Propio del alumno adulto"}
-            </p>
-            <p>
-              Emergencia: {row.emergencyName} · {row.emergencyPhone}
-            </p>
-            {row.medicalNotes ? (
-              <details>
-                <summary>Restricciones para entrenar</summary>
-                <p>{row.medicalNotes}</p>
-              </details>
-            ) : null}
-            <p>
-              Participación: aceptada · Lesiones: aceptada · Imagen:{" "}
-              {row.decisions.find((d) => d.kind === "IMAGE_USE")?.granted
-                ? "Autorizada"
-                : "No autorizada"}
-            </p>
-            {row.trialDate && <p>Prueba coordinada: {new Date(row.trialDate).toLocaleDateString('es-CL', { timeZone: 'UTC' })}.</p>}
-            <EnrollmentStage dojoId={dojoId} row={row} onUpdated={load} />
-            {row.verifiedAt ? <EnrollmentAttachments dojoId={dojoId} enrollmentId={row.id} editable={row.status === "PENDING_REVIEW"} onUpdated={load}/> : null}
-            <TrialBooking dojoId={dojoId} row={row} onUpdated={load}/>
-            {row.status === "PENDING_REVIEW" ? (
-              <>
-                <label className="fieldLabel">
-                  Grado de ingreso
-                  <select
-                    className="input"
-                    value={choices[row.id] ?? ""}
-                    onChange={(e) =>
-                      setChoices((c) => ({ ...c, [row.id]: e.target.value }))
-                    }
-                  >
-                    <option value="">Seleccionar grado</option>
-                    {grades.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="fieldLabel">
-                  Nota de revisión (opcional)
-                  <textarea
-                    className="input"
-                    maxLength={500}
-                    value={notes[row.id] ?? ""}
-                    onChange={(e) =>
-                      setNotes((n) => ({ ...n, [row.id]: e.target.value }))
-                    }
-                  />
-                </label>
-                {row.reviewStage !== 'READY' && <p className="muted">Guarda primero la etapa «Lista para matricular» cuando hayas revisado los pendientes.</p>}
-                <div className="actionBar">
-                  <button
-                    className="button"
-                    disabled={busy || !choices[row.id] || row.reviewStage !== "READY"}
-                    onClick={() => void review(row, "APPROVED")}
-                  >
-                    Aprobar matrícula
-                  </button>
-                  <button
-                    className="button secondary"
-                    disabled={busy}
-                    onClick={() => void review(row, "REJECTED")}
-                  >
-                    Rechazar solicitud
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {row.status === "PENDING_EMAIL" ? (
-              <p>
-                El responsable debe confirmar el enlace recibido por correo
-                antes de aprobar.
-              </p>
-            ) : null}
-            {row.status === "APPROVED" && row.studentId ? (
-              <Link to={`/dojos/${dojoId}/students/${row.studentId}`}>
-                Abrir ficha del alumno
-              </Link>
-            ) : null}
-            {row.reviewNote ? <p>Revisión: {row.reviewNote}</p> : null}
-          </article>
-        ))}
-      </section>
+      </details>}
     </div>
   );
 }

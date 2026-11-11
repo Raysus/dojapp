@@ -1,4 +1,5 @@
 import { api } from '../api/axios';
+import { getCachedToken } from '../platform/token';
 import type { AuthTokens } from './auth.service';
 
 export type ProfileDojo = {
@@ -30,6 +31,7 @@ export type UserProfile = {
   children?: number;
   rut?: string | null;
   profile?: PersonalData;
+  canEditBirthDate?: boolean;
   avatarUpdatedAt?: string | null;
 };
 
@@ -41,13 +43,28 @@ export type UpdateProfileResult = AuthTokens & {
     role: string;
     createdAt: string;
     profile?: PersonalData;
+    canEditBirthDate?: boolean;
   };
 };
 
-export const getMyProfile = async (): Promise<UserProfile> => {
-  const res = await api.get<UserProfile>('/users/me');
-  return res.data;
-};
+let currentProfile: { token: string; expires: number; result: Promise<UserProfile> } | undefined;
+
+export function getMyProfile(force = false): Promise<UserProfile> {
+  const token = getCachedToken();
+  if (!force && token && currentProfile?.token === token && currentProfile.expires > Date.now()) {
+    return currentProfile.result;
+  }
+  const result = api.get<UserProfile>('/users/me').then(res => res.data);
+  if (token) {
+    const entry = { token, expires: Infinity, result };
+    currentProfile = entry;
+    void result.then(
+      () => { entry.expires = Date.now() + 15000; },
+      () => { if (currentProfile === entry) currentProfile = undefined; },
+    );
+  }
+  return result;
+}
 
 export const resendEmailVerification = async (): Promise<{
   ok: true;
@@ -62,6 +79,7 @@ export const updateMyProfile = async (
   body: { name?: string; email?: string; currentPassword?: string } & Partial<Record<keyof PersonalData, string>>,
 ): Promise<UpdateProfileResult> => {
   const res = await api.patch<UpdateProfileResult>('/users/me', body);
+  currentProfile = undefined;
   return res.data;
 };
 
@@ -70,6 +88,7 @@ export const changeMyPassword = async (body: {
   newPassword: string;
 }): Promise<{ ok: boolean }> => {
   const res = await api.post<{ ok: boolean }>('/users/me/password', body);
+  currentProfile = undefined;
   return res.data;
 };
 
@@ -94,6 +113,7 @@ export const acceptProcessorAgreement = async (): Promise<{
     processorAgreementAcceptedAt: string;
     processorAgreementVersion: string;
   }>('/users/me/processor-agreement');
+  currentProfile = undefined;
   return res.data;
 };
 

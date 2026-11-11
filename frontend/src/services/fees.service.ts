@@ -146,6 +146,8 @@ export type FeeCheckoutResult = {
   reference?: string;
   title?: string;
   familyReturn?: { studentId: string; dojoId: string } | null;
+  familySummaryDojoId?: string;
+  allocations?: Array<{ id: string; studentName: string; title: string; amountCents: number }>;
   status: "PENDING" | "PAID" | "FAILED";
   paymentStatus: string | null;
   amountCents: number;

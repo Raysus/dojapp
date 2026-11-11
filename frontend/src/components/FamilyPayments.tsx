@@ -25,6 +25,9 @@ function SchoolFamilyPayments({ dojoId }: { dojoId: string }) {
     ) ?? [];
   const openPayments = [...new Map((data?.children.flatMap(c => c.charges.flatMap(q => q.openCheckout ? [q.openCheckout] : [])) ?? []).map(q => [q.id, q])).values()];
   const total = payable.reduce((n, q) => n + q.amountCents, 0);
+  const responsible = data?.children.filter(child => child.paymentResponsible) ?? [];
+  const responsibleBalance = responsible.reduce((sum, child) => sum + child.balance, 0);
+  const canSelect = responsible.some(child => child.charges.some(charge => charge.canPayOnline));
   async function pay() {
     setBusy(true);
     setPayError("");
@@ -56,7 +59,9 @@ function SchoolFamilyPayments({ dojoId }: { dojoId: string }) {
         <p>Cargando resumen familiar…</p>
       ) : (
         <>
-          <strong>Saldo pendiente: {money(data.balance)}</strong>
+          {!responsible.length && <p className="alert">Pagos de solo consulta. Los pagos los gestiona otro adulto.</p>}
+          <strong>Saldo pendiente de la familia · {money(data.balance)}</strong>
+          {responsible.length > 0 && <p>A tu cargo · {money(responsibleBalance)}</p>}
           <ul className="content-list">
             {data.children.map((c) => (
               <li key={c.id}>
@@ -124,13 +129,7 @@ function SchoolFamilyPayments({ dojoId }: { dojoId: string }) {
           ) : null}
           {openPayments.map(q => <p key={q.id}><a className="button secondary" href={q.url}>Continuar un pago iniciado</a></p>)}
           {payError ? <p role="alert">{payError}</p> : null}
-          <p className="muted">
-            El resumen reúne a tus hijos en esta escuela. Para pagar en línea,
-            selecciona los cobros de tus hijos y continúa en una sola operación.
-            Los cobros automáticos activos se gestionan por separado. Si haces
-            una transferencia por varios hijos, pide al profesor que distribuya
-            el pago.
-          </p>
+          {canSelect && <p className="muted">Selecciona los cobros disponibles para reunirlos en una sola operación. Los cobros automáticos se gestionan por separado.</p>}
         </>
       )}
     </section>
