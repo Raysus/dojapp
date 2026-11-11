@@ -55,10 +55,13 @@ const apiTokens = new Map<string, string>();
 export async function accessToken(request: APIRequestContext, email: string) {
   const cached = apiTokens.get(email) ?? savedSession(email)?.token;
   if (cached) return cached;
+  const fixtureTokens = JSON.parse(readFileSync('.tmp/browser-api-tokens.json', 'utf8')) as Record<string, string>;
+  const seededToken = fixtureTokens[email];
+  if (seededToken) return seededToken;
   const response = await request.post(`${api}/auth/login`, {
     data: { email, password: fixture().password },
   });
-  expect(response.ok()).toBe(true);
+  expect(response.ok(), `Login de cuenta ficticia HTTP ${response.status()}`).toBe(true);
   const token = ((await response.json()) as { access_token: string }).access_token;
   apiTokens.set(email, token);
   return token;
