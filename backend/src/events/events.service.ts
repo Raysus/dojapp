@@ -2,6 +2,7 @@ import { syncResourceCalendar } from '../workflow/resource-calendar';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ export type PublicDojoEvent = {
   place: string | null;
   createdAt: string;
   updatedAt: string;
+  registrationEnabled?: true;
 };
 
 type EventRow = {
@@ -34,6 +36,7 @@ type EventRow = {
   place: string | null;
   createdAt: Date;
   updatedAt: Date;
+  registrationCapacity?: number | null;
 };
 
 function toPublic(row: EventRow): PublicDojoEvent {
@@ -47,6 +50,7 @@ function toPublic(row: EventRow): PublicDojoEvent {
     place: row.place,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    ...(row.registrationCapacity != null ? { registrationEnabled: true } : {}),
   };
 }
 
@@ -133,11 +137,6 @@ export class EventsService {
     dto: UpdateEventDto,
   ) {
     await this.assertStaff(userId, dojoId);
-    const existing = await this.prisma.dojoEvent.findFirst({
-      where: { id: eventId, dojoId },
-    });
-    if (!existing) throw new NotFoundException('El evento no existe');
-
     const data: {
       title?: string;
       body?: string;
@@ -158,6 +157,26 @@ export class EventsService {
 
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
+      const existing = await tx.dojoEvent.findFirst({
+        where: { id: eventId, dojoId },
+      });
+      if (!existing) throw new NotFoundException('El evento no existe');
+      if (
+        existing.registrationCapacity != null &&
+        (data.date || data.time !== undefined)
+      ) {
+        const registered = await tx.eventRegistration.count({
+          where: { eventId, status: { not: 'CANCELLED' } },
+        });
+        if (
+          registered &&
+          ((data.date && data.date.getTime() !== existing.date.getTime()) ||
+            (data.time !== undefined && data.time !== existing.time))
+        )
+          throw new ConflictException(
+            'Conserva la fecha y hora del evento porque ya tiene inscripciones.',
+          );
+      }
       const row = await tx.dojoEvent.update({ where: { id: eventId }, data });
       const booked = await tx.classResourcePlan.count({
         where: { dojoId, eventId, cancelledFrom: null },
@@ -187,13 +206,22 @@ export class EventsService {
 
   async remove(dojoId: string, eventId: string, userId: string) {
     await this.assertStaff(userId, dojoId);
-    const existing = await this.prisma.dojoEvent.findFirst({
-      where: { id: eventId, dojoId },
-      select: { id: true },
-    });
-    if (!existing) throw new NotFoundException('El evento no existe');
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR NO KEY UPDATE`;
+      const event = await tx.dojoEvent.findFirst({
+        where: { id: eventId, dojoId },
+        select: { registrationCapacity: true },
+      });
+      if (!event) throw new NotFoundException('El evento no existe');
+      if (
+        event.registrationCapacity != null &&
+        (await tx.eventRegistration.count({
+          where: { eventId, status: { not: 'CANCELLED' } },
+        }))
+      )
+        throw new ConflictException(
+          'El evento tiene inscripciones. Puedes cerrar las inscripciones y conservar el registro.',
+        );
       await tx.dojoEvent.delete({ where: { id: eventId } });
     });
     return { ok: true };

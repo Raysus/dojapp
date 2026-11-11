@@ -1,4 +1,5 @@
 import {GroupChangeCard} from '../components/ContinuityTools';
+import ClassPassBalance from '../components/ClassPassBalance';
 import {StudentDocuments} from '../components/StudentDocuments';
 import { FamilySurveys } from '../components/FamilySurveys';
 import { ExamTheoryPanel } from '../components/ExamTheoryPanel';
@@ -334,6 +335,7 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
                   <p>No hay horario publicado.</p>
                 )}
                 <GroupChangeCard key={`${dojo.dojoId}:${selected.studentId}`} dojoId={dojo.dojoId} studentId={selected.studentId} />
+                <ClassPassBalance dojoId={dojo.dojoId} studentId={selected.studentId} />
                 <MyTournamentCalls studentId={selected.studentId} dojoId={dojo.dojoId} />
                 <UpcomingEventsCard
                   events={dojo.events}

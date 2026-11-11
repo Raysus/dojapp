@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -85,9 +86,10 @@ export class EnrollmentController {
   }
   @Get() @Header('Cache-Control', 'no-store') list(
     @Param('dojoId') dojoId: string,
+    @Query('id') id: string | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.enrollment.list(dojoId, req.user.sub);
+    return this.enrollment.list(dojoId, req.user.sub, id);
   }
   @Patch(':id/stage')
   @DojoRoles(DojoRole.PROFESSOR)

@@ -1,4 +1,6 @@
 import {GroupChangeCard} from './ContinuityTools';
+import ClassPassBalance from './ClassPassBalance';
+import { eventRegistrationPath } from '../services/eventRegistration.service';
 import {StudentDocuments} from './StudentDocuments';
 import { FamilySurveys } from './FamilySurveys';
 import { ExamTheoryPanel } from './ExamTheoryPanel';
@@ -175,6 +177,7 @@ export function UpcomingEventsCard({
                 {event.body ? <span className="muted">{event.body}</span> : null}
               </span>
             </span>
+            {event.registrationEnabled && <Link className="button secondary small" to={eventRegistrationPath(event.id)}>Inscripción al evento</Link>}
           </li>
         ))}
       </ul>
@@ -448,9 +451,11 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
   const withSlots = data.schedule.filter(block => block.slots.length);
   const multi = new Set([...data.schedule, ...data.eventBlocks].map(b => b.dojoId)).size > 1;
   const events = data.eventBlocks.filter(block => block.events.length);
+  const passes = data.dojos.map(dojo => <ClassPassBalance key={dojo.dojoId}
+    dojoId={dojo.dojoId} studentId={studentId} schoolName={dojo.dojoName} />);
   if (!withSlots.length && !events.length) {
     return (
-      <div className="stack"><MyTournamentCalls /><EmptyState
+      <div className="stack">{passes}<MyTournamentCalls /><EmptyState
         icon={<IconCalendar />}
         title="Sin horario publicado"
         description="Cuando tu escuela publique el horario o un evento, lo verás aquí."
@@ -468,6 +473,7 @@ function ClassesSection({ data, studentId }: { data: DashboardData; studentId: s
         <p className="emptyHint">Tu escuela aún no publica el horario semanal.</p>
       )}
       <MyTournamentCalls />
+      {passes}
       {events.map(block => (
         <UpcomingEventsCard
           key={block.dojoId}

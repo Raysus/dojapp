@@ -5,7 +5,8 @@ import EnrollmentAttachments from '../components/EnrollmentAttachments';
 import TrialBooking from '../components/TrialBooking';
 import EnrollmentStage from '../components/EnrollmentStage';
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import TrialAttendanceControl from "../components/TrialAttendanceControl";
 import { api } from "../api/axios";
 import { getDojoGrades } from "../services/dojos.service";
 import {
@@ -26,6 +27,8 @@ const LABEL = {
 };
 export default function DojoEnrollments() {
   const { dojoId = "" } = useParams();
+  const [params] = useSearchParams();
+  const focusedId = params.get('solicitud') ?? undefined;
   const [settings, setSettings] = useState<Awaited<
     ReturnType<typeof getEnrollmentSettings>
   > | null>(null);
@@ -44,7 +47,7 @@ export default function DojoEnrollments() {
     try {
       const [s, r, g] = await Promise.all([
         getEnrollmentSettings(dojoId),
-        listEnrollments(dojoId),
+        listEnrollments(dojoId, focusedId),
         getDojoGrades(dojoId),
       ]);
       setSettings(s);
@@ -55,7 +58,7 @@ export default function DojoEnrollments() {
         apiErrorMessage(e) ?? "No se pudieron cargar las inscripciones.",
       );
     }
-  }, [dojoId]);
+  }, [dojoId, focusedId]);
   useSelectionReset([load], () => {
     setError(null);
   });
@@ -131,12 +134,12 @@ export default function DojoEnrollments() {
         title="Inscripciones"
         subtitle="Revisa las solicitudes y activa matrículas con autorizaciones vigentes."
         action={
-          <Link
-            className="button secondary"
-            to={`/professor/dojos/${dojoId}/alumnos`}
-          >
-            Alumnos
-          </Link>
+          <div className="actionBar">
+            <Link className="button secondary" to={`/dojos/${dojoId}/inscripciones/conversion`}>
+              Conversión de inscripciones
+            </Link>
+            <Link className="button secondary" to={`/professor/dojos/${dojoId}/alumnos`}>Alumnos</Link>
+          </div>
         }
       />
       {error ? (
@@ -154,6 +157,7 @@ export default function DojoEnrollments() {
       ) : null}
       <section className="stack">
         <h2>Solicitudes</h2>
+        {focusedId && <Link to={`/dojos/${dojoId}/inscripciones`}>Ver todas las solicitudes</Link>}
         <p className="muted">Hasta 200 solicitudes más recientes. El correo y las autorizaciones siguen siendo obligatorios antes de matricular.</p>
         <label className="fieldLabel">Buscar estudiante o responsable<input className="input" value={search} onChange={e => setSearch(e.target.value)} /></label>
         <label className="fieldLabel">Filtrar por etapa<select className="input" value={stageFilter} onChange={e => setStageFilter(e.target.value)}><option value="">Todas las solicitudes cargadas</option><option value="PENDING_EMAIL">Falta confirmar correo</option>{Object.entries(ENROLLMENT_STAGES).map(([value, label]) => <option key={value} value={value}>{label} ({rows.filter(r => r.status === 'PENDING_REVIEW' && (r.reviewStage ?? 'NEW') === value).length})</option>)}<option value="APPROVED">Matriculadas</option><option value="REJECTED">Rechazadas</option></select></label>
@@ -200,6 +204,9 @@ export default function DojoEnrollments() {
                 : "No autorizada"}
             </p>
             {row.trialDate && <p>Prueba coordinada: {new Date(row.trialDate).toLocaleDateString('es-CL', { timeZone: 'UTC' })}.</p>}
+            {row.verifiedAt && <TrialAttendanceControl dojoId={dojoId} id={row.id}
+              day={(row.trialAttendanceOn ?? row.trialDate)?.slice(0, 10) ?? null}
+              status={row.trialAttendance ?? null} onSaved={() => void load()} />}
             {row.status === "PENDING_REVIEW" ? (
               <>
                 <EnrollmentStage dojoId={dojoId} row={row} onUpdated={load} />

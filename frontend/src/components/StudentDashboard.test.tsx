@@ -18,6 +18,16 @@ vi.mock('../services/schedule.service', () => ({
   getMySchedule: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('../services/consents.service', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/consents.service')>(),
+  getMyConsents: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('../services/fees.service', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/fees.service')>(),
+  getMyFees: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../services/tournaments.service', () => ({
   getMyTournaments: vi
     .fn()

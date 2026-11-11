@@ -151,7 +151,7 @@ function AttendanceScreen({ actorId }: { actorId: string }) {
     const requested = requestedSelection.date === date ? requestedSelection.slot : null;
     const clock = new Date(now);
     const time = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
-    const value = requested && list.some(item => item.id === requested) ? requested : date === toISODate(clock) ? pickDefaultSlot(slots, date, time) : (list[0]?.id ?? '');
+    const value = requested === 'general' ? '' : requested && list.some(item => item.id === requested) ? requested : date === toISODate(clock) ? pickDefaultSlot(slots, date, time) : (list[0]?.id ?? '');
     setSlotSelection({ date, value });
   }
   const slotId = slotSelection?.date === date ? slotSelection.value : '';

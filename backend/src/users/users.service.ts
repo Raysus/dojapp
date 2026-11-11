@@ -571,6 +571,34 @@ export class UsersService {
             dojo: { select: { id: true, name: true } },
           },
         },
+        classPasses: {
+          orderBy: { startsOn: 'desc' },
+          select: {
+            sessions: true,
+            startsOn: true,
+            endsOn: true,
+            revokedAt: true,
+            dojo: { select: { id: true, name: true } },
+            uses: {
+              select: { attendance: { select: { date: true, slotId: true } } },
+            },
+          },
+        },
+        eventRegistrations: {
+          orderBy: { queuedAt: 'desc' },
+          select: {
+            status: true,
+            queuedAt: true,
+            attendedAt: true,
+            event: {
+              select: {
+                title: true,
+                date: true,
+                dojo: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
         studentContents: {
           where: { completed: true },
           take: 500,
@@ -762,6 +790,8 @@ export class UsersService {
       grades: user.studentGrades,
       instructorCredential: user.instructorCredential,
       attendance: user.attendances,
+      classPasses: user.classPasses ?? [],
+      eventRegistrations: user.eventRegistrations ?? [],
       absenceNotices: user.absenceNotices,
       completedContent: user.studentContents,
       examCalls: user.examCalls,

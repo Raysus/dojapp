@@ -9,6 +9,7 @@ import { BillingService } from '../billing/billing.service';
 import { emptyToNull } from '../events/events.util';
 import { parseDay } from '../finance/finance.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { schoolLock } from '../school-management/continuity-access';
 import { AddBudoRecordDto, TransferStudentDto } from './dto/budo.dto';
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -133,7 +134,23 @@ export class BudoService {
       where: { id: recordId, dojoId },
     });
     if (!record) throw new NotFoundException('Registro no encontrado');
-    await this.prisma.budoRecord.delete({ where: { id: recordId } });
+    if (record.eventId) {
+      const eventId = record.eventId;
+      await this.prisma.$transaction(async (tx) => {
+        await schoolLock(tx, dojoId);
+        const removed = await tx.budoRecord.deleteMany({
+          where: { id: recordId, dojoId },
+        });
+        if (removed.count) {
+          await tx.eventRegistration.updateMany({
+            where: { eventId, studentId: record.userId },
+            data: { attendedAt: null },
+          });
+        }
+      });
+    } else {
+      await this.prisma.budoRecord.delete({ where: { id: recordId } });
+    }
     return { ok: true };
   }
 

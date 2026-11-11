@@ -97,6 +97,7 @@ export type StudentUpcomingEvent = {
   date: string
   time: string | null
   place: string | null
+  registrationEnabled?: true
 }
 
 export type StudentEventsByDojo = {
