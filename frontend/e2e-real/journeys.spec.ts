@@ -133,12 +133,26 @@ test('public enrollment, local email verification and professor approval create 
   await page.getByRole('button', { name: 'Confirmar correo y solicitud', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Correo confirmado', exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/token=/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Correo confirmado', exact: true })).toBeVisible();
+  await expect(page.getByText('Documentos de la inscripción', { exact: true })).toBeVisible();
+  await expect(page.getByText('Reservar o cambiar mi clase de prueba', { exact: true })).toBeVisible();
+  await expect(page.getByText(/recibirás una invitación/)).toBeVisible();
 
   const teacherContext = await browser.newContext({ timezoneId: 'America/Santiago' });
   try {
     const teacherPage = await teacherContext.newPage();
-    await login(teacherPage);
-    await teacherPage.goto(`/dojos/${school}/inscripciones`);
+    const notifications = JSON.parse(readFileSync('.tmp/browser-mailbox.json', 'utf8')) as Array<{ to: string; text: string }>;
+    const reviewPath = `/dojos/${school}/inscripciones`;
+    const reviewLink = `http://127.0.0.1:4174${reviewPath}`;
+    expect(notifications.some(message => message.to === fixture().teacher && message.text.includes(reviewLink))).toBe(true);
+    await teacherPage.goto(reviewLink);
+    await expect(teacherPage).toHaveURL(/\/login$/);
+    await teacherPage.getByRole('button', { name: 'Entendido', exact: true }).click();
+    await teacherPage.getByLabel('Email', { exact: true }).fill(fixture().teacher);
+    await teacherPage.getByLabel('Contraseña', { exact: true }).fill(fixture().password);
+    await teacherPage.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(teacherPage).toHaveURL(reviewLink);
     const card = teacherPage.getByRole('article').filter({ has: teacherPage.getByRole('heading', { name: 'Nuevo alumno navegador', exact: true }) });
     await expect(card).toBeVisible();
     await expect(card.getByRole('button', { name: 'Aprobar matrícula', exact: true })).toBeDisabled();

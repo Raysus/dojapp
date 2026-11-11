@@ -15,14 +15,20 @@ import LoadingCard from '../components/ui/LoadingCard';
 import PublicShell from '../components/PublicShell';
 import { DemoButton } from '../components/DemoAccess';
 import { qrLoginReturn } from '../platform/qrLoginReturn';
+import { loginReturn } from '../platform/loginReturn';
 import { homeForRole } from '../platform/demo';
 import '../styles/login.css';
 
 export default function Login() {
   useDocumentTitle();
   const location = useLocation();
-  const routeState = (location.state ?? {}) as { email?: string; notice?: string; qrReturnTo?: unknown };
-  const returnTo = qrLoginReturn(routeState.qrReturnTo);
+  const routeState = (location.state ?? {}) as {
+    email?: string;
+    notice?: string;
+    returnTo?: unknown;
+    qrReturnTo?: unknown;
+  };
+  const returnTo = loginReturn(routeState.returnTo) ?? qrLoginReturn(routeState.qrReturnTo);
   const [email, setEmail] = useState(routeState.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');

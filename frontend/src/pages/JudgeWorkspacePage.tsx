@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import PageHeader from '../components/ui/PageHeader';
@@ -13,32 +14,45 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { apiErrorMessage } from '../utils/apiError';
 import type { TournamentMatch } from '../services/tournaments.service';
 export default function JudgeWorkspacePage() {
-  const { dojoId = '', tournamentId = '' } = useParams(),
-    online = useNetworkStatus(),
+  const { dojoId = '', tournamentId = '' } = useParams();
+  return <JudgeWorkspace key={`${dojoId}:${tournamentId}`} dojoId={dojoId} tournamentId={tournamentId} />;
+}
+
+function JudgeWorkspace({ dojoId, tournamentId }: { dojoId: string; tournamentId: string }) {
+  const online = useNetworkStatus(),
     [data, setData] = useState<JudgeBoard | null>(null),
     [selected, setSelected] = useState(''),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
   useEffect(() => {
-    let live = true;
-    if (online)
-      getJudgeBoard(dojoId, tournamentId)
-        .then((result) => {
-          if (live) {
-            setData(result);
-            setError('');
-          }
-        })
-        .catch((e) => {
-          if (live) {
-            setData(null);
-            setError(
-              apiErrorMessage(e) ?? 'No se pudo consultar la mesa asignada.',
-            );
-          }
-        });
+    if (!online) return;
+    const controller = new AbortController();
+    let pending = false;
+    async function load() {
+      if (pending || controller.signal.aborted) return;
+      pending = true;
+      try {
+        const result = await getJudgeBoard(dojoId, tournamentId, controller.signal);
+        if (controller.signal.aborted) return;
+        setData(result);
+        setError('');
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        const status = isAxiosError(e) ? e.response?.status : undefined;
+        if (status === 401 || status === 403 || status === 404) {
+          setData(null);
+          controller.abort();
+        }
+        setError(apiErrorMessage(e) ?? 'No se pudo actualizar la mesa. Los datos pueden haber cambiado.');
+      } finally {
+        pending = false;
+      }
+    }
+    void load();
+    const poll = window.setInterval(() => void load(), 5000);
     return () => {
-      live = false;
+      window.clearInterval(poll);
+      controller.abort();
     };
   }, [dojoId, tournamentId, retry, online]);
   const discipline = data?.categories.find((category) =>
@@ -74,6 +88,7 @@ export default function JudgeWorkspacePage() {
       >
         Actualizar mesa
       </button>
+      {online && data && !error && <p className="muted">Actualización automática cada 5 segundos.</p>}
       {data ? (
         <>
           <section className="card stack">

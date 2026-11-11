@@ -92,7 +92,7 @@ describe('QR protected navigation through login', () => {
   it('rejects injected redirect state and uses the normal role home', async () => {
     view({
       pathname: '/login',
-      state: { qrReturnTo: 'https://evil.test/avisos#checkin=secret' },
+      state: { returnTo: 'https://example.test/dojos/10000000-0000-4000-8000-000000000001/inscripciones' },
     });
     await credentials();
     await waitFor(() => expect(screen.getByText('/familia')).toBeInTheDocument());
