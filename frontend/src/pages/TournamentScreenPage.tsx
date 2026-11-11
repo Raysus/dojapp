@@ -23,6 +23,10 @@ type ScreenData = {
 };
 export default function TournamentScreenPage() {
   const { token = "" } = useParams();
+  return <TournamentScreen key={token} token={token} />;
+}
+
+function TournamentScreen({ token }: { token: string }) {
   useEffect(() => {
     const existing=document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     const previous=existing?.content;const meta=existing??document.createElement('meta');
@@ -81,7 +85,9 @@ export default function TournamentScreenPage() {
       clearInterval(tick);
     };
   }, [token]);
-  const tatamis = [...new Set(data?.matches.map((m) => m.tatami) ?? [])].sort();
+  const tatamis = new Set(data?.matches.map((m) => m.tatami));
+  if (tatami) tatamis.add(tatami);
+  const options = [...tatamis].sort();
   const stale = !!error || elapsed > 15000;
   return (
     <main
@@ -116,14 +122,14 @@ export default function TournamentScreenPage() {
               onChange={(e) => setTatami(e.target.value)}
             >
               <option value="">Todos</option>
-              {tatamis.map((t) => (
+              {options.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
             </select>
           </label>
-          {!data.matches.length ? (
+          {!tatami && !data.matches.length ? (
             <p>No hay combates llamados o programados.</p>
           ) : null}
           <div
@@ -135,8 +141,7 @@ export default function TournamentScreenPage() {
               marginTop: 24,
             }}
           >
-            {tatamis
-              .filter((t) => !tatami || tatami === t)
+            {(tatami ? [tatami] : options)
               .map((t) => {
                 const rows = data.matches
                   .filter((m) => m.tatami === t)
@@ -157,6 +162,7 @@ export default function TournamentScreenPage() {
                     }}
                   >
                     <h2>Tatami {t}</h2>
+                    {!rows.length && <p>No hay combates llamados o programados en este tatami.</p>}
                     {rows.slice(0, 5).map((m, i) => (
                       <article
                         key={m.id}

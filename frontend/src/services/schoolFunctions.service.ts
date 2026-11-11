@@ -136,8 +136,8 @@ export const getFunctionAudit = async (
   ).data;
 export const judgePath = (dojo: string, tournament: string) =>
   `${workspacePath(dojo)}/judge/${tournament}`;
-export const getJudgeBoard = async (dojo: string, tournament: string) =>
-  (await api.get<JudgeBoard>(judgePath(dojo, tournament))).data;
+export const getJudgeBoard = async (dojo: string, tournament: string, signal: AbortSignal) =>
+  (await api.get<JudgeBoard>(judgePath(dojo, tournament), { signal, timeout: 10000 })).data;
 export const sendJudgeResult = async (
   dojo: string,
   tournament: string,

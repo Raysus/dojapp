@@ -1,7 +1,7 @@
 import {FamilyTrialBooking} from '../components/ManagementExtensions';
 import EnrollmentAttachments from '../components/EnrollmentAttachments';
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import PublicShell from "../components/PublicShell";
 import LoadingCard from "../components/ui/LoadingCard";
 import {
@@ -11,16 +11,29 @@ import {
 import { apiErrorMessage } from "../utils/apiError";
 export default function EnrollmentVerifyPage() {
   const [params, setParams] = useSearchParams();
-  const [token] = useState(() => params.get("token") ?? "");
+  const { state } = useLocation();
+  const fromLink = params.get("token");
+  const candidate = fromLink ?? (state as { enrollmentToken?: unknown } | null)?.enrollmentToken;
+  const token = typeof candidate === "string" && /^[A-Za-z0-9_-]{43}$/.test(candidate) ? candidate : "";
+
+  useEffect(() => {
+    if (fromLink === null) return;
+    const nextParams = new URLSearchParams(params);
+    nextParams.delete("token");
+    // Keep the token with this history entry so refresh works without exposing it in the URL.
+    setParams(nextParams, { replace: true, state: token ? { enrollmentToken: token } : null });
+  }, [fromLink, params, setParams, token]);
+
+  return <EnrollmentVerification key={token} token={token} />;
+}
+
+function EnrollmentVerification({ token }: { token: string }) {
   const [request, setRequest] = useState<Awaited<
     ReturnType<typeof inspectEnrollment>
   > | null>(null);
   const [error, setError] = useState<string | null>(token ? null : "Falta el enlace de verificación. Abre el que recibiste por correo.");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (params.has("token")) setParams({}, { replace: true });
-  }, [params, setParams]);
   useEffect(() => {
     let alive = true;
     if (!token) {
@@ -70,12 +83,10 @@ export default function EnrollmentVerifyPage() {
         <section className="card stack" role="status">
           <h2>Correo confirmado</h2>
           <p>
-            La solicitud quedó pendiente de revisión de la escuela. Te
-            avisaremos cuando la revise.
+            La escuela revisará tu solicitud y te avisará por correo. Si aprueba
+            la matrícula y aún no tienes cuenta, recibirás una invitación para
+            activarla.
           </p>
-          <Link className="button" to="/login">
-            Ir a mi cuenta
-          </Link>
         </section>
       ) : request ? (
         <section className="card stack">

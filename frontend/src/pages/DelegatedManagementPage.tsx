@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 import PageHeader from "../components/ui/PageHeader";
+import type { LedgerKind, LedgerStatus } from "../services/finance.service";
 import { apiErrorMessage } from "../utils/apiError";
 type School = { id: string; name: string };
 type Row = {
@@ -13,11 +14,24 @@ type Row = {
   studentId?: string;
   name?: string;
   title?: string;
+  kind?: LedgerKind;
   status?: string;
+  occurredOn?: string;
   amountCents?: number;
   currency?: string;
   updatedAt?: string;
 };
+const financeKind: Record<LedgerKind, string> = {
+  INCOME: "Ingreso",
+  EXPENSE: "Egreso",
+};
+const financeStatus: Record<LedgerStatus, string> = {
+  PENDING: "Pendiente",
+  PAID: "Pagado",
+  CANCELLED: "Anulado",
+};
+// The ledger stores a calendar date, so UTC keeps the same day on every device.
+const ledgerDay = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: "UTC" });
 const modules = [
   ["finance", "finance.read", "Finanzas"],
   ["users", "users.read", "Integrantes"],
@@ -309,6 +323,14 @@ export default function DelegatedManagementPage() {
             </p>
           )}
           {row.title && <p>{row.title}</p>}
+          {module === "finance" && row.kind && row.occurredOn && (
+            <p>
+              {financeKind[row.kind]} ·{" "}
+              <time dateTime={row.occurredOn.slice(0, 10)}>
+                {ledgerDay.format(new Date(row.occurredOn))}
+              </time>
+            </p>
+          )}
           {row.amountCents !== undefined && (
             <p>
               {new Intl.NumberFormat("es-CL", {
@@ -317,7 +339,9 @@ export default function DelegatedManagementPage() {
               }).format(row.amountCents)}
             </p>
           )}
-          {row.status && <p>Estado: {row.status}</p>}
+          {row.status && (
+            <p>Estado: {module === "finance" ? financeStatus[row.status as LedgerStatus] : row.status}</p>
+          )}
           {module === "documents" && (
             <>
               <p>{row.name}</p>
