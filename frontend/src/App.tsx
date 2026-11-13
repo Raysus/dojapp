@@ -38,6 +38,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const EnrollmentPage = lazy(() => import('./pages/EnrollmentPage'));
 const EnrollmentVerifyPage = lazy(() => import('./pages/EnrollmentVerifyPage'));
 const EnrollmentConversionPage = lazy(() => import('./pages/EnrollmentConversionPage'));
+const RenewalSeasonsPage = lazy(() => import('./pages/RenewalSeasonsPage'));
 const SchoolDayPage = lazy(() => import('./pages/SchoolDayPage'));
 const ClassPassesPage = lazy(() => import('./pages/ClassPassesPage'));
 const EventRegistrationPage = lazy(() => import('./pages/EventRegistrationPage'));
@@ -362,6 +363,7 @@ export default function App() {
         <Route path="/dojos/:dojoId/gestion/:tool" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><SchoolManagementPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><DojoEnrollments /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/inscripciones/conversion" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><EnrollmentConversionPage /></LazyPage></RoleGuard></AuthGuard>} />
+        <Route path="/dojos/:dojoId/inscripciones/renovacion" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><RenewalSeasonsPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/cierre-jornada" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><SchoolDayPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/pases" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><ClassPassesPage /></LazyPage></RoleGuard></AuthGuard>} />
         <Route path="/dojos/:dojoId/eventos/:eventId/inscripciones" element={<AuthGuard><RoleGuard role="PROFESSOR"><LazyPage><ManageEventRegistrationPage /></LazyPage></RoleGuard></AuthGuard>} />

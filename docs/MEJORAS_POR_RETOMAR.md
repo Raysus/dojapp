@@ -34,9 +34,9 @@ retomarlas, porque parte del alcance puede haber cambiado.
 1. **Cierre guiado de jornada:** reunir listas sin completar, avances,
    solicitudes pendientes y preparación de la siguiente clase, reutilizando los
    módulos actuales.
-2. **Renovación anual de matrícula:** confirmar continuidad, datos familiares y
-   documentos, conservando historial y solicitando las autorizaciones vigentes
-   que correspondan mediante una decisión explícita.
+2. **Renovación de matrícula por temporada:** implementada en Inscripciones,
+   con confirmación de continuidad, revisión de datos de contacto y control de
+   autorizaciones y documentos vigentes. Ver `SCHOOL_MANAGEMENT.md`.
 3. **Acciones por lote con revisión previa:** definir operaciones
    administrativas concretas, mostrar alumnos afectados y confirmar una vez;
    conservar permisos, concurrencia y auditoría por operación.

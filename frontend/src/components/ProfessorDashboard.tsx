@@ -224,6 +224,7 @@ export default function ProfessorDashboard() {
     setFeesMissing(false);
     setNewTrials(0);
     setPublishOrg(null);
+    setShowAddContent(false);
   });
   useSelectionReset([selectedDojo], () => {
     setLoadingDojoData(true);
@@ -906,6 +907,7 @@ export default function ProfessorDashboard() {
             className="button small"
             type="button"
             onClick={() => {
+              setContentForm(previous => ({ ...previous, scope: 'DOJO' }));
               setShowAddContent(true);
               setFormError(null);
             }}
@@ -918,8 +920,8 @@ export default function ProfessorDashboard() {
         {contents.length} publicados
       </SectionTitle>
       <p className="muted" style={{ marginTop: -8, fontSize: 13 }}>
-        El material publicado es exclusivo de esta escuela. Los contenidos por grado están disponibles para alumnos de ese grado o
-        uno superior. El material marcado como “Solo profesores” está reservado al equipo docente.
+        {publishOrg ? `Puedes publicar en esta escuela o compartir material con ${publishOrg.name}. ` : null}
+        Los contenidos por grado están disponibles para alumnos de ese grado o uno superior. El material marcado como “Solo profesores” está reservado al equipo docente.
       </p>
       {loadingDojoData ? (
         <LoadingCard message="Cargando contenidos…" />

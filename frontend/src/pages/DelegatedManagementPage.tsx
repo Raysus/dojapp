@@ -30,6 +30,12 @@ const financeStatus: Record<LedgerStatus, string> = {
   PAID: "Pagado",
   CANCELLED: "Anulado",
 };
+const documentStatus: Record<string, string> = {
+  PENDING: "Pendiente de revisión",
+  ACCEPTED: "Aceptado",
+  REUPLOAD: "Corrección solicitada",
+  WITHDRAWN: "Retirado",
+};
 // The ledger stores a calendar date, so UTC keeps the same day on every device.
 const ledgerDay = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: "UTC" });
 const modules = [
@@ -67,10 +73,12 @@ export default function DelegatedManagementPage() {
     [busy, setBusy] = useState(false),
     [email, setEmail] = useState("");
   const submitting = useRef(false);
-  const key = [dojo, module, month, revision].join(":"),
+  const checksKey = [dojo, revision].join(":"),
+    key = [checksKey, module, month].join(":"),
     current = data?.key === key ? data : null,
-    permissions = checks?.key === dojo ? checks.permissions : {};
-  const loading = paging || Boolean(dojo && module && !current && !error);
+    permissions = checks?.key === checksKey ? checks.permissions : {};
+  const canOpen = modules.some(([id, permission]) => id === module && permissions[permission]);
+  const loading = paging || Boolean(dojo && !error && (checks?.key !== checksKey || (canOpen && !current)));
   useEffect(() => {
     let live = true;
     api
@@ -94,7 +102,7 @@ export default function DelegatedManagementPage() {
         `/authorization/dojos/${dojo}/checks`
       )
       .then((r) => {
-        if (live) setChecks({ key: dojo, permissions: r.data.permissions });
+        if (live) setChecks({ key: checksKey, permissions: r.data.permissions });
       })
       .catch((e) => {
         if (live)
@@ -103,9 +111,9 @@ export default function DelegatedManagementPage() {
     return () => {
       live = false;
     };
-  }, [dojo, revision]);
+  }, [dojo, checksKey]);
   useEffect(() => {
-    if (!dojo || !module) return;
+    if (!dojo || !canOpen) return;
     let live = true;
     api
       .get(`/authorization/dojos/${dojo}/management/${module}`, {
@@ -125,7 +133,7 @@ export default function DelegatedManagementPage() {
     return () => {
       live = false;
     };
-  }, [dojo, module, month, key]);
+  }, [dojo, module, month, key, canOpen]);
   async function more() {
     if (!current?.next || loading) return;
     setPaging(true);
@@ -227,6 +235,7 @@ export default function DelegatedManagementPage() {
           onChange={(e) => {
             setDojo(e.target.value);
             setModule("");
+            setEmail("");
             setNotice("");
             setError("");
           }}
@@ -243,7 +252,7 @@ export default function DelegatedManagementPage() {
         <label>
           Módulo
           <select
-            value={module}
+            value={canOpen ? module : ""}
             disabled={busy || loading}
             onChange={(e) => {
               setModule(e.target.value);
@@ -263,14 +272,17 @@ export default function DelegatedManagementPage() {
         </label>
       )}
       {dojo &&
-        checks?.key === dojo &&
+        checks?.key === checksKey &&
         !modules.some((m) => permissions[m[1]]) && (
           <p>
             No tienes permisos de gestión delegada para esta escuela. Los
             permisos académicos se utilizan en el espacio académico.
           </p>
         )}
-      {module === "finance" && (
+      {module && checks?.key === checksKey && !canOpen && modules.some(([, permission]) => permissions[permission]) && (
+        <p role="status">El permiso de este módulo cambió. Elige otro módulo disponible.</p>
+      )}
+      {module === "finance" && canOpen && (
         <label>
           Mes
           <input
@@ -298,7 +310,7 @@ export default function DelegatedManagementPage() {
       {current?.items.length === 0 && (
         <p>No hay registros para esta selección.</p>
       )}
-      {current?.items.map((row, i) => (
+      {canOpen && current?.items.map((row, i) => (
         <section
           className="card stack"
           key={row.id || row.userId || row.user?.id || i}
@@ -340,11 +352,12 @@ export default function DelegatedManagementPage() {
             </p>
           )}
           {row.status && (
-            <p>Estado: {module === "finance" ? financeStatus[row.status as LedgerStatus] : row.status}</p>
+            <p>Estado: {module === "finance" ? financeStatus[row.status as LedgerStatus] ?? row.status
+              : module === "documents" ? documentStatus[row.status] ?? row.status : row.status}</p>
           )}
           {module === "documents" && (
             <>
-              <p>{row.name}</p>
+              {row.student?.name && <p>{row.name}</p>}
               <div className="actions">
                 {permissions["documents.download"] && (
                   <button disabled={busy} onClick={() => void download(row)}>

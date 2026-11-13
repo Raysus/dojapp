@@ -25,6 +25,18 @@ export type LedgerEntry = {
 
 export type FinanceNotice = { tone: 'warning' | 'info'; title: string; text: string }
 
+export type ForecastAmounts = { incomeCents: number; expenseCents: number; netCents: number }
+
+export type FinanceForecast = {
+  scope: FinanceScope
+  from: string
+  until: string
+  scheduled: ForecastAmounts
+  overdue: ForecastAmounts
+  undated: ForecastAmounts
+  days: Array<ForecastAmounts & { date: string }>
+}
+
 export type FinanceSummary = {
   scope: FinanceScope
   dojo: { id: string; name: string }
@@ -89,6 +101,10 @@ function params(query: Query) {
 export async function getFinanceSummary(dojoId: string, query: Query = {}) {
   const res = await api.get(`/dojos/${dojoId}/finance`, params(query))
   return res.data as FinanceSummary
+}
+
+export async function getFinanceForecast(dojoId: string, scope: FinanceScope) {
+  return (await api.get<FinanceForecast>(`/dojos/${dojoId}/finance/forecast`, { params: { scope } })).data
 }
 
 export async function getFinanceCatalog(dojoId: string) {

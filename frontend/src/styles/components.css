@@ -763,6 +763,10 @@ button.pill {
   font-size: 17px;
 }
 
+.cashForecast-totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
 .is-income {
   color: var(--success);
 }

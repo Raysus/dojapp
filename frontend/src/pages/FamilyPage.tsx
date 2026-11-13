@@ -1,5 +1,6 @@
 import {GroupChangeCard} from '../components/ContinuityTools';
 import ClassPassBalance from '../components/ClassPassBalance';
+import EnrollmentRenewalCard from '../components/EnrollmentRenewalCard';
 import {StudentDocuments} from '../components/StudentDocuments';
 import { FamilySurveys } from '../components/FamilySurveys';
 import { ExamTheoryPanel } from '../components/ExamTheoryPanel';
@@ -251,6 +252,8 @@ function FamilyContent({ onRetry }: { onRetry: () => void }) {
             {view === "encuestas" ? <FamilySurveys key={dojo.dojoId} dojoId={dojo.dojoId} /> : null}
             {view === "resumen" ? (
               <>
+                <EnrollmentRenewalCard dojoId={dojo.dojoId} studentId={selected.studentId} schoolName={dojo.dojoName}
+                  documentsPath={familyUrl('documentos')} consentsPath={familyUrl('firmas')} />
                 <section className="heroCard">
                   <span className="heroKicker">{dojo.dojoName}</span>
                   <h2>{selected.name}</h2>

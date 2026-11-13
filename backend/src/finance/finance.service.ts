@@ -10,12 +10,14 @@ import {
   LedgerKind,
   LedgerStatus,
   PaymentStatus,
+  Prisma,
   UserRole,
 } from '@prisma/client';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { BillingService } from '../billing/billing.service';
 import { approachingStudentCap } from '../billing/plans.catalog';
 import { PrismaService } from '../prisma/prisma.service';
+import { nowInChile } from '../schedule/schedule.util';
 import { categoryLabel, isLedgerCategory } from './finance.catalog';
 import {
   currentMonth,
@@ -49,6 +51,62 @@ export class FinanceService {
     private readonly billing: BillingService,
     private readonly audit: AuditService,
   ) {}
+
+  async forecast(dojoId: string, userId: string, scope: FinanceScope['scope']) {
+    const authorized = await this.resolveScope(dojoId, userId, scope);
+    const from = nowInChile().date;
+    const until = addDays(from, 29);
+    const where = {
+      dojoId: { in: authorized.dojoIds },
+      status: LedgerStatus.PENDING,
+      currency: 'CLP',
+    };
+    const [scheduled, overdue, undated] = await this.prisma.$transaction(
+      [
+        this.prisma.ledgerEntry.groupBy({
+          by: ['dueOn', 'kind'],
+          where: {
+            ...where,
+            dueOn: { gte: parseDay(from), lte: parseDay(until) },
+          },
+          _sum: { amountCents: true },
+          orderBy: { dueOn: 'asc' },
+        }),
+        this.prisma.ledgerEntry.groupBy({
+          by: ['kind'],
+          where: { ...where, dueOn: { lt: parseDay(from) } },
+          _sum: { amountCents: true },
+        }),
+        this.prisma.ledgerEntry.groupBy({
+          by: ['kind'],
+          where: { ...where, dueOn: null },
+          _sum: { amountCents: true },
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    const amountsByDate = new Map<string, typeof scheduled>();
+    for (const row of scheduled) {
+      if (!row.dueOn) continue;
+      const date = dayKey(row.dueOn);
+      const amounts = amountsByDate.get(date) ?? [];
+      amounts.push(row);
+      amountsByDate.set(date, amounts);
+    }
+    return {
+      scope: authorized.scope,
+      from,
+      until,
+      scheduled: forecastAmounts(scheduled),
+      overdue: forecastAmounts(overdue),
+      undated: forecastAmounts(undated),
+      days: Array.from(amountsByDate, ([date, rows]) => ({
+        date,
+        ...forecastAmounts(rows),
+      })),
+    };
+  }
 
   async summary(dojoId: string, userId: string, query: ListLedgerQueryDto) {
     const scope = await this.resolveScope(
@@ -682,6 +740,19 @@ export class FinanceService {
 
 function sum(items: Array<{ amountCents: number }>) {
   return items.reduce((acc, item) => acc + item.amountCents, 0);
+}
+
+function forecastAmounts(
+  rows: Array<{ kind: LedgerKind; _sum: { amountCents: number | null } }>,
+) {
+  let incomeCents = 0;
+  let expenseCents = 0;
+  for (const row of rows) {
+    if (row.kind === LedgerKind.INCOME)
+      incomeCents += row._sum.amountCents ?? 0;
+    else expenseCents += row._sum.amountCents ?? 0;
+  }
+  return { incomeCents, expenseCents, netCents: incomeCents - expenseCents };
 }
 
 function addDays(day: string, days: number) {

@@ -16,10 +16,82 @@ import {
   TrialAttendanceDto,
 } from './school-day.dto';
 import { SchoolDayService } from './school-day.service';
+import {
+  CreateRenewalSeasonDto,
+  RespondToRenewalDto,
+} from './enrollment-renewals.dto';
+import { EnrollmentRenewalsService } from './enrollment-renewals.service';
 
 @Controller('dojos/:dojoId')
 export class SchoolDayController {
-  constructor(private readonly service: SchoolDayService) {}
+  constructor(
+    private readonly service: SchoolDayService,
+    private readonly renewals: EnrollmentRenewalsService,
+  ) {}
+
+  @Get('renewal-seasons')
+  @Header('Cache-Control', 'private, no-store')
+  listSeasons(
+    @Param('dojoId') dojoId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.renewals.list(dojoId, req.user.sub);
+  }
+
+  @Post('renewal-seasons')
+  createSeason(
+    @Param('dojoId') dojoId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateRenewalSeasonDto,
+  ) {
+    return this.renewals.create(dojoId, req.user.sub, dto);
+  }
+
+  @Get('renewal-seasons/:seasonId')
+  @Header('Cache-Control', 'private, no-store')
+  season(
+    @Param('dojoId') dojoId: string,
+    @Param('seasonId') seasonId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.renewals.detail(dojoId, seasonId, req.user.sub);
+  }
+
+  @Patch('renewal-seasons/:seasonId/close')
+  closeSeason(
+    @Param('dojoId') dojoId: string,
+    @Param('seasonId') seasonId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.renewals.close(dojoId, seasonId, req.user.sub);
+  }
+
+  @Get('students/:studentId/renewal')
+  @Header('Cache-Control', 'private, no-store')
+  currentRenewal(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.renewals.current(dojoId, studentId, req.user.sub);
+  }
+
+  @Patch('students/:studentId/renewal/:seasonId')
+  respondToRenewal(
+    @Param('dojoId') dojoId: string,
+    @Param('studentId') studentId: string,
+    @Param('seasonId') seasonId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: RespondToRenewalDto,
+  ) {
+    return this.renewals.respond(
+      dojoId,
+      studentId,
+      seasonId,
+      req.user.sub,
+      dto,
+    );
+  }
 
   @Get('enrollment-conversion')
   @Header('Cache-Control', 'private, no-store')

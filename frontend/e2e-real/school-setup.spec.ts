@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   accessToken,
@@ -6,6 +7,58 @@ import {
   login,
   restrictToLocalNetwork,
 } from "./helpers";
+
+test("a new teacher creates a free school and opens the setup on mobile", async ({ page, context }) => {
+  await restrictToLocalNetwork(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const cookieNotice = page.getByRole("button", { name: "Entendido", exact: true });
+  if (await cookieNotice.isVisible()) await cookieNotice.click();
+  await page.getByRole("link", { name: "Crear mi escuela", exact: true }).click();
+  await page.getByLabel("Tu nombre").fill("Profesor que crea una escuela QA");
+  await page.getByLabel("Correo", { exact: true }).fill(`alta-${randomUUID()}@example.test`);
+  await page.getByLabel(/Contraseña/).fill(fixture().password);
+  await page.getByLabel("Nombre de la escuela").fill("Escuela creada desde el sitio QA");
+  await page.getByRole("combobox", { name: /Arte marcial/ }).selectOption("Karate");
+  const style = page.getByRole("combobox", { name: "Estilo", exact: true });
+  if (await style.isVisible()) await style.selectOption({ index: 1 });
+  const create = page.getByRole("button", { name: "Crear escuela", exact: true });
+  await expect(create).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Acepto los Términos/ }).check();
+  await create.click();
+  await expect(page).toHaveURL(/\/dojos\/[^/]+\/configuracion$/);
+  await expect(page.getByLabel("Comuna o ciudad")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test("the platform admin assigns a user to a school and can read the global audit", async ({ page, context, request }) => {
+  await restrictToLocalNetwork(context);
+  const { admin, outsider, schools } = fixture();
+  const adminHeaders = { Authorization: `Bearer ${await accessToken(request, admin)}` };
+  const professorHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const user = await request.get(`${api}/users/me`, { headers: professorHeaders });
+  expect(user.ok()).toBe(true);
+  const { id } = await user.json() as { id: string };
+  await login(page, admin);
+  await page.goto('/admin?tab=users');
+  const assignment = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Asignar usuario a una escuela' }) });
+  await assignment.getByRole('combobox', { name: 'Usuario', exact: true }).selectOption(id);
+  await assignment.getByRole('combobox', { name: 'Dojo', exact: true }).selectOption(schools[1]);
+  await assignment.getByLabel('Rol en la escuela').selectOption('INSTRUCTOR');
+  await assignment.getByRole('button', { name: 'Asignar', exact: true }).click();
+  await expect(page.getByText('Usuario asignado a la escuela.')).toBeVisible();
+  const list = await request.get(`${api}/admin/users`, { headers: adminHeaders });
+  expect(await list.json()).toEqual(expect.arrayContaining([expect.objectContaining({
+    id, dojoMemberships: expect.arrayContaining([expect.objectContaining({ role: 'INSTRUCTOR', dojoId: schools[1] })]),
+  })]));
+  const audit = `${api}/admin/access/audit`;
+  expect((await request.get(audit, { headers: professorHeaders })).status()).toBe(403);
+  const log = await request.get(audit, { headers: adminHeaders });
+  expect(log.ok(), await log.text()).toBe(true);
+  expect(await log.json()).toMatchObject({ items: expect.any(Array) });
+  const remove = await request.delete(`${api}/admin/users/${id}/dojos/${schools[1]}`, { headers: adminHeaders });
+  expect(remove.ok(), await remove.text()).toBe(true);
+});
 
 test("guides an empty school through setup, saves between sessions and works at narrow widths", async ({
   page,

@@ -4,6 +4,128 @@ import { accessToken, api, fixture, login, restrictToLocalNetwork } from './help
 
 test.beforeEach(async ({ context }) => restrictToLocalNetwork(context));
 
+function offsetDay(day: string, offset: number) {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+test('renewal: an authorized guardian responds on mobile and the teacher retains the closed season', async ({ request, page, browser }) => {
+  const { operations, classDate, tomorrow, outsider } = fixture();
+  const { school, teacher, guardian, students: [student, other] } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const familyHeaders = { Authorization: `Bearer ${await accessToken(request, guardian)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}`;
+  const seasons = `${base}/renewal-seasons`;
+  const current = `${base}/students/${student.id}/renewal`;
+  expect((await request.get(seasons, { headers: familyHeaders })).status()).toBe(403);
+  expect((await request.get(seasons, { headers: outsiderHeaders })).status()).toBe(403);
+  expect((await request.get(`${base}/students/${other.id}/renewal`, { headers: familyHeaders })).status()).toBe(403);
+
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/inscripciones/renovacion`);
+  await page.getByRole('button', { name: 'Nueva temporada' }).click();
+  await page.getByLabel('Nombre de la temporada').fill('Temporada de renovación QA');
+  await page.getByLabel('Primer día para responder').fill(classDate);
+  await page.getByLabel('Último día para responder').fill(tomorrow);
+  await page.getByRole('button', { name: 'Guardar temporada' }).click();
+  await expect(page.getByText('Temporada guardada.')).toBeVisible();
+  await expect(page.getByText('Continuidad confirmada: 0 · No continuará: 0 · Sin respuesta: 2')).toBeVisible();
+  const overlapping = await request.post(seasons, { headers, data: { title: 'Duplicada', startsOn: classDate, endsOn: tomorrow } });
+  expect(overlapping.status()).toBe(409);
+  const pending = await request.get(current, { headers: familyHeaders });
+  const { id } = await pending.json() as { id: string };
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'CONTINUE', reviewedDetails: false } })).status()).toBe(400);
+  const requirements = `${base}/management/requirements`;
+  const createdRequirement = await request.post(requirements, { headers, data: {
+    title: 'Certificado de renovación QA', required: true, expiryRequired: true, forStudents: true,
+  } });
+  expect(createdRequirement.ok(), await createdRequirement.text()).toBe(true);
+  expect(await (await request.get(current, { headers: familyHeaders })).json()).toMatchObject({ missingDocuments: ['Certificado de renovación QA'] });
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'CONTINUE', reviewedDetails: true } })).status()).toBe(409);
+  const requirement = await createdRequirement.json() as { id: string };
+  expect((await request.post(`${requirements}/${requirement.id}/archive`, { headers })).ok()).toBe(true);
+
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await restrictToLocalNetwork(mobile);
+    const family = await mobile.newPage();
+    await login(family, guardian);
+    const card = family.getByRole('heading', { name: 'Renovación de matrícula · Escuela de jornada QA' }).locator('..');
+    await card.getByLabel('¿Continuará la próxima temporada?').selectOption('CONTINUE');
+    await expect(card.getByRole('button', { name: 'Guardar respuesta' })).toBeDisabled();
+    await card.getByRole('checkbox', { name: 'Revisé que mis datos de contacto estén al día.' }).check();
+    await card.getByRole('button', { name: 'Guardar respuesta' }).click();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: Continuidad confirmada.');
+    await family.reload();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: Continuidad confirmada.');
+    expect(await family.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  } finally {
+    await mobile.close();
+  }
+  await page.reload();
+  await expect(page.getByText('Continuidad confirmada: 1 · No continuará: 0 · Sin respuesta: 1')).toBeVisible();
+  const adultContext = await browser.newContext();
+  try {
+    await restrictToLocalNetwork(adultContext);
+    const adult = await adultContext.newPage();
+    await login(adult, other.email);
+    const card = adult.getByRole('heading', { name: 'Renovación de matrícula · Escuela de jornada QA' }).locator('..');
+    await card.getByLabel('¿Continuará la próxima temporada?').selectOption('DECLINE');
+    await card.getByRole('button', { name: 'Guardar respuesta' }).click();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: No continuará.');
+  } finally {
+    await adultContext.close();
+  }
+  await page.reload();
+  await expect(page.getByText('Continuidad confirmada: 1 · No continuará: 1 · Sin respuesta: 0')).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Cerrar plazo' }).click();
+  await expect(page.getByText('Temporada cerrada.')).toBeVisible();
+  await expect(page.getByText('Continuidad confirmada', { exact: true })).toBeVisible();
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'DECLINE', reviewedDetails: false } })).status()).toBe(409);
+});
+
+test('cash forecast: groups upcoming balances, overdue and undated entries without counting settled movements', async ({ request, page }) => {
+  const { operations, classDate, outsider } = fixture();
+  const { school, teacher } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const url = `${api}/dojos/${school}/finance`;
+  const makeEntry = async (title: string, kind: 'INCOME' | 'EXPENSE', amountCents: number, dueOn?: string, paid = false) => {
+    const response = await request.post(`${url}/entries`, { headers, data: {
+      title, kind, category: kind === 'INCOME' ? 'otro_ingreso' : 'arriendo', amountCents, occurredOn: classDate, dueOn, paid,
+    } });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await makeEntry('Por cobrar QA', 'INCOME', 50000, classDate);
+  await makeEntry('Por pagar QA', 'EXPENSE', 20000, offsetDay(classDate, 29));
+  await makeEntry('Vencido QA', 'INCOME', 18000, offsetDay(classDate, -1));
+  await makeEntry('Sin fecha QA', 'EXPENSE', 9000);
+  await makeEntry('Fuera de plazo QA', 'INCOME', 7000, offsetDay(classDate, 30));
+  await makeEntry('Ya pagado QA', 'INCOME', 10000, classDate, true);
+
+  const forecast = await request.get(`${url}/forecast`, { headers });
+  expect(forecast.ok(), await forecast.text()).toBe(true);
+  expect(await forecast.json()).toMatchObject({
+    from: classDate, until: offsetDay(classDate, 29),
+    scheduled: { incomeCents: 50000, expenseCents: 20000, netCents: 30000 },
+    overdue: { incomeCents: 18000, expenseCents: 0 },
+    undated: { incomeCents: 0, expenseCents: 9000 },
+    days: [{ date: classDate }, { date: offsetDay(classDate, 29) }],
+  });
+  expect((await request.get(`${url}/forecast`, { headers: outsiderHeaders })).status()).toBe(403);
+  await login(page, teacher);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dojos/${school}/finance`);
+  const panel = page.getByRole('region', { name: 'Proyección de caja a 30 días' });
+  await expect(panel.getByText(/30.000/)).toBeVisible();
+  await panel.getByText('Ver vencimientos por día').click();
+  await expect(panel.locator('time')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
 test('school day: conversion distinguishes a reservation, attendance and pending follow-up', async ({ request, page }) => {
   const { operations, classDate, tomorrow } = fixture();
   const { school, enrollment, nextSlot, teacher } = operations;

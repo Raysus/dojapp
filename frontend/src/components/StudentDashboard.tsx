@@ -1,5 +1,6 @@
 import {GroupChangeCard} from './ContinuityTools';
 import ClassPassBalance from './ClassPassBalance';
+import EnrollmentRenewalCard from './EnrollmentRenewalCard';
 import { eventRegistrationPath } from '../services/eventRegistration.service';
 import {StudentDocuments} from './StudentDocuments';
 import { FamilySurveys } from './FamilySurveys';
@@ -688,6 +689,10 @@ export default function StudentDashboard() {
   }
   if (!data) return null;
 
+  const renewals = data.dojos.map(s => <EnrollmentRenewalCard key={s.dojoId}
+    dojoId={s.dojoId} studentId={userId} schoolName={s.dojoName}
+    documentsPath={`${SECTION_PATH.gestiones}?ver=documentos`} consentsPath="/student/autorizaciones" />);
+
   const sections = area === 'clases' ? [
     { to: SECTION_PATH.clases, label: 'Horario y actividades', active: view === 'horario' },
     { to: SECTION_PATH.material, label: 'Material de estudio', active: view === 'material' },
@@ -744,6 +749,7 @@ export default function StudentDashboard() {
             />
           ) : null}
         </div>
+        {renewals}
         <Link className="button secondary block" to="/account">
           Completar mis datos
         </Link>
@@ -758,7 +764,10 @@ export default function StudentDashboard() {
       </div>
       {navigation}
       <div className="stack familyNavigation-content">
-        {area === 'inicio' ? <>{data.dojos.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}<HomeSection data={data} /></> : null}
+        {area === 'inicio' ? <>{data.dojos.map(s => <SchoolAnnouncements key={s.dojoId} dojoId={s.dojoId} />)}
+          {renewals}
+          <HomeSection data={data} />
+        </> : null}
         {area === 'clases' && view === 'material' ? <MaterialSection data={data} /> : null}
         {area === 'clases' && view === 'horario' ? <>
           <ClassesSection data={data} studentId={userId} />
