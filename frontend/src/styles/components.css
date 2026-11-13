@@ -767,6 +767,20 @@ button.pill {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 
+.schoolBatch-options {
+  max-height: 17rem;
+  overflow-y: auto;
+}
+
+.schoolBatch-options label {
+  overflow-wrap: anywhere;
+}
+
+.incident-details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .is-income {
   color: var(--success);
 }

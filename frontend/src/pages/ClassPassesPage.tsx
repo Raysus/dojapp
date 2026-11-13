@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ClassPassDetails } from '../components/ClassPassBalance';
+import PassBatchForm from '../components/PassBatchForm';
 import LoadingCard from '../components/ui/LoadingCard';
 import PageHeader from '../components/ui/PageHeader';
 import { useAsyncResource } from '../hooks/useAsyncResource';
@@ -12,6 +13,10 @@ import { todayInChile } from '../utils/eventFormat';
 
 export default function ClassPassesPage() {
   const { dojoId = '' } = useParams();
+  return <ClassPasses key={dojoId} dojoId={dojoId} />;
+}
+
+function ClassPasses({ dojoId }: { dojoId: string }) {
   const [form, setForm] = useState(() => ({ studentId: '', sessions: 4, startsOn: todayInChile(), endsOn: '' }));
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -46,6 +51,8 @@ export default function ClassPassesPage() {
     {passes.error && <p className="alert error" role="alert">{apiErrorMessage(passes.error) ?? 'No se pudieron consultar los pases.'}</p>}
     {error && <p className="alert error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {students.data && (passes.data || passes.loading) && <PassBatchForm dojoId={dojoId} students={students.data} passes={passes.data ?? []}
+      refresh={() => setRevision(value => value + 1)} />}
     {passes.data && <>
       <form className="card stack" onSubmit={event => {
         event.preventDefault();

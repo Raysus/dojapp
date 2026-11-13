@@ -10,6 +10,115 @@ function offsetDay(day: string, offset: number) {
   return date.toISOString().slice(0, 10);
 }
 
+test('pass batches show affected students, reject stale previews and apply a retry only once', async ({ request, page }) => {
+  const { operations, classDate, outsider } = fixture();
+  const { school, teacher, students: [first, second] } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}`;
+  const batch = `${base}/class-pass-batches`;
+  const startsOn = offsetDay(classDate, 14);
+  const endsOn = offsetDay(classDate, 28);
+  const data = { action: 'ISSUE', ids: [first.id, second.id], sessions: 4, startsOn, endsOn };
+  expect((await request.post(`${batch}/preview`, { headers: outsiderHeaders, data })).status()).toBe(403);
+  const stale = await request.post(`${batch}/preview`, { headers, data });
+  expect(stale.ok(), await stale.text()).toBe(true);
+  const { preview } = await stale.json() as { preview: string };
+  const issue = await request.post(`${base}/class-passes`, { headers, data: {
+    requestId: randomUUID(), studentId: first.id, sessions: 4, startsOn, endsOn,
+  } });
+  expect(issue.ok(), await issue.text()).toBe(true);
+  const { id } = await issue.json() as { id: string };
+  expect((await request.post(batch, { headers, data: { ...data, preview, requestId: randomUUID() } })).status()).toBe(409);
+  expect((await request.patch(`${base}/class-passes/${id}/revoke`, { headers })).ok()).toBe(true);
+
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/pases`);
+  await page.getByRole('button', { name: 'Preparar un lote' }).click();
+  await page.getByLabel('Inicio del lote').fill(startsOn);
+  await page.getByLabel('Vencimiento del lote').fill(endsOn);
+  await page.getByRole('checkbox', { name: 'Alumno de pase QA' }).check();
+  await page.getByRole('checkbox', { name: 'Alumno en espera QA' }).check();
+  await page.getByRole('button', { name: 'Ver vista previa' }).click();
+  const review = page.getByRole('heading', { name: 'Vista previa del lote' }).locator('..');
+  await expect(review.getByText('Alumno en espera QA', { exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Confirmar lote' }).click();
+  await expect(page.getByText('2 pases actualizados.', { exact: true })).toBeVisible();
+
+  const passes = await request.get(`${base}/class-passes?staff=1`, { headers });
+  const rows = await passes.json() as Array<{ id: string; startsOn: string; revokedAt: string | null }>;
+  const ids = rows.filter(pass => pass.startsOn === startsOn && !pass.revokedAt).map(pass => pass.id);
+  expect(ids).toHaveLength(2);
+  const revoke = { action: 'REVOKE', ids };
+  const revokePreview = await request.post(`${batch}/preview`, { headers, data: revoke });
+  expect(revokePreview.ok(), await revokePreview.text()).toBe(true);
+  const confirmation = { ...revoke, preview: (await revokePreview.json()).preview, requestId: randomUUID() };
+  const results = await Promise.all([1, 2].map(() => request.post(batch, { headers, data: confirmation })));
+  for (const result of results) {
+    expect(result.ok(), await result.text()).toBe(true);
+    expect(await result.json()).toEqual({ count: 2 });
+  }
+});
+
+test('scheduled school reports preserve one snapshot and allow independent cadences', async ({ page, request }) => {
+  const { operations, outsider } = fixture();
+  const { school, teacher } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const unrelated = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}/scheduled-reports`;
+  expect((await request.get(base, { headers: unrelated })).status()).toBe(403);
+  const response = await request.get(base, { headers });
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(await response.json()).toMatchObject({
+    schedules: [{ cadence: 'WEEKLY' }], reports: [{ cadence: 'WEEKLY', present: 1, absent: 0 }],
+  });
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/informes-programados`);
+  await expect(page.getByRole('checkbox', { name: 'Informe semanal' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Informe mensual' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Informe mensual' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Informe semanal' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Informe semanal' })).not.toBeChecked();
+  await page.locator('summary').filter({ hasText: 'Semanal' }).click();
+  await expect(page.getByText('Presencias registradas, incluidos atrasos')).toBeVisible();
+});
+
+test('class incidents restrict access and retain the closure without leaking it into the school journal', async ({ page, request }) => {
+  const { operations, outsider, classDate } = fixture();
+  const { school, teacher, guardian } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const base = `${api}/dojos/${school}/class-incidents`;
+  for (const account of [outsider, guardian]) {
+    const unrelated = { Authorization: `Bearer ${await accessToken(request, account)}` };
+    expect((await request.get(base, { headers: unrelated })).status()).toBe(403);
+  }
+  expect(await (await request.get(`${base}?closed=1`, { headers })).json()).toEqual({ rows: [], more: false });
+  await login(page, teacher);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dojos/${school}/incidentes-clase`);
+  await page.getByRole('button', { name: 'Registrar incidente', exact: true }).click();
+  await page.getByLabel('Fecha del incidente').fill(classDate);
+  const facts = 'Se detectó una superficie húmeda al comienzo de la clase.';
+  await page.getByLabel('Qué ocurrió').fill(facts);
+  await page.getByLabel('Medida tomada').fill('Se delimitó el sector y se secó la superficie.');
+  await page.getByRole('button', { name: 'Guardar incidente' }).click();
+  await expect(page.getByText(facts)).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar seguimiento' }).click();
+  await page.getByLabel('Seguimiento o resolución').fill('La inspección comprobó que el sector quedó seco.');
+  await page.getByLabel('Cerrar este incidente').check();
+  await page.getByRole('button', { name: 'Confirmar cierre' }).click();
+  await expect(page.getByText('Incidente cerrado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrados', exact: true }).click();
+  await expect(page.getByText('La inspección comprobó que el sector quedó seco.')).toBeVisible();
+  const closed = await request.get(`${base}?closed=1`, { headers });
+  const { rows } = await closed.json() as { rows: Array<{ id: string }> };
+  expect(rows).toHaveLength(1);
+  expect((await request.patch(`${base}/${rows[0].id}`, { headers, data: { version: 1, close: true, followUp: 'Otro cierre QA' } })).status()).toBe(409);
+  const journal = await request.get(`${api}/dojos/${school}/activity`, { headers });
+  expect(journal.ok(), await journal.text()).toBe(true);
+  expect(await journal.text()).not.toContain(facts);
+});
+
 test('renewal: an authorized guardian responds on mobile and the teacher retains the closed season', async ({ request, page, browser }) => {
   const { operations, classDate, tomorrow, outsider } = fixture();
   const { school, teacher, guardian, students: [student, other] } = operations;
