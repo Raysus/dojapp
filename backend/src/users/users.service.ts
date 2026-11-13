@@ -492,6 +492,20 @@ export class UsersService {
         quickRecords: {
           select: { dojoId: true, kind: true, date: true, createdAt: true },
         },
+        enrollmentRenewals: {
+          select: {
+            decision: true,
+            respondedAt: true,
+            season: {
+              select: {
+                dojoId: true,
+                title: true,
+                startsOn: true,
+                endsOn: true,
+              },
+            },
+          },
+        },
         announcementPreferences: true,
         announcementDispatches: {
           select: {
@@ -785,6 +799,7 @@ export class UsersService {
       schoolFunctions: user.schoolFunctions ?? [],
       surveyNoticeDispatches: user.surveyNoticeDispatches ?? [],
       studentContinuity: user.continuityRecords ?? [],
+      enrollmentRenewals: user.enrollmentRenewals ?? [],
       schoolQuickRecordMetadata: user.quickRecords ?? [],
       memberships: user.dojoMemberships,
       grades: user.studentGrades,

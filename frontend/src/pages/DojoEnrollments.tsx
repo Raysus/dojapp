@@ -138,6 +138,9 @@ export default function DojoEnrollments() {
             <Link className="button secondary" to={`/dojos/${dojoId}/inscripciones/conversion`}>
               Conversión de inscripciones
             </Link>
+            <Link className="button secondary" to={`/dojos/${dojoId}/inscripciones/renovacion`}>
+              Renovación de matrícula
+            </Link>
             <Link className="button secondary" to={`/professor/dojos/${dojoId}/alumnos`}>Alumnos</Link>
           </div>
         }

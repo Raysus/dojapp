@@ -254,6 +254,7 @@ model User {
   budoRecordsMade          BudoRecord[]              @relation("BudoRecordBy")
   eventRegistrations EventRegistration[]
   classPasses ClassPass[]
+  enrollmentRenewals EnrollmentRenewal[]
   transfers                StudentTransfer[]         @relation("TransferStudent")
   transfersMade            StudentTransfer[]         @relation("TransferBy")
   guardianOf               GuardianLink[]            @relation("GuardianLinkGuardian")
@@ -412,6 +413,11 @@ model InstructorCredentialEvent {
 model Dojo {
   setupProgress SchoolSetupProgress?
   classPasses ClassPass[]
+  renewalSeasons EnrollmentRenewalSeason[]
+  passBatches SchoolPassBatch[]
+  reportSchedules SchoolReportSchedule[]
+  scheduledReports SchoolScheduledReport[]
+  classIncidents ClassIncident[]
 
   scopedAccessGrants ScopedAccessGrant[]
   trainingSpaces TrainingSpace[]
@@ -521,6 +527,107 @@ model Dojo {
   schoolFunctions          SchoolFunctionGrant[]
   theoryQuestionBank       ExamTheoryQuestionBank[]
   studentContinuityRecords StudentContinuityRecord[]
+}
+
+enum EnrollmentRenewalDecision {
+  CONTINUE
+  DECLINE
+}
+
+model EnrollmentRenewalSeason {
+  id        String    @id @default(uuid())
+  dojoId    String
+  dojo      Dojo      @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  title     String
+  startsOn  DateTime  @db.Date
+  endsOn    DateTime  @db.Date
+  closedAt  DateTime?
+  responses EnrollmentRenewal[]
+
+  @@index([dojoId, startsOn])
+}
+
+model SchoolPassBatch {
+  id          String   @id
+  dojoId      String
+  dojo        Dojo     @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  fingerprint String
+  count       Int
+  createdAt   DateTime @default(now())
+
+  @@index([dojoId])
+}
+
+enum SchoolReportCadence {
+  WEEKLY
+  MONTHLY
+}
+
+model SchoolReportSchedule {
+  dojoId     String
+  dojo       Dojo                @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  cadence    SchoolReportCadence
+  nextFrom   DateTime            @db.Date
+  nextDueOn  DateTime            @db.Date
+
+  @@id([dojoId, cadence])
+  @@index([nextDueOn])
+}
+
+model SchoolScheduledReport {
+  dojoId      String
+  dojo        Dojo                @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  cadence     SchoolReportCadence
+  from        DateTime            @db.Date
+  until       DateTime            @db.Date
+  present     Int
+  absent      Int
+  closedClasses Int
+  applications Int
+  enrollments Int
+  generatedAt DateTime            @default(now())
+
+  @@id([dojoId, cadence, from])
+  @@index([dojoId, from])
+}
+
+enum ClassIncidentCategory {
+  SAFETY
+  CONDUCT
+  FACILITIES
+  OTHER
+}
+
+model ClassIncident {
+  id          String                @id
+  dojoId      String
+  dojo        Dojo                  @relation(fields: [dojoId], references: [id], onDelete: Cascade)
+  occurredOn  DateTime              @db.Date
+  slotId      String?
+  className   String?
+  category    ClassIncidentCategory
+  facts       String
+  actionTaken String
+  followUp    String
+  nextReviewOn DateTime?            @db.Date
+  version     Int                   @default(1)
+  closedAt    DateTime?
+  createdAt   DateTime              @default(now())
+
+  @@index([dojoId, occurredOn, id])
+  @@index([closedAt])
+}
+
+model EnrollmentRenewal {
+  seasonId    String
+  season      EnrollmentRenewalSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  decision    EnrollmentRenewalDecision?
+  respondedAt DateTime?
+
+  @@id([seasonId, studentId])
+  @@index([studentId])
 }
 
 model EnrollmentRequest {

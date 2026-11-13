@@ -34,21 +34,18 @@ retomarlas, porque parte del alcance puede haber cambiado.
 1. **Cierre guiado de jornada:** reunir listas sin completar, avances,
    solicitudes pendientes y preparación de la siguiente clase, reutilizando los
    módulos actuales.
-2. **Renovación anual de matrícula:** confirmar continuidad, datos familiares y
-   documentos, conservando historial y solicitando las autorizaciones vigentes
-   que correspondan mediante una decisión explícita.
-3. **Acciones por lote con revisión previa:** definir operaciones
-   administrativas concretas, mostrar alumnos afectados y confirmar una vez;
-   conservar permisos, concurrencia y auditoría por operación.
-4. **Informes programados:** preparar resúmenes semanales o mensuales dentro de
-   la aplicación. Cualquier envío externo requiere un alcance y preferencias
-   definidos por separado.
+2. **Renovación de matrícula por temporada:** implementada en Inscripciones,
+   con confirmación de continuidad, revisión de datos de contacto y control de
+   autorizaciones y documentos vigentes. Ver `SCHOOL_MANAGEMENT.md`.
+3. **Acciones por lote con revisión previa:** implementadas para asignar pases de
+   clase y anular pases sin uso desde Finanzas → Pases de clases.
+4. **Informes programados:** implementados en Herramientas → Administración.
+   Los profesores responsables pueden activar informes semanales y mensuales.
 5. **Conversión de inscripciones:** medir consultas, clases de prueba y
    matrículas, tiempos entre etapas y abandonos de solicitudes, sin confundirlos
    con retiros de alumnos matriculados.
-6. **Incidentes de clase:** registro restringido de situaciones, medidas y
-   seguimiento. Definir acceso, minimización de datos y conservación antes de
-   desarrollar; separar de comentarios generales.
+6. **Incidentes de clase:** implementados en Herramientas → Enseñanza y clases.
+   El registro está restringido al profesor responsable de cada escuela.
 
 Prioridad sugerida, aún no aprobada: cierre de jornada, renovación de matrícula
 y acciones por lote, por su impacto en registros repetidos y uso de planillas.

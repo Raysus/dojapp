@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -42,6 +43,17 @@ export class FinanceController {
   @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
   catalog() {
     return { income: INCOME_CATEGORIES, expense: EXPENSE_CATEGORIES };
+  }
+
+  @Get('forecast')
+  @DojoRoles(DojoRole.PROFESSOR, DojoRole.INSTRUCTOR)
+  @Header('Cache-Control', 'private, no-store')
+  forecast(
+    @Param('dojoId') dojoId: string,
+    @Query() query: ListLedgerQueryDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.finance.forecast(dojoId, req.user.sub, query.scope ?? 'dojo');
   }
 
   @Get('entries')

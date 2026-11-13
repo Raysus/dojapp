@@ -99,6 +99,28 @@ Cada profesor/instructor puede activar su propio resumen push, desactivado inici
 
 ## Continuidad y operación de la escuela
 
+### Renovación de matrícula
+
+En **Inscripciones → Renovación de matrícula**, el profesor responsable define un nombre y las fechas de respuesta en horario de Chile. Se convoca a quienes ya están matriculados al guardar la temporada. La solicitud aparece en el inicio de Mi familia o Mi entrenamiento mientras el plazo esté abierto.
+
+Un alumno adulto independiente o un apoderado adulto vinculado puede responder y cambiar su decisión durante el plazo. Para confirmar continuidad debe revisar sus datos de contacto y tener autorizaciones obligatorias vigentes y documentos obligatorios aceptados y vigentes para alumnos matriculados. Los requisitos se vuelven a verificar al guardar. Informar que no continuará registra la respuesta sin tramitar el retiro ni crear cobros. El profesor puede cerrar el plazo y consultar las respuestas de temporadas anteriores.
+
+### Proyección de caja a 30 días
+
+En **Caja**, la proyección muestra los cobros y gastos pendientes con vencimiento desde hoy hasta el día 29 siguiente, ambos inclusive, en horario de Chile. Usa movimientos ya registrados en pesos chilenos. Los vencidos y los que no tienen fecha se muestran aparte. Si se elige Organización, la proyección aplica el mismo alcance de sedes que Caja. El flujo previsto es el total por cobrar menos el total por pagar en ese período.
+
+### Pases de clases por lote
+
+En **Pases de clases → Operaciones por lote**, el profesor responsable puede asignar pases de 4 u 8 clases a varios alumnos o anular pases que aún no tengan clases usadas. Elige hasta 50 registros, revisa la lista y confirma una vez. El lote de asignación bloquea pases superpuestos para los alumnos seleccionados. Si cambian los datos que determinan la elegibilidad, la confirmación pide revisar la selección otra vez. La operación se aplica completa en una transacción, registra auditoría y permite reintentar el mismo envío si falla la conexión.
+
+### Informes programados
+
+En **Herramientas → Administración → Informes programados**, el profesor responsable puede activar un resumen semanal (lunes a domingo) y uno mensual (mes calendario). El primero cubre el período que está en curso cuando se activa. El sistema genera una copia al terminar cada período en horario de Chile. Incluye presencias, ausencias y cierres registrados, solicitudes con correo confirmado e inscripciones aprobadas. Se consultan en la aplicación, donde se muestran los 60 más recientes. Desactivar una frecuencia conserva su historial.
+
+### Incidentes de clase
+
+En **Herramientas → Enseñanza y clases → Incidentes de clase**, solo el profesor responsable de esa escuela puede consultar y registrar hechos, medidas y el último seguimiento. Evita nombres, RUT, diagnósticos y contactos. El caso queda abierto hasta que el responsable registre una resolución. Los casos cerrados se depuran a los 180 días del cierre. El registro general de actividad conserva el tipo de acción y quién la realizó, sin el contenido del incidente.
+
 ### Presupuestos y comparación entre escuelas
 - **Gestión → Presupuestos** permite copiar categorías desde otro mes. Solo añade las que faltan: conserva las del destino y no crea movimientos ni modifica pagos.
 - La proyección de hasta seis meses utiliza por categoría el mayor importe entre lo presupuestado y lo ya registrado (pagado + pendiente). Muestra ingresos, gastos y resultado mensual; no representa saldo bancario ni cobros garantizados. A partir de julio de 2099 se muestran únicamente los meses restantes de ese año.

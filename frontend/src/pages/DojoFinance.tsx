@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatClp } from '../brand'
 import { Sheet } from '../components/AppUi'
+import CashForecast from '../components/CashForecast'
 import EmptyState from '../components/ui/EmptyState'
 import LoadingCard from '../components/ui/LoadingCard'
 import PageHeader from '../components/ui/PageHeader'
@@ -69,6 +70,7 @@ export default function DojoFinance() {
   const [form, setForm] = useState(emptyForm)
   const [students, setStudents] = useState<DojoStudentListItem[]>([])
   const [formOpen, setFormOpen] = useState(false)
+  const [forecastRevision, setForecastRevision] = useState(0)
 
   const categories = form.kind === 'INCOME' ? incomeCats : expenseCats
 
@@ -131,6 +133,7 @@ export default function DojoFinance() {
       })
       setForm(prev => ({ ...emptyForm, kind: prev.kind, category: prev.category }))
       setFormOpen(false)
+      setForecastRevision(value => value + 1)
       await load()
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudo guardar el movimiento.')
@@ -144,6 +147,7 @@ export default function DojoFinance() {
     setError(null)
     try {
       await updateFinanceEntry(dojoId, entry.id, { status: 'PAID' })
+      setForecastRevision(value => value + 1)
       await load()
     } catch (err) {
       setError(getNetworkErrorMessage(err) ?? 'No se pudo marcar como pagado.')
@@ -156,6 +160,7 @@ export default function DojoFinance() {
     setError(null)
     try {
       await deleteFinanceEntry(dojoId, entry.id)
+      setForecastRevision(value => value + 1)
       await load()
     } catch (err) {
       setError(apiErrorMessage(err) ?? getNetworkErrorMessage(err) ?? 'No se pudo borrar.')
@@ -293,6 +298,8 @@ export default function DojoFinance() {
           ) : null}
         </section>
       ) : null}
+
+      {dojoId && <CashForecast dojoId={dojoId} scope={scope} revision={forecastRevision} />}
 
       {summary?.notices
         .filter(item => item.tone === 'warning')

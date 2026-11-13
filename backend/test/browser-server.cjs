@@ -28,6 +28,7 @@ async function start() {
   const password = 'Browser-QA-Only-2026!';
   const hashed = await bcrypt.hash(password, 4);
   const fixtureAccounts = [];
+  let reportingSchool;
   const makeUser = (role, name, prefix = role.toLowerCase()) => db.user.create({ data: {
     role, name, email: `${prefix}-${suffix}@example.test`, password: hashed,
     emailVerifiedAt: new Date(), birthDate: new Date('1990-01-01'),
@@ -35,6 +36,7 @@ async function start() {
   } });
   try {
     const teacher = await makeUser('PROFESSOR', 'Profesor QA');
+    const admin = await makeUser('ADMIN', 'Administrador QA');
     const student = await makeUser('STUDENT', 'Alumno QA');
     const guardian = await makeUser('GUARDIAN', 'Apoderado QA');
     const outsider = await db.user.create({ data: {
@@ -88,10 +90,25 @@ async function start() {
       makeUser('STUDENT', 'Alumno de pase QA', 'day-student'),
       makeUser('STUDENT', 'Alumno en espera QA', 'day-waitlisted'),
     ]);
-    fixtureAccounts.push(teacher, student, guardian, outsider, operationsTeacher, operationsGuardian, ...operationsStudents);
+    fixtureAccounts.push(admin, teacher, student, guardian, outsider, operationsTeacher, operationsGuardian, ...operationsStudents);
     const operationsSchool = await db.dojo.create({
       data: { name: 'Escuela de jornada QA', slug: `qa-school-day-${suffix}`, styleId: style.id },
     });
+    reportingSchool = operationsSchool.id;
+    const weeklyFrom = new Date(classDate);
+    weeklyFrom.setUTCDate(weeklyFrom.getUTCDate() - ((weeklyFrom.getUTCDay() + 6) % 7));
+    const previousWeek = new Date(weeklyFrom.getTime() - 7 * 86400000);
+    await db.schoolReportSchedule.create({ data: {
+      dojoId: reportingSchool, cadence: 'WEEKLY', nextFrom: previousWeek, nextDueOn: weeklyFrom,
+    } });
+    await db.attendance.create({ data: {
+      dojoId: reportingSchool, userId: operationsStudents[0].id, takenById: operationsTeacher.id,
+      date: previousWeek, present: true,
+    } });
+    await db.classIncident.create({ data: {
+      id: randomUUID(), dojoId: reportingSchool, occurredOn: previousWeek, category: 'OTHER', facts: 'Registro de QA vencido',
+      actionTaken: 'Medida ficticia de QA', followUp: 'Cierre ficticio de QA', closedAt: new Date(Date.now() - 181 * 86400000),
+    } });
     for (const learner of operationsStudents) {
       await db.dojoMembership.create({ data: { dojoId: operationsSchool.id, userId: learner.id, role: 'STUDENT' } });
       await db.consentRecord.createMany({ data: CONSENT_KINDS.map(kind => ({
@@ -123,7 +140,7 @@ async function start() {
     const out = path.resolve(__dirname, '../../frontend/.tmp');
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
-      wizardSchools, teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
+      wizardSchools, admin: admin.email, teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
       participationSlotId:participationSlot.id, qrSlotId:qrSlot.id, classDate, tomorrow, theoryExamId:theoryExam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
       operations: {
@@ -140,6 +157,8 @@ async function start() {
   const { AppModule } = require('../dist/src/app.module');
   const { configureApp } = require('../dist/src/bootstrap');
   const { AuthService } = require('../dist/src/auth/auth.service');
+  const { ScheduledSchoolReportsService } = require('../dist/src/school-day/scheduled-school-reports.service');
+  const { ClassIncidentsService } = require('../dist/src/school-day/class-incidents.service');
   const { MailService } = require('../dist/src/mail/mail.service');
   const { MercadoPagoClient } = require('../dist/src/billing/mercadopago.client');
   const out = path.resolve(__dirname, '../../frontend/.tmp');
@@ -176,6 +195,12 @@ async function start() {
   }));
   writeFileSync(path.join(out, 'browser-api-tokens.json'), JSON.stringify(Object.fromEntries(apiSessions)), { mode: 0o600 });
   const app = configureApp(module.createNestApplication({ logger: false }));
+  await module.get(ScheduledSchoolReportsService).generateDue();
+  await module.get(ScheduledSchoolReportsService).generateDue();
+  if (reportingSchool) {
+    const { count } = await module.get(ClassIncidentsService).prune();
+    if (!count) throw new Error('Browser QA did not prune the expired incident');
+  }
   await app.listen(3309, '127.0.0.1');
 }
 start().catch(error => { console.error(error); process.exit(1); });

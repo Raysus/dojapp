@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { expect, type Page, type APIRequestContext, type BrowserContext } from '@playwright/test';
 export type Fixture = {
   wizardSchools: string[];
+  admin: string;
   teacher: string;
   student: string;
   outsider: string;
@@ -38,14 +39,14 @@ export async function login(page: Page, email = fixture().teacher, fresh = false
   if (session && !fresh) {
     await page.evaluate(values => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value); }, session);
     await page.reload();
-    await expect(page).toHaveURL(/\/(professor|student|familia)$/);
+    await expect(page).toHaveURL(/\/(professor|student|familia|admin)$/);
     return;
   }
   await page.getByRole('button', { name: 'Entendido', exact: true }).click();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(fixture().password);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(/\/(professor|student|familia)$/);
+  await expect(page).toHaveURL(/\/(professor|student|familia|admin)$/);
   const saved = await page.evaluate(() => ({ ...localStorage }));
   savedSessions.set(email, saved);
   // Real login state survives Playwright worker restarts without repeating password requests.

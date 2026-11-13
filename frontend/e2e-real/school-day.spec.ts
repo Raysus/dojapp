@@ -4,6 +4,237 @@ import { accessToken, api, fixture, login, restrictToLocalNetwork } from './help
 
 test.beforeEach(async ({ context }) => restrictToLocalNetwork(context));
 
+function offsetDay(day: string, offset: number) {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+test('pass batches show affected students, reject stale previews and apply a retry only once', async ({ request, page }) => {
+  const { operations, classDate, outsider } = fixture();
+  const { school, teacher, students: [first, second] } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}`;
+  const batch = `${base}/class-pass-batches`;
+  const startsOn = offsetDay(classDate, 14);
+  const endsOn = offsetDay(classDate, 28);
+  const data = { action: 'ISSUE', ids: [first.id, second.id], sessions: 4, startsOn, endsOn };
+  expect((await request.post(`${batch}/preview`, { headers: outsiderHeaders, data })).status()).toBe(403);
+  const stale = await request.post(`${batch}/preview`, { headers, data });
+  expect(stale.ok(), await stale.text()).toBe(true);
+  const { preview } = await stale.json() as { preview: string };
+  const issue = await request.post(`${base}/class-passes`, { headers, data: {
+    requestId: randomUUID(), studentId: first.id, sessions: 4, startsOn, endsOn,
+  } });
+  expect(issue.ok(), await issue.text()).toBe(true);
+  const { id } = await issue.json() as { id: string };
+  expect((await request.post(batch, { headers, data: { ...data, preview, requestId: randomUUID() } })).status()).toBe(409);
+  expect((await request.patch(`${base}/class-passes/${id}/revoke`, { headers })).ok()).toBe(true);
+
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/pases`);
+  await page.getByRole('button', { name: 'Preparar un lote' }).click();
+  await page.getByLabel('Inicio del lote').fill(startsOn);
+  await page.getByLabel('Vencimiento del lote').fill(endsOn);
+  await page.getByRole('checkbox', { name: 'Alumno de pase QA' }).check();
+  await page.getByRole('checkbox', { name: 'Alumno en espera QA' }).check();
+  await page.getByRole('button', { name: 'Ver vista previa' }).click();
+  const review = page.getByRole('heading', { name: 'Vista previa del lote' }).locator('..');
+  await expect(review.getByText('Alumno en espera QA', { exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Confirmar lote' }).click();
+  await expect(page.getByText('2 pases actualizados.', { exact: true })).toBeVisible();
+
+  const passes = await request.get(`${base}/class-passes?staff=1`, { headers });
+  const rows = await passes.json() as Array<{ id: string; startsOn: string; revokedAt: string | null }>;
+  const ids = rows.filter(pass => pass.startsOn === startsOn && !pass.revokedAt).map(pass => pass.id);
+  expect(ids).toHaveLength(2);
+  const revoke = { action: 'REVOKE', ids };
+  const revokePreview = await request.post(`${batch}/preview`, { headers, data: revoke });
+  expect(revokePreview.ok(), await revokePreview.text()).toBe(true);
+  const confirmation = { ...revoke, preview: (await revokePreview.json()).preview, requestId: randomUUID() };
+  const results = await Promise.all([1, 2].map(() => request.post(batch, { headers, data: confirmation })));
+  for (const result of results) {
+    expect(result.ok(), await result.text()).toBe(true);
+    expect(await result.json()).toEqual({ count: 2 });
+  }
+});
+
+test('scheduled school reports preserve one snapshot and allow independent cadences', async ({ page, request }) => {
+  const { operations, outsider } = fixture();
+  const { school, teacher } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const unrelated = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}/scheduled-reports`;
+  expect((await request.get(base, { headers: unrelated })).status()).toBe(403);
+  const response = await request.get(base, { headers });
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(await response.json()).toMatchObject({
+    schedules: [{ cadence: 'WEEKLY' }], reports: [{ cadence: 'WEEKLY', present: 1, absent: 0 }],
+  });
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/informes-programados`);
+  await expect(page.getByRole('checkbox', { name: 'Informe semanal' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Informe mensual' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Informe mensual' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Informe semanal' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Informe semanal' })).not.toBeChecked();
+  await page.locator('summary').filter({ hasText: 'Semanal' }).click();
+  await expect(page.getByText('Presencias registradas, incluidos atrasos')).toBeVisible();
+});
+
+test('class incidents restrict access and retain the closure without leaking it into the school journal', async ({ page, request }) => {
+  const { operations, outsider, classDate } = fixture();
+  const { school, teacher, guardian } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const base = `${api}/dojos/${school}/class-incidents`;
+  for (const account of [outsider, guardian]) {
+    const unrelated = { Authorization: `Bearer ${await accessToken(request, account)}` };
+    expect((await request.get(base, { headers: unrelated })).status()).toBe(403);
+  }
+  expect(await (await request.get(`${base}?closed=1`, { headers })).json()).toEqual({ rows: [], more: false });
+  await login(page, teacher);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dojos/${school}/incidentes-clase`);
+  await page.getByRole('button', { name: 'Registrar incidente', exact: true }).click();
+  await page.getByLabel('Fecha del incidente').fill(classDate);
+  const facts = 'Se detectó una superficie húmeda al comienzo de la clase.';
+  await page.getByLabel('Qué ocurrió').fill(facts);
+  await page.getByLabel('Medida tomada').fill('Se delimitó el sector y se secó la superficie.');
+  await page.getByRole('button', { name: 'Guardar incidente' }).click();
+  await expect(page.getByText(facts)).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar seguimiento' }).click();
+  await page.getByLabel('Seguimiento o resolución').fill('La inspección comprobó que el sector quedó seco.');
+  await page.getByLabel('Cerrar este incidente').check();
+  await page.getByRole('button', { name: 'Confirmar cierre' }).click();
+  await expect(page.getByText('Incidente cerrado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrados', exact: true }).click();
+  await expect(page.getByText('La inspección comprobó que el sector quedó seco.')).toBeVisible();
+  const closed = await request.get(`${base}?closed=1`, { headers });
+  const { rows } = await closed.json() as { rows: Array<{ id: string }> };
+  expect(rows).toHaveLength(1);
+  expect((await request.patch(`${base}/${rows[0].id}`, { headers, data: { version: 1, close: true, followUp: 'Otro cierre QA' } })).status()).toBe(409);
+  const journal = await request.get(`${api}/dojos/${school}/activity`, { headers });
+  expect(journal.ok(), await journal.text()).toBe(true);
+  expect(await journal.text()).not.toContain(facts);
+});
+
+test('renewal: an authorized guardian responds on mobile and the teacher retains the closed season', async ({ request, page, browser }) => {
+  const { operations, classDate, tomorrow, outsider } = fixture();
+  const { school, teacher, guardian, students: [student, other] } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const familyHeaders = { Authorization: `Bearer ${await accessToken(request, guardian)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const base = `${api}/dojos/${school}`;
+  const seasons = `${base}/renewal-seasons`;
+  const current = `${base}/students/${student.id}/renewal`;
+  expect((await request.get(seasons, { headers: familyHeaders })).status()).toBe(403);
+  expect((await request.get(seasons, { headers: outsiderHeaders })).status()).toBe(403);
+  expect((await request.get(`${base}/students/${other.id}/renewal`, { headers: familyHeaders })).status()).toBe(403);
+
+  await login(page, teacher);
+  await page.goto(`/dojos/${school}/inscripciones/renovacion`);
+  await page.getByRole('button', { name: 'Nueva temporada' }).click();
+  await page.getByLabel('Nombre de la temporada').fill('Temporada de renovación QA');
+  await page.getByLabel('Primer día para responder').fill(classDate);
+  await page.getByLabel('Último día para responder').fill(tomorrow);
+  await page.getByRole('button', { name: 'Guardar temporada' }).click();
+  await expect(page.getByText('Temporada guardada.')).toBeVisible();
+  await expect(page.getByText('Continuidad confirmada: 0 · No continuará: 0 · Sin respuesta: 2')).toBeVisible();
+  const overlapping = await request.post(seasons, { headers, data: { title: 'Duplicada', startsOn: classDate, endsOn: tomorrow } });
+  expect(overlapping.status()).toBe(409);
+  const pending = await request.get(current, { headers: familyHeaders });
+  const { id } = await pending.json() as { id: string };
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'CONTINUE', reviewedDetails: false } })).status()).toBe(400);
+  const requirements = `${base}/management/requirements`;
+  const createdRequirement = await request.post(requirements, { headers, data: {
+    title: 'Certificado de renovación QA', required: true, expiryRequired: true, forStudents: true,
+  } });
+  expect(createdRequirement.ok(), await createdRequirement.text()).toBe(true);
+  expect(await (await request.get(current, { headers: familyHeaders })).json()).toMatchObject({ missingDocuments: ['Certificado de renovación QA'] });
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'CONTINUE', reviewedDetails: true } })).status()).toBe(409);
+  const requirement = await createdRequirement.json() as { id: string };
+  expect((await request.post(`${requirements}/${requirement.id}/archive`, { headers })).ok()).toBe(true);
+
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await restrictToLocalNetwork(mobile);
+    const family = await mobile.newPage();
+    await login(family, guardian);
+    const card = family.getByRole('heading', { name: 'Renovación de matrícula · Escuela de jornada QA' }).locator('..');
+    await card.getByLabel('¿Continuará la próxima temporada?').selectOption('CONTINUE');
+    await expect(card.getByRole('button', { name: 'Guardar respuesta' })).toBeDisabled();
+    await card.getByRole('checkbox', { name: 'Revisé que mis datos de contacto estén al día.' }).check();
+    await card.getByRole('button', { name: 'Guardar respuesta' }).click();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: Continuidad confirmada.');
+    await family.reload();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: Continuidad confirmada.');
+    expect(await family.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  } finally {
+    await mobile.close();
+  }
+  await page.reload();
+  await expect(page.getByText('Continuidad confirmada: 1 · No continuará: 0 · Sin respuesta: 1')).toBeVisible();
+  const adultContext = await browser.newContext();
+  try {
+    await restrictToLocalNetwork(adultContext);
+    const adult = await adultContext.newPage();
+    await login(adult, other.email);
+    const card = adult.getByRole('heading', { name: 'Renovación de matrícula · Escuela de jornada QA' }).locator('..');
+    await card.getByLabel('¿Continuará la próxima temporada?').selectOption('DECLINE');
+    await card.getByRole('button', { name: 'Guardar respuesta' }).click();
+    await expect(card.getByRole('status')).toHaveText('Respuesta registrada: No continuará.');
+  } finally {
+    await adultContext.close();
+  }
+  await page.reload();
+  await expect(page.getByText('Continuidad confirmada: 1 · No continuará: 1 · Sin respuesta: 0')).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Cerrar plazo' }).click();
+  await expect(page.getByText('Temporada cerrada.')).toBeVisible();
+  await expect(page.getByText('Continuidad confirmada', { exact: true })).toBeVisible();
+  expect((await request.patch(`${current}/${id}`, { headers: familyHeaders, data: { decision: 'DECLINE', reviewedDetails: false } })).status()).toBe(409);
+});
+
+test('cash forecast: groups upcoming balances, overdue and undated entries without counting settled movements', async ({ request, page }) => {
+  const { operations, classDate, outsider } = fixture();
+  const { school, teacher } = operations;
+  const headers = { Authorization: `Bearer ${await accessToken(request, teacher)}` };
+  const outsiderHeaders = { Authorization: `Bearer ${await accessToken(request, outsider)}` };
+  const url = `${api}/dojos/${school}/finance`;
+  const makeEntry = async (title: string, kind: 'INCOME' | 'EXPENSE', amountCents: number, dueOn?: string, paid = false) => {
+    const response = await request.post(`${url}/entries`, { headers, data: {
+      title, kind, category: kind === 'INCOME' ? 'otro_ingreso' : 'arriendo', amountCents, occurredOn: classDate, dueOn, paid,
+    } });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await makeEntry('Por cobrar QA', 'INCOME', 50000, classDate);
+  await makeEntry('Por pagar QA', 'EXPENSE', 20000, offsetDay(classDate, 29));
+  await makeEntry('Vencido QA', 'INCOME', 18000, offsetDay(classDate, -1));
+  await makeEntry('Sin fecha QA', 'EXPENSE', 9000);
+  await makeEntry('Fuera de plazo QA', 'INCOME', 7000, offsetDay(classDate, 30));
+  await makeEntry('Ya pagado QA', 'INCOME', 10000, classDate, true);
+
+  const forecast = await request.get(`${url}/forecast`, { headers });
+  expect(forecast.ok(), await forecast.text()).toBe(true);
+  expect(await forecast.json()).toMatchObject({
+    from: classDate, until: offsetDay(classDate, 29),
+    scheduled: { incomeCents: 50000, expenseCents: 20000, netCents: 30000 },
+    overdue: { incomeCents: 18000, expenseCents: 0 },
+    undated: { incomeCents: 0, expenseCents: 9000 },
+    days: [{ date: classDate }, { date: offsetDay(classDate, 29) }],
+  });
+  expect((await request.get(`${url}/forecast`, { headers: outsiderHeaders })).status()).toBe(403);
+  await login(page, teacher);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dojos/${school}/finance`);
+  const panel = page.getByRole('region', { name: 'Proyección de caja a 30 días' });
+  await expect(panel.getByText(/30.000/)).toBeVisible();
+  await panel.getByText('Ver vencimientos por día').click();
+  await expect(panel.locator('time')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
 test('school day: conversion distinguishes a reservation, attendance and pending follow-up', async ({ request, page }) => {
   const { operations, classDate, tomorrow } = fixture();
   const { school, enrollment, nextSlot, teacher } = operations;
@@ -61,7 +292,8 @@ test('school day: saved attendance consumes a pass once and a correction restore
   const familyBalance = async () => {
     const response = await request.get(passes, { headers: familyHeaders, params: { studentId: student.id } });
     expect(response.ok(), await response.text()).toBe(true);
-    return await response.json();
+    const rows = await response.json() as Array<{ id: string; used: number; remaining: number }>;
+    return rows.filter(row => row.id === pass.requestId);
   };
   await mark(true);
   await mark(true);
