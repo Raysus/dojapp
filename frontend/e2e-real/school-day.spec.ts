@@ -292,7 +292,8 @@ test('school day: saved attendance consumes a pass once and a correction restore
   const familyBalance = async () => {
     const response = await request.get(passes, { headers: familyHeaders, params: { studentId: student.id } });
     expect(response.ok(), await response.text()).toBe(true);
-    return await response.json();
+    const rows = await response.json() as Array<{ id: string; used: number; remaining: number }>;
+    return rows.filter(row => row.id === pass.requestId);
   };
   await mark(true);
   await mark(true);
