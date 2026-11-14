@@ -95,6 +95,20 @@ export const SCOPED_PERMISSIONS = [
     requires: ['dojo.directory.read', 'team.read'],
     sensitive: true,
   },
+  {
+    id: 'enrollments.read',
+    label: 'Consultar solicitudes de inscripción verificadas',
+    group: 'Inscripciones',
+    requires: ['dojo.directory.read'],
+    sensitive: true,
+  },
+  {
+    id: 'enrollments.stage.write',
+    label: 'Actualizar el seguimiento de inscripciones',
+    group: 'Inscripciones',
+    requires: ['dojo.directory.read', 'enrollments.read'],
+    sensitive: true,
+  },
 ] as const;
 export type AcademicPermission = (typeof SCOPED_PERMISSIONS)[number]['id'];
 const ACADEMIC = [
@@ -129,6 +143,14 @@ export const SCOPED_PROFILES = {
       'users.read',
       'team.read',
       'team.write',
+    ],
+  },
+  ENROLLMENTS: {
+    name: 'Revisión de inscripciones',
+    permissions: [
+      'dojo.directory.read',
+      'enrollments.read',
+      'enrollments.stage.write',
     ],
   },
   CUSTOM: { name: 'Personalizado', permissions: [] },
@@ -204,7 +226,7 @@ export class ScopedAccessService {
       SELECT "id" FROM "ScopedAccessGrant"
       WHERE "userId"=${userId} AND "approvalStatus"='APPROVED' AND "revokedAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt">CURRENT_TIMESTAMP)
       AND ${permission}=ANY("permissions")
-      AND ("dojoId"=${dojoId} OR ("organizationId" IS NOT NULL AND "organizationId"=${dojo.organizationId}))
+      AND ("dojoId"=${dojoId} OR (${!permission.startsWith('enrollments.')} AND "organizationId" IS NOT NULL AND "organizationId"=${dojo.organizationId}))
       AND ("examCallId" IS NULL OR ${permission} IN ('dojo.directory.read','exam.board.read') OR "examCallId"=${examCallId ?? null})
       FOR SHARE`;
     if (!grants.length)
@@ -310,6 +332,13 @@ export class ScopedAccessService {
     const permissions = [...new Set(data.permissions)];
     if (!permissions.length || permissions.some((p) => !allowed.has(p)))
       throw new BadRequestException('Permisos inválidos');
+    if (
+      data.organizationId &&
+      permissions.some((p) => p.startsWith('enrollments.'))
+    )
+      throw new BadRequestException(
+        'La revisión de inscripciones se asigna a una escuela específica.',
+      );
     for (const item of SCOPED_PERMISSIONS)
       if (
         permissions.includes(item.id) &&

@@ -4,6 +4,8 @@ import { expect, type Page, type APIRequestContext, type BrowserContext } from '
 export type Fixture = {
   wizardSchools: string[];
   admin: string;
+  approvingAdmin: string;
+  enrollmentReviewer: string;
   teacher: string;
   student: string;
   outsider: string;

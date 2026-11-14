@@ -5,6 +5,7 @@ import {
   Header,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -16,6 +17,8 @@ import { IsEmail } from 'class-validator';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
+import { DelegatedEnrollmentStageDto } from '../enrollment/enrollment.dto';
+import { EnrollmentService } from '../enrollment/enrollment.service';
 import { StudentDocumentsService } from '../school-management/student-documents.service';
 import { StudentDocumentReviewDto } from '../school-management/continuity.dto';
 import { DelegatedManagementService } from './delegated-management.service';
@@ -28,7 +31,28 @@ export class DelegatedManagementController {
   constructor(
     private management: DelegatedManagementService,
     private documentsService: StudentDocumentsService,
+    private enrollmentsService: EnrollmentService,
   ) {}
+  @Get('enrollments')
+  @Header('Cache-Control', 'private, no-store')
+  enrollments(
+    @Req() r: AuthenticatedRequest,
+    @Param('dojoId', ParseUUIDPipe) d: string,
+    @Query('cursor', new ParseUUIDPipe({ optional: true })) cursor?: string,
+  ) {
+    return this.enrollmentsService.listDelegated(d, r.user.sub, cursor);
+  }
+
+  @Patch('enrollments/:id/stage')
+  @Header('Cache-Control', 'private, no-store')
+  enrollmentStage(
+    @Req() r: AuthenticatedRequest,
+    @Param('dojoId', ParseUUIDPipe) d: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DelegatedEnrollmentStageDto,
+  ) {
+    return this.enrollmentsService.updateDelegatedStage(d, id, r.user.sub, dto);
+  }
   @Get('finance') @Header('Cache-Control', 'private, no-store') finance(
     @Req() r: AuthenticatedRequest,
     @Param('dojoId', ParseUUIDPipe) d: string,

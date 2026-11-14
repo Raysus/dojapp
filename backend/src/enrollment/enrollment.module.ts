@@ -17,5 +17,6 @@ import { EnrollmentService } from './enrollment.service';
     StudentAccessController,
   ],
   providers: [EnrollmentService],
+  exports: [EnrollmentService],
 })
 export class EnrollmentModule {}

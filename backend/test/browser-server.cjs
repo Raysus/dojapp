@@ -37,6 +37,8 @@ async function start() {
   try {
     const teacher = await makeUser('PROFESSOR', 'Profesor QA');
     const admin = await makeUser('ADMIN', 'Administrador QA');
+    const approvingAdmin = await makeUser('ADMIN', 'Administrador aprobador QA', 'approving-admin');
+    const enrollmentReviewer = await makeUser('GUARDIAN', 'Revisor de inscripciones QA', 'enrollment-reviewer');
     const student = await makeUser('STUDENT', 'Alumno QA');
     const guardian = await makeUser('GUARDIAN', 'Apoderado QA');
     const outsider = await db.user.create({ data: {
@@ -90,7 +92,7 @@ async function start() {
       makeUser('STUDENT', 'Alumno de pase QA', 'day-student'),
       makeUser('STUDENT', 'Alumno en espera QA', 'day-waitlisted'),
     ]);
-    fixtureAccounts.push(admin, teacher, student, guardian, outsider, operationsTeacher, operationsGuardian, ...operationsStudents);
+    fixtureAccounts.push(admin, approvingAdmin, enrollmentReviewer, teacher, student, guardian, outsider, operationsTeacher, operationsGuardian, ...operationsStudents);
     const operationsSchool = await db.dojo.create({
       data: { name: 'Escuela de jornada QA', slug: `qa-school-day-${suffix}`, styleId: style.id },
     });
@@ -136,11 +138,13 @@ async function start() {
       forChild: false, emergencyName: 'Contacto QA', emergencyPhone: '987654321',
       decisions: CONSENT_KINDS.map(kind => ({ kind, version: CONSENT_VERSIONS[kind], granted: true })),
       status: 'PENDING_REVIEW', reviewStage: 'TRIAL', verifiedAt: new Date(), trialDate: new Date(classDate),
+      medicalNotes: 'Datos ficticios fuera de gestión delegada',
     } });
     const out = path.resolve(__dirname, '../../frontend/.tmp');
     mkdirSync(out, { recursive: true });
     writeFileSync(path.join(out, 'browser-fixture.json'), JSON.stringify({
-      wizardSchools, admin: admin.email, teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
+      wizardSchools, admin: admin.email, approvingAdmin: approvingAdmin.email, enrollmentReviewer: enrollmentReviewer.email,
+      teacher: teacher.email, student: student.email, outsider: outsider.email, guardian: guardian.email, requirementId: requirement.id, examId: exam.id,
       participationSlotId:participationSlot.id, qrSlotId:qrSlot.id, classDate, tomorrow, theoryExamId:theoryExam.id,
       studentId: student.id, schools, slugs, gradeId: grade.id, dueId: due.id, password,
       operations: {

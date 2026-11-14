@@ -10,6 +10,7 @@ import { createHash } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import { matching } from '../../test/matchers';
 import { AuthorizationService } from '../authorization/authorization.service';
+import { ScopedAccessService } from '../authorization/scoped-access.service';
 import { PasswordTokensService } from '../auth/password-tokens.service';
 import { BillingService } from '../billing/billing.service';
 import {
@@ -141,6 +142,7 @@ describe('EnrollmentService', () => {
     consentRecord: { createMany: jest.fn() },
   };
   const authz = { assertProfessorInDojo: jest.fn() };
+  const scoped = { assertAcademic: jest.fn() };
   const mail = {
     enabled: true,
     send: jest.fn<Promise<boolean>, [MailMessage]>(),
@@ -209,6 +211,7 @@ describe('EnrollmentService', () => {
         { provide: MailService, useValue: mail },
         { provide: PasswordTokensService, useValue: tokens },
         { provide: BillingService, useValue: billing },
+        { provide: ScopedAccessService, useValue: scoped },
       ],
     }).compile();
     service = module.get(EnrollmentService);
@@ -413,6 +416,119 @@ describe('EnrollmentService', () => {
         );
     },
   );
+
+  describe('delegated enrollment', () => {
+    it('lists only verified applications in the assigned school using a cursor', async () => {
+      const verifiedAt = new Date('2026-10-22T00:00:00Z');
+      prisma.enrollmentRequest.findMany.mockResolvedValue(
+        Array.from({ length: 51 }, (_, index) => ({
+          id: `request-${index}`,
+          studentName: 'Alumno QA',
+          reviewStage: 'TRIAL',
+          stageUpdatedAt: null,
+          trialDate: verifiedAt,
+          trialReservedAt: verifiedAt,
+          verifiedAt,
+        })),
+      );
+      const page = await service.listDelegated('dojo', 'reviewer', 'previous');
+      expect(scoped.assertAcademic).toHaveBeenCalledWith(
+        'reviewer',
+        'dojo',
+        'enrollments.read',
+        prisma,
+      );
+      expect(prisma.enrollmentRequest.findMany).toHaveBeenCalledWith({
+        where: {
+          dojoId: 'dojo',
+          status: 'PENDING_REVIEW',
+          verifiedAt: { not: null },
+          id: { gt: 'previous' },
+        },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          studentName: true,
+          reviewStage: true,
+          stageUpdatedAt: true,
+          trialDate: true,
+          trialReservedAt: true,
+          verifiedAt: true,
+        },
+        take: 51,
+      });
+      expect(page.items).toHaveLength(50);
+      expect(page.items[0]).toEqual({
+        id: 'request-0',
+        name: 'Alumno QA',
+        reviewStage: 'TRIAL',
+        stageUpdatedAt: null,
+        trialDate: verifiedAt,
+        trialReserved: true,
+        verifiedAt,
+      });
+      expect(page.next).toBe('request-49');
+    });
+
+    it('denies delegated changes before accessing the application', async () => {
+      scoped.assertAcademic.mockRejectedValue(new ForbiddenException());
+      await expect(
+        service.updateDelegatedStage('dojo', 'request', 'reviewer', {
+          stage: 'DOCUMENTS',
+          expectedStageUpdatedAt: null,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.enrollmentRequest.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('records a delegated stage change and leaves the professor note intact', async () => {
+      const change = {
+        stage: 'DOCUMENTS' as const,
+        expectedStageUpdatedAt: null,
+      };
+      await expect(
+        service.updateDelegatedStage('dojo', 'request', 'reviewer', change),
+      ).resolves.toEqual({ ok: true });
+      expect(scoped.assertAcademic).toHaveBeenCalledWith(
+        'reviewer',
+        'dojo',
+        'enrollments.stage.write',
+        prisma,
+      );
+      expect(prisma.enrollmentRequest.update).toHaveBeenCalledWith({
+        where: { id: 'request' },
+        data: {
+          reviewStage: 'DOCUMENTS',
+          trialDate: null,
+          stageUpdatedAt: new Date(),
+        },
+      });
+      expect(prisma.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          dojoId: 'dojo',
+          actorId: 'reviewer',
+          entity: 'ENROLLMENT',
+          entityId: 'request',
+          action: 'ENROLLMENT_STAGE',
+          summary: 'Etapa de inscripción: DOCUMENTS',
+        },
+      });
+    });
+
+    it('rejects an outdated snapshot before saving or auditing', async () => {
+      prisma.enrollmentRequest.findFirst.mockResolvedValue(
+        requestRow({ stageUpdatedAt: new Date() }),
+      );
+      await expect(
+        service.updateDelegatedStage('dojo', 'request', 'reviewer', {
+          stage: 'DOCUMENTS',
+          expectedStageUpdatedAt: null,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.enrollmentRequest.update).not.toHaveBeenCalled();
+      expect(prisma.auditEvent.create).not.toHaveBeenCalled();
+    });
+  });
 
   describe('review and readiness', () => {
     const approve = { status: 'APPROVED' as const, gradeId: 'grade' };

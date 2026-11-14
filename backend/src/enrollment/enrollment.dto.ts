@@ -12,9 +12,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { StudentAccessMode } from '@prisma/client';
 import { CONSENT_VERSION } from '../consents/consents.catalog';
@@ -71,4 +73,19 @@ export class EnrollmentStageDto {
     'NEW' | 'DOCUMENTS' | 'TRIAL' | 'READY';
   @IsOptional() @IsISO8601({ strict: true }) @MaxLength(10) trialDate?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class DelegatedEnrollmentStageDto {
+  @IsIn(['DOCUMENTS', 'TRIAL', 'READY'])
+  stage!: 'DOCUMENTS' | 'TRIAL' | 'READY';
+
+  @IsOptional()
+  @Matches(/^20\d{2}-\d{2}-\d{2}$/)
+  trialDate?: string;
+
+  @ValidateIf(
+    (dto: DelegatedEnrollmentStageDto) => dto.expectedStageUpdatedAt !== null,
+  )
+  @IsISO8601({ strict: true })
+  expectedStageUpdatedAt!: string | null;
 }

@@ -7,10 +7,10 @@ retomarlas, porque parte del alcance puede haber cambiado.
 
 ## Ampliaciones pendientes o aplazadas
 
-- **Permisos por módulo:** ampliar las capacidades delegadas a finanzas,
-  documentos y atención de inscripciones. El alcance académico ya está
-  implementado. Cada capacidad nueva requiere controles de servidor y pruebas
-  de aislamiento; no conceder ADMIN para simular una función limitada.
+- **Permisos por módulo:** el acceso académico, de finanzas, de documentos y el
+  seguimiento de inscripciones se conceden mediante permisos específicos.
+  La atención de inscripciones se limita a la escuela elegida y deja la
+  decisión de matrícula al profesor responsable. Ver `SCHOOL_MANAGEMENT.md`.
 - **Secretaría y tesorería:** excluidas anteriormente por indicación del
   responsable. Requieren una nueva decisión de alcance antes de implementarlas.
 - **APK con firma de producción:** aplazada por el responsable; faltan la
