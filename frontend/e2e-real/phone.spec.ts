@@ -15,7 +15,11 @@ test('family document controls remain usable in a phone viewport', async ({ page
   await expiry.fill('2099-12-31');
   await expiry.focus();
   await expect(expiry).toBeFocused();
-  await page.keyboard.press('Tab');
+  // Chromium can tab through the native date segments before leaving the field.
+  for (let step = 0; step < 5; step += 1) {
+    if (!(await expiry.evaluate(input => input === input.ownerDocument.activeElement))) break;
+    await page.keyboard.press('Tab');
+  }
   await expect(page.getByRole('button', { name: 'Adjuntar para revisión', exact: true })).toBeFocused();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('combobox', { name: 'En esta sección', exact: true }).selectOption({ label: 'Autorizaciones' });
