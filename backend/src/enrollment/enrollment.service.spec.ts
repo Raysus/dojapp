@@ -210,7 +210,10 @@ describe('EnrollmentService', () => {
         { provide: MailService, useValue: mail },
         { provide: PasswordTokensService, useValue: tokens },
         { provide: BillingService, useValue: billing },
-        { provide: ScopedAccessService, useValue: { assertAcademic: jest.fn() } },
+        {
+          provide: ScopedAccessService,
+          useValue: { assertAcademic: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(EnrollmentService);
