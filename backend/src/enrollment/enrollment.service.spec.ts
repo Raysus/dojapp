@@ -21,6 +21,7 @@ import {
 import { MailService, type MailMessage } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EnrollmentService } from './enrollment.service';
+import { ScopedAccessService } from '../authorization/scoped-access.service';
 import type { EnrollmentDto } from './enrollment.dto';
 
 type RequestRow = Prisma.EnrollmentRequestGetPayload<{
@@ -209,6 +210,7 @@ describe('EnrollmentService', () => {
         { provide: MailService, useValue: mail },
         { provide: PasswordTokensService, useValue: tokens },
         { provide: BillingService, useValue: billing },
+        { provide: ScopedAccessService, useValue: { assertAcademic: jest.fn() } },
       ],
     }).compile();
     service = module.get(EnrollmentService);

@@ -73,6 +73,12 @@ Migración aditiva `20261030120000_school_management`, sin semillas ni modificac
 
 Las operaciones nuevas requieren conexión. No se guardan documentos, URLs privadas ni decisiones de préstamo/reserva en colas locales. No se compila ni actualiza la APK en este alcance.
 
+## Seguimiento delegado de inscripciones
+
+En el **Mantenedor → Permisos**, el perfil **Revisión de inscripciones** permite asignar acceso a una escuela concreta. Otro administrador debe aprobar el permiso. Para permitir solo consulta, conserva «Consultar solicitudes de inscripción verificadas» y desmarca «Actualizar el seguimiento de inscripciones».
+
+La persona autorizada entra a **Mis funciones → Gestión delegada → Inscripciones** y ve los nombres, etapas y fechas de las solicitudes verificadas pendientes. Con permiso de seguimiento puede marcar documentación pendiente, coordinar una fecha de prueba o dejar una solicitud lista para matricular tras las validaciones existentes. El profesor responsable conserva el control de reservas, la revisión de archivos y la decisión final. La vista delegada omite correos, teléfonos, RUT, datos de emergencia, fichas médicas y notas internas. Cada cambio de etapa queda auditado.
+
 ## Documentos exigidos y vencimientos
 
 Inscripciones → Documentos solicitados por la escuela permite al profesor definir hasta cinco requisitos activos, con nombre, obligatoriedad y solicitud de fecha de vencimiento. Se archivan para retirarlos; no se eliminan los documentos ya recibidos. El alta de un requisito obligatorio devuelve las solicitudes pendientes READY a DOCUMENTS para revisarlas de nuevo. Las matrículas ya aprobadas se conservan.

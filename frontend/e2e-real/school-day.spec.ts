@@ -4,6 +4,78 @@ import { accessToken, api, fixture, login, restrictToLocalNetwork } from './help
 
 test.beforeEach(async ({ context }) => restrictToLocalNetwork(context));
 
+test('delegated admission checks school scope, permissions and snapshot before saving', async ({ request, page }) => {
+  const { admin, approvingAdmin, enrollmentReviewer, operations, schools } = fixture();
+  const headersFor = async (email: string) => ({ Authorization: `Bearer ${await accessToken(request, email)}` });
+  const adminHeaders = await headersFor(admin);
+  const approver = await headersFor(approvingAdmin);
+  const reviewer = await headersFor(enrollmentReviewer);
+  const professor = await headersFor(operations.teacher);
+  const profile = await request.get(`${api}/users/me`, { headers: reviewer });
+  expect(profile.ok()).toBe(true);
+  const { id: userId } = await profile.json();
+  const grants = `${api}/admin/access/grants`;
+  const enrollments = (school: string) => `${api}/authorization/dojos/${school}/management/enrollments`;
+  const list = enrollments(operations.school);
+  const stage = `${list}/${operations.enrollment}/stage`;
+  const professorUrl = `${api}/dojos/${operations.school}/enrollments/${operations.enrollment}`;
+  const read = ['dojo.directory.read', 'enrollments.read'];
+  async function grant(permissions: string[]) {
+    const created = await request.post(grants, { headers: adminHeaders, data: {
+      userId, profile: 'ENROLLMENTS', dojoId: operations.school, permissions, reason: 'Revisión de inscripciones QA',
+    } });
+    expect(created.ok(), await created.text()).toBe(true);
+    const { id, approvalStatus } = await created.json();
+    expect(approvalStatus).toBe('PENDING');
+    return id as string;
+  }
+  async function approve(id: string) {
+    const result = await request.post(`${grants}/${id}/approve`, { headers: approver, data: { reason: 'Revisado en QA' } });
+    expect(result.ok(), await result.text()).toBe(true);
+  }
+  async function revoke(id: string) {
+    const result = await request.patch(`${grants}/${id}/revoke`, { headers: adminHeaders });
+    expect(result.ok(), await result.text()).toBe(true);
+  }
+
+  const viewGrant = await grant(read);
+  expect((await request.get(list, { headers: reviewer })).status()).toBe(403);
+  await approve(viewGrant);
+  expect((await request.get(enrollments(schools[0]), { headers: reviewer })).status()).toBe(403);
+  const visible = await request.get(list, { headers: reviewer });
+  expect(visible.ok()).toBe(true);
+  const { items } = await visible.json();
+  const row = items.find((item: { id: string }) => item.id === operations.enrollment);
+  expect(Object.keys(row).sort()).toEqual(['id', 'name', 'reviewStage', 'stageUpdatedAt', 'trialDate', 'trialReserved', 'verifiedAt']);
+  const change = { stage: 'DOCUMENTS', expectedStageUpdatedAt: row.stageUpdatedAt };
+  expect((await request.patch(stage, { headers: reviewer, data: change })).status()).toBe(403);
+  await revoke(viewGrant);
+
+  const editGrant = await grant([...read, 'enrollments.stage.write']);
+  await approve(editGrant);
+  expect((await request.patch(`${enrollments(schools[0])}/${operations.enrollment}/stage`, { headers: reviewer, data: change })).status()).toBe(403);
+  expect((await request.patch(professorUrl, { headers: reviewer, data: { status: 'REJECTED' } })).status()).toBe(403);
+  expect((await request.patch(stage, { headers: reviewer, data: { stage: 'DOCUMENTS' } })).status()).toBe(400);
+  const updated = await request.patch(stage, { headers: reviewer, data: change });
+  expect(updated.ok(), await updated.text()).toBe(true);
+  expect((await request.patch(stage, { headers: reviewer, data: change })).status()).toBe(409);
+
+  await login(page, enrollmentReviewer);
+  await page.goto('/gestion-delegada');
+  await page.getByRole('combobox', { name: 'Escuela', exact: true }).selectOption(operations.school);
+  await page.getByRole('combobox', { name: 'Módulo', exact: true }).selectOption('enrollments');
+  const card = page.getByRole('heading', { name: 'Postulante jornada QA', exact: true }).locator('..');
+  await expect(card.locator('p').filter({ hasText: /^Documentación pendiente$/ })).toBeVisible();
+  await card.getByRole('combobox', { name: 'Cambiar etapa' }).selectOption('READY');
+  await card.getByRole('button', { name: 'Guardar etapa' }).click();
+  await expect(card.locator('p').filter({ hasText: /^Lista para matricular$/ })).toBeVisible();
+  expect(await (await request.get(`${api}/dojos/${operations.school}/enrollments?id=${operations.enrollment}`, { headers: professor })).json()).toMatchObject([
+    { id: operations.enrollment, status: 'PENDING_REVIEW', reviewStage: 'READY' },
+  ]);
+  await revoke(editGrant);
+  expect((await request.get(list, { headers: reviewer })).status()).toBe(403);
+});
+
 function offsetDay(day: string, offset: number) {
   const date = new Date(day);
   date.setUTCDate(date.getUTCDate() + offset);

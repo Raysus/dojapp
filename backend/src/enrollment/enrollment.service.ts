@@ -8,7 +8,10 @@ import {
   promoteSlotMakeups,
   lockMakeupSlot,
 } from '../attendance/makeup-capacity';
-import { EnrollmentStageDto } from './enrollment.dto';
+import {
+  DelegatedEnrollmentStageDto,
+  EnrollmentStageDto,
+} from './enrollment.dto';
 import { nowInChile } from '../schedule/schedule.util';
 import {
   BadRequestException,
@@ -18,8 +21,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import { AuthorizationService } from '../authorization/authorization.service';
+import { ScopedAccessService } from '../authorization/scoped-access.service';
 import {
   isManagedEmail,
   isMinor,
@@ -67,6 +71,7 @@ export class EnrollmentService {
     private readonly mail: MailService,
     private readonly tokens: PasswordTokensService,
     private readonly billing: BillingService,
+    private readonly scoped: ScopedAccessService,
   ) {}
 
   private async school(slug: string) {
@@ -351,6 +356,50 @@ export class EnrollmentService {
       take: 200,
     });
   }
+  listDelegated(dojoId: string, actorId: string, cursor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.scoped.assertAcademic(actorId, dojoId, 'enrollments.read', tx);
+      const rows = await tx.enrollmentRequest.findMany({
+        where: {
+          dojoId,
+          status: 'PENDING_REVIEW',
+          verifiedAt: { not: null },
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          studentName: true,
+          reviewStage: true,
+          stageUpdatedAt: true,
+          trialDate: true,
+          trialReservedAt: true,
+          verifiedAt: true,
+        },
+        take: 51,
+      });
+      return {
+        items: rows
+          .slice(0, 50)
+          .map(({ studentName, trialReservedAt, ...row }) => ({
+            ...row,
+            name: studentName,
+            trialReserved: !!trialReservedAt,
+          })),
+        next: rows.length > 50 ? rows[49].id : null,
+      };
+    });
+  }
+
+  updateDelegatedStage(
+    dojoId: string,
+    id: string,
+    actorId: string,
+    dto: DelegatedEnrollmentStageDto,
+  ) {
+    return this.saveStage(dojoId, id, actorId, dto);
+  }
+
   async updateStage(
     dojoId: string,
     id: string,
@@ -358,6 +407,15 @@ export class EnrollmentService {
     dto: EnrollmentStageDto,
   ) {
     await this.authz.assertProfessorInDojo(actorId, dojoId);
+    return this.saveStage(dojoId, id, actorId, dto);
+  }
+
+  private async saveStage(
+    dojoId: string,
+    id: string,
+    actorId: string,
+    dto: EnrollmentStageDto | DelegatedEnrollmentStageDto,
+  ) {
     const trialDate = dto.trialDate ? new Date(dto.trialDate) : null;
     if (
       trialDate &&
@@ -372,12 +430,36 @@ export class EnrollmentService {
       throw new BadRequestException('Elige una fecha de prueba desde hoy');
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Dojo" WHERE "id"=${dojoId} FOR UPDATE`;
+      const delegated = 'expectedStageUpdatedAt' in dto;
+      if (delegated)
+        await this.scoped.assertAcademic(
+          actorId,
+          dojoId,
+          'enrollments.stage.write',
+          tx,
+        );
       const row = await tx.enrollmentRequest.findFirst({
         where: { id, dojoId },
+        select: {
+          status: true,
+          verifiedAt: true,
+          stageUpdatedAt: true,
+          trialReservedAt: true,
+          trialDate: true,
+          decisions: true,
+        },
       });
       if (!row || row.status !== 'PENDING_REVIEW' || !row.verifiedAt)
         throw new ConflictException(
           'Solo se pueden organizar solicitudes verificadas pendientes de revisión',
+        );
+      if (
+        delegated &&
+        (row.stageUpdatedAt?.toISOString() ?? null) !==
+          dto.expectedStageUpdatedAt
+      )
+        throw new ConflictException(
+          'La solicitud cambió. Actualiza los datos antes de guardar.',
         );
       if (
         dto.stage === 'TRIAL' &&
@@ -426,14 +508,17 @@ export class EnrollmentService {
             'Faltan autorizaciones obligatorias vigentes. Se necesita una nueva solicitud',
           );
       }
+      const changed: Prisma.EnrollmentRequestUpdateInput = {
+        reviewStage: dto.stage,
+        trialDate: dto.stage === 'TRIAL' ? trialDate : row.trialDate,
+        stageUpdatedAt: new Date(
+          Math.max(Date.now(), (row.stageUpdatedAt?.getTime() ?? 0) + 1),
+        ),
+      };
+      if (!delegated) changed.stageNote = dto.note?.trim() || null;
       await tx.enrollmentRequest.update({
         where: { id },
-        data: {
-          reviewStage: dto.stage,
-          trialDate: dto.stage === 'TRIAL' ? trialDate : row.trialDate,
-          stageNote: dto.note?.trim() || null,
-          stageUpdatedAt: new Date(),
-        },
+        data: changed,
       });
       await tx.auditEvent.create({
         data: {

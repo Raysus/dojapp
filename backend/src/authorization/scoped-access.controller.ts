@@ -29,23 +29,19 @@ import { Roles } from './decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { PrismaService } from '../prisma/prisma.service';
-import { ScopedAccessService } from './scoped-access.service';
+import {
+  SCOPED_PERMISSIONS,
+  SCOPED_PROFILES,
+  ScopedAccessService,
+} from './scoped-access.service';
 
 class CreateScopedGrantDto {
   @IsUUID() userId!: string;
-  @IsIn([
-    'DIRECTOR',
-    'EXAMINER',
-    'OBSERVER',
-    'CUSTOM',
-    'FINANCE',
-    'DOCUMENTS',
-    'TEAM',
-  ])
+  @IsIn(Object.keys(SCOPED_PROFILES))
   profile!: string;
   @IsArray()
   @ArrayUnique()
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(SCOPED_PERMISSIONS.length)
   @IsString({ each: true })
   permissions!: string[];
   @IsOptional() @IsUUID() organizationId?: string;

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/axios";
 import PageHeader from "../components/ui/PageHeader";
+import DelegatedEnrollmentStage, { type DelegatedEnrollment } from "../components/DelegatedEnrollmentStage";
+import { ENROLLMENT_STAGES } from "../platform/enrollmentStage";
 import type { LedgerKind, LedgerStatus } from "../services/finance.service";
 import { apiErrorMessage } from "../utils/apiError";
 type School = { id: string; name: string };
@@ -20,7 +22,16 @@ type Row = {
   amountCents?: number;
   currency?: string;
   updatedAt?: string;
+  reviewStage?: string;
+  stageUpdatedAt?: string | null;
+  trialDate?: string | null;
+  trialReserved?: boolean;
+  verifiedAt?: string;
 };
+function isEnrollment(row: Row): row is Row & DelegatedEnrollment {
+  return Boolean(row.id && row.name && row.reviewStage && row.verifiedAt &&
+    row.stageUpdatedAt !== undefined && row.trialDate !== undefined && typeof row.trialReserved === "boolean");
+}
 const financeKind: Record<LedgerKind, string> = {
   INCOME: "Ingreso",
   EXPENSE: "Egreso",
@@ -43,6 +54,7 @@ const modules = [
   ["users", "users.read", "Integrantes"],
   ["documents", "documents.read", "Documentos"],
   ["team", "team.read", "Equipo"],
+  ["enrollments", "enrollments.read", "Inscripciones"],
 ] as const;
 export default function DelegatedManagementPage() {
   const [schools, setSchools] = useState<School[]>([]),
@@ -355,6 +367,13 @@ export default function DelegatedManagementPage() {
             <p>Estado: {module === "finance" ? financeStatus[row.status as LedgerStatus] ?? row.status
               : module === "documents" ? documentStatus[row.status] ?? row.status : row.status}</p>
           )}
+          {module === "enrollments" && isEnrollment(row) && <>
+            <p>{ENROLLMENT_STAGES[row.reviewStage] ?? "Solicitud verificada"}</p>
+            <p>Correo confirmado el {ledgerDay.format(new Date(row.verifiedAt))}</p>
+            {row.trialDate && <p>Prueba {row.trialReserved ? "reservada" : "coordinada"} el {ledgerDay.format(new Date(row.trialDate))}</p>}
+            {permissions["enrollments.stage.write"] && <DelegatedEnrollmentStage key={`${row.id}:${row.stageUpdatedAt}`} dojoId={dojo} row={row}
+              onSaved={() => { setNotice("Etapa guardada."); setRevision(value => value + 1); }} />}
+          </>}
           {module === "documents" && (
             <>
               {row.student?.name && <p>{row.name}</p>}
